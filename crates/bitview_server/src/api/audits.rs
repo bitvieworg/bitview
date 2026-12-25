@@ -11,16 +11,13 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 
 use crate::{AppState, answer::{Answer, Content, JSON}, api::tags, extended::TransformResponseExtended,
-    params::{BlockHashParam, Empty, HeightParam, TimePeriodParam}, request_state::RequestState};
+    params::{BlockHashParam, BlockTxidParam, Empty, HeightParam, TimePeriodParam}, request_state::RequestState};
 
 #[derive(Clone, Copy)]
 enum Read {
     Summary(BlockHash), Detail(BlockHash), Score(BlockHash),
     Transaction(BlockHash, Txid), Scores(Option<Height>), Predictions(TimePeriod), Heights,
 }
-
-#[derive(Deserialize, JsonSchema)]
-struct BlockTransaction { hash: BlockHash, txid: Txid }
 
 #[derive(Deserialize, JsonSchema)]
 struct AuditFileParam {
@@ -164,7 +161,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
                 HTTP, the `x-total-count` header counts the period's audited blocks.")
             .json_response::<Vec<(u32, Height, f64)>>().not_modified(),
     )).api_route("/api/v1/block/{hash}/tx/{txid}/audit", get_with(
-        async |headers: HeaderMap, Path(path): Path<BlockTransaction>, _: Empty, RequestState(state): RequestState| {
+        async |headers: HeaderMap, Path(path): Path<BlockTxidParam>, _: Empty, RequestState(state): RequestState| {
             serve(state, headers, Read::Transaction(path.hash, path.txid)).await
         },
         |op| op.id("get_transaction_audit").tag(tags::MINING).summary("Whether a mined transaction was expected")

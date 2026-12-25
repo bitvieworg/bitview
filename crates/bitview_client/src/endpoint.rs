@@ -4,9 +4,8 @@ use std::{
     sync::Arc,
 };
 
-use bitview_primitives::{Date, Index};
-use bitview_api::SeriesData;
-use bitview_primitives::Timestamp;
+use bitview_api::{RangeIndex, SeriesData};
+use bitview_primitives::{Date, Index, Timestamp};
 use serde::de::DeserializeOwned;
 
 use crate::{BitviewClientBase, BitviewError, DateSeriesData, Result, client_base::path_segment};
@@ -18,8 +17,8 @@ pub struct SeriesEndpoint<T, D = SeriesData<T>> {
     client: Arc<BitviewClientBase>,
     name: Arc<str>,
     index: Index,
-    start: Option<i64>,
-    end: Option<i64>,
+    start: Option<RangeIndex>,
+    end: Option<RangeIndex>,
     limit: Option<usize>,
     _marker: PhantomData<fn() -> (T, D)>,
 }
@@ -53,15 +52,34 @@ impl<T, D: DeserializeOwned> SeriesEndpoint<T, D> {
     /// ```
     pub fn range<R: RangeBounds<usize>>(mut self, range: R) -> Self {
         self.start = match range.start_bound() {
-            Bound::Included(&n) => Some(signed(n)),
-            Bound::Excluded(&n) => Some(signed(n).saturating_add(1)),
+            Bound::Included(&n) => Some(signed(n).into()),
+            Bound::Excluded(&n) => Some(signed(n).saturating_add(1).into()),
             Bound::Unbounded => None,
         };
         self.end = match range.end_bound() {
-            Bound::Included(&n) => Some(signed(n).saturating_add(1)),
-            Bound::Excluded(&n) => Some(signed(n)),
+            Bound::Included(&n) => Some(signed(n).saturating_add(1).into()),
+            Bound::Excluded(&n) => Some(signed(n).into()),
             Bound::Unbounded => None,
         };
+        self.limit = None;
+        self
+    }
+
+    /// Select from `start` up to, not including, `end`, on a date-based index, `height` or an epoch. The server
+    /// finds the rows: before the first one is the first, and a block has no calendar to work it out from.
+    /// (A `Result` as released: every date is accepted here.)
+    pub fn date_range(self, start: Date, end: Date) -> Result<Self> {
+        Ok(self.between(start, end))
+    }
+
+    /// [`date_range`](Self::date_range) to the second.
+    pub fn timestamp_range(self, start: Timestamp, end: Timestamp) -> Result<Self> {
+        Ok(self.between(start, end))
+    }
+
+    fn between(mut self, start: impl Into<RangeIndex>, end: impl Into<RangeIndex>) -> Self {
+        self.start = Some(start.into());
+        self.end = Some(end.into());
         self.limit = None;
         self
     }
@@ -74,9 +92,9 @@ impl<T, D: DeserializeOwned> SeriesEndpoint<T, D> {
 
     pub fn last(mut self, n: usize) -> Self {
         (self.start, self.end) = if n == 0 {
-            (None, Some(0))
+            (None, Some(0.into()))
         } else {
-            (Some(-signed(n)), None)
+            (Some((-signed(n)).into()), None)
         };
         self.limit = None;
         self
@@ -84,7 +102,7 @@ impl<T, D: DeserializeOwned> SeriesEndpoint<T, D> {
 
     /// Skip the first n items. Chain with `take(n)` for a count.
     pub fn skip(mut self, n: usize) -> Self {
-        self.start = Some(signed(n));
+        self.start = Some(signed(n).into());
         self
     }
 
@@ -156,23 +174,9 @@ impl<T: DeserializeOwned> DateSeriesEndpoint<T> {
         Ok(self.get(index))
     }
 
-    /// Select a date range (for day-precision or coarser indexes).
-    pub fn date_range(self, start: Date, end: Date) -> Result<Self> {
-        let start = required_date_index(self.index.date_to_index(start))?;
-        let end = required_date_index(self.index.date_to_index(end))?;
-        Ok(self.range(start..end))
-    }
-
     /// Select a specific timestamp position (works for all date-based indexes including sub-daily).
     pub fn get_timestamp(self, timestamp: Timestamp) -> Result<Self> {
         let index = required_date_index(self.index.timestamp_to_index(timestamp))?;
         Ok(self.get(index))
-    }
-
-    /// Select a timestamp range (works for all date-based indexes including sub-daily).
-    pub fn timestamp_range(self, start: Timestamp, end: Timestamp) -> Result<Self> {
-        let start = required_date_index(self.index.timestamp_to_index(start))?;
-        let end = required_date_index(self.index.timestamp_to_index(end))?;
-        Ok(self.range(start..end))
     }
 }

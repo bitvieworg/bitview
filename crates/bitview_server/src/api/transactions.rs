@@ -9,14 +9,14 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use bitview_query::{
-    KIND_TXS_PER_REQUEST, Query, RepresentationId, ResolvedConfirmedTx, ResolvedTransaction,
+    BATCH_OUTSPENDS, KIND_TXS_PER_REQUEST, Query, RepresentationId, ResolvedConfirmedTx, ResolvedTransaction,
     Result as QueryResult,
 };
 use bitview_api::{KindTxs, MerkleProof, RbfResponse, TxProgress};
 use bitview_primitives::{Hex, Timestamp, Transaction, TxIndex, TxStatus, Txid, Vout};
 use bitview_api::{Cpfp, TxOutspend};
 use schemars::JsonSchema;
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer, de::Error as _};
 use serde_json::to_vec;
 use tower_http::limit::RequestBodyLimitLayer;
 
@@ -51,6 +51,32 @@ struct TxidVout {
     /// Output index
     #[serde(deserialize_with = "bitview_api::de_plain")]
     vout: Vout,
+}
+
+/// Esplora's cap on the `txids` of one `/api/txs/outspends`, as mempool.space's.
+pub(super) const MAX_OUTSPENDS_TXIDS: usize = 50;
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct TxsOutspendsQuery {
+    /// Transaction IDs, separated by commas: at most `outspends_txids_per_request` of `x-limits`
+    /// (in `/openapi.json`)
+    #[serde(deserialize_with = "comma_separated_txids")]
+    #[schemars(with = "String", example = &"4a5e1e4baab89f3a32518a88c31bc87f618f76673e2cc77ab2127b7afdeda33b")]
+    txids: Vec<Option<Txid>>,
+}
+
+/// Each entry, `None` for one that isn't a txid, counted before any is read, as Esplora does.
+fn comma_separated_txids<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Vec<Option<Txid>>, D::Error> {
+    let text = String::deserialize(deserializer)?;
+    if text.split(',').nth(MAX_OUTSPENDS_TXIDS).is_some() {
+        return Err(D::Error::custom(format!(
+            "too many txids, max {MAX_OUTSPENDS_TXIDS} per request"
+        )));
+    }
+    Ok(text.split(',').map(|txid| txid.parse().ok()).collect())
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -120,8 +146,8 @@ impl AppState {
         .await
     }
 
-    /// A transaction's outspends, which the query builds with what names them and whether that
-    /// is settled.
+    /// Outspends (of an output, a transaction or several), which the query builds with what names
+    /// them and whether that is settled.
     async fn respond_outspends(
         &self,
         headers: &HeaderMap,
@@ -254,6 +280,14 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
         |op| op.id("get_transaction_progress").tag(tags::TRANSACTIONS).summary("Where a payment stands")
             .description("Whether a payment waits, is in a block, was replaced or was dropped, and what that means for it: its place in the line, when it should be in a block, what a new version of it would have to pay, the block it is in, or what replaced it.\n\n`minutes` is a range first, `early` to `late`, then the `likely` time. It is given for the next three blocks only (`position.block` 0 to 2): further back there is just the place. Of 21,000 payments first seen from 4 to 17 December 2026, 78% were given a time, and 88% of those were in a block within it; most of the rest came later or never. The other 22% stood further back, or their range was over 6 hours wide. The times are weakest for payments under 0.21 sat/vB that stand in the second or third block: 76% of those were in a block within theirs. Those days held no jam. None is given either until the server has followed the mempool for an hour.\n\n`fee` and the amounts in `bump` are whole fees in sats, not rates: over `vsize` they are sat/vB. Only whoever sent the payment can make a new version.\n\nThe chain comes first: a payment replaced in the mempool but mined after all is `mined`. One this server hasn't seen yet, or no longer remembers, is `unknown`: it remembers a payment for an hour after it left the mempool, and a replaced one for a day after its last version did.")
             .json_response::<TxProgress>().not_modified(),
+    )).api_route("/api/txs/outspends", get_with(
+        async |headers: HeaderMap, UrlQuery(TxsOutspendsQuery { txids }): UrlQuery<TxsOutspendsQuery>,
+               RequestState(state): RequestState| {
+            state.respond_outspends(&headers, move |q| q.txs_outspends_json(&txids)).await
+        },
+        |op| op.id("get_txs_outspends").tag(tags::TRANSACTIONS).summary("Output spend statuses of several transactions")
+            .description(&format!("Whether each output of up to {MAX_OUTSPENDS_TXIDS} transactions has been spent and, if so, by which transaction: one array per transaction, in the order asked, each as `GET /api/tx/{{txid}}/outspends` answers it. A transaction not found, or a value that isn't a transaction ID, gets an empty array. Together they may have {BATCH_OUTSPENDS} outputs.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-transaction-outspends)*"))
+            .json_response::<Vec<Vec<TxOutspend>>>().not_modified(),
     )).api_route("/api/tx/{txid}/raw", get_with(
         async |headers: HeaderMap, Path(param): Path<TxidParam>, _: Empty, RequestState(state): RequestState| {
             state.respond_transaction(

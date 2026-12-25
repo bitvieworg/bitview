@@ -59,9 +59,10 @@ fn boxed_inner(ty: &Type) -> Option<&Type> {
     }
 }
 
-/// Implements `bitview_plugin::Plugin` with the storage named by `#[plugin(storage = ..)]`, the
-/// series aliases by `#[plugin(aliases = ..)]` and what no longer answers by `#[plugin(retired = ..)]`,
-/// both expressions that may read `self`.
+/// Implements `bitview_plugin::Plugin` with the storage named by `#[plugin(storage = ..)]`, its series'
+/// place in the Catalog by `#[plugin(sheet = Mining, group = Pools)]` (the group only on a sheet), what
+/// people call its series by `#[plugin(also = ALSO)]`, the series aliases by `#[plugin(aliases = ..)]`
+/// and what no longer answers by `#[plugin(retired = ..)]`, both expressions that may read `self`.
 #[proc_macro_derive(Plugin, attributes(plugin))]
 pub fn derive_plugin(input: TokenStream) -> TokenStream {
     derive_plugin_inner(parse_macro_input!(input as DeriveInput))
@@ -71,18 +72,27 @@ pub fn derive_plugin(input: TokenStream) -> TokenStream {
 
 fn derive_plugin_inner(mut input: DeriveInput) -> Result<ProcMacro2TokenStream> {
     let mut storage = None::<Expr>;
+    let mut sheet = None::<Expr>;
+    let mut group = None::<Expr>;
+    let mut also = None::<Expr>;
     let mut aliases = None::<Expr>;
     let mut retired = None::<Expr>;
     for attribute in input.attrs.iter().filter(|a| a.path().is_ident("plugin")) {
         attribute.parse_nested_meta(|meta| {
             let slot = if meta.path.is_ident("storage") {
                 &mut storage
+            } else if meta.path.is_ident("sheet") {
+                &mut sheet
+            } else if meta.path.is_ident("group") {
+                &mut group
+            } else if meta.path.is_ident("also") {
+                &mut also
             } else if meta.path.is_ident("aliases") {
                 &mut aliases
             } else if meta.path.is_ident("retired") {
                 &mut retired
             } else {
-                return Err(meta.error("expected `storage = ..`, `aliases = ..` or `retired = ..`"));
+                return Err(meta.error("expected `storage = ..`, `sheet = Sheet`, `group = Group`, `also = ..`, `aliases = ..` or `retired = ..`"));
             };
             *slot = Some(meta.value()?.parse()?);
             Ok(())
@@ -95,6 +105,28 @@ fn derive_plugin_inner(mut input: DeriveInput) -> Result<ProcMacro2TokenStream> 
         ));
     };
 
+    if let (None, Some(group)) = (&sheet, &group) {
+        return Err(Error::new_spanned(group, "a group is on a sheet: say which, `sheet = ..`"));
+    }
+
+    let place = sheet.map(|sheet| {
+        let group = group.iter();
+        quote! {
+            fn place(&self) -> ::std::vec::Vec<::bitview_plugin::MetadataFragment> {
+                ::std::vec![
+                    ::bitview_plugin::MetadataFragment::Sheet(::bitview_plugin::Sheet::#sheet),
+                    #(::bitview_plugin::MetadataFragment::Group(::bitview_plugin::Group::#group),)*
+                ]
+            }
+        }
+    });
+    let also = also.map(|also| {
+        quote! {
+            fn also(&self) -> &'static [(&'static str, &'static str)] {
+                #also
+            }
+        }
+    });
     let aliases = aliases.map(|aliases| {
         quote! {
             fn aliases(&self) -> ::std::vec::Vec<::bitview_plugin::SeriesAlias> {
@@ -124,6 +156,8 @@ fn derive_plugin_inner(mut input: DeriveInput) -> Result<ProcMacro2TokenStream> 
             fn storage(&self) -> ::bitview_plugin::PluginStorage {
                 #storage
             }
+            #place
+            #also
             #aliases
             #retired
         }

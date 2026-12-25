@@ -1,3 +1,4 @@
+mod also;
 mod compute;
 mod dependencies;
 mod has;
@@ -20,7 +21,7 @@ const STORAGE: PluginStorage = PluginStorage::new(PluginId::new("mining"), Versi
 pub const ID: PluginId = STORAGE.id();
 
 #[derive(Traversable, Plugin)]
-#[plugin(storage = STORAGE)]
+#[plugin(storage = STORAGE, sheet = Mining, group = MinersPay, also = also::ALSO)]
 pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     db: Database,

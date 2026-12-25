@@ -7,16 +7,19 @@ use std::{
 use axum::{
     body::Bytes,
     extract::{Path, Query},
-    http::{HeaderMap, Method, header},
+    http::{HeaderMap, HeaderName, HeaderValue, Method, header},
     response::Response,
 };
 use bitview_primitives::BlockHashPrefix;
-use bitview_query::{PreparedAddrTxs, Query as BitviewQuery, ReadMode, Result as QueryResult};
-use bitview_api::{
-    AddressBalances, AddressBreakdown, AddressExposed, AddressHashPrefixMatches, AddressStats, AddressValidation,
-    ErrorCode, ExposedBalances, HeightOrDate, Utxo,
+use bitview_query::{
+    AddrHistoryRange, Output, PreparedAddrTxs, Query as BitviewQuery, ReadMode, ResolvedAddrChainTxs,
+    Result as QueryResult,
 };
-use bitview_primitives::{Address, Transaction, Txid};
+use bitview_api::{
+    AddressBalances, AddressBreakdown, AddressExposed, AddressHashPrefixMatches, AddressHistory, AddressStats,
+    AddressTxSummary, AddressValidation, ErrorCode, ExposedBalances, Format, HeightOrDate, RangeIndex, Utxo,
+};
+use bitview_primitives::{Address, Transaction, Txid, notes::PER_ADDRESS, tag_hash};
 use bitview_api::AddressOutputType;
 use http_body::Frame;
 use schemars::JsonSchema;
@@ -32,15 +35,20 @@ use crate::{
     api::tags,
     etag::Etag,
     extended::TransformResponseExtended,
+    gates::Gate,
     params::{Empty, HeightOrDateParam},
     request_state::RequestState,
 };
 
 /// Esplora's page sizes, defaults and maxima of `max_txs`, as mempool.space's: `/txs` and
 /// `/txs/mempool` return up to `TXS_PAGE` (on `/txs` mempool entries first, the chain filling
-/// the rest), `/txs/chain` up to `CHAIN_PAGE`.
+/// the rest), `/txs/chain` up to `CHAIN_PAGE`, `/txs/summary` up to `SUMMARY_PAGE`.
 const TXS_PAGE: usize = 50;
 const CHAIN_PAGE: usize = 25;
+const SUMMARY_PAGE: usize = 5_000;
+
+/// How many payments not in a block yet a history leaves out, when it does.
+const WAITING_LEFT_OUT: HeaderName = HeaderName::from_static("bitview-waiting-left-out");
 
 /// Pages whose JSON is estimated past this are written as the client reads them, so a slow
 /// reader holds what its page is built from, not the page's JSON.
@@ -187,6 +195,48 @@ struct AddressMempoolTxsQuery {
     max_txs: Option<usize>,
 }
 
+/// The transactions before one to summarise.
+#[derive(Deserialize, JsonSchema)]
+struct AddressSummaryAfterParam {
+    #[serde(rename = "address")]
+    addr: Address,
+
+    /// Last txid from the previous page (return transactions strictly older than this). A value
+    /// that isn't a txid is ignored, as mempool.space does.
+    #[schemars(example = &"4a5e1e4baab89f3a32518a88c31bc87f618f76673e2cc77ab2127b7afdeda33b")]
+    last_seen_txid: String,
+}
+
+/// How many of an address's confirmed transactions to summarise.
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct AddressSummaryQuery {
+    /// Transactions to return, at most 5000 (the default); larger values return 5000, as does
+    /// anything but a whole number, as mempool.space answers.
+    max_txs: Option<String>,
+}
+
+/// What to read of an address's history.
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct AddressHistoryQuery {
+    /// From this block on: a height, a date (its first block, UTC) or a UTC time; a negative number counts back from the
+    /// last block.
+    start: Option<RangeIndex>,
+    /// Up to this block, not included, written as `start`: `end=2026-01-01` ends with the last block of 2025. Payments not
+    /// in a block yet are then left out.
+    end: Option<RangeIndex>,
+    /// Only the payments older than this transaction, one of the address's in a block: the last row's `txid`, for the next
+    /// page. Any other answers 422.
+    after_txid: Option<Txid>,
+    /// Rows to return, the newest first, at most 100, beside those of payments not in a block yet. Without it, everything
+    /// asked for has to fit in 100, or the request is refused.
+    #[serde(default, deserialize_with = "bitview_api::de_plain")]
+    limit: Option<usize>,
+    #[serde(default)]
+    format: Format,
+}
+
 /// `max_txs` within `page`, the route's default and maximum, as mempool.space's Esplora caps it.
 fn page_size(max_txs: Option<usize>, page: usize) -> usize {
     max_txs.map_or(page, |max_txs| max_txs.min(page))
@@ -232,8 +282,7 @@ impl AppState {
         .await
     }
 
-    /// A page of an address's confirmed transactions: named by the newest block holding one of
-    /// them (`a-{block hash prefix:x}`; `a-empty` while it has none).
+    /// A page of an address's confirmed transactions.
     async fn respond_addr_chain_txs(
         &self,
         method: Method,
@@ -244,22 +293,60 @@ impl AppState {
     ) -> Response {
         let is_head = method == Method::HEAD;
         let want_body = !is_head && !headers.contains_key(header::IF_NONE_MATCH);
-        self.respond(headers, self.chain(), move |q| {
-            let source = q.resolve_addr_chain_txs(
-                &addr,
-                after_txid,
-                page_size(max_txs, CHAIN_PAGE),
-                want_body,
-            )?;
-            let settled = source.is_settled();
-            let tag = source.activity_anchor().map_or_else(
+        let limit = page_size(max_txs, CHAIN_PAGE);
+        self.respond_addr_history(
+            headers,
+            self.chain(),
+            move |q| q.resolve_addr_chain_txs(&addr, after_txid, limit, want_body),
+            move |q, page| txs_page(is_head, || q.prepare_addr_chain_txs(page)),
+        )
+        .await
+    }
+
+    /// A summary of an address's confirmed transactions, among the long reads: a page of 5,000 can
+    /// take tenths of a second.
+    async fn respond_addr_summary(
+        &self,
+        headers: &HeaderMap,
+        addr: Address,
+        last_seen: Option<Txid>,
+        query: AddressSummaryQuery,
+    ) -> Response {
+        let want_body = !headers.contains_key(header::IF_NONE_MATCH);
+        let max_txs = query.max_txs.and_then(|max_txs| max_txs.parse().ok());
+        let limit = page_size(max_txs, SUMMARY_PAGE);
+        self.respond_addr_history(
+            headers,
+            self.history(),
+            move |q| q.resolve_addr_summary(&addr, last_seen, limit, want_body),
+            |q, page| Ok(Content::json(&q.addr_txs_summary(page)?)?.into()),
+        )
+        .await
+    }
+
+    /// What `build` makes of the page of confirmed transactions `resolve` selects: named by the
+    /// newest block holding one of them (`a-{block hash prefix:x}`; `a-empty` while it has none).
+    async fn respond_addr_history(
+        &self,
+        headers: &HeaderMap,
+        gate: Gate<'_>,
+        resolve: impl FnOnce(&BitviewQuery) -> QueryResult<ResolvedAddrChainTxs>
+        + Clone
+        + Send
+        + 'static,
+        build: impl FnOnce(&BitviewQuery, ResolvedAddrChainTxs) -> QueryResult<Built>
+        + Clone
+        + Send
+        + 'static,
+    ) -> Response {
+        self.respond(headers, gate, move |q| {
+            let page = resolve(q)?;
+            let settled = page.is_settled();
+            let tag = page.activity_anchor().map_or_else(
                 || "a-empty".to_owned(),
                 |hash| format!("a-{:x}", *BlockHashPrefix::from(&hash)),
             );
-            Ok(Answer::new(tag, move |q| {
-                txs_page(is_head, || q.prepare_addr_chain_txs(source))
-            })
-            .settled(settled))
+            Ok(Answer::new(tag, move |q| build(q, page)).settled(settled))
         })
         .await
     }
@@ -298,37 +385,33 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             state.respond_built(&headers, state.chain(), |q| q.address_breakdown()).await
         },
         |op| op.id("get_address_breakdown").tag(tags::ADDRESSES).summary("Funded addresses by type, exposure, last signed year and balance")
-            .description("How many addresses hold bitcoin and how much they hold, split by address type, by whether their public \
+            .description(&format!("How many addresses hold bitcoin and how much they hold, split by address type, by whether their public \
                 key is exposed, by the year they last signed and by balance. It covers every address of the types below \
                 holding unspent outputs after the latest published block (pay-to-anchor ones are left out); each cell \
-                has its address count and the BTC they hold. Summed, the cells give the funded address count and the \
-                bitcoin addresses hold, overall or along any of these. Returns `{ height, hash, date, count, supply, \
-                edges, groups }`. `edges` are the balance bins' edges: bin `i` holds balances from `edges[i]` up to, not \
+                has its address count, the BTC and the unspent outputs these addresses hold. Summed, the cells give the \
+                funded address count, the bitcoin and the outputs addresses hold, overall or along any of these. Returns \
+                `{{ height, hash, date, count, supply, outputs, edges, groups }}`. `edges` are the balance bins' edges: bin `i` holds balances from `edges[i]` up to, not \
                 including, `edges[i + 1]`; bin 0 is a zero balance (only zero-value outputs held), the others cover 1 \
                 satoshi to the 21M BTC cap, 16 a decade: edges at 10^(k/16) satoshis rounded, each listed once, so every \
                 power of ten is one and the lowest bins are a satoshi or two wide. `groups` has one entry per type, \
-                exposure and year holding any address, `{ type, exposed, last_signed_year, count, supply, bins }`, its \
-                `bins` columns `{ bin, count, supply }` from the lowest balances. Types are p2pk (33- and 65-byte keys \
+                exposure and year holding any address, `{{ type, exposed, last_signed_year, count, supply, outputs, bins }}`, its \
+                `bins` columns `{{ bin, count, supply, outputs }}` from the lowest balances. Types are p2pk (33- and 65-byte keys \
                 together), p2pkh, p2sh, p2wpkh, p2wsh and p2tr. An address is exposed once the chain shows its public \
-                key: a pay-to-key or Taproot address from its funding, any other once it spent. Counted per address: a \
-                key made public by another address of the same key isn't counted; that was 2,832 BTC (0.04% more \
-                exposed) at block 979,786. The last-signed year is the UTC calendar year of the address's last spend, or \
-                of its first funding if it never spent: funding it more keeps the year, and an address emptied and \
-                funded again counts from that funding. Amounts are BTC.")
+                key: a pay-to-key or Taproot address from its funding, any other once it spent. {PER_ADDRESS} The \
+                last-signed year is the UTC calendar year of the address's last spend, or of its first funding if it never spent: funding it more keeps the year, and an address emptied and \
+                funded again counts from that funding. Amounts are BTC."))
             .json_response::<AddressBreakdown>().not_modified(),
     )).api_route("/api/address/exposed-balances", get_with(
         async |headers: HeaderMap, _: Empty, RequestState(state): RequestState| {
             state.respond_built(&headers, state.chain(), |q| q.exposed_balances()).await
         },
         |op| op.id("get_exposed_balances").tag(tags::ADDRESSES).summary("Exposed addresses by balance")
-            .description("How many addresses with a public key visible on the chain hold bitcoin, and how much, by balance. These \
+            .description(&format!("How many addresses with a public key visible on the chain hold bitcoin, and how much, by balance. These \
                 are the pay-to-key and Taproot addresses, and any address once it spent, that hold more than zero after \
-                the latest published block. Returns `{ height, hash, date, count, supply, bins }` where `bins` is \
-                columns, `{ min, max, count, supply }`, one entry per balance bin holding any, from the lowest balances: \
+                the latest published block. Returns `{{ height, hash, date, count, supply, bins }}` where `bins` is \
+                columns, `{{ min, max, count, supply }}`, one entry per balance bin holding any, from the lowest balances: \
                 each bin holds balances from `min` up to, not including, `max`, 1/64 of a decade (3.7%) wide, its edges \
-                10^(i/64) satoshis rounded, from 1 satoshi to the 21M BTC cap. Amounts are BTC. Counted per address: a \
-                key made public by another address of the same key isn't counted; that was 2,832 BTC (0.04% more \
-                exposed) at block 979,786.")
+                10^(i/64) satoshis rounded, from 1 satoshi to the 21M BTC cap. Amounts are BTC. {PER_ADDRESS}"))
             .json_response::<ExposedBalances>().not_modified(),
     )).api_route("/api/address/hash-prefix/{address_type}/{prefix}", get_with(
         async |headers: HeaderMap, Path(path): Path<AddressHashPrefixParam>, _: Empty, RequestState(state): RequestState| {
@@ -386,6 +469,43 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
                 `p2a` address, which has no key. An address that isn't valid answers as it does for \
                 `GET /api/address/{address}`.")
             .json_response::<AddressExposed>().not_modified(),
+    )).api_route("/api/address/{address}/history", get_with(
+        async |headers: HeaderMap, Path(path): Path<AddressParam>, Query(query): Query<AddressHistoryQuery>,
+               RequestState(state): RequestState| {
+            let AddressHistoryQuery { start, end, after_txid, limit, format } = query;
+            state.respond(&headers, state.chain(), move |q| {
+                let history = q.addr_history(path.addr, AddrHistoryRange { start, end, after_txid, limit }, format)?;
+                let (kind, bytes) = match history.output {
+                    Output::Json(json) => (JSON, json),
+                    Output::CSV(csv) => ("text/csv", csv),
+                };
+                // (In the tag too: a CSV's bytes don't change with it.)
+                let left_out = history.waiting_left_out;
+                let tag = format!("h-{left_out}-{:x}", tag_hash(&bytes));
+                let mut content = Content::new(kind, bytes);
+                if left_out > 0 {
+                    content = content.with(WAITING_LEFT_OUT, HeaderValue::from(left_out));
+                }
+                Ok(Answer::ready(tag, content).settled(history.settled).at_height(Some(history.height)))
+            }).await
+        },
+        |op| op.id("get_address_history").tag(tags::ADDRESSES).summary("Address history")
+            .description("Every payment to and from an address, newest first, a row each: when, by which transaction, how much \
+                its balance changed, the balance after it, and what that change was worth in dollars by Bitview's own \
+                estimate of the price. For a year: `?start=2025-01-01&end=2026-01-01`; for a spreadsheet: `format=csv`, the \
+                columns and rows alone. `opening_sat` plus every `change_sat` is `closing_sat`. An answer holds at most 100 \
+                rows in blocks; more are read page by page with `limit=100`, then `after_txid`, the last row's `txid`, while `more` is \
+                `true`. The balance after a row is the balance after the row above it, less the change of that row above: \
+                further than about 200 payments from both ends of a long history, `balance_sat`, `opening_sat` and \
+                `closing_sat` are `null`, which is not zero, and whoever reads from the newest page goes on from the last \
+                balance they had by that sum. Payments not in a block yet come first, all on the first page, without a time, \
+                a height or dollars, and `unfinished` says how many; while what one of them spends is still being looked up, \
+                its change and the balances from it on are `null`. Asking with an `end` leaves them out, and more than 100 \
+                of them are left out too: `waiting_left_out` says how many, and beside a CSV the header \
+                `Bitview-Waiting-Left-Out`. Dates pick blocks as they do in a \
+                series, so a block's own time can lie a little outside them. An address never used answers no rows and a \
+                balance of 0. Blockchain data only: which payments belong to one person, or what tax is due, it can't say.")
+            .json_response::<AddressHistory>().csv_response().not_modified().unknown_cursor(),
     )).api_route("/api/address/{address}/txs", get_with(
         async |method: Method, headers: HeaderMap, Path(path): Path<AddressParam>, Query(query): Query<AddressTxsQuery>,
                RequestState(state): RequestState| {
@@ -410,6 +530,23 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
         |op| op.id("get_address_confirmed_txs_after").tag(tags::ADDRESSES).summary("Address confirmed transactions (paginated)")
             .description("An address's confirmed transactions older than `after_txid`, newest first: the next page of `GET /api/address/{address}/txs/chain`. Up to `max_txs` are answered (25 by default and at most); a txid outside the address's history answers `[]`. Esplora and mempool.space page the same way.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions-chain)*")
             .json_response::<Vec<Transaction>>().not_modified(),
+    )).api_route("/api/address/{address}/txs/summary", get_with(
+        async |headers: HeaderMap, Path(path): Path<AddressParam>, Query(query): Query<AddressSummaryQuery>,
+               RequestState(state): RequestState| {
+            state.respond_addr_summary(&headers, path.addr, None, query).await
+        },
+        |op| op.id("get_address_txs_summary").tag(tags::ADDRESSES).summary("Address transaction summary")
+            .description("What each of an address's confirmed transactions did to its balance, newest first: the transaction's ID, its block's height and time, its place in the block, and `value`, the satoshis the address received less those it spent. Up to `max_txs` are answered (5,000 by default and at most). For the next page, request `GET /api/address/{address}/txs/summary/{last_seen_txid}` with the last returned txid.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions-summary)*")
+            .json_response::<Vec<AddressTxSummary>>().not_modified(),
+    )).api_route("/api/address/{address}/txs/summary/{last_seen_txid}", get_with(
+        async |headers: HeaderMap, Path(path): Path<AddressSummaryAfterParam>, Query(query): Query<AddressSummaryQuery>,
+               RequestState(state): RequestState| {
+            let last_seen = path.last_seen_txid.parse().ok();
+            state.respond_addr_summary(&headers, path.addr, last_seen, query).await
+        },
+        |op| op.id("get_address_txs_summary_after").tag(tags::ADDRESSES).summary("Address transaction summary (paginated)")
+            .description("What each of an address's confirmed transactions older than `last_seen_txid` did to its balance: the next page of `GET /api/address/{address}/txs/summary`. Up to `max_txs` are answered (5,000 by default and at most). A txid outside the address's history, or one waiting in the mempool, answers `[]`; one the server doesn't know answers 422.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions-summary)*")
+            .json_response::<Vec<AddressTxSummary>>().not_modified().unknown_cursor(),
     )).api_route("/api/address/{address}/txs/mempool", get_with(
         async |method: Method, headers: HeaderMap, Path(path): Path<AddressParam>, Query(query): Query<AddressMempoolTxsQuery>,
                RequestState(state): RequestState| {

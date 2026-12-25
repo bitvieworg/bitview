@@ -23,7 +23,7 @@ use crate::metadata::per_latent_var::{LatentVarKey, PerLatentVar, PerLatentVarBu
 use crate::metadata::{bins, Bin, ChunkMeta, DeltaEncoding, Mode};
 use crate::mode::classic;
 use crate::wrapped::guarantee;
-use crate::{ans, bin_optimization, delta, ChunkConfig, PagingSpec, FULL_BATCH_N};
+use crate::{ans, bin_optimization, delta, ChunkConfig, FULL_BATCH_N};
 use std::any;
 use std::cmp::min;
 use std::io::Write;
@@ -273,18 +273,15 @@ fn delta_encode_and_build_page_infos(
 
 fn new_candidate(
   latents: SplitLatents, // start out plain, gets delta encoded in place
-  paging_spec: &PagingSpec,
+  n_per_page: &[usize],
   mode: Mode,
   delta_encoding: DeltaEncoding,
   unoptimized_bins_log: Bitlen,
   scratch: &mut EncodeScratch,
 ) -> PcoResult<(ChunkCompressor, PerLatentVar<Vec<Weight>>)> {
-  let chunk_n = latents.primary.len();
-  let n_per_page = paging_spec.n_per_page(chunk_n)?;
-
   // delta encoding
   let (latents, page_infos) =
-    delta_encode_and_build_page_infos(&delta_encoding, &n_per_page, latents);
+    delta_encode_and_build_page_infos(&delta_encoding, n_per_page, latents);
 
   // training bins
   let mut var_metas = PerLatentVarBuilder::default();
@@ -406,6 +403,7 @@ fn combine_sample_cost(meta_bits: usize, page_meta_bits: usize, body_bits: usize
 #[inline(never)]
 fn choose_auto_delta_encoding_typed<L: Latent>(
   primary_latents: &[L],
+  max_page_n: usize,
   unoptimized_bins_log: Bitlen,
   work: &mut Vec<L>,
 ) -> DeltaEncoding {
@@ -440,7 +438,8 @@ fn choose_auto_delta_encoding_typed<L: Latent>(
     let lookback_cost =
       combine_sample_cost(dm + pm_bits, dpm + ppm_bits, db + pb_bits) + lookback_penalty;
     if lookback_cost < best_cost {
-      best_encoding = delta::new_lookback(n);
+      // a lookback never leaves its page, and each page clears tables of the window's size
+      best_encoding = delta::new_lookback(max_page_n);
       best_cost = lookback_cost;
     }
   }
@@ -474,6 +473,7 @@ fn choose_auto_delta_encoding_typed<L: Latent>(
 
 fn choose_auto_delta_encoding(
   primary_latents: &DynLatents,
+  max_page_n: usize,
   unoptimized_bins_log: Bitlen,
   scratch: &mut EncodeScratch,
 ) -> DeltaEncoding {
@@ -481,7 +481,7 @@ fn choose_auto_delta_encoding(
     primary_latents,
     DynLatents<L>(primary_latents) => {
       let work = scratch.train_buf_mut::<L>();
-      choose_auto_delta_encoding_typed(primary_latents, unoptimized_bins_log, work)
+      choose_auto_delta_encoding_typed(primary_latents, max_page_n, unoptimized_bins_log, work)
     }
   )
 }
@@ -500,11 +500,17 @@ fn choose_unoptimized_bins_log(compression_level: usize, n: usize) -> Bitlen {
 fn choose_delta_encoding(
   latents: &SplitLatents,
   config: &ChunkConfig,
+  n_per_page: &[usize],
   unoptimized_bins_log: Bitlen,
   scratch: &mut EncodeScratch,
 ) -> DeltaEncoding {
   match config.delta_spec {
-    DeltaSpec::Auto => choose_auto_delta_encoding(&latents.primary, unoptimized_bins_log, scratch),
+    DeltaSpec::Auto => choose_auto_delta_encoding(
+      &latents.primary,
+      n_per_page.iter().copied().max().unwrap(),
+      unoptimized_bins_log,
+      scratch,
+    ),
     DeltaSpec::NoOp | DeltaSpec::TryConsecutive(0) => DeltaEncoding::NoOp,
     DeltaSpec::TryConsecutive(order) => DeltaEncoding::Consecutive {
       order,
@@ -515,13 +521,11 @@ fn choose_delta_encoding(
 
 fn fallback_chunk_compressor(
   latents: SplitLatents,
-  config: &ChunkConfig,
+  n_per_page: &[usize],
   scratch: &mut EncodeScratch,
 ) -> PcoResult<ChunkCompressor> {
-  let n = latents.primary.len();
-  let n_per_page = config.paging_spec.n_per_page(n)?;
   let (latents, page_infos) =
-    delta_encode_and_build_page_infos(&DeltaEncoding::NoOp, &n_per_page, latents);
+    delta_encode_and_build_page_infos(&DeltaEncoding::NoOp, n_per_page, latents);
 
   let (meta, clc) = match_latent_enum!(
     latents.primary,
@@ -573,6 +577,7 @@ impl ChunkCompressor {
     config.validate(latent_type)?;
     let n = nums.len();
     validate_chunk_size(n)?;
+    let n_per_page = config.paging_spec.n_per_page(n)?;
 
     // 1. choose mode and split the latents
     // TODO in a later PR: validate mode on initialization of Mode or maybe ChunkMeta
@@ -596,14 +601,20 @@ impl ChunkCompressor {
 
     // 2. choose delta encoding
     let unoptimized_bins_log = choose_unoptimized_bins_log(config.compression_level, n);
-    let delta_encoding = choose_delta_encoding(&latents, config, unoptimized_bins_log, scratch);
+    let delta_encoding = choose_delta_encoding(
+      &latents,
+      config,
+      &n_per_page,
+      unoptimized_bins_log,
+      scratch,
+    );
 
     // 3. apply the delta encoding and choose bins
     // These steps are together because it's convenient; they both do logic per
     // page and in a latent-type-specialized way.
     let (candidate, bin_counts) = new_candidate(
       latents,
-      &config.paging_spec,
+      &n_per_page,
       mode,
       delta_encoding,
       unoptimized_bins_log,
@@ -618,7 +629,7 @@ impl ChunkCompressor {
           classic::split_latents(nums)
         }
       );
-      return fallback_chunk_compressor(split_latents, config, scratch);
+      return fallback_chunk_compressor(split_latents, &n_per_page, scratch);
     }
 
     Ok(candidate)

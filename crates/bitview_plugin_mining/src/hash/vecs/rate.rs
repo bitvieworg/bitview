@@ -20,7 +20,7 @@ pub struct RateVecs<M: StorageMode = Rw> {
     /// per second. The 24-hour estimate counts the blocks found in a day, which
     /// stray from the network's rate by 8% on a typical day (one standard
     /// deviation) and by 13% or more one day in ten, so its peaks mark luck.
-    #[traversable(lead = "Hash rate record: the most computing power miners have had so far, on the 7-day average.")]
+    #[traversable(lead = "Hash rate record: the highest so far, the most computing power miners have had, on the 7-day average.")]
     pub ath: PerBlock<Hashrate, State, M>,
     /// The 7-day average (hashrate_sma_1w) divided by its running all-time high
     /// (hashrate_ath), minus one. Zero marks an all-time high; negative values

@@ -176,7 +176,7 @@ pub(crate) fn version(hash: &str) -> &str {
 }
 
 /// The content type a file's name declares: the kinds a site holds, bytes otherwise.
-fn content_type(path: &Path) -> &'static str {
+pub fn content_type(path: &Path) -> &'static str {
     match path
         .extension()
         .and_then(|extension| extension.to_str())
@@ -187,8 +187,8 @@ fn content_type(path: &Path) -> &'static str {
         "js" | "mjs" => "application/javascript",
         "json" => "application/json",
         "html" => "text/html",
-        "txt" => "text/plain",
         // (A file has no charset of its own to declare, as a page's meta does.)
+        "txt" => "text/plain; charset=utf-8",
         "md" => "text/markdown; charset=utf-8",
         "xml" => "application/xml",
         "woff2" => "font/woff2",

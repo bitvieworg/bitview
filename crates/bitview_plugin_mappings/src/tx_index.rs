@@ -10,13 +10,16 @@ use crate::LazyIndexCountVec;
 pub struct Vecs {
     /// Global zero-based transaction index in canonical blockchain order. At `tx_index`,
     /// returns the transaction index itself.
+    #[traversable(lead = "Transaction number: its place among all transactions of the chain, counted from 0.")]
     pub identity: IndexVec<TxIndex, TxIndex, ReadableBoxedVec<TxIndex, Txid>>,
     /// Number of inputs in the indexed transaction, including the coinbase
     /// transaction's single input.
     #[traversable(accumulation = Flow)]
+    #[traversable(lead = "Inputs in a transaction: how many coins it spends, the coinbase's one input counted.")]
     pub input_count: LazyIndexCountVec<TxIndex, TxInIndex>,
     /// Number of outputs in the indexed transaction.
     #[traversable(accumulation = Flow)]
+    #[traversable(lead = "Outputs in a transaction: how many coins it makes.")]
     pub output_count: LazyIndexCountVec<TxIndex, TxOutIndex>,
 }
 

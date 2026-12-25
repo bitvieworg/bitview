@@ -91,6 +91,7 @@ impl<L: Latent> PageLatentDecompressor<L> {
     reader: &mut BitReader,
     delta_encoding: &LatentVarDeltaEncoding,
     ans_size_log: Bitlen,
+    page_n: usize,
   ) -> Self {
     let (delta_state, delta_state_pos) = match delta_encoding {
       LatentVarDeltaEncoding::NoOp => (
@@ -114,14 +115,13 @@ impl<L: Latent> PageLatentDecompressor<L> {
         )
       }
       LatentVarDeltaEncoding::Lookback(config) => {
-        let window_n = config.window_n();
+        // The whole page, whatever window the header names: a lookback never leaves its page.
         let state_n = config.state_n();
-        let buffer_n = window_n.max(FULL_BATCH_N) * 2;
-        let mut buf = vec![L::ZERO; buffer_n];
-        for x in &mut buf[window_n - state_n..window_n] {
+        let mut buf = vec![L::ZERO; page_n.max(state_n)];
+        for x in &mut buf[..state_n] {
           *x = reader.read_uint::<L>(L::BITS);
         }
-        (WorkingDeltaState::Heap(buf), window_n)
+        (WorkingDeltaState::Heap(buf), state_n)
       }
     };
 

@@ -6,10 +6,11 @@ use bitview_traversable::Traversable;
 macro_rules! define_by_kind {
     ($($kind:ident => $field:ident, $display:literal, $lead:literal, $description:literal,)+) => {
         #[derive(Clone, Traversable)]
+        #[traversable(choice = "Protocol")]
         pub struct ByKind<T> {
             $(
                 #[doc = $description]
-                #[traversable(lead = $lead)]
+                #[traversable(lead = $lead, choice = $display)]
                 pub $field: T,
             )+
         }

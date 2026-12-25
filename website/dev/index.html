@@ -1080,13 +1080,12 @@
           $(".took", row).textContent = duration(got.ms);
           return got;
         } catch (error) {
-          const { code, message } = /** @type {Error & { code?: string }} */ (error);
-          return fail(row, code === "state_updating" ? message : `failed: ${message}`);
+          return fail(row, /** @type {Error} */ (error).message);
         }
       }
       /** A row's failure, said in the row: the other calls and parts go on. */
       function fail(/** @type {HTMLElement} */ row, /** @type {string} */ message) {
-        $(".said", row).textContent = message;
+        $(".said", row).textContent = `failed: ${message}`;
         return null;
       }
       async function moment() {
@@ -1097,7 +1096,7 @@
         const now = rest.filter((row) => !waits.includes(row)).map(call);
         tip = (await head)?.body ?? 0;
         // Without the tip the two calls naming its block can't go out; the poll below tries again.
-        const late = waits.map((row) => (tip ? call(row) : fail(row, "failed: waits on the tip, which failed")));
+        const late = waits.map((row) => (tip ? call(row) : fail(row, "waits on the tip, which failed")));
         const order = [first, ...rest.filter((row) => !waits.includes(row)), ...waits];
         const got = await Promise.all([head, ...now, ...late]);
         const done = got.flatMap((g, i) => (g ? [{ row: order[i], ...g }] : []));

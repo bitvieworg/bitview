@@ -9,26 +9,27 @@ use bitview_traversable::Traversable;
 /// family's all or old members hold less.
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
 #[cfg_attr(feature = "storage", derive(Traversable))]
+#[cfg_attr(feature = "storage", traversable(choice = "Holders", opens = lth))]
 pub struct AgeAggregate<T, All = T, Old = T> {
     /// Uses all UTXOs.
     pub all: All,
     /// Uses short-term-holder UTXOs younger than 150 days.
-    #[cfg_attr(feature = "storage", traversable(lead = "Short-term holders (STH): coins that moved within the last 150 days."))]
+    #[cfg_attr(feature = "storage", traversable(lead = bitview_primitives::leads::SHORT_TERM_HOLDERS, choice = "short-term"))]
     pub sth: T,
     /// Uses long-term-holder UTXOs at least 150 days old.
-    #[cfg_attr(feature = "storage", traversable(lead = "Long-term holders (LTH): coins unmoved for 150 days or more."))]
+    #[cfg_attr(feature = "storage", traversable(lead = bitview_primitives::leads::LONG_TERM_HOLDERS, choice = "long-term"))]
     pub lth: Old,
     /// Younger than 120 days.
-    #[cfg_attr(feature = "storage", traversable(lead = "Coins that moved within the last 4 months (120 days)."))]
+    #[cfg_attr(feature = "storage", traversable(lead = "Coins that moved within the last 4 months (120 days).", choice = "under 4 months"))]
     pub under_4m: T,
     /// Younger than 180 days.
-    #[cfg_attr(feature = "storage", traversable(lead = "Coins that moved within the last 6 months (180 days)."))]
+    #[cfg_attr(feature = "storage", traversable(lead = "Coins that moved within the last 6 months (180 days).", choice = "under 6 months"))]
     pub under_6m: T,
     /// At least 120 days old.
-    #[cfg_attr(feature = "storage", traversable(lead = "Coins unmoved for 4 months (120 days) or more."))]
+    #[cfg_attr(feature = "storage", traversable(lead = "Coins unmoved for 4 months (120 days) or more.", choice = "over 4 months"))]
     pub over_4m: Old,
     /// At least 180 days old.
-    #[cfg_attr(feature = "storage", traversable(lead = "Coins unmoved for 6 months (180 days) or more."))]
+    #[cfg_attr(feature = "storage", traversable(lead = "Coins unmoved for 6 months (180 days) or more.", choice = "over 6 months"))]
     pub over_6m: Old,
 }
 

@@ -9,15 +9,19 @@ use crate::{CachedSeries, IndexSources, LazyPercentPerBlock, import_cached};
 /// A cohort's share of a quantity whose creation price lies within 5% of spot,
 /// split at spot.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Traversable)]
+#[traversable(choice = "Which side of the price", opens = total)]
 pub struct Density<T> {
     /// Within 5% below or above the represented block's spot price, both bounds included, on
     /// creation prices rounded to four significant digits of cents.
+    #[traversable(choice = "both")]
     total: T,
     /// From 5% below spot (on rounded prices, as the total) up to spot itself (on exact creation
     /// prices): the part in profit.
+    #[traversable(lead = "This part is in profit: it was bought at the price or below.", choice = "in profit")]
     in_profit: T,
     /// From above spot (exact creation prices) through 5% above it (rounded ones): the part in
     /// loss.
+    #[traversable(lead = "This part is in loss: it was bought above the price.", choice = "in loss")]
     in_loss: T,
 }
 

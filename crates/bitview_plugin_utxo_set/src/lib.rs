@@ -1,3 +1,4 @@
+mod also;
 mod compute;
 mod dependencies;
 mod has;
@@ -31,7 +32,7 @@ const URPD: &str = "urpd";
 
 /// Publishes the UTXO set's complete history and its global totals after both producers finish.
 #[derive(Traversable, Plugin)]
-#[plugin(storage = STORAGE)]
+#[plugin(storage = STORAGE, sheet = Coins, group = First, also = also::ALSO)]
 pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     db: Database,
@@ -63,7 +64,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// Remaining UTXO count after each block, including zero-value outputs, as Bitcoin Core's
     /// `gettxoutsetinfo` `txouts`: outputs Core leaves out as unspendable (`OP_RETURN`, or a
     /// script over 10,000 bytes) are left out.
-    #[traversable(lead = "UTXO count: how many unspent outputs (separate coins) exist.")]
+    #[traversable(lead = "UTXO count: how many unspent outputs (separate coins) exist.", unit = "Unspent outputs.")]
     pub count: PerBlock<Count, State, M>,
 }
 

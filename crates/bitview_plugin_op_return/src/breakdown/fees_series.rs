@@ -1,3 +1,4 @@
+use bitview_primitives::choices;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_primitives::PartsPerMillion32;
 use bitview_traversable::Traversable;
@@ -10,12 +11,15 @@ use bitview_primitives::{Height, Sats, Version};
 use vecdb::{Database, ReadableCloneableVec, Rw, StorageMode};
 
 #[derive(Traversable)]
+#[traversable(choice = choices::SHOWN, opens = fees)]
 pub struct FeesSeries<M: StorageMode = Rw> {
     #[traversable(flatten)]
+    #[traversable(choice = "amount")]
     pub fees: ValuePerBlockCumulativeRolling<M>,
     /// These fees divided by all transaction fees in the chain over the same
     /// cumulative or trailing window; undefined (null) when those fees are zero.
-    #[traversable(lead = "Fees of OP_RETURN transactions, share: the share of all transaction fees paid by transactions with an OP_RETURN output.")]
+    #[traversable(lead = "Their share of all the fees miners were paid, in percent.")]
+    #[traversable(choice = "share of all fees")]
     pub chain_share: LazyPercentCumulativeRolling<PartsPerMillion32>,
 }
 

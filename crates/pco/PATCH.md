@@ -42,6 +42,10 @@ Encoder and wire-format changes for Bitview:
 - **Direct sample cost bidding (`wrapped/chunk_compressor.rs`):**
   sample bidding estimates meta and page byte costs directly from trained bins
   instead of constructing a full `ChunkCompressor` per candidate.
+- **Lookback window by the page (`wrapped/chunk_compressor.rs`):** the window
+  written is the longest page's length rounded up to a power of two, not the
+  chunk's: a lookback never leaves its page, and each page clears tables of the
+  window's size. Files stay readable by upstream and by earlier versions.
 - **`describers.rs` deleted** along with `Number::get_latent_describers`:
   nothing in Bitview describes chunks. `Number` is implemented for every
   `NumberPriv`.
@@ -56,6 +60,9 @@ Upstream fixes kept small and local:
   by its own delta encoding (it used the primary's for all), so a secondary
   stream without delta and without bins is rejected as corrupt instead of
   decoding zeros.
+- `delta/lookback.rs`: a page with lookbacks is undone in a buffer of the page's
+  own length, not of twice the header's window (upstream's open #440 bounds it
+  too), and a lookback before the page's start is rejected as corrupt.
 - `standalone/decompressor.rs`: `FileDecompressor::simple_decompress` is public
   so `with_max_prealloc` reaches a public entry point.
 - `chunk_latent_decompressor.rs`: a latent variable with one bin and no offset

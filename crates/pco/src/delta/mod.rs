@@ -126,7 +126,7 @@ pub fn decode_in_place<L: Latent>(
       );
       if has_oob_lookbacks {
         Err(PcoError::corruption(
-          "delta lookback exceeded window n",
+          "delta lookback reaches before its page",
         ))
       } else {
         Ok(())

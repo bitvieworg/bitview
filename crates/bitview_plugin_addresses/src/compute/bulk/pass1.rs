@@ -1,4 +1,12 @@
-use std::{cmp::Ordering, fs::File, io, ops::ControlFlow, path::Path, time::Instant};
+use std::{
+    cmp::Ordering,
+    collections::VecDeque,
+    fs::File,
+    io,
+    ops::{ControlFlow, Range},
+    path::Path,
+    time::Instant,
+};
 
 use bitview_distribution::readers::{BlockBounds, ColumnReaders};
 use bitview_primitives::{AddrTypeId, ByAddrType, Count, TypeIndex};
@@ -7,18 +15,24 @@ use bitview_primitives::{OutputType, TxIndex};
 use rayon::prelude::*;
 use rustc_hash::FxHashMap;
 use tracing::info;
+use vecdb::free_space;
 
 use crate::{
-    block::{ExposedLookup, GroupScratch, NONE_YET, Outflow, TxCounts, for_each_addr_in_block},
+    block::{ExposedLookup, GroupScratch, NONE_YET, Outflow, for_each_addr_in_block},
     compute::ReplayEnv,
+    room::{self, REPLACED, RESERVE, WHY},
 };
 
 use super::{
     deltas::SpoolWriter,
-    spool::{LOCAL_MASK, PART_BITS, PART_LEN, encode_block, encode_recv, encode_spend},
+    spool::{LOCAL_MASK, PART_BITS, PART_LEN, encode_block, encode_event},
 };
 
 const PART_FLUSH_THRESHOLD: usize = 64 * 1024;
+
+/// What a block costs beside its inputs and outputs, as so many of them: the small blocks of the first years take longer
+/// than what is in them.
+const BLOCK_ROWS: usize = 1_000;
 
 const SPENT_SHARDS: usize = 16;
 const SPENT_SHARD_MASK: usize = SPENT_SHARDS - 1;
@@ -127,28 +141,18 @@ impl ExposedLookup for Pass1ExposedLookup<'_> {
     }
 }
 
-/// Unlinked `F_NOCACHE` temporary files holding chronological event streams per address partition
-/// (~50–70 GB transient on mainnet, unlinked automatically on drop/exit).
-pub(super) struct PartitionSpools {
-    files: Vec<Option<File>>,
-}
-
-impl PartitionSpools {
-    pub(super) fn take_file(&mut self, part_id: usize) -> File {
-        self.files[part_id]
-            .take()
-            .expect("partition spool already consumed")
-    }
-}
-
+/// Unlinked `F_NOCACHE` temporary files being written: a chronological event stream for each address partition from
+/// `first` on.
 struct PartitionWriterSet {
+    first: usize,
     writers: Vec<SpoolWriter>,
 }
 
 impl PartitionWriterSet {
-    fn new(dir: &Path, total_parts: usize) -> Result<Self> {
-        let mut writers = Vec::with_capacity(total_parts);
-        for part in 0..total_parts {
+    fn new(dir: &Path, partitions: Range<usize>) -> Result<Self> {
+        let first = partitions.start;
+        let mut writers = Vec::with_capacity(partitions.len());
+        for part in partitions {
             let writer = SpoolWriter::new(dir).map_err(|err| {
                 io::Error::new(
                     err.kind(),
@@ -160,14 +164,18 @@ impl PartitionWriterSet {
             })?;
             writers.push(writer);
         }
-        Ok(Self { writers })
+        Ok(Self { first, writers })
+    }
+
+    fn partitions(&self) -> Range<usize> {
+        self.first..self.first + self.writers.len()
     }
 
     fn append_batch(&mut self, blocks: &[BlockEncoded]) -> io::Result<()> {
         let mut any_dirty = false;
         for block in blocks {
             for &(part_id, start, end) in &block.part_slices {
-                let writer = &mut self.writers[part_id as usize];
+                let writer = &mut self.writers[part_id as usize - self.first];
                 writer
                     .buf
                     .extend_from_slice(&block.bytes[start as usize..end as usize]);
@@ -189,13 +197,24 @@ impl PartitionWriterSet {
         Ok(())
     }
 
-    fn finish(self) -> io::Result<PartitionSpools> {
+    /// Leaves the last partitions to the next reading until the disk has [`RESERVE`] free again.
+    fn make_room(&mut self, dir: &Path) -> io::Result<()> {
+        let mut short = RESERVE.saturating_sub(free_space(dir)?);
+        while short > 0
+            && let Some(last) = self.writers.pop()
+        {
+            short = short.saturating_sub(last.written()?);
+        }
+        Ok(())
+    }
+
+    fn finish(self) -> io::Result<VecDeque<File>> {
         let files = self
             .writers
             .into_par_iter()
-            .map(|w| w.into_file().map(Some))
+            .map(SpoolWriter::into_file)
             .collect::<io::Result<Vec<_>>>()?;
-        Ok(PartitionSpools { files })
+        Ok(files.into())
     }
 }
 
@@ -203,45 +222,42 @@ impl PartitionWriterSet {
 struct BlockEncoded {
     bytes: Vec<u8>,
     part_slices: Vec<(u32, u32, u32)>,
-    fresh_spends: [Vec<(u8, u32, u32)>; SPENT_SHARDS],
+    fresh_spends: [Vec<(u8, u32, TxIndex)>; SPENT_SHARDS],
     direct_reuse: Count,
 }
 
-/// Output of Pass 1: per-block `direct_reuse` and `outflows`, plus radix-partitioned event spools.
+/// Output of Pass 1: per-block `direct_reuse` and `outflows`, the same from every reading, and the event spools of the
+/// partitions it had room for.
 pub(super) struct Pass1Output {
     pub direct_reuse: Vec<Count>,
     pub outflows: Vec<Outflow>,
-    pub spools: PartitionSpools,
-    pub part_bases: ByAddrType<usize>,
-    pub part_counts: ByAddrType<usize>,
+    pub spools: VecDeque<File>,
 }
 
 /// Pass 1: streams `0..end_usize` chronologically across all cores, computing `direct_reuse` and
-/// `outflows` via a 16-sharded `HashedSpentBits` bitset while partitioning all address events into
-/// `F_NOCACHE` partition spools (~50–70 GB transient on mainnet).
+/// `outflows` via a 16-sharded `HashedSpentBits` bitset while partitioning the address events, from partition
+/// `first_part` on, into `F_NOCACHE` partition spools. Tells `read` the share of the chain
+/// it has read.
 pub(super) fn run_pass1(
     spool_dir: &Path,
     totals: &ByAddrType<usize>,
     env: ReplayEnv<'_>,
     columns: &mut ColumnReaders<'_>,
     end_usize: usize,
+    first_part: usize,
+    read: impl Fn(f32) + Sync,
 ) -> Result<Pass1Output> {
     let started = Instant::now();
     let ReplayEnv { indexer, exit, .. } = env;
 
-    let mut part_bases = ByAddrType::<usize>::default();
-    let mut part_counts = ByAddrType::<usize>::default();
+    let mut part_bases = [0usize; AddrTypeId::ALL.len()];
     let mut total_parts = 0usize;
-    for (addr_type, &count) in totals.iter() {
-        let n = count.div_ceil(PART_LEN);
-        *part_bases.get_mut_unwrap(addr_type) = total_parts;
-        *part_counts.get_mut_unwrap(addr_type) = n;
-        total_parts += n;
+    for (base, &count) in part_bases.iter_mut().zip(totals.values()) {
+        *base = total_parts;
+        total_parts += count.div_ceil(PART_LEN);
     }
-    let part_bases_arr: [usize; AddrTypeId::ALL.len()] =
-        std::array::from_fn(|i| *AddrTypeId::ALL[i].select(&part_bases));
 
-    let mut writers = PartitionWriterSet::new(spool_dir, total_parts)?;
+    let mut writers = PartitionWriterSet::new(spool_dir, first_part..total_parts)?;
     let mut spent = HashedSpentBits::new(totals);
     let mut batch_first_spend: [FxHashMap<u64, TxIndex>; SPENT_SHARDS] =
         std::array::from_fn(|_| FxHashMap::default());
@@ -249,6 +265,8 @@ pub(super) fn run_pass1(
     let mut blocks: Vec<BlockEncoded> = Vec::new();
     let mut direct_reuse = Vec::with_capacity(end_usize);
     let mut outflows = Vec::with_capacity(end_usize);
+
+    let (mut rows, all_rows) = (0, room::rows(indexer) + end_usize * BLOCK_ROWS);
 
     let bounds = BlockBounds::new(indexer, 0..end_usize);
     columns.for_each_batch(&bounds, |batch, cols| {
@@ -261,16 +279,11 @@ pub(super) fn run_pass1(
         }
         let batch_blocks = &mut blocks[..block_count];
         let spent_ref = &spent;
+        let partitions = writers.partitions();
         batch_blocks
             .par_iter_mut()
             .zip(batch.blocks.clone())
             .for_each_init(GroupScratch::default, |scratch, (block, height)| {
-                let (first, tx_range) = batch.block_txs(height);
-                let txs = TxCounts {
-                    first,
-                    inputs: &cols.tx_in_counts[tx_range.clone()],
-                    outputs: &cols.tx_out_counts[tx_range],
-                };
                 let estimated_bytes =
                     (batch.block_spends(height).len() + batch.block_outputs(height).len()) * 10;
 
@@ -285,19 +298,22 @@ pub(super) fn run_pass1(
                 let mut cur_start = 0usize;
 
                 let block_direct_reuse =
-                    for_each_addr_in_block(height, batch, cols, &txs, scratch, |ev| {
+                    for_each_addr_in_block(height, batch, cols, scratch, |ev| {
                         let ti = u32::from(ev.type_index);
-                        if let Some(first_spend) = ev.spends.first()
+                        if let Some(first_spend) = ev.first_spend
                             && let Some(h) = hashed_type_idx(ev.addr_type.output_type())
                         {
                             let (shard, bit) = spent_shard_and_bit(ti as usize);
                             if !spent_ref.get_raw(shard, h, bit) {
-                                block.fresh_spends[shard].push((h as u8, ti, first_spend.tx_index));
+                                block.fresh_spends[shard].push((h as u8, ti, first_spend));
                             }
                         }
-                        let part_id = (part_bases_arr[ev.addr_type as usize]
-                            + ((ti as usize) >> PART_BITS))
-                            as u32;
+                        let part_id =
+                            part_bases[ev.addr_type as usize] + ((ti as usize) >> PART_BITS);
+                        if !partitions.contains(&part_id) {
+                            return;
+                        }
+                        let part_id = part_id as u32;
                         if cur_part != Some(part_id) {
                             if let Some(prev) = cur_part {
                                 block.part_slices.push((
@@ -311,38 +327,10 @@ pub(super) fn run_pass1(
                             encode_block(height, &mut block.bytes);
                         }
                         let local_idx = ti & LOCAL_MASK;
-                        if let Some(recv) = ev.received {
-                            encode_recv(local_idx, &recv, ev.tx_count, &mut block.bytes);
-                            for spend in ev.spends {
-                                encode_spend(
-                                    local_idx,
-                                    spend.value,
-                                    spend.creation_height,
-                                    0,
-                                    &mut block.bytes,
-                                );
-                            }
-                        } else {
-                            let (first, rest) = ev
-                                .spends
-                                .split_first()
-                                .expect("active address has recv or spends");
-                            encode_spend(
-                                local_idx,
-                                first.value,
-                                first.creation_height,
-                                ev.tx_count,
-                                &mut block.bytes,
-                            );
-                            for spend in rest {
-                                encode_spend(
-                                    local_idx,
-                                    spend.value,
-                                    spend.creation_height,
-                                    0,
-                                    &mut block.bytes,
-                                );
-                            }
+                        let mut tx_count = ev.tx_count;
+                        for &event in ev.events {
+                            encode_event(local_idx, tx_count, event, &mut block.bytes);
+                            tx_count = 0;
                         }
                     });
                 block.direct_reuse = block_direct_reuse;
@@ -368,7 +356,7 @@ pub(super) fn run_pass1(
                     bloom.fill(0);
                 }
                 for block in batch_blocks {
-                    for &(h, ti, tx_u32) in &block.fresh_spends[shard_idx] {
+                    for &(h, ti, tx_index) in &block.fresh_spends[shard_idx] {
                         let h = usize::from(h);
                         let (shard, bit) = spent_shard_and_bit(ti as usize);
                         debug_assert_eq!(shard, shard_idx);
@@ -377,7 +365,7 @@ pub(super) fn run_pass1(
                         if *word & mask == 0 {
                             *word |= mask;
                             let key = hashed_key(h, ti);
-                            first_spend.insert(key, TxIndex::new(tx_u32));
+                            first_spend.insert(key, tx_index);
                             let (bword, bmask) = bloom_slot(key);
                             bloom[bword] |= bmask;
                         }
@@ -397,40 +385,37 @@ pub(super) fn run_pass1(
                     .blocks
                     .clone()
                     .into_par_iter()
-                    .map(|height| {
-                        let (first, tx_range) = batch.block_txs(height);
-                        let txs = TxCounts {
-                            first,
-                            inputs: &cols.tx_in_counts[tx_range.clone()],
-                            outputs: &cols.tx_out_counts[tx_range],
-                        };
-                        Outflow::of_block(height, batch, cols, &txs, &lookup)
-                    })
+                    .map(|height| Outflow::of_block(height, batch, cols, &lookup))
                     .collect::<Vec<_>>()
             },
             || writers.append_batch(batch_blocks),
         );
         flush_res?;
+        writers.make_room(spool_dir)?;
+        if writers.partitions().is_empty() && first_part < total_parts {
+            return Err(room::no_room(indexer, REPLACED, WHY).into());
+        }
 
         for block in batch_blocks {
             direct_reuse.push(block.direct_reuse);
         }
         outflows.extend(batch_outflows);
+        rows += cols.output_values.len() + cols.input_values.len() + block_count * BLOCK_ROWS;
+        read(rows as f32 / all_rows as f32);
 
         Ok(ControlFlow::Continue(()))
     })?;
 
     exit.check()?;
-    let spools = writers.finish()?;
     info!(
-        "Addresses bulk Pass 1 (partitioning + outflows, {total_parts} partitions) finished in {:.2?}",
+        "Addresses bulk Pass 1 (partitioning + outflows, partitions {:?} of {total_parts}) finished in {:.2?}",
+        writers.partitions(),
         started.elapsed()
     );
+    let spools = writers.finish()?;
     Ok(Pass1Output {
         direct_reuse,
         outflows,
         spools,
-        part_bases,
-        part_counts,
     })
 }

@@ -1,4 +1,4 @@
-use std::{sync::Arc, time::Instant};
+use std::{path::PathBuf, sync::Arc, time::Instant};
 
 use bitview_query::AsyncQuery;
 #[cfg(feature = "full-api")]
@@ -9,7 +9,7 @@ use tokio::sync::Semaphore;
 
 #[cfg(feature = "full-api")]
 use crate::prepared_json::PreparedJson;
-use crate::{CdnCacheMode, series_bodies::SeriesBodies};
+use crate::{CdnCacheMode, series_bodies::SeriesBodies, served::Answers};
 
 /// One request's state: its query (carrying the request deadline) over the server's shared state.
 #[derive(Clone, Deref)]
@@ -26,8 +26,9 @@ pub struct SharedState {
     /// Mempool reads that take a worker: as many, apart, so neither kind waits behind the other.
     #[cfg(feature = "full-api")]
     pub mempool_query: Arc<Semaphore>,
-    /// Whole-history aggregates (the mining statistics): a few at once, apart from chain reads,
-    /// so a client looping on them waits behind itself, not ahead of every point read.
+    /// Reads across the whole history (the mining statistics, an address's summary): a few at once,
+    /// apart from chain reads, so a client looping on them waits behind itself, not ahead of every
+    /// point read.
     #[cfg(feature = "full-api")]
     pub history_query: Arc<Semaphore>,
     /// Oracle reads (searches, histograms at a height or a day), which read every output of their
@@ -66,9 +67,12 @@ pub struct SharedState {
     pub mining_pools_body: Arc<PreparedJson>,
     pub started_at: Timestamp,
     pub started_instant: Instant,
+    pub answers: Arc<Answers>,
     pub max_weight: usize,
     pub max_utxos: usize,
     pub cdn_cache_mode: CdnCacheMode,
+    /// The operator's own files (`api::files`).
+    pub files_path: PathBuf,
 }
 
 impl AppState {

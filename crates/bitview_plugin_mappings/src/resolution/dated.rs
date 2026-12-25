@@ -19,18 +19,17 @@ pub struct DatedResolutionVecs<I: VecIndex, M: StorageMode = Rw> {
     /// period's first day, whether or not a block falls on it. At `day3`, the
     /// first period starts on 31 December 2008.
     #[traversable(period = Start)]
+    #[traversable(lead = "Date: the day a period starts.")]
     pub date: RangeMapVec<I, Date>,
     dates: M::WriteOnly<RangeMapWriter<Date, I>>,
     #[deref]
     #[deref_mut]
     #[traversable(flatten)]
     resolution: ResolutionVecs<I, M>,
-    period_date: M::WriteOnly<fn(I) -> Date>,
 }
 
-impl<I: VecIndex> DatedResolutionVecs<I> {
-    /// `period_date` maps a period to its start date.
-    pub fn new(mapping: &impl ReadableCloneableVec<Height, I>, period_date: fn(I) -> Date) -> Self {
+impl<I: VecIndex + Into<Date>> DatedResolutionVecs<I> {
+    pub fn new(mapping: &impl ReadableCloneableVec<Height, I>) -> Self {
         let resolution = ResolutionVecs::new(mapping);
         let dates = RangeMapWriter::default();
         let mut this = Self {
@@ -42,7 +41,6 @@ impl<I: VecIndex> DatedResolutionVecs<I> {
             ),
             dates,
             resolution,
-            period_date,
         };
         this.update_dates(0);
         this
@@ -56,8 +54,7 @@ impl<I: VecIndex> DatedResolutionVecs<I> {
 
     fn update_dates(&mut self, from: usize) {
         let to = self.first_height.len();
-        let period_date = self.period_date;
         self.dates
-            .update_at(from, (from..to).map(|i| period_date(I::from(i))));
+            .update_at(from, (from..to).map(|i| I::from(i).into()));
     }
 }

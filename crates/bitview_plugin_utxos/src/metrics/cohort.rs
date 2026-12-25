@@ -17,17 +17,24 @@ type State = CohortState<MinimalRealizedState, ()>;
 /// One UTXO cohort: an amount range or a spendable output type.
 #[derive(Traversable)]
 pub struct CohortVecs<M: StorageMode = Rw> {
+    #[traversable(group = Supply)]
     pub supply: CohortSupply<M>,
+    #[traversable(group = Capital)]
     pub capital: CohortCapital<M>,
+    #[traversable(group = Utxos)]
     pub utxos: StoredUtxos<M>,
+    #[traversable(group = Activity)]
     pub activity: ActivityVecs<M>,
+    #[traversable(group = Realized)]
     pub realized: RealizedVecs<M>,
+    #[traversable(group = CostBasis)]
     pub cost_basis: CohortCostBasis<M>,
 }
 
 /// The zero-value outputs' cohort: its counts alone, its amounts and values all zero.
 #[derive(Traversable)]
 pub struct ZeroVecs<M: StorageMode = Rw> {
+    #[traversable(group = Utxos)]
     pub utxos: StoredUtxos<M>,
 }
 

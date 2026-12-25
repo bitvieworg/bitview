@@ -29,17 +29,17 @@ pub struct Vecs {
     /// represented-block difficulty divided by lookback difficulty, minus one.
     /// Positive values mean difficulty increased and negative values mean it
     /// decreased. Unavailable for the first 2,016 blocks.
-    #[traversable(lead = "Difficulty change: how much difficulty moved over the last 2,016 blocks.")]
+    #[traversable(group = Countdowns, lead = "Difficulty change: the increase or drop in difficulty over the last 2,016 blocks.")]
     pub(crate) adjustment: LazyPercentPerBlock<PartsPerMillionSigned32, State>,
     /// Zero-based difficulty epoch: block height divided by 2,016, rounded down.
-    #[traversable(lead = "Difficulty epoch: which 2,016-block period each block is in.")]
+    #[traversable(group = OneByOne, lead = "Difficulty epoch: which 2,016-block period each block is in.")]
     pub(crate) epoch: LazyPerBlock<DifficultyEpoch, State>,
     /// Number of blocks from the represented height to the first block of the
     /// next difficulty epoch: 2,016 minus height modulo 2,016.
-    #[traversable(lead = "Blocks until the next difficulty adjustment.")]
+    #[traversable(group = Countdowns, lead = "Blocks to the next difficulty adjustment: how many are left before mining is made harder or easier, which happens every 2,016 blocks.")]
     pub(crate) blocks_to_retarget: LazyPerBlock<Count, State>,
     /// Nominal days to the next difficulty epoch, calculated as
     /// `blocks_to_retarget / 144`; this does not use observed mining pace.
-    #[traversable(lead = "Days until the next difficulty adjustment, at ten minutes a block.")]
+    #[traversable(group = Countdowns, lead = "Days to the next difficulty adjustment: the wait until mining is made harder or easier, if blocks come every ten minutes.")]
     pub(crate) days_to_retarget: LazyPerBlock<Days, State, Count>,
 }

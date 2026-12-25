@@ -10,4 +10,7 @@ pub trait ValueWriter {
     /// # Errors
     /// Returns `IteratorEnded` when no more values are available.
     fn write_next(&mut self, buf: &mut Vec<u8>) -> Result<()>;
+
+    /// [`Self::write_next`] in JSON format.
+    fn write_next_json(&mut self, buf: &mut Vec<u8>) -> Result<()>;
 }

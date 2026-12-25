@@ -399,14 +399,10 @@ impl FromStr for Address {
 
 #[cfg(feature = "storage")]
 impl Formattable for Address {
+    const TEXT: bool = true;
+
     fn write_to(&self, buf: &mut Vec<u8>) {
         buf.extend_from_slice(self.0.as_bytes());
-    }
-
-    fn fmt_json(&self, buf: &mut Vec<u8>) {
-        buf.push(b'"');
-        self.write_to(buf);
-        buf.push(b'"');
     }
 }
 

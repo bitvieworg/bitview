@@ -8,6 +8,8 @@ use axum::{
 use bitview_http::CachePolicy;
 use bitview_query::{Error as QueryError, SeriesNotFound};
 use bitview_api::{ErrorBody, ErrorCode, ErrorType};
+#[cfg(feature = "full-api")]
+use bitview_api::ItemError;
 use bitview_error::{Error as BrkError, Updating};
 use serde_json::to_vec;
 use tracing::error;
@@ -51,7 +53,7 @@ fn error_details(error: &QueryError) -> (StatusCode, ErrorCode) {
         QueryError::WeightExceeded { .. } => (StatusCode::BAD_REQUEST, ErrorCode::WeightExceeded),
         QueryError::TooManyUtxos { .. } => (StatusCode::BAD_REQUEST, ErrorCode::TooManyUtxos),
         QueryError::LimitExceeded(_) => (StatusCode::BAD_REQUEST, ErrorCode::LimitExceeded),
-        QueryError::UnknownAfterTxid => (
+        QueryError::UnknownAfterTxid | QueryError::WaitingAfterTxid => (
             StatusCode::UNPROCESSABLE_ENTITY,
             ErrorCode::UnknownAfterTxid,
         ),
@@ -68,9 +70,7 @@ fn error_details(error: &QueryError) -> (StatusCode, ErrorCode) {
             StatusCode::SERVICE_UNAVAILABLE,
             ErrorCode::MempoolNotAvailable,
         ),
-        QueryError::StateUpdating(_) | QueryError::Preparing { .. } => {
-            (StatusCode::SERVICE_UNAVAILABLE, ErrorCode::StateUpdating)
-        }
+        QueryError::StateUpdating(_) => (StatusCode::SERVICE_UNAVAILABLE, ErrorCode::StateUpdating),
         QueryError::ReadTimeout => (StatusCode::GATEWAY_TIMEOUT, ErrorCode::Timeout),
         QueryError::Internal(_) | QueryError::Lower(_) => {
             (StatusCode::INTERNAL_SERVER_ERROR, ErrorCode::InternalError)
@@ -135,6 +135,23 @@ impl Error {
             _ => CachePolicy::NoStore,
         }
     }
+}
+
+/// Whether `error` is about what was asked, and not a trouble of the server's own.
+#[cfg(feature = "full-api")]
+pub(crate) fn is_client_error(error: &QueryError) -> bool {
+    error_details(error).0.is_client_error()
+}
+
+/// What an item of a list says when it alone can't be answered. An error that isn't about what was asked is given back:
+/// it fails the list, as a cached answer mustn't hold it.
+#[cfg(feature = "full-api")]
+pub(crate) fn item_error(error: QueryError) -> StdResult<ItemError, QueryError> {
+    if !is_client_error(&error) {
+        return Err(error);
+    }
+    let Error { code, message, .. } = error.into();
+    Ok(ItemError { code, message })
 }
 
 impl From<QueryError> for Error {

@@ -13,7 +13,7 @@ use std::{
 use aide::{axum::ApiRouter, openapi::OpenApi};
 use axum::{
     Extension, Router,
-    middleware::{from_fn, map_response},
+    middleware::{from_fn, from_fn_with_state, map_response},
     response::Response,
 };
 use bitview_query::{AsyncQuery, Result, SharedSeries};
@@ -27,6 +27,7 @@ use tower_http::cors::CorsLayer;
 use tracing::{info, warn};
 
 use api::*;
+use served::Answers;
 use state::*;
 
 mod answer;
@@ -56,6 +57,7 @@ mod route_alias;
 #[cfg(feature = "full-api")]
 mod said;
 mod series_bodies;
+mod served;
 mod starting;
 mod state;
 
@@ -173,6 +175,7 @@ pub async fn app(query: &AsyncQuery, config: ServerConfig) -> Result<Router> {
         query.sync(|query| query.all_pools()),
     ));
 
+    let answers = Arc::new(Answers::default());
     let cores = thread::available_parallelism().map_or(4, NonZero::get);
     let shared = SharedState {
         chain_query: Arc::new(Semaphore::new(cores)),
@@ -210,9 +213,11 @@ pub async fn app(query: &AsyncQuery, config: ServerConfig) -> Result<Router> {
         mining_pools_body,
         started_at: Timestamp::now(),
         started_instant: Instant::now(),
+        answers: Arc::clone(&answers),
         max_weight: config.max_weight,
         max_utxos: config.max_utxos,
         cdn_cache_mode: config.cdn_cache_mode,
+        files_path: config.data_path.join("files"),
     };
     let state = AppState::new(query.clone(), shared);
     #[cfg(feature = "full-api")]
@@ -246,7 +251,7 @@ pub async fn app(query: &AsyncQuery, config: ServerConfig) -> Result<Router> {
         .layer(from_fn(json_error::respond))
         // Outside the error answers, so browsers read them too; preflights hold a day.
         .layer(CorsLayer::permissive().max_age(PREFLIGHT_MAX_AGE))
-        .layer(from_fn(response_time::respond));
+        .layer(from_fn_with_state(answers, response_time::respond));
     // Outermost, past every policy: every answer no cache keeps names this server, errors too.
     let router = match config.public_url {
         Some(PublicUrl(url)) => router.layer(map_response(move |mut response: Response| {

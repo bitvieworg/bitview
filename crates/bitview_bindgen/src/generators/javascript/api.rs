@@ -79,8 +79,7 @@ fn generate_method(output: &mut String, endpoint: &Endpoint, schemas: &TypeSchem
         let ty = ty.replace("{return_type}", &return_type);
         writeln!(output, "   * @param {{{ty}}} [options.{field}]").unwrap();
     }
-    writeln!(output, "   * @returns {{Promise<{}>}}", return_type).unwrap();
-    writeln!(output, "   */").unwrap();
+    writeln!(output, "   * @returns {{Promise<{return_type}>}}\n   */").unwrap();
 
     let mut params = build_method_params(endpoint);
     if body.is_some() {
@@ -99,24 +98,15 @@ fn generate_method(output: &mut String, endpoint: &Endpoint, schemas: &TypeSchem
         .join(", ");
     let options = format!("{{ {fields} }} = {{}}");
     if required_options {
-        writeln!(
-            output,
-            "  // @ts-expect-error Missing options are checked at runtime."
-        )
-        .unwrap();
+        writeln!(output, "  // @ts-expect-error Missing options are checked at runtime.").unwrap();
     }
-    if params.is_empty() {
-        writeln!(output, "  async {name}({options}) {{").unwrap();
-    } else {
-        writeln!(output, "  async {name}({params}, {options}) {{").unwrap();
+    if !params.is_empty() {
+        params.push_str(", ");
     }
+    writeln!(output, "  async {name}({params}{options}) {{").unwrap();
     for param in endpoint.query_params.iter().filter(|param| param.required) {
-        writeln!(
-            output,
-            "    if ({} == null) throw new TypeError('{name}: options.{} is required');",
-            param.arg, param.arg
-        )
-        .unwrap();
+        let value = &param.arg;
+        writeln!(output, "    if ({value} == null) throw new TypeError('{name}: options.{value} is required');").unwrap();
     }
 
     let (verb, args) = if post {
@@ -195,8 +185,7 @@ fn generate_method(output: &mut String, endpoint: &Endpoint, schemas: &TypeSchem
         )
         .unwrap();
     }
-    writeln!(output, "    return {};", fetch_call).unwrap();
-    writeln!(output, "  }}\n").unwrap();
+    writeln!(output, "    return {fetch_call};\n  }}\n").unwrap();
 }
 
 fn request_options(fields: &[(&str, &str)], on_value: Option<&str>) -> String {
@@ -248,13 +237,7 @@ fn write_method_doc(output: &mut String, endpoint: &Endpoint) {
         writeln!(output, "   *").unwrap();
         write_description(output, desc, "   * ", "   *");
     }
-    writeln!(output, "   *").unwrap();
-    writeln!(
-        output,
-        "   * Endpoint: `{} {}`",
-        endpoint.method, endpoint.path
-    )
-    .unwrap();
+    writeln!(output, "   *\n   * Endpoint: `{} {}`", endpoint.method, endpoint.path).unwrap();
 
     let has_body_param = endpoint.method == "POST" && endpoint.request_body.is_some();
     if !endpoint.path_params.is_empty() || !endpoint.query_params.is_empty() || has_body_param {
@@ -264,51 +247,27 @@ fn write_method_doc(output: &mut String, endpoint: &Endpoint) {
 
 fn write_path_assignment(output: &mut String, endpoint: &Endpoint, path: &str) {
     if endpoint.query_params.is_empty() {
-        writeln!(output, "    const path = `{}`;", path).unwrap();
-    } else {
-        writeln!(output, "    const params = new URLSearchParams();").unwrap();
-        for param in &endpoint.query_params {
-            let ident = &param.arg;
-            if matches!(param.ty, Ty::List(_)) {
-                if param.required {
-                    writeln!(
-                        output,
-                        "    for (const _v of {}) params.append('{}', String(_v));",
-                        ident, param.name
-                    )
-                    .unwrap();
-                } else {
-                    writeln!(
-                        output,
-                        "    if ({} != null) for (const _v of {}) params.append('{}', String(_v));",
-                        ident, ident, param.name
-                    )
-                    .unwrap();
-                }
-            } else if param.required {
-                writeln!(
-                    output,
-                    "    params.set('{}', String({}));",
-                    param.name, ident
-                )
-                .unwrap();
-            } else {
-                writeln!(
-                    output,
-                    "    if ({} != null) params.set('{}', String({}));",
-                    ident, param.name, ident
-                )
-                .unwrap();
-            }
-        }
-        writeln!(output, "    const query = params.toString();").unwrap();
-        writeln!(
-            output,
-            "    const path = `{}${{query ? '?' + query : ''}}`;",
-            path
-        )
-        .unwrap();
+        writeln!(output, "    const path = `{path}`;").unwrap();
+        return;
     }
+    writeln!(output, "    const params = new URLSearchParams();").unwrap();
+    for param in &endpoint.query_params {
+        let (value, name) = (&param.arg, &param.name);
+        let given = if param.required { String::new() } else { format!("if ({value} != null) ") };
+        let set = if matches!(param.ty, Ty::List(_)) {
+            format!("for (const _v of {value}) params.append('{name}', String(_v));")
+        } else {
+            format!("params.set('{name}', String({value}));")
+        };
+        writeln!(output, "    {given}{set}").unwrap();
+    }
+    write!(
+        output,
+        "    const query = params.toString();
+    const path = `{path}${{query ? '?' + query : ''}}`;
+"
+    )
+    .unwrap();
 }
 
 fn build_method_params(endpoint: &Endpoint) -> String {

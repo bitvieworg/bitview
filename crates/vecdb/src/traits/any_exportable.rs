@@ -165,12 +165,11 @@ struct ChunkWriter<'a, V, T> {
     next: usize,
 }
 
-impl<V> ValueWriter for ChunkWriter<'_, V, V::T>
+impl<V> ChunkWriter<'_, V, V::T>
 where
     V: TypedVec + ReadableVec<V::I, V::T>,
-    V::T: Formattable,
 {
-    fn write_next(&mut self, buf: &mut Vec<u8>) -> Result<()> {
+    fn next(&mut self) -> Result<&V::T> {
         while self.next == self.values.len() {
             if self.at >= self.to {
                 return Err(Error::IteratorEnded);
@@ -185,9 +184,23 @@ where
             }
             self.at = end;
         }
-        let value = &self.values[self.next];
         self.next += 1;
-        value.fmt_csv(buf);
+        Ok(&self.values[self.next - 1])
+    }
+}
+
+impl<V> ValueWriter for ChunkWriter<'_, V, V::T>
+where
+    V: TypedVec + ReadableVec<V::I, V::T>,
+    V::T: Formattable,
+{
+    fn write_next(&mut self, buf: &mut Vec<u8>) -> Result<()> {
+        self.next()?.fmt_csv(buf);
+        Ok(())
+    }
+
+    fn write_next_json(&mut self, buf: &mut Vec<u8>) -> Result<()> {
+        self.next()?.fmt_json(buf);
         Ok(())
     }
 }

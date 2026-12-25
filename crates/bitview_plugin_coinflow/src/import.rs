@@ -1,12 +1,13 @@
 use bitview_cohort::AgeAggregate;
+use bitview_distribution::GroupTotals;
 use bitview_plugin::ImportContext;
 use bitview_plugin_age::Vecs as AgeVecs;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_plugin_price::Vecs as PriceVecs;
 use bitview_vecs::{LazyWindowStartVec, shapes::Windows};
 use bitview_error::Result;
-use bitview_primitives::{Cents, Height, Version};
-use vecdb::{ReadableBoxedVec, ReadableCloneableVec};
+use bitview_primitives::Version;
+use vecdb::ReadableCloneableVec;
 
 use crate::{AgeRangeVecs, AggregateVecs, STORAGE, Vecs};
 
@@ -16,7 +17,7 @@ impl Vecs {
         mappings: &MappingsVecs,
         window_starts: &Windows<&LazyWindowStartVec>,
         prices: &PriceVecs,
-        group_caps: &AgeAggregate<ReadableBoxedVec<Height, Cents>>,
+        groups: &AgeAggregate<GroupTotals>,
         age: &AgeVecs,
     ) -> Result<Self> {
         let db = STORAGE.open_database(context, 250_000)?;
@@ -30,7 +31,7 @@ impl Vecs {
             mappings,
             window_starts,
             &spot_price,
-            group_caps,
+            groups,
         )?;
         let this = Self {
             db,

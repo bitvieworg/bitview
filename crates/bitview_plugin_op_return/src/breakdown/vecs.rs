@@ -18,6 +18,8 @@ use crate::{by_kind::ByKind, policy::Policy};
 pub struct BucketVecs<M: StorageMode = Rw> {
     /// Number of the outputs.
     #[traversable(lead = "OP_RETURN outputs: how many were made, each one only writing data on the chain.")]
+    // (Beside its protocols and policies, not with the other kinds of output.)
+    #[traversable(sheet = Transactions, group = ChainData)]
     pub output_count: PerBlockCumulativeRolling<Count, M>,
     /// Script bytes following the `OP_RETURN` opcode, push opcodes and push-length prefixes
     /// included, summed over the outputs.
@@ -29,7 +31,7 @@ pub struct BucketVecs<M: StorageMode = Rw> {
     pub tx_count: PerBlockCumulativeRolling<Count, M>,
     /// Transactions creating at least one of the outputs, as a share of all transactions,
     /// coinbase included.
-    #[traversable(lead = "OP_RETURN transactions, share: the share of all transactions that wrote data in an OP_RETURN output.")]
+    #[traversable(lead = "OP_RETURN transactions: the share of all transactions that wrote data in an OP_RETURN output.")]
     pub tx_share: LazyPercentCumulativeRolling<PartsPerMillion32>,
     /// Full virtual sizes of the transactions creating the outputs, in vbytes;
     /// each transaction is included once.
@@ -37,7 +39,8 @@ pub struct BucketVecs<M: StorageMode = Rw> {
     pub tx_vsize: PerBlockCumulativeRolling<VSize, M>,
     /// Full fees of the transactions creating the outputs; each transaction is
     /// included once.
-    #[traversable(lead = "Fees of OP_RETURN transactions: the fees paid by transactions with an OP_RETURN output, added up.")]
+    #[traversable(lead = "Fees from OP_RETURN: the fees paid by transactions with an OP_RETURN output, added up.")]
+    #[traversable(sheet = Fees, group = Carried)]
     pub fees: FeesSeries<M>,
 }
 

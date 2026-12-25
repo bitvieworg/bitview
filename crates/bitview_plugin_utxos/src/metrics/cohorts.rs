@@ -13,6 +13,7 @@ use crate::state::UTXOStates;
 
 /// UTXO cohorts, members first: amount ranges and spendable output types.
 #[derive(Traversable)]
+#[traversable(choice = "Kind of output")]
 pub struct CohortMetrics<M: StorageMode = Rw> {
     /// UTXO amount bands classify each output by its own value.
     #[traversable(lead = "Unspent outputs, each holding")]
@@ -23,7 +24,7 @@ pub struct CohortMetrics<M: StorageMode = Rw> {
     /// means the script follows a scheme, not that its coins are safe. A script wrapped in P2SH,
     /// P2WSH or P2TR is only a hash until spent, so it is not counted here; the
     /// `post_quantum_script` transaction flag counts its spends.
-    #[traversable(lead = "Post-quantum scripts: outputs locked by a script built to a post-quantum scheme, meant to be quantum safe.")]
+    #[traversable(choice = "post-quantum", lead = "Post-quantum scripts: outputs locked by a script built to a post-quantum scheme, meant to be quantum safe.")]
     pub post_quantum_script: PostQuantumVecs<M>,
 }
 

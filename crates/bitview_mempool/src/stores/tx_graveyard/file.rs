@@ -21,7 +21,7 @@ use std::{
 
 use bitcoin::{
     Transaction as BitcoinTransaction,
-    consensus::{deserialize, serialize},
+    consensus::deserialize,
     hashes::Hash,
 };
 use bitview_error::{Error, Result};
@@ -164,7 +164,7 @@ fn write_record(out: &mut Writer, record: &TxRecord) {
     out.u64(u64::from(entry.first_seen));
     out.u8(u8::from(signals_rbf(&record.tx)));
     let tx = &record.tx;
-    out.blob(&serialize(&BitcoinTransaction::from(tx.as_ref())));
+    out.blob(&tx.encode_bytes());
     for txin in &tx.input {
         match &txin.prevout {
             Some(prevout) => {

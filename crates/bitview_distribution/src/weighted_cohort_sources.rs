@@ -8,13 +8,12 @@ use vecdb::{Database, PcoVecValue, Rw, StorageMode, WritableVec};
 
 use crate::metrics::{SplitColumns, holding::StoredSide};
 
-/// Height-indexed sources of every aggregate cohort split by a weighted model: its weighted side
-/// (awake, mobile) and the complement (dormant, immobile). The model owns the weights; the public
+/// Height-indexed sources of every aggregate cohort's weighted side (awake, mobile). The other side
+/// (dormant, immobile) is the rest of the cohort's supply. The model owns the weights; the public
 /// views are [`crate::metrics::WeightedCohort`]'s.
 #[derive(Traversable)]
 pub struct WeightedCohortSources<M: StorageMode = Rw> {
     pub weighted_supply: AgeAggregate<CachedSeries<Sats, M>>,
-    pub complement_supply: AgeAggregate<CachedSeries<Sats, M>>,
     pub weighted_supply_in_loss: AgeAggregate<CachedSeries<Sats, M>>,
     pub weighted_realized_cap: AgeAggregate<CachedSeries<Cents, M>>,
     pub weighted_realized_price: AgeAggregate<CachedSeries<Cents, M>>,
@@ -48,23 +47,16 @@ impl<M: StorageMode> WeightedCohortSources<M> {
 }
 
 impl WeightedCohortSources {
-    /// `weighted` and `complement` name the sides: `awake` gives `sth_awake_supply_sats`.
+    /// `weighted` names the side: `awake` gives `sth_awake_supply_sats`.
     pub fn import(
         db: &Database,
         weighted: &str,
-        complement: &str,
         version: Version,
         indexes: &IndexSources,
     ) -> Result<Self> {
         let side = |metric: &str| format!("{weighted}_{metric}");
         Ok(Self {
             weighted_supply: import_aggregate(db, &side("supply_sats"), version, indexes)?,
-            complement_supply: import_aggregate(
-                db,
-                &format!("{complement}_supply_sats"),
-                version,
-                indexes,
-            )?,
             weighted_supply_in_loss: import_aggregate(
                 db,
                 &side("supply_in_loss_sats"),
@@ -127,8 +119,6 @@ impl WeightedCohortSources {
             let state = id.select(states);
             id.select_mut(&mut self.weighted_supply)
                 .push(state.weighted_supply());
-            id.select_mut(&mut self.complement_supply)
-                .push(state.complement_supply());
             id.select_mut(&mut self.weighted_supply_in_loss)
                 .push(state.supply_in_loss());
             id.select_mut(&mut self.weighted_realized_cap)

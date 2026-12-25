@@ -47,6 +47,7 @@
  *   times).
  * @property {number} count - Number of funded addresses.
  * @property {Bitcoin} supply - BTC they hold.
+ * @property {number} outputs - Unspent outputs these addresses hold.
  * @property {Bitcoin[]} edges - The balance bins' edges in BTC: bin `i` holds balances from `edges[i]` up to, not
  *   including, `edges[i + 1]`. Bin 0 is the zero balance (addresses holding only zero-value
  *   outputs); the others cover 1 satoshi to the 21M BTC cap, 16 a decade: edges at 10^(k/16)
@@ -61,6 +62,7 @@
  * @property {number[]} bin - The bin's index into `edges`.
  * @property {number[]} count - Number of addresses in the bin.
  * @property {Bitcoin[]} supply - BTC they hold.
+ * @property {number[]} outputs - Unspent outputs these addresses hold.
  */
 /**
  * The funded addresses of one type, exposure and last-signed year, by balance bin.
@@ -74,6 +76,7 @@
  *   emptied and funded again counts from that funding.
  * @property {number} count - Number of addresses in the group.
  * @property {Bitcoin} supply - BTC they hold.
+ * @property {number} outputs - Unspent outputs these addresses hold.
  * @property {AddressBreakdownBins} bins - The bins holding any of them, as columns from the lowest balances.
  */
 /**
@@ -110,6 +113,27 @@
  * @property {Address[]} addresses
  */
 /**
+ * JSON response of `GET /api/address/{address}/history`: an address's payments, newest first.
+ *
+ * @typedef {Object} AddressHistory
+ * @property {Address} address
+ * @property {number} openingSat - The address's balance before the oldest row, in satoshis. `null` when it isn't known.
+ * @property {number} closingSat - The address's balance after the newest row, in satoshis: `opening_sat` plus every `change_sat`. `null` when
+ *   it isn't known.
+ * @property {boolean} more - Whether older rows of what was asked are left: ask again with `after_txid`, the last row's `txid`. Rows not in a block
+ *   yet are all on the first page.
+ * @property {string[]} columns - The name of each cell of a row.
+ * @property {*[][]} rows - One row per transaction that pays the address or spends from it, newest first, its cells in the order of
+ *   `columns`. `null` is no value, never zero.
+ * @property {{ [key: string]: string }} unit - What each column holds, by its name.
+ * @property {Object} unfinished - The first rows, when their transactions aren't in a block yet: they can still change or go. `null` when every row
+ *   is in a block.
+ * @property {number} waitingLeftOut - How many payments not in a block yet are left out: all of them when there are more than 100, else 0. (Those an `end`
+ *   leaves out aren't counted.)
+ * @property {?string=} note - That payments not in a block yet are left out, when some are; how far off exchanges' prices Bitview's
+ *   own can be, and where there is no price yet. Absent when none applies.
+ */
+/**
  * Some of the funded addresses, and what they hold together.
  *
  * @typedef {Object} AddressHoldings
@@ -143,6 +167,16 @@
  * @property {AddressChainStats} chainStats - Statistics for confirmed transactions on the blockchain
  * @property {AddressMempoolStats} mempoolStats - Statistics for unconfirmed transactions in the mempool
  * @property {Sats} balance - Total current balance in satoshis, including pending (unconfirmed) mempool changes
+ */
+/**
+ * A confirmed transaction of an address and what it did to the address's balance
+ *
+ * @typedef {Object} AddressTxSummary
+ * @property {Txid} txid
+ * @property {Height} height - Height of its block
+ * @property {number} value - What the address received less what it spent (sats): negative when it spent more
+ * @property {Timestamp} time - Time of its block
+ * @property {BlockTxIndex} txPosition - Its place in its block, 0 for the coinbase
  */
 /**
  * An address type: P2PK counts its 33- and 65-byte keys together.
@@ -290,7 +324,9 @@
  * @property {Sats} reward - Total block reward (subsidy + fees) in satoshis
  * @property {?BlockPool} pool
  * @property {Sats} avgFee - Mean fee per non-coinbase transaction in satoshis, rounded down (0 without any)
- * @property {FeeRate} avgFeeRate - Average fee rate in sat/vB
+ * @property {number} avgFeeRate - Average fee rate in whole sat/vB, rounded down: the fees over the virtual size of the
+ *   transactions that pay them, as Bitcoin Core's `getblockstats` and mempool.space give it (0
+ *   in a block with its coinbase alone)
  * @property {Hex} coinbaseRaw - Raw coinbase transaction scriptsig as hex
  * @property {?Address} coinbaseAddress - Primary coinbase output address
  * @property {Address[]} coinbaseAddresses - All coinbase output addresses
@@ -314,6 +350,8 @@
  * @property {number} virtualSize - Virtual size in vbytes: weight / 4, unrounded
  * @property {?boolean} coinbaseBip54 - Whether the coinbase follows BIP54 (its lock time is the height minus one and its input's
  *   sequence isn't final), from timestamp 1,771,507,776 on; null before
+ * @property {boolean} sv2 - Whether the block was built with Stratum V2, as its coinbase says: the tag after the height reads
+ *   `Sv2/pool/miner/`, either name possibly empty (mempool.space's rule)
  * @property {?Timestamp} firstSeen - Timestamp when the block was first seen (always null, not yet supported)
  * @property {BlockOrphan[]} orphans - Stale blocks at this height the server's node knows, each server's own
  * @property {?number} matchRate - Match rate of this server's live pre-block observation; null for unaudited blocks.
@@ -515,6 +553,18 @@
  * @typedef {number} BlockTxIndex
  */
 /**
+ * One transaction of a block in mempool.space's block summary shape.
+ *
+ * @typedef {Object} BlockTxSummary
+ * @property {Txid} txid
+ * @property {Sats} fee - Fee in sats, the coinbase 0
+ * @property {number} vsize - Weight / 4, unrounded
+ * @property {Sats} value - Sum of its outputs, in sats
+ * @property {number} rate - Effective feerate in sat/vB, unrounded: fee * 4 / weight, or that of its chunk when
+ *   relatives in the block change it
+ * @property {number} flags - mempool.space's transaction flag bits (its `TransactionFlags`)
+ */
+/**
  * One time bucket of blocks.
  *
  * @typedef {Object} BlockWeightEntry
@@ -536,6 +586,55 @@
  * A mean size in bytes.
  *
  * @typedef {number} BytesFract
+ */
+/**
+ * The Catalog's front: every series Bitview has, on a few sheets.
+ *
+ * @typedef {Object} Catalog
+ * @property {number} count - How many series there are in all
+ * @property {CatalogCover[]} sheets - In the order they are shown
+ */
+/**
+ * One thing to choose, such as over what time or whose coins.
+ *
+ * @typedef {Object} CatalogChoice
+ * @property {string} name
+ * @property {string[]} words
+ */
+/**
+ * A sheet as the front shows it, closed.
+ *
+ * @typedef {Object} CatalogCover
+ * @property {string} name - Its name; `/api/catalog/{sheet}` takes it in lower case
+ * @property {number} count - How many series are on it
+ * @property {string} face - The id of the series that stands for it
+ */
+/**
+ * Series that measure the same thing, and differ only by what they are a choice of. Its id is its first series': the
+ * plainest one, of the whole where there is one.
+ *
+ * @typedef {Object} CatalogFigure
+ * @property {string} name
+ * @property {string} description - What it is, in a sentence
+ * @property {boolean} dated - Whether its first series has values by date
+ * @property {number[]=} shared - The words all its series share
+ * @property {[string, number[]][]} series - Each series' id and the words of its own, the plainest first
+ */
+/**
+ * Figures that stand together under a few words.
+ *
+ * @typedef {Object} CatalogGroup
+ * @property {string} name - Empty for the figures a sheet begins with
+ * @property {CatalogFigure[]} figures - The ones people ask for most first, as of the release
+ */
+/**
+ * A sheet of the Catalog: its series, gathered into figures.
+ *
+ * @typedef {Object} CatalogSheet
+ * @property {string} name
+ * @property {CatalogChoice[]} choices - What the series of a figure differ by, one list of words each. Figures and series name a word by its place in all
+ *   these lists laid end to end, counted from 0
+ * @property {CatalogGroup[]} groups
  */
 /**
  * The last block of a chain the node knows (bitcoind's `getchaintips`): the best chain's tip,
@@ -583,8 +682,8 @@
  * @typedef {Object} ConfirmedCpfp
  * @property {CpfpEntry[]} ancestors
  * @property {CpfpEntry[]} descendants
- * @property {FeeRate} effectiveFeePerVsize - Feerate of the chunk holding the transaction when its block's relatives are linearized
- *   (sat/vB).
+ * @property {number} effectiveFeePerVsize - Feerate of the chunk holding the transaction when its block's relatives are linearized
+ *   (sat/vB), unrounded.
  * @property {CpfpCluster} cluster - The transaction's relatives in its block.
  */
 /**
@@ -626,11 +725,11 @@
  */
 /**
  * One linearized chunk inside a `CpfpCluster`. `txs` follows `CpfpCluster.txs` order (topological);
- * `feerate` is the chunk's, shared by all its transactions.
+ * `feerate` is the chunk's in sat/vB, unrounded: what its transactions pay over their weight / 4.
  *
  * @typedef {Object} CpfpClusterChunk
  * @property {CpfpClusterTxIndex[]} txs
- * @property {FeeRate} feerate
+ * @property {number} feerate
  */
 /**
  * @typedef {Object} CpfpClusterTx
@@ -660,7 +759,7 @@
  * @property {CpfpEntry[]} ancestors
  * @property {?CpfpEntry} bestDescendant - Best (highest fee rate) descendant, if any.
  * @property {CpfpEntry[]} descendants
- * @property {FeeRate} effectiveFeePerVsize - Effective fee rate considering CPFP relationships (sat/vB).
+ * @property {number} effectiveFeePerVsize - Effective fee rate considering CPFP relationships (sat/vB), unrounded.
  *   This is the seed's chunk feerate after lift-merging, i.e. the
  *   rate Core/mempool.space would surface for this tx.
  * @property {Sats} feeShortfall - What to add for this transaction to pay `fastestFee` of `/api/v1/fees/precise` with its
@@ -697,9 +796,88 @@
  * @typedef {number} Day3
  */
 /**
+ * One of a day's largest transactions
+ *
+ * @typedef {Object} DayTx
+ * @property {TxIndex} txIndex - Its number in the whole chain: `GET /api/tx-index/{index}` gives its ID
+ * @property {DayTxKind} kind
+ * @property {Timestamp} time - Its block's header time, in Unix seconds: it can fall in the day before
+ * @property {Sats} sent - Sats it sent
+ * @property {number} addresses - How many different addresses it sent them to. An output without an address (bare multisig, an
+ *   unknown script) counts in `sent` and not here, so this can be 0 beside it
+ * @property {Sats} inputValue - Sats in all it spent: the sum of its inputs
+ * @property {DayTxSpend[]} spends - The others of `largest` it spends outputs of, directly. That can be change the other sent back
+ *   to itself. Empty for most
+ */
+/**
+ * What a transaction is, the first of these that fits. `token`: one of its `OP_RETURN` outputs is
+ * Runes, Omni, Open Assets, Colu or CoinSpark. `inscription`: it carries an Ordinals inscription.
+ * `op_return`: it has an `OP_RETURN` output of another protocol. `plain`: none of these, as
+ * `plain_tx_count` counts them.
+ *
+ * @typedef {("token"|"inscription"|"op_return"|"plain")} DayTxKind
+ */
+/**
+ * A day's transactions of one kind
+ *
+ * @typedef {Object} DayTxKindTotal
+ * @property {DayTxKind} kind
+ * @property {number} count - How many
+ * @property {Sats} sent - Sats they sent
+ */
+/**
+ * Transactions in columns: each list has an entry for each, in the chain's order
+ *
+ * @typedef {Object} DayTxSample
+ * @property {TxIndex[]} txIndex - Its number in the whole chain: `GET /api/tx-index/{index}` gives its ID
+ * @property {DayTxKind[]} kind
+ * @property {Timestamp[]} time - Its block's header time, in Unix seconds: it can fall in the day before, or be earlier than
+ *   the entry before it
+ * @property {Sats[]} sent - Sats it sent
+ * @property {number[]} addresses - How many different addresses it sent them to. An output without an address (bare multisig, an
+ *   unknown script) counts in `sent` and not here, so this can be 0 beside it
+ */
+/**
+ * What a transaction spends of another
+ *
+ * @typedef {Object} DayTxSpend
+ * @property {TxIndex} txIndex - The other's number
+ * @property {Sats} value - Sats spent of its outputs
+ */
+/**
+ * A UTC day's transactions: totals, a sample and the largest. The coinbases, the miners' own, are
+ * in none of it
+ *
+ * @typedef {Object} DayTxs
+ * @property {Height} first - The day's first block
+ * @property {Height} last - Its last block: for a day not over, the latest
+ * @property {number} count - How many transactions
+ * @property {Sats} sent - Sats they sent: all outputs but those to an address the transaction spent from and
+ *   `OP_RETURN` ones. An upper limit, as change to a new address counts
+ * @property {DayTxKindTotal[]} kinds - The same by kind: all four, `token` first, adding up to the day
+ * @property {number} every - The sample holds one transaction in this many
+ * @property {DayTxSample} sample - The `every`-th transaction of the day in the chain's order, the one `every` further on, and
+ *   so on. `every` grows with a day that isn't over, so only a closed day keeps its rows
+ * @property {DayTx[]} largest - The 150 that sent the most, largest first
+ */
+/**
+ * Which of a day's values are compared.
+ *
+ * @typedef {(("first_block")|("last_block")|("high")|("low")|("total")|("whole_day")|("high_and_low"))} DayValue
+ */
+/**
  * A duration in days.
  *
  * @typedef {number} Days
+ */
+/**
+ * What the days before were like: of their values in order, the one a tenth of the way up, the middle one and the one a
+ * tenth from the top. Eight days in ten were between `p10` and `p90`.
+ *
+ * @typedef {Object} DaysBefore
+ * @property {number} p10
+ * @property {number} median
+ * @property {number} p90
  */
 /**
  * A soft-fork deployment that miners signalled for in block versions, with the parameters its
@@ -872,7 +1050,7 @@
  * @typedef {(("type")|("spent")|("pending")|("sibling"))} ExposedBy
  */
 /**
- * Fee rate stored in milli-sat/vB and exposed as sat/vB.
+ * A fee rate in satoshis per virtual byte (sat/vB).
  *
  * @typedef {number} FeeRate
  */
@@ -945,6 +1123,7 @@
  * @property {string} timestamp - Current server time (ISO 8601)
  * @property {string} startedAt - Server start time (ISO 8601)
  * @property {number} uptimeSeconds - Uptime in seconds
+ * @property {Served} served
  * @property {Height} indexedHeight - Height of the last indexed block
  * @property {Height} computedHeight - Height of the last computed block (series)
  * @property {Height} tipHeight - Height of the Bitcoin node's chain tip, as the server last saw it
@@ -1001,6 +1180,13 @@
  * @typedef {("minute10"|"minute30"|"hour1"|"hour4"|"hour12"|"day1"|"day3"|"week1"|"month1"|"month3"|"month6"|"year1"|"year10"|"halving_epoch"|"difficulty_epoch"|"height"|"tx_index"|"txin_index"|"txout_index"|"empty_script_output_index"|"op_return_output_index"|"p2a_address_index"|"p2ms_output_index"|"p2pk33_address_index"|"p2pk65_address_index"|"p2pkh_address_index"|"p2sh_address_index"|"p2tr_address_index"|"p2wpkh_address_index"|"p2wsh_address_index"|"unknown_script_output_index")} Index
  */
 /**
+ * The code and message a request for this series alone would have failed with.
+ *
+ * @typedef {Object} ItemError
+ * @property {ErrorCode} code
+ * @property {string} message
+ */
+/**
  * A JSON Schema type: what a series' values are on the wire.
  *
  * @typedef {("null"|"boolean"|"integer"|"number"|"string"|"array"|"object")} JsonType
@@ -1020,6 +1206,34 @@
  * @property {number} early - The earliest that is likely: 0 when the next block can take it
  * @property {number} late - The latest that is likely: one in ten comes later, or never
  * @property {number} likely - The middle: about as likely sooner as later, but more often later at the lowest rates
+ */
+/**
+ * One series' answer among several, in the order asked: the last time, or why there is none.
+ *
+ * @typedef {(SeriesLastTime|SeriesItemError)} LastTimeItem
+ */
+/**
+ * A series and its newest value.
+ *
+ * @typedef {Object} LatestValue
+ * @property {SeriesName} id
+ * @property {Match} match - `full` when its name, its id or one sentence about it says every word of the question; `closest` when none does, or the
+ *   question has a date or a "not": it may not be what was meant.
+ * @property {number} met - How much of the question the series says, 0 to 1, a rare word counting for more than a common one.
+ * @property {?string} summary - What the series is, the first paragraph of its description; `null` when it has none.
+ * @property {*} value - As `GET /api/series/{series}/{index}/latest` writes it; `null` where the series has no value at that block.
+ * @property {?string} unit - What the value measures; `null` when undocumented.
+ * @property {Index} index - The kind of row the value is read at: a block (`height`) where the series has one, else a day (`day1`), else the
+ *   first index it is served at.
+ * @property {*} row - Which row: a block's height, a period's first day, or its number; `null` when that index has no row yet.
+ * @property {?UnfinishedRow} unfinished - The row again when its period isn't over: its value can still change. `null` when only a reorganization can change it.
+ */
+/**
+ * A day and its value.
+ *
+ * @typedef {Object} LikeDay
+ * @property {Date} date
+ * @property {number} value
  */
 /**
  * Maximum number of results to return; each parameter states what omitting it means.
@@ -1045,6 +1259,11 @@
  * @property {LogLine[]} lines
  * @property {string} next - Where this answer ends: sent back as `after`, the lines since. `{started_unix_ms}-{seq}`, the process and the
  *   `seq` of the next line it will log; to pass back as it is, not to read.
+ */
+/**
+ * Whether a series is what was asked for.
+ *
+ * @typedef {(("full")|("closest"))} Match
  */
 /**
  * Block info in a mempool.space like format for fee estimation.
@@ -1217,6 +1436,47 @@
  * Open, high, low and close prices in US dollars per bitcoin: [open, high, low, close].
  *
  * @typedef {Dollars[]} OHLCDollars
+ */
+/**
+ * The coins that moved in some blocks after staying still for at least an age, by the block each
+ * had last moved in
+ *
+ * @typedef {Object} OldCoins
+ * @property {Height} first - The first block read
+ * @property {Height} last - The last block read: for a day not over, the latest
+ * @property {Sats} value - Sats moved, those of every origin
+ * @property {number} coins - How many coins (transaction outputs) that was, those of every origin
+ * @property {number} origins - How many blocks the coins had come in with: above 100, `longest` leaves some out
+ * @property {OldCoinsOrigin[]} longest - The blocks the coins had come in with, each with those of its coins that moved: oldest
+ *   first, 100 at most
+ * @property {OldCoinsOrigin[]} largestByMonth - The one that the most bitcoin moved from, of each month there is any from (the older of
+ *   two equals): oldest month first
+ */
+/**
+ * The coins that had come in with one block, and moved in the blocks read after staying still for
+ * at least the age asked, in whichever payments
+ *
+ * @typedef {Object} OldCoinsOrigin
+ * @property {Height} lastMovedHeight - The block they had last moved in, or were mined in
+ * @property {Timestamp} lastMovedTime - That block's header time, in Unix seconds
+ * @property {Sats} value - Sats moved
+ * @property {number} coins - How many coins (transaction outputs) that was
+ * @property {Sats} mined - Sats of `value` that had never moved since they were mined: coins straight from that
+ *   block's coinbase transaction
+ * @property {number} worthThen - US dollars they were worth when they had last moved; null before the first price
+ * @property {number} worth - US dollars they were worth on moving, each at the price of the block it moved in; null when
+ *   one moved before the first price
+ */
+/**
+ * The oldest coin that moved on each UTC day, in columns with an entry a day from 1 January 2009
+ * on, as the series at `day1` have them; null on a day that moved none
+ *
+ * @typedef {Object} OldestCoins
+ * @property {(?Height)[]} height - The block it moved in
+ * @property {(?Height)[]} lastMovedHeight - The block it had last moved in, or was mined in
+ * @property {(?Timestamp)[]} lastMovedTime - That block's header time, in Unix seconds
+ * @property {(?Sats)[]} value - Sats it held
+ * @property {(?Sats)[]} mined - Sats of `value` that had never moved since they were mined: all of it or 0
  */
 /**
  * Protocol or format detected in an OP_RETURN output.
@@ -1432,6 +1692,44 @@
  * @property {SeriesName[]} series
  */
 /**
+ * The blocks `is_patoshi` marks, likely mined by Satoshi, and which of their coins have moved
+ *
+ * @typedef {Object} PatoshiBlocks
+ * @property {string} about - What the list claims and what it doesn't, in a sentence
+ * @property {Sats} unmoved - Sats these blocks mined that have never moved: `patoshi_supply` at the latest block
+ * @property {Sats} value - Sats each block mined, except those in `other_values`
+ * @property {PatoshiValue[]} otherValues - The blocks that mined another amount: those with fees, and block 0 at 0, whose 50 BTC can
+ *   never be spent
+ * @property {PatoshiDay[]} days - The blocks by UTC day, oldest first; a day without any is left out
+ * @property {PatoshiMove[]} moved - The blocks whose coins have moved, by height
+ * @property {number} unmarkedBlocks - The other blocks up to the last marked one, nearly all other miners'
+ * @property {number} unmarkedUnmovedBlocks - How many of those mined coins that have never moved. About 1,100 of them are likely the
+ *   pattern's own, which `is_patoshi` leaves out: other miners' are nearer 3,800
+ */
+/**
+ * One day's blocks
+ *
+ * @typedef {Object} PatoshiDay
+ * @property {Date} date - UTC day, on the running maximum of block times, as the series by day have it
+ * @property {Height[]} heights - The day's blocks
+ */
+/**
+ * A block whose coins have moved
+ *
+ * @typedef {Object} PatoshiMove
+ * @property {Height} height
+ * @property {Sats} value - Sats
+ * @property {Height} movedHeight - The block that spent them
+ * @property {Timestamp} movedTime - That block's header time, in Unix seconds
+ */
+/**
+ * What one block mined
+ *
+ * @typedef {Object} PatoshiValue
+ * @property {Height} height
+ * @property {Sats} value - Sats
+ */
+/**
  * A fraction per day.
  *
  * @typedef {number} PerDay
@@ -1528,7 +1826,9 @@
  * @property {?string} avgFeeDelta - Mean of `(fees - expectedFees) / expectedFees` over the same audited blocks (those expecting
  *   fees), a decimal string as mempool.space writes it; null when there are none.
  * @property {number} auditedBlocks - How many of the pool's blocks in the period this server holds an audit of. Not in
- *   mempool.space's answer, nor are the two sums over them.
+ *   mempool.space's answer, nor are the count and the two sums over them.
+ * @property {number} auditedBlocksMissingTxs - How many of the audited blocks left out at least one payment expected in them: `missingTxs` in
+ *   a block's audit. It is what one server saw, as the pool may never have received that payment.
  * @property {Sats} auditedFees - What the audited blocks held in fees, in sats. Set against `auditedExpectedFees` it says what
  *   share of the money was missed; `avgFeeDelta` counts a block with few fees as much as one with
  *   many.
@@ -1597,7 +1897,7 @@
  * @property {Sats} fee
  * @property {VSize} vsize
  * @property {Sats} value - Sum of output amounts.
- * @property {FeeRate} rate
+ * @property {FeeRate} rate - Effective fee rate in sat/vB, rounded up to a thousandth: `GET /api/v1/cpfp/{txid}` gives it unrounded
  * @property {Timestamp} time
  * @property {boolean} rbf - BIP-125 signaling: at least one input has sequence < 0xffffffff-1.
  * @property {?boolean=} fullRbf - On a transaction that replaced others: whether one it directly replaced didn't signal
@@ -1655,6 +1955,11 @@
  * @typedef {number} Sats
  */
 /**
+ * A mean amount in sats.
+ *
+ * @typedef {number} SatsFract
+ */
+/**
  * A signed amount in satoshis.
  *
  * @typedef {number} SatsSigned
@@ -1663,6 +1968,16 @@
  * A signed model score; undefined (null) where the model has no calibration yet.
  *
  * @typedef {number} Score
+ */
+/**
+ * JSON response of `GET /api/series/search/latest`: the series found, best match first, each with its value at one block.
+ *
+ * @typedef {Object} SearchLatest
+ * @property {Height} height - The last block every value counts.
+ * @property {string} time - That block's time, UTC, as its miner wrote it.
+ * @property {?string=} searchedFor - The words searched for, where one that no series says was read as another: a typing error, or a word cut short.
+ *   `null` when they are those asked.
+ * @property {LatestValue[]} series
  */
 /**
  * A duration in seconds (at most about 136 years).
@@ -1694,6 +2009,35 @@
  * @property {SeriesName[]=} aliases - The series' earlier ids, from renames: each answers as this id does (the same series, so the same meaning and unit)
  */
 /**
+ * A series that couldn't be answered while others were.
+ *
+ * @typedef {Object} SeriesItemError
+ * @property {SeriesName} series - The name asked for.
+ * @property {ItemError} error
+ */
+/**
+ * The last time a series was as high and as low as on a day, or as a given figure.
+ *
+ * @typedef {Object} SeriesLastTime
+ * @property {SeriesName} series
+ * @property {Date} at - The day looked back from.
+ * @property {Height} height - The last block that day's value holds data of.
+ * @property {number} value - That day's value, or the figure asked for.
+ * @property {DayValue} compares
+ * @property {?LikeDay} lastAsHigh - The last day before `at` as high as `value` or higher; `at` itself counts for a figure asked for. `null` is never,
+ *   since `since`.
+ * @property {?LikeDay} lastAsLow - The last day before `at` as low as `value` or lower, in the same way.
+ * @property {Date} since - The first day with a value other than 0: how far back the search goes.
+ * @property {number} days - How many days have a value from `since` to `at`, `at` itself among them.
+ * @property {number} daysHigher - How many of those days were higher than `value`: with 9, it is the 10th highest.
+ * @property {number} daysLower - How many of those days were lower than `value`: with 9, it is the 10th lowest.
+ * @property {?UnfinishedRow} unfinished - The day `at` again when it isn't over: its next block can change its value. `null` when only a reorganization can.
+ * @property {?DaysBefore} last_90Days - The 90 days before `at`; `null` when fewer than 45 of them have a value.
+ * @property {string} text - The answer in words, then what the series measures and, for one made with Bitview's own price, how far off that
+ *   can be. It names the last day as high or as low when that is further back than `last_90_days`; else it says how the
+ *   value stands among those.
+ */
+/**
  * Series leaf with JSON Schema for client generation.
  *
  * @typedef {Object} SeriesLeafWithSchema
@@ -1706,7 +2050,8 @@
  * @property {Accumulation} accumulation - How its values combine over time: summed over a window, read at a point, or differenced
  *   across one.
  * @property {?string=} unit - What its values measure, when that isn't its value type's unit (e.g. dollars that are a
- *   price per bitcoin, not an amount).
+ *   price per bitcoin, not an amount). Without one here, the series' own page can still say more: over how many
+ *   blocks, and which figure of them.
  * @property {JsonType} type - What the values are on the wire.
  */
 /**
@@ -1722,6 +2067,31 @@
  * A series' id, such as `price_close`; `GET /api/series/search` finds them.
  *
  * @typedef {string} SeriesName
+ */
+/**
+ * JSON response of `GET /api/series/{series}/{index}/table`: rows that can be read alone.
+ *
+ * @typedef {Object} SeriesTable
+ * @property {string[]} columns - The name of each cell of a row: what names the row (`date`, `time`, `height`, `epoch`, or the index's own name),
+ *   its `time` beside a height or an epoch, then each series as it was asked, but for `date`, `timestamp` or the
+ *   row's own number, which are there already.
+ * @property {*[][]} rows - One row per period, epoch, block or entity, oldest first, its cells in the order of `columns`. `null` is no
+ *   value.
+ * @property {{ [key: string]: string }} unit - What each column holds, by its name: how long a row is; what the values measure, over which blocks, and how a
+ *   period's blocks make one.
+ * @property {?UnfinishedRow} unfinished - The last row, when its period isn't over: its values can still change, and a total is not to be compared with a
+ *   whole period's. `null` when no row is a period still running.
+ * @property {?string=} note - How far off exchanges' prices the columns made with Bitview's own price can be, and where they have no price yet.
+ *   Absent when neither applies.
+ */
+/**
+ * The answers the server gave since it started, counted in its memory alone. Between two readings with the same
+ * `started_at`, the difference is what it answered meanwhile.
+ *
+ * @typedef {Object} Served
+ * @property {number} answers - Answers to requests of any kind, pages and errors included. Of an assistant's calls through `/mcp`, the requests they
+ *   make are counted, not the calls.
+ * @property {number} failed - Those of them that failed, with a status of 500 or more
  */
 /**
  * The server's version: a release's, `v` and its SemVer (`v0.12.2`; a pre-release,
@@ -1838,8 +2208,7 @@
  * @typedef {number} TxInIndex
  */
 /**
- * Chain-wide transaction index (0 = the genesis coinbase). For an
- * in-block position, use `BlockTxIndex` instead.
+ * Chain-wide transaction index (0 = the genesis coinbase).
  *
  * @typedef {number} TxIndex
  */
@@ -1936,6 +2305,14 @@
  * A place an address's public key could be on show that Bitview doesn't look in.
  *
  * @typedef {(("addresses")|("outputs")|("scripts")|("taproot")|("mempool")|("offchain"))} Unchecked
+ */
+/**
+ * A row whose period isn't over: its values can still change, and a total is not to be compared with a whole period's.
+ *
+ * @typedef {Object} UnfinishedRow
+ * @property {*} row - What names the row.
+ * @property {string} until - The time of the last block counted in it, UTC.
+ * @property {Height} height - The height of that block.
  */
 /**
  * Index of an output with an unrecognized script.
@@ -2196,7 +2573,7 @@
  * @template T
  * @typedef {Object} SeriesEndpoint
  * @property {(index: number) => RangeBuilder<T>} get
- * @property {(start?: number, end?: number) => RangeBuilder<T>} slice
+ * @property {(start?: number | globalThis.Date, end?: number | globalThis.Date) => RangeBuilder<T>} slice - Rows from start up to, not including, end: positions or, on `height` and the epochs, dates
  * @property {(n: number) => RangeBuilder<T>} first
  * @property {(n: number) => RangeBuilder<T>} last
  * @property {(n: number) => SkippedBuilder<T>} skip - Skip first n items, chain with take()
@@ -2212,7 +2589,7 @@
  * @template T
  * @typedef {Object} DateSeriesEndpoint
  * @property {(index: number | globalThis.Date) => DateRangeBuilder<T>} get
- * @property {(start?: number | globalThis.Date, end?: number | globalThis.Date) => DateRangeBuilder<T>} slice
+ * @property {(start?: number | globalThis.Date, end?: number | globalThis.Date) => DateRangeBuilder<T>} slice - Rows from start up to, not including, end: positions or dates
  * @property {(n: number) => DateRangeBuilder<T>} first
  * @property {(n: number) => DateRangeBuilder<T>} last
  * @property {(n: number) => DateSkippedBuilder<T>} skip - Skip first n items, chain with take()
@@ -2455,36 +2832,36 @@ const _Awake = _s({
 /**
  * @typedef {{
  *   index: SeriesPattern14<?Float>,
+ *   indexAtExtremeLow: SeriesPattern14<?Float>,
+ *   indexAtExtremeHigh: SeriesPattern14<?Float>,
  *   shortTermCloudPosition: SeriesPattern14<?Float>,
  *   longTermCloudPosition: SeriesPattern14<?Float>,
  *   shortTermCloudLowPrice: SeriesPattern14<?Dollars>,
  *   shortTermCloudHighPrice: SeriesPattern14<?Dollars>,
  *   longTermCloudLowPrice: SeriesPattern14<?Dollars>,
  *   longTermCloudHighPrice: SeriesPattern14<?Dollars>,
- *   mood: SeriesPattern14<?Mood>,
- *   extreme: SeriesPattern14<?Flag>,
  *   extremeLowPrice: SeriesPattern14<?Dollars>,
  *   extremeHighPrice: SeriesPattern14<?Dollars>,
- *   indexAtExtremeLow: SeriesPattern14<?Float>,
- *   indexAtExtremeHigh: SeriesPattern14<?Float>,
+ *   mood: SeriesPattern14<?Mood>,
  *   moodDays: SeriesPattern14<?Days>,
+ *   extreme: SeriesPattern14<?Flag>,
  * }} PendulumSeries
  */
 const _PendulumSeries = _s({
   index: [_i14, '*_index'],
+  indexAtExtremeLow: [_i14, '*_index_at_extreme_low'],
+  indexAtExtremeHigh: [_i14, '*_index_at_extreme_high'],
   shortTermCloudPosition: [_i14, '*_short_term_cloud_position'],
   longTermCloudPosition: [_i14, '*_long_term_cloud_position'],
   shortTermCloudLowPrice: [_i14, '*_short_term_cloud_low_price'],
   shortTermCloudHighPrice: [_i14, '*_short_term_cloud_high_price'],
   longTermCloudLowPrice: [_i14, '*_long_term_cloud_low_price'],
   longTermCloudHighPrice: [_i14, '*_long_term_cloud_high_price'],
-  mood: [_i14, '*_mood'],
-  extreme: [_i14, '*_extreme'],
   extremeLowPrice: [_i14, '*_extreme_low_price'],
   extremeHighPrice: [_i14, '*_extreme_high_price'],
-  indexAtExtremeLow: [_i14, '*_index_at_extreme_low'],
-  indexAtExtremeHigh: [_i14, '*_index_at_extreme_high'],
+  mood: [_i14, '*_mood'],
   moodDays: [_i14, '*_mood_days'],
+  extreme: [_i14, '*_extreme'],
 });
 
 /**
@@ -3455,6 +3832,17 @@ const _BandCapital = _s({
 
 /**
  * @typedef {{
+ *   profit: SeriesPattern1<?Percent>,
+ *   loss: SeriesPattern1<?Percent>,
+ * }} RealizedToMarketCap
+ */
+const _RealizedToMarketCap = _s({
+  profit: [_i1, 'realized_profit_*'],
+  loss: [_i1, 'realized_loss_*'],
+});
+
+/**
+ * @typedef {{
  *   total: SeriesPattern1<?Percent>,
  *   inProfit: SeriesPattern1<?Percent>,
  *   inLoss: SeriesPattern1<?Percent>,
@@ -3603,6 +3991,27 @@ const _HoldersSpotValue = _s({
 
 /**
  * @typedef {{
+ *   _1mSats: SeriesPattern1<Count>,
+ *   _10mSats: SeriesPattern1<Count>,
+ *   _1Btc: SeriesPattern1<Count>,
+ *   _10Btc: SeriesPattern1<Count>,
+ *   _100Btc: SeriesPattern1<Count>,
+ *   _1kBtc: SeriesPattern1<Count>,
+ *   _10kBtc: SeriesPattern1<Count>,
+ * }} AddressesHolding
+ */
+const _AddressesHolding = _s({
+  _1mSats: [_i1, '*_1m_sats_address_count'],
+  _10mSats: [_i1, '*_10m_sats_address_count'],
+  _1Btc: [_i1, '*_1_btc_address_count'],
+  _10Btc: [_i1, '*_10_btc_address_count'],
+  _100Btc: [_i1, '*_100_btc_address_count'],
+  _1kBtc: [_i1, '*_1k_btc_address_count'],
+  _10kBtc: [_i1, '*_10k_btc_address_count'],
+});
+
+/**
+ * @typedef {{
  *   count: SeriesPattern1<Count>,
  * }} ExposedCount
  */
@@ -3735,6 +4144,84 @@ const _LastSigned = _s({
 const _ReusedCount = _s({
   funded: [_i1, '*_funded_reused_address_count'],
   total: [_i1, '*_total_reused_address_count'],
+});
+
+/**
+ * @typedef {{
+ *   _1h: SeriesPattern1<?Percent>,
+ *   _1d: SeriesPattern1<?Percent>,
+ *   _1w: SeriesPattern1<?Percent>,
+ *   _1m: SeriesPattern1<?Percent>,
+ *   _2m: SeriesPattern1<?Percent>,
+ *   _3m: SeriesPattern1<?Percent>,
+ *   _4m: SeriesPattern1<?Percent>,
+ *   _5m: SeriesPattern1<?Percent>,
+ *   _6m: SeriesPattern1<?Percent>,
+ *   _9m: SeriesPattern1<?Percent>,
+ *   _1y: SeriesPattern1<?Percent>,
+ *   _18m: SeriesPattern1<?Percent>,
+ *   _2y: SeriesPattern1<?Percent>,
+ *   _3y: SeriesPattern1<?Percent>,
+ *   _4y: SeriesPattern1<?Percent>,
+ *   _5y: SeriesPattern1<?Percent>,
+ *   _6y: SeriesPattern1<?Percent>,
+ *   _7y: SeriesPattern1<?Percent>,
+ *   _8y: SeriesPattern1<?Percent>,
+ *   _10y: SeriesPattern1<?Percent>,
+ *   _12y: SeriesPattern1<?Percent>,
+ *   _15y: SeriesPattern1<?Percent>,
+ * }} TimeUnspent
+ */
+const _TimeUnspent = _s({
+  _1h: [_i1, '*_1h_share'],
+  _1d: [_i1, '*_1d_share'],
+  _1w: [_i1, '*_1w_share'],
+  _1m: [_i1, '*_1m_share'],
+  _2m: [_i1, '*_2m_share'],
+  _3m: [_i1, '*_3m_share'],
+  _4m: [_i1, '*_4m_share'],
+  _5m: [_i1, '*_5m_share'],
+  _6m: [_i1, '*_6m_share'],
+  _9m: [_i1, '*_9m_share'],
+  _1y: [_i1, '*_1y_share'],
+  _18m: [_i1, '*_18m_share'],
+  _2y: [_i1, '*_2y_share'],
+  _3y: [_i1, '*_3y_share'],
+  _4y: [_i1, '*_4y_share'],
+  _5y: [_i1, '*_5y_share'],
+  _6y: [_i1, '*_6y_share'],
+  _7y: [_i1, '*_7y_share'],
+  _8y: [_i1, '*_8y_share'],
+  _10y: [_i1, '*_10y_share'],
+  _12y: [_i1, '*_12y_share'],
+  _15y: [_i1, '*_15y_share'],
+});
+
+/**
+ * @typedef {{
+ *   _1y: SeriesPattern1<?Percent>,
+ *   _2y: SeriesPattern1<?Percent>,
+ *   _3y: SeriesPattern1<?Percent>,
+ *   _4y: SeriesPattern1<?Percent>,
+ *   _5y: SeriesPattern1<?Percent>,
+ *   _6y: SeriesPattern1<?Percent>,
+ *   _7y: SeriesPattern1<?Percent>,
+ *   _8y: SeriesPattern1<?Percent>,
+ *   _10y: SeriesPattern1<?Percent>,
+ *   _12y: SeriesPattern1<?Percent>,
+ * }} SupplyShare
+ */
+const _SupplyShare = _s({
+  _1y: [_i1, '*_1y_supply_share'],
+  _2y: [_i1, '*_2y_supply_share'],
+  _3y: [_i1, '*_3y_supply_share'],
+  _4y: [_i1, '*_4y_supply_share'],
+  _5y: [_i1, '*_5y_supply_share'],
+  _6y: [_i1, '*_6y_supply_share'],
+  _7y: [_i1, '*_7y_supply_share'],
+  _8y: [_i1, '*_8y_supply_share'],
+  _10y: [_i1, '*_10y_supply_share'],
+  _12y: [_i1, '*_12y_supply_share'],
 });
 
 /**
@@ -4355,6 +4842,36 @@ const _Rate = _s({
 
 /**
  * @typedef {{
+ *   sats: SeriesPattern1<?SatsFract>,
+ *   usd: SeriesPattern1<?Dollars>,
+ * }} MiningAverageFee
+ */
+const _MiningAverageFee = _s({
+  sats: [_i1, '*'],
+  usd: [_i1, '*_usd'],
+});
+
+/**
+ * @typedef {{
+ *   sats: SeriesPattern1<?SatsFract>,
+ *   usd: SeriesPattern1<?Dollars>,
+ *   _24h: MiningAverageFee,
+ *   _1w: MiningAverageFee,
+ *   _1m: MiningAverageFee,
+ *   _1y: MiningAverageFee,
+ * }} AverageFee
+ */
+const _AverageFee = _s({
+  sats: [_i1, '*'],
+  usd: [_i1, '*_usd'],
+  _24h: [_MiningAverageFee, '*_24h'],
+  _1w: [_MiningAverageFee, '*_1w'],
+  _1m: [_MiningAverageFee, '*_1m'],
+  _1y: [_MiningAverageFee, '*_1y'],
+});
+
+/**
+ * @typedef {{
  *   tx: SeriesPattern26<?FeeRate>,
  *   min: SeriesPattern24<?FeeRate>,
  *   max: SeriesPattern24<?FeeRate>,
@@ -4649,6 +5166,33 @@ const _Bedrock = _s({
 
 /**
  * @typedef {{
+ *   _1y: Value,
+ *   _2y: Value,
+ *   _3y: Value,
+ *   _4y: Value,
+ *   _5y: Value,
+ *   _6y: Value,
+ *   _7y: Value,
+ *   _8y: Value,
+ *   _10y: Value,
+ *   _12y: Value,
+ * }} AgeSupply
+ */
+const _AgeSupply = _s({
+  _1y: [_Value, '*_1y_supply'],
+  _2y: [_Value, '*_2y_supply'],
+  _3y: [_Value, '*_3y_supply'],
+  _4y: [_Value, '*_4y_supply'],
+  _5y: [_Value, '*_5y_supply'],
+  _6y: [_Value, '*_6y_supply'],
+  _7y: [_Value, '*_7y_supply'],
+  _8y: [_Value, '*_8y_supply'],
+  _10y: [_Value, '*_10y_supply'],
+  _12y: [_Value, '*_12y_supply'],
+});
+
+/**
+ * @typedef {{
  *   _24h: Value,
  *   _1w: Value,
  *   _1m: Value,
@@ -4719,6 +5263,46 @@ const _Activity = _s({
 
 /**
  * @typedef {{
+ *   _1y: ValueFlow,
+ *   _2y: ValueFlow,
+ *   _3y: ValueFlow,
+ *   _4y: ValueFlow,
+ *   _5y: ValueFlow,
+ *   _6y: ValueFlow,
+ *   _7y: ValueFlow,
+ *   _8y: ValueFlow,
+ *   _10y: ValueFlow,
+ *   _12y: ValueFlow,
+ * }} TransferVolume
+ */
+const _TransferVolume = _s({
+  _1y: [_ValueFlow, '*_1y_transfer_volume'],
+  _2y: [_ValueFlow, '*_2y_transfer_volume'],
+  _3y: [_ValueFlow, '*_3y_transfer_volume'],
+  _4y: [_ValueFlow, '*_4y_transfer_volume'],
+  _5y: [_ValueFlow, '*_5y_transfer_volume'],
+  _6y: [_ValueFlow, '*_6y_transfer_volume'],
+  _7y: [_ValueFlow, '*_7y_transfer_volume'],
+  _8y: [_ValueFlow, '*_8y_transfer_volume'],
+  _10y: [_ValueFlow, '*_10y_transfer_volume'],
+  _12y: [_ValueFlow, '*_12y_transfer_volume'],
+});
+
+/**
+ * @typedef {{
+ *   supply: AgeSupply,
+ *   supplyShare: SupplyShare,
+ *   transferVolume: TransferVolume,
+ * }} Unmoved
+ */
+const _Unmoved = _s({
+  supply: [_AgeSupply, '*'],
+  supplyShare: [_SupplyShare, '*'],
+  transferVolume: [_TransferVolume, '*'],
+});
+
+/**
+ * @typedef {{
  *   block: Value,
  *   cumulative: Value,
  *   sum: OpReturnWindows,
@@ -4779,6 +5363,7 @@ const _Share = _s({
  *   median: OpReturnWindows,
  *   p75: OpReturnWindows,
  *   p90: OpReturnWindows,
+ *   perTransaction: AverageFee,
  *   share: Share,
  * }} ValueFlowStats
  */
@@ -4794,6 +5379,7 @@ const _ValueFlowStats = _s({
   median: [_OpReturnWindows, '*_median'],
   p75: [_OpReturnWindows, '*_p75'],
   p90: [_OpReturnWindows, '*_p90'],
+  perTransaction: [_AverageFee, 'tx_fee_avg'],
   share: [_Share, 'fee_share'],
 });
 
@@ -5175,6 +5761,7 @@ const _WithDelta = _s({
  * @typedef {{
  *   circulating: SeriesPattern1<?Bitcoin>,
  *   burned: ValueFlow,
+ *   unspendableScript: Value,
  *   inflationRate: SeriesPattern1<?Percent>,
  *   unmined: SeriesPattern1<?Bitcoin>,
  *   velocity: Velocity,
@@ -5184,14 +5771,15 @@ const _WithDelta = _s({
  * }} Supply
  */
 const _Supply = _s({
-  circulating: [_i1, 'circulating_supply'],
+  circulating: [_i1, 'circulating_*'],
   burned: [_ValueFlow, 'burned'],
+  unspendableScript: [_Value, 'unspendable_script_*'],
   inflationRate: [_i1, 'inflation_rate'],
-  unmined: [_i1, 'unmined_supply'],
+  unmined: [_i1, 'unmined_*'],
   velocity: [_Velocity, 'velocity'],
   marketCap: [_WithDelta, 'market_cap'],
-  nvt: [_i1, '*'],
-  nvtSignal: [_i1, '*_signal'],
+  nvt: [_i1, 'nvt'],
+  nvtSignal: [_i1, 'nvt_signal'],
 });
 
 /**
@@ -5353,23 +5941,6 @@ const _Patterns = _s({
 
 /**
  * @typedef {{
- *   block: SeriesPattern1<Count>,
- *   cumulative: SeriesPattern1<Count>,
- *   sum: Windows<Count>,
- *   share: Share,
- *   value: TxValue,
- * }} TxCount
- */
-const _TxCount = _s({
-  block: [_i1, '*_count'],
-  cumulative: [_i1, '*_count_cumulative'],
-  sum: [_Windows, '*_count_sum'],
-  share: [_Share, '*_share'],
-  value: [_TxValue, '*_value'],
-});
-
-/**
- * @typedef {{
  *   flag: SeriesPattern26<Boolean>,
  *   block: SeriesPattern1<Count>,
  *   cumulative: SeriesPattern1<Count>,
@@ -5437,6 +6008,23 @@ const _TransactionsScripts = _s({
   postQuantumScript: [_Flagged, 'post_quantum_*'],
   fakePubkey: [_Flagged, 'fake_pubkey'],
   fakeScripthash: [_Flagged, 'fake_scripthash'],
+});
+
+/**
+ * @typedef {{
+ *   block: SeriesPattern1<Count>,
+ *   cumulative: SeriesPattern1<Count>,
+ *   sum: Windows<Count>,
+ *   share: Share,
+ *   value: TxValue,
+ * }} TxCount
+ */
+const _TxCount = _s({
+  block: [_i1, '*_count'],
+  cumulative: [_i1, '*_count_cumulative'],
+  sum: [_Windows, '*_count_sum'],
+  share: [_Share, '*_share'],
+  value: [_TxValue, '*_value'],
 });
 
 /**
@@ -6097,6 +6685,7 @@ const _Entry = _s({
  *   over6m: CreationCohort<SharedSupply, SharedCapital, HoldersActivity, HoldersRealized, Unrealized, HoldersCostBasis>,
  *   mvrvZ: SeriesPattern14<?Float>,
  *   sellerExhaustion: SeriesPattern14<?Float>,
+ *   realizedToMarketCap: RealizedToMarketCap,
  * }} Holders
  */
 const _Holders = _s({
@@ -6109,6 +6698,7 @@ const _Holders = _s({
   over6m: [(c, b) => _CreationCohort(c, b, _SharedSupply, _SharedCapital, _HoldersActivity, _HoldersRealized, _Unrealized, _HoldersCostBasis), '*_over_6m'],
   mvrvZ: [_i14, 'mvrv_z'],
   sellerExhaustion: [_i14, 'seller_exhaustion'],
+  realizedToMarketCap: [_RealizedToMarketCap, 'to_market_cap'],
 });
 
 /**
@@ -6271,6 +6861,8 @@ const _Cointime = _s({
 /**
  * @typedef {{
  *   ranges: AgeRange<CreationCohort<AgeCreationSupply, CreationCapital, AgeCreationActivity, CreationRealized, CreationUnrealized, CohortCostBasis>>,
+ *   unmoved: Unmoved,
+ *   unspent: TimeUnspent,
  *   rhodlRatio: SeriesPattern1<?Ratio>,
  *   halvingEpochs: ByHalvingEpoch,
  *   vintages: Vintage,
@@ -6278,6 +6870,8 @@ const _Cointime = _s({
  */
 const _Age = _s({
   ranges: [(c, b) => _AgeRange(c, b, (c, b) => _CreationCohort(c, b, _AgeCreationSupply, _CreationCapital, _AgeCreationActivity, _CreationRealized, _CreationUnrealized, _CohortCostBasis)), '*'],
+  unmoved: [_Unmoved, '*_over'],
+  unspent: [_TimeUnspent, 'received_unspent_after'],
   rhodlRatio: [_i1, 'rhodl_ratio'],
   halvingEpochs: [_ByHalvingEpoch, 'halving_epoch'],
   vintages: [_Vintage, 'vintage'],
@@ -6332,6 +6926,7 @@ const _Reused = _s({
  *   types: AddressType,
  *   hidden: Hidden,
  *   balances: AmountRange<ZeroBalance, Balance>,
+ *   holding: AddressesHolding,
  * }} Addresses
  */
 const _Addresses = _s({
@@ -6349,6 +6944,7 @@ const _Addresses = _s({
   types: [_AddressType, 'p2pk'],
   hidden: [_Hidden, 'hidden_*_outflow'],
   balances: [(c, b) => _AmountRange(c, b, _ZeroBalance, _Balance), 'balance'],
+  holding: [_AddressesHolding, 'balance_over'],
 });
 
 /**
@@ -6613,6 +7209,7 @@ const _ZeroFee = _s({
 /**
  * @typedef {{
  *   fee: Fee,
+ *   aboveCheapestRate: TxValue,
  *   feeRate: SeriesPattern26<?FeeRate>,
  *   effectiveFeeRate: EffectiveFeeRate,
  *   cpfpParent: TransactionsFlagged,
@@ -6624,6 +7221,7 @@ const _ZeroFee = _s({
  */
 const _Fees = _s({
   fee: [_Fee, '*_fee'],
+  aboveCheapestRate: [_TxValue, 'fees_above_cheapest_rate'],
   feeRate: [_i26, '*_fee_rate'],
   effectiveFeeRate: [_EffectiveFeeRate, '*_effective_fee_rate'],
   cpfpParent: [_TransactionsFlagged, 'cpfp_parent'],
@@ -7461,6 +8059,8 @@ const _Pools = _s({
  *   inscriptions: Flow<Count>,
  *   spentWithin: SpentWithin,
  *   sameBlock: Flow<Count>,
+ *   oldestOutput: SeriesPattern25<TxOutIndex>,
+ *   oldestOutputHeight: SeriesPattern25<Height>,
  *   coinbaseWitness: CumulativeFlow,
  *   spentTxoutHeight: SeriesPattern28<Height>,
  * }} Inputs
@@ -7478,6 +8078,8 @@ const _Inputs = _s({
   inscriptions: [_Flow, 'inscription_input_*'],
   spentWithin: [_SpentWithin, 'spent_utxo_*'],
   sameBlock: [_Flow, 'same_block_spent_utxo_*'],
+  oldestOutput: [_i25, 'oldest_spent_txout_index'],
+  oldestOutputHeight: [_i25, 'oldest_spent_txout_height'],
   coinbaseWitness: [_CumulativeFlow, 'coinbase_witness_block_*'],
   spentTxoutHeight: [_i28, 'spent_txout_height'],
 });
@@ -8258,6 +8860,7 @@ const _VersionCount = (c, b, f0) => _n(c, b, {
 /**
  * @typedef {{
  *   count: InputsFlowStats,
+ *   plain: TxCount,
  *   features: Features,
  *   vsize: Vsize,
  *   fees: Fees,
@@ -8276,6 +8879,7 @@ const _VersionCount = (c, b, f0) => _n(c, b, {
  */
 const _Transactions = _s({
   count: [_InputsFlowStats, '*_count'],
+  plain: [_TxCount, 'plain_*'],
   features: [_Features, '*'],
   vsize: [_Vsize, '*_vsize'],
   fees: [_Fees, '*'],
@@ -8496,7 +9100,7 @@ const _SeriesTree = _s({
   holders: [_Holders, 'age'],
   entry: [_Entry, 'entry'],
   profitability: [_Profitability, 'sth'],
-  supply: [_Supply, 'nvt'],
+  supply: [_Supply, 'supply'],
   cointime: [_Cointime, 'age'],
   coinflow: [_Coinflow, 'age'],
   bedrock: [_Bedrock, 'bedrock'],
@@ -8547,7 +9151,7 @@ class BitviewClient extends BitviewClientBase {
   VERSION = "v2026.12.3";
 
   /** The client's content stamp: the SHA-256 of `core.js`, then this file with this value empty, so any other byte of either changes it. */
-  static HASH = "5418297a8a76c7ec974267da7548a289d6d77e3d1df4931b0ba8e463a7cc11c2";
+  static HASH = "fb09d8cb9b05c74c74dc03b72f456eef5b738a5e7da5ca5916cb4679acf4e8e7";
 
   INDEXES = /** @type {const} */ ([
     "minute10",
@@ -9168,127 +9772,127 @@ class BitviewClient extends BitviewClientBase {
   PROFITABILITY_RANGE_NAMES = /** @type {const} */ ({
     "profitOver1000Percent": {
       "id": "profit_over_1000_percent",
-      "short": "+>1000%",
+      "short": "over +1000%",
       "long": "Over 1000% in Profit"
     },
     "profit500To1000Percent": {
       "id": "profit_500_to_1000_percent",
-      "short": "+500-1000%",
+      "short": "+500 to 1000%",
       "long": "500-1000% in Profit"
     },
     "profit300To500Percent": {
       "id": "profit_300_to_500_percent",
-      "short": "+300-500%",
+      "short": "+300 to 500%",
       "long": "300-500% in Profit"
     },
     "profit200To300Percent": {
       "id": "profit_200_to_300_percent",
-      "short": "+200-300%",
+      "short": "+200 to 300%",
       "long": "200-300% in Profit"
     },
     "profit100To200Percent": {
       "id": "profit_100_to_200_percent",
-      "short": "+100-200%",
+      "short": "+100 to 200%",
       "long": "100-200% in Profit"
     },
     "profit90To100Percent": {
       "id": "profit_90_to_100_percent",
-      "short": "+90-100%",
+      "short": "+90 to 100%",
       "long": "90-100% in Profit"
     },
     "profit80To90Percent": {
       "id": "profit_80_to_90_percent",
-      "short": "+80-90%",
+      "short": "+80 to 90%",
       "long": "80-90% in Profit"
     },
     "profit70To80Percent": {
       "id": "profit_70_to_80_percent",
-      "short": "+70-80%",
+      "short": "+70 to 80%",
       "long": "70-80% in Profit"
     },
     "profit60To70Percent": {
       "id": "profit_60_to_70_percent",
-      "short": "+60-70%",
+      "short": "+60 to 70%",
       "long": "60-70% in Profit"
     },
     "profit50To60Percent": {
       "id": "profit_50_to_60_percent",
-      "short": "+50-60%",
+      "short": "+50 to 60%",
       "long": "50-60% in Profit"
     },
     "profit40To50Percent": {
       "id": "profit_40_to_50_percent",
-      "short": "+40-50%",
+      "short": "+40 to 50%",
       "long": "40-50% in Profit"
     },
     "profit30To40Percent": {
       "id": "profit_30_to_40_percent",
-      "short": "+30-40%",
+      "short": "+30 to 40%",
       "long": "30-40% in Profit"
     },
     "profit20To30Percent": {
       "id": "profit_20_to_30_percent",
-      "short": "+20-30%",
+      "short": "+20 to 30%",
       "long": "20-30% in Profit"
     },
     "profit10To20Percent": {
       "id": "profit_10_to_20_percent",
-      "short": "+10-20%",
+      "short": "+10 to 20%",
       "long": "10-20% in Profit"
     },
     "profit0To10Percent": {
       "id": "profit_0_to_10_percent",
-      "short": "+0-10%",
+      "short": "+0 to 10%",
       "long": "0-10% in Profit"
     },
     "loss0To10Percent": {
       "id": "loss_0_to_10_percent",
-      "short": "-0-10%",
+      "short": "-0 to -10%",
       "long": "0-10% in Loss"
     },
     "loss10To20Percent": {
       "id": "loss_10_to_20_percent",
-      "short": "-10-20%",
+      "short": "-10 to -20%",
       "long": "10-20% in Loss"
     },
     "loss20To30Percent": {
       "id": "loss_20_to_30_percent",
-      "short": "-20-30%",
+      "short": "-20 to -30%",
       "long": "20-30% in Loss"
     },
     "loss30To40Percent": {
       "id": "loss_30_to_40_percent",
-      "short": "-30-40%",
+      "short": "-30 to -40%",
       "long": "30-40% in Loss"
     },
     "loss40To50Percent": {
       "id": "loss_40_to_50_percent",
-      "short": "-40-50%",
+      "short": "-40 to -50%",
       "long": "40-50% in Loss"
     },
     "loss50To60Percent": {
       "id": "loss_50_to_60_percent",
-      "short": "-50-60%",
+      "short": "-50 to -60%",
       "long": "50-60% in Loss"
     },
     "loss60To70Percent": {
       "id": "loss_60_to_70_percent",
-      "short": "-60-70%",
+      "short": "-60 to -70%",
       "long": "60-70% in Loss"
     },
     "loss70To80Percent": {
       "id": "loss_70_to_80_percent",
-      "short": "-70-80%",
+      "short": "-70 to -80%",
       "long": "70-80% in Loss"
     },
     "loss80To90Percent": {
       "id": "loss_80_to_90_percent",
-      "short": "-80-90%",
+      "short": "-80 to -90%",
       "long": "80-90% in Loss"
     },
     "loss90To100Percent": {
       "id": "loss_90_to_100_percent",
-      "short": "-90-100%",
+      "short": "-90 to -100%",
       "long": "90-100% in Loss"
     }
   });
@@ -9373,7 +9977,7 @@ class BitviewClient extends BitviewClientBase {
    * A series by a name known only at runtime; `series` has the typed paths.
    * @template {Index} I
    * @param {string} series
-   * @param {I} index - The index name; date indexes also slice by Date
+   * @param {I} index - The index name; `slice` takes dates on a date index, `height` and the epochs
    * @returns {I extends DateIndex ? DateSeriesEndpoint<unknown> : SeriesEndpoint<unknown>}
    */
   seriesEndpoint(series, index) {
@@ -9383,7 +9987,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Health check
    *
-   * Whether the server is up, with its version, its uptime and how far its data is behind the chain. That last part is the answer of `GET /api/server/sync`. No request asks the Bitcoin node. `status` says the server answers, whatever `blocks_behind` is and whether its node answers: `node_silent_since` says that. While a block is being processed it reads the last published state; an empty index answers 503 `state_updating` at once. Answers are not cached.
+   * Whether the server is up, with its version, its uptime, how many requests it answered since it started, and how far its data is behind the chain. That last part is the answer of `GET /api/server/sync`. No request asks the Bitcoin node. `status` says the server answers, whatever `blocks_behind` is and whether its node answers: `node_silent_since` says that. While a block is being processed it reads the last published state; an empty index answers 503 `state_updating` at once. Answers are not cached.
    *
    * Endpoint: `GET /health`
    * @param {object} [options]
@@ -9494,6 +10098,44 @@ class BitviewClient extends BitviewClientBase {
   }
 
   /**
+   * Catalog front
+   *
+   * The sheets the Catalog page sorts every series into, in its order, each with how many series it holds and the one that stands for it.
+   *
+   * Endpoint: `GET /api/catalog`
+   * @param {object} [options]
+   * @param {AbortSignal} [options.signal]
+   * @param {(value: Frozen<Catalog>) => void} [options.onValue]
+   * @param {boolean} [options.cache]
+   * @param {boolean} [options.memCache]
+   * @returns {Promise<Frozen<Catalog>>}
+   */
+  async getCatalog({ signal, onValue, cache, memCache } = {}) {
+    const path = `/api/catalog`;
+    return this.getJson(path, { signal, onValue, cache, memCache });
+  }
+
+  /**
+   * Catalog sheet
+   *
+   * Every series of one sheet, under the names their own descriptions open with. Series that measure the same thing are one figure, whose id is its first series': `series` gives each its id and the words that tell it apart, as places in the sheet's `choices` laid end to end, the plainest first. The figures people ask for most stand first in their group, as of the release.
+   *
+   * Endpoint: `GET /api/catalog/{sheet}`
+   *
+   * @param {string} sheet - A sheet's name in lower case, such as `fees`
+   * @param {object} [options]
+   * @param {AbortSignal} [options.signal]
+   * @param {(value: Frozen<CatalogSheet>) => void} [options.onValue]
+   * @param {boolean} [options.cache]
+   * @param {boolean} [options.memCache]
+   * @returns {Promise<Frozen<CatalogSheet>>}
+   */
+  async getCatalogSheet(sheet, { signal, onValue, cache, memCache } = {}) {
+    const path = `/api/catalog/${encodeURIComponent(sheet)}`;
+    return this.getJson(path, { signal, onValue, cache, memCache });
+  }
+
+  /**
    * Series count
    *
    * How many series Bitview has: `distinct` counts each current series id once, whatever its indexes, and leaves out the earlier ids that renamed series still answer to. It is the number of names in `/api/series/list`, and of those in `/api/series` whose description doesn't open with `Earlier id of`.
@@ -9559,7 +10201,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Search series
    *
-   * The ids of the series that match a few plain words, best match first. A series is an on-chain metric: MVRV, realized price, SOPR, NUPL, supply held by long-term or short-term holders, coin age, addresses by balance, hashrate, fees, volume, and thousands more. Start here for any metric question, then read an id with `GET /api/series/{series}/{index}/latest` or `GET /api/series/{series}/{index}`. Results prioritize whole query words in names, then names matching every word by its start, joined words or a plural, then descriptions holding every word whole, singular or plural (never a part of a word or a typo), then names with a typo. Word order does not matter. Descriptions provide cohort terminology and formulas. The decoded q parameter is limited to 1024 UTF-8 bytes.
+   * The ids of the series that fit a question or a few plain words, best match first: those whose name, id or one sentence about them says every word ("bitcoin" goes without saying); when none fits them all, the closest. `GET /api/series/search/latest` says which they are, with what each is, its latest value and how much of the question it meets. A series is an on-chain metric: MVRV, realized price, SOPR, NUPL, supply held by long-term or short-term holders, coin age, addresses by balance, hashrate, fees, volume, and thousands more. Start here for any metric question, then read an id with `GET /api/series/{series}/{index}/latest` or `GET /api/series/{series}/{index}`. The first results are each of another figure, its series that fits the words best; the other series of those figures follow. A word counts for more in a name than in a description, and a rare word for more than a common one; a typing error and a word cut short are read as the nearest word there is. The decoded q parameter is limited to 1024 UTF-8 bytes.
    *
    * Endpoint: `GET /api/series/search`
    *
@@ -9581,6 +10223,33 @@ class BitviewClient extends BitviewClientBase {
     const query = params.toString();
     const path = `/api/series/search${query ? '?' + query : ''}`;
     return this.getJson(path, { signal, onValue, cache, memCache });
+  }
+
+  /**
+   * Search series, with their latest values
+   *
+   * What is MVRV now, in one call: the series closest to a question or to a few plain words, best first, each with what it is, its latest value and its unit. `match` says whether a series is what was asked: `full` when its name, its id or one sentence about it says every word, `closest` when none does, or the question has a date or a "not", with `met` for how much of it the series says; `series` is empty when nothing is close. `searched_for` gives the words as they were read when one was a typing error or cut short. Every value is as of one block, whose `height` and `time` come once. A series that has no value per block is read at its current day, and `unfinished` says that this day isn't over. `value` is `null` where the series has none at that block, never 0. The decoded q parameter is limited to 1024 UTF-8 bytes.
+   *
+   * Endpoint: `GET /api/series/search/latest`
+   *
+   * @param {object} options
+   * @param {string} options.q - Words to find in series names and descriptions (`realized price`, `mvrv`), in any order
+   * @param {number} [options.limit] - Maximum number of results, 1 to 50 (default: 10)
+   * @param {AbortSignal} [options.signal]
+   * @param {(value: Frozen<SearchLatest>) => void} [options.onValue]
+   * @param {boolean} [options.cache]
+   * @param {boolean} [options.memCache]
+   * @returns {Promise<Frozen<SearchLatest>>}
+   */
+  // @ts-expect-error Missing options are checked at runtime.
+  async searchSeriesLatest({ q, limit, signal, onValue, cache, memCache } = {}) {
+    if (q == null) throw new TypeError('searchSeriesLatest: options.q is required');
+    const params = new URLSearchParams();
+    params.set('q', String(q));
+    if (limit != null) params.set('limit', String(limit));
+    const query = params.toString();
+    const path = `/api/series/search/latest${query ? '?' + query : ''}`;
+    return this.getJson(path, { signal, onValue, cache, memCache }, { "series": { "row": true, "unfinished": { "row": true }, "value": true } });
   }
 
   /**
@@ -9606,7 +10275,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Get series data
    *
-   * The values of an on-chain metric (a series), all of them or a range, as JSON or CSV. The range is given as row numbers, dates (`2026-12-20`) or UTC times (`2026-12-20T00:00:00Z`), never as Unix seconds; `GET /api/series/search` finds the series' id. The values come with no dates beside them. `date` and `timestamp` are series too: ask for either one with yours through `GET /api/series/bulk`, as in `/api/series/bulk?series=date,realized_price&index=day1&start=-3&format=csv`, three days with their dates. `date` is served at `day1` and longer periods; `timestamp` (Unix seconds) also at `height` and at periods shorter than a day.
+   * The values of an on-chain metric (a series), all of them or a range, as JSON or CSV. The range is given as row numbers, dates (`2026-12-20`) or UTC times (`2026-12-20T00:00:00Z`), never as Unix seconds; `GET /api/series/search` finds the series' id. The values come with no dates beside them: `GET /api/series/{series}/{index}/table` answers the same rows, each with its date, and what the values measure.
    *
    * Endpoint: `GET /api/series/{series}/{index}`
    *
@@ -9633,6 +10302,38 @@ class BitviewClient extends BitviewClientBase {
     const path = `/api/series/${encodeURIComponent(series)}/${encodeURIComponent(index)}${query ? '?' + query : ''}`;
     if (format === 'csv') return this.getText(path, { signal, onValue, cache, memCache });
     return _wrapSeriesData(await this._getSeriesJson(path, { signal, onValue: onValue && ((v) => onValue(_wrapSeriesData(v))), cache, memCache }));
+  }
+
+  /**
+   * Get series as a table
+   *
+   * One or more series (comma-separated) as rows that can be read alone, each with its date: `/api/series/price,mvrv/day1/table?start=-7` is the last seven days of both. Beside the rows, JSON says what each column holds, which row isn't over yet (a week's total on its third day is not a fall), and, for values made with Bitview's own price, how far off that can be. CSV is the columns and rows alone. The range is given as row numbers, dates (`2026-12-20`) or UTC times (`2026-12-20T00:00:00Z`), `end` not included; `GET /api/series/search` finds a series' id. `date` and `timestamp` needn't be asked for: every row says its own.
+   *
+   * Endpoint: `GET /api/series/{series}/{index}/table`
+   *
+   * @param {SeriesList} series
+   * @param {Index} index
+   * @param {object} [options]
+   * @param {RangeIndex} [options.start] - Inclusive start: a row position (an integer; negative counts from the end), a date (YYYY-MM-DD), or a UTC timestamp (YYYY-MM-DDTHH:MM:SSZ, with an optional fraction of 1 to 9 digits before the Z, no UTC offset). On a date index, a year written as a position past the rows (`2024` on `year1`) is refused: write `2024-01-01`. A date or timestamp selects the time bucket that holds it; on `height`, the first block at or after it (a date is midnight UTC) by the running maximum of block times, so a block in range can be stamped a little before it; on `difficulty_epoch` and `halving_epoch`, the epoch holding that block.
+   * @param {RangeIndex} [options.end] - Exclusive end: a row position (an integer; negative counts from the end), a date (YYYY-MM-DD), or a UTC timestamp (YYYY-MM-DDTHH:MM:SSZ, with an optional fraction of 1 to 9 digits before the Z, no UTC offset). A date or timestamp selects a row as `start` does, and that row is left out: on `month1`, `end=2025-02-28` still falls in February, so with `start=2025-02-01` nothing returns; `end=2025-03-01` includes February.
+   * @param {Limit} [options.limit] - Maximum number of values to return; with `end` too, the tighter of the two applies. Omitted, the rest of the range.
+   * @param {Format} [options.format]
+   * @param {AbortSignal} [options.signal]
+   * @param {(value: Frozen<SeriesTable> | string) => void} [options.onValue]
+   * @param {boolean} [options.cache]
+   * @param {boolean} [options.memCache]
+   * @returns {Promise<Frozen<SeriesTable> | string>}
+   */
+  async getSeriesTable(series, index, { start, end, limit, format, signal, onValue, cache, memCache } = {}) {
+    const params = new URLSearchParams();
+    if (start != null) params.set('start', String(start));
+    if (end != null) params.set('end', String(end));
+    if (limit != null) params.set('limit', String(limit));
+    if (format != null) params.set('format', String(format));
+    const query = params.toString();
+    const path = `/api/series/${encodeURIComponent(series)}/${encodeURIComponent(index)}/table${query ? '?' + query : ''}`;
+    if (format === 'csv') return this.getText(path, { signal, onValue, cache, memCache });
+    return this.getJson(path, { signal, onValue, cache, memCache }, { "rows": true, "unfinished": { "row": true }, "unit": true });
   }
 
   /**
@@ -9670,7 +10371,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Get latest series value
    *
-   * The latest value of an on-chain metric (a series), alone rather than inside an object. `GET /api/series/search` finds the series' id.
+   * The latest value of an on-chain metric (a series), alone rather than inside an object: a bare number has no unit, time or block beside it. The `unit` of `GET /api/series/{series}` says what it counts. `GET /api/series/search` finds the series' id.
    *
    * Endpoint: `GET /api/series/{series}/{index}/latest`
    *
@@ -9733,7 +10434,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Bulk series data
    *
-   * The values of several series at once, read at one index and over one range. JSON answers an array with one `SeriesData` object per series, CSV one table. For a single series, use `GET /api/series/{series}/{index}`. For dates beside the values, ask for `date` (at `day1` and longer periods) or `timestamp` (Unix seconds; also at `height` and shorter periods) as one of the series: `?series=date,realized_price&index=day1&start=-3&format=csv`.
+   * The values of several series at once, read at one index and over one range. JSON answers an array with one `SeriesData` object per series, CSV one table. For a single series, use `GET /api/series/{series}/{index}`. For rows with their dates, use `GET /api/series/{series}/{index}/table`, which takes several series too.
    *
    * Endpoint: `GET /api/series/bulk`
    *
@@ -9873,6 +10574,36 @@ class BitviewClient extends BitviewClientBase {
   }
 
   /**
+   * Get the last time a series was like this
+   *
+   * Whether a value is unusual: the last day a series was as high and the last day it was as low, or never, and what the 90 days before were like, with a sentence that says it. For one series or several (comma-separated): `series=price,tx_count`. For the latest day (today so far, where a value is read at a block); for another, `at=2026-12-18`; for a figure of your own, `value=100000`: when was the price last at $100,000? The answer is a list, an item per series in the order asked. A series that can't be answered (no value that day, not served by day, unknown) has an `error` in its item and the others their answers; when none can, the request fails with the first one's error. Days are compared: a series read at a day's last block is compared there; where its days' highs and lows are series too, as the price's are, a figure is looked for in those.
+   *
+   * Endpoint: `GET /api/series/last-time`
+   *
+   * @param {object} options
+   * @param {SeriesList} options.series
+   * @param {Date} [options.at] - The day whose value is looked for in the days before it, UTC. Without it, the latest day: today so far for a value
+   *   read at a block or over a window to it, yesterday for a day's total, high, low or median, which need the whole day.
+   * @param {number} [options.value] - A figure to look for instead of a day's own, in the series' unit: `100000`. Not with `at`.
+   * @param {AbortSignal} [options.signal]
+   * @param {(value: Frozen<LastTimeItem[]>) => void} [options.onValue]
+   * @param {boolean} [options.cache]
+   * @param {boolean} [options.memCache]
+   * @returns {Promise<Frozen<LastTimeItem[]>>}
+   */
+  // @ts-expect-error Missing options are checked at runtime.
+  async getSeriesLastTime({ series, at, value, signal, onValue, cache, memCache } = {}) {
+    if (series == null) throw new TypeError('getSeriesLastTime: options.series is required');
+    const params = new URLSearchParams();
+    params.set('series', String(series));
+    if (at != null) params.set('at', String(at));
+    if (value != null) params.set('value', String(value));
+    const query = params.toString();
+    const path = `/api/series/last-time${query ? '?' + query : ''}`;
+    return this.getJson(path, { signal, onValue, cache, memCache }, { "unfinished": { "row": true } });
+  }
+
+  /**
    * Difficulty adjustment
    *
    * Progress toward the next mining difficulty adjustment, with its estimated size and date. Every field is computed from the chain alone, so the answer changes only with a new block: elapsed time is measured to the tip block, and `estimatedRetargetDate` is the tip block's time plus `remainingTime`, where mempool.space counts both from its clock. That date is early by the tip's age and, with a block or two left in the epoch, can be before now; add `remainingTime` to your own clock for a date counted from now.
@@ -9980,7 +10711,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Funded addresses by type, exposure, last signed year and balance
    *
-   * How many addresses hold bitcoin and how much they hold, split by address type, by whether their public key is exposed, by the year they last signed and by balance. It covers every address of the types below holding unspent outputs after the latest published block (pay-to-anchor ones are left out); each cell has its address count and the BTC they hold. Summed, the cells give the funded address count and the bitcoin addresses hold, overall or along any of these. Returns `{ height, hash, date, count, supply, edges, groups }`. `edges` are the balance bins' edges: bin `i` holds balances from `edges[i]` up to, not including, `edges[i + 1]`; bin 0 is a zero balance (only zero-value outputs held), the others cover 1 satoshi to the 21M BTC cap, 16 a decade: edges at 10^(k/16) satoshis rounded, each listed once, so every power of ten is one and the lowest bins are a satoshi or two wide. `groups` has one entry per type, exposure and year holding any address, `{ type, exposed, last_signed_year, count, supply, bins }`, its `bins` columns `{ bin, count, supply }` from the lowest balances. Types are p2pk (33- and 65-byte keys together), p2pkh, p2sh, p2wpkh, p2wsh and p2tr. An address is exposed once the chain shows its public key: a pay-to-key or Taproot address from its funding, any other once it spent. Counted per address: a key made public by another address of the same key isn't counted; that was 2,832 BTC (0.04% more exposed) at block 979,786. The last-signed year is the UTC calendar year of the address's last spend, or of its first funding if it never spent: funding it more keeps the year, and an address emptied and funded again counts from that funding. Amounts are BTC.
+   * How many addresses hold bitcoin and how much they hold, split by address type, by whether their public key is exposed, by the year they last signed and by balance. It covers every address of the types below holding unspent outputs after the latest published block (pay-to-anchor ones are left out); each cell has its address count, the BTC and the unspent outputs these addresses hold. Summed, the cells give the funded address count, the bitcoin and the outputs addresses hold, overall or along any of these. Returns `{ height, hash, date, count, supply, outputs, edges, groups }`. `edges` are the balance bins' edges: bin `i` holds balances from `edges[i]` up to, not including, `edges[i + 1]`; bin 0 is a zero balance (only zero-value outputs held), the others cover 1 satoshi to the 21M BTC cap, 16 a decade: edges at 10^(k/16) satoshis rounded, each listed once, so every power of ten is one and the lowest bins are a satoshi or two wide. `groups` has one entry per type, exposure and year holding any address, `{ type, exposed, last_signed_year, count, supply, outputs, bins }`, its `bins` columns `{ bin, count, supply, outputs }` from the lowest balances. Types are p2pk (33- and 65-byte keys together), p2pkh, p2sh, p2wpkh, p2wsh and p2tr. An address is exposed once the chain shows its public key: a pay-to-key or Taproot address from its funding, any other once it spent. Counted per address, not per key: an address whose key was made public by another address counts as hidden until it shows the key itself. Over all addresses, that left 2,832 BTC out of the exposed supply (0.04%) at block 979,786. The last-signed year is the UTC calendar year of the address's last spend, or of its first funding if it never spent: funding it more keeps the year, and an address emptied and funded again counts from that funding. Amounts are BTC.
    *
    * Endpoint: `GET /api/address/breakdown`
    * @param {object} [options]
@@ -9998,7 +10729,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Exposed addresses by balance
    *
-   * How many addresses with a public key visible on the chain hold bitcoin, and how much, by balance. These are the pay-to-key and Taproot addresses, and any address once it spent, that hold more than zero after the latest published block. Returns `{ height, hash, date, count, supply, bins }` where `bins` is columns, `{ min, max, count, supply }`, one entry per balance bin holding any, from the lowest balances: each bin holds balances from `min` up to, not including, `max`, 1/64 of a decade (3.7%) wide, its edges 10^(i/64) satoshis rounded, from 1 satoshi to the 21M BTC cap. Amounts are BTC. Counted per address: a key made public by another address of the same key isn't counted; that was 2,832 BTC (0.04% more exposed) at block 979,786.
+   * How many addresses with a public key visible on the chain hold bitcoin, and how much, by balance. These are the pay-to-key and Taproot addresses, and any address once it spent, that hold more than zero after the latest published block. Returns `{ height, hash, date, count, supply, bins }` where `bins` is columns, `{ min, max, count, supply }`, one entry per balance bin holding any, from the lowest balances: each bin holds balances from `min` up to, not including, `max`, 1/64 of a decade (3.7%) wide, its edges 10^(i/64) satoshis rounded, from 1 satoshi to the 21M BTC cap. Amounts are BTC. Counted per address, not per key: an address whose key was made public by another address counts as hidden until it shows the key itself. Over all addresses, that left 2,832 BTC out of the exposed supply (0.04%) at block 979,786.
    *
    * Endpoint: `GET /api/address/exposed-balances`
    * @param {object} [options]
@@ -10080,6 +10811,43 @@ class BitviewClient extends BitviewClientBase {
   }
 
   /**
+   * Address history
+   *
+   * Every payment to and from an address, newest first, a row each: when, by which transaction, how much its balance changed, the balance after it, and what that change was worth in dollars by Bitview's own estimate of the price. For a year: `?start=2025-01-01&end=2026-01-01`; for a spreadsheet: `format=csv`, the columns and rows alone. `opening_sat` plus every `change_sat` is `closing_sat`. An answer holds at most 100 rows in blocks; more are read page by page with `limit=100`, then `after_txid`, the last row's `txid`, while `more` is `true`. The balance after a row is the balance after the row above it, less the change of that row above: further than about 200 payments from both ends of a long history, `balance_sat`, `opening_sat` and `closing_sat` are `null`, which is not zero, and whoever reads from the newest page goes on from the last balance they had by that sum. Payments not in a block yet come first, all on the first page, without a time, a height or dollars, and `unfinished` says how many; while what one of them spends is still being looked up, its change and the balances from it on are `null`. Asking with an `end` leaves them out, and more than 100 of them are left out too: `waiting_left_out` says how many, and beside a CSV the header `Bitview-Waiting-Left-Out`. Dates pick blocks as they do in a series, so a block's own time can lie a little outside them. An address never used answers no rows and a balance of 0. Blockchain data only: which payments belong to one person, or what tax is due, it can't say.
+   *
+   * Endpoint: `GET /api/address/{address}/history`
+   *
+   * @param {Address} address
+   * @param {object} [options]
+   * @param {RangeIndex} [options.start] - From this block on: a height, a date (its first block, UTC) or a UTC time; a negative number counts back from the
+   *   last block.
+   * @param {RangeIndex} [options.end] - Up to this block, not included, written as `start`: `end=2026-01-01` ends with the last block of 2025. Payments not
+   *   in a block yet are then left out.
+   * @param {Txid} [options.after_txid] - Only the payments older than this transaction, one of the address's in a block: the last row's `txid`, for the next
+   *   page. Any other answers 422.
+   * @param {number} [options.limit] - Rows to return, the newest first, at most 100, beside those of payments not in a block yet. Without it, everything
+   *   asked for has to fit in 100, or the request is refused.
+   * @param {Format} [options.format]
+   * @param {AbortSignal} [options.signal]
+   * @param {(value: Frozen<AddressHistory> | string) => void} [options.onValue]
+   * @param {boolean} [options.cache]
+   * @param {boolean} [options.memCache]
+   * @returns {Promise<Frozen<AddressHistory> | string>}
+   */
+  async getAddressHistory(address, { start, end, after_txid, limit, format, signal, onValue, cache, memCache } = {}) {
+    const params = new URLSearchParams();
+    if (start != null) params.set('start', String(start));
+    if (end != null) params.set('end', String(end));
+    if (after_txid != null) params.set('after_txid', String(after_txid));
+    if (limit != null) params.set('limit', String(limit));
+    if (format != null) params.set('format', String(format));
+    const query = params.toString();
+    const path = `/api/address/${encodeURIComponent(address)}/history${query ? '?' + query : ''}`;
+    if (format === 'csv') return this.getText(path, { signal, onValue, cache, memCache });
+    return this.getJson(path, { signal, onValue, cache, memCache }, { "rows": true, "unfinished": true, "unit": true });
+  }
+
+  /**
    * Address transactions
    *
    * An address's transactions, newest first: those waiting in the mempool, then the confirmed ones. Up to `max_txs` are answered (50 by default and at most). To continue, pass the last returned txid as `after_txid`, or request `GET /api/address/{address}/txs/chain/{after_txid}` for confirmed history.
@@ -10158,6 +10926,62 @@ class BitviewClient extends BitviewClientBase {
     if (max_txs != null) params.set('max_txs', String(max_txs));
     const query = params.toString();
     const path = `/api/address/${encodeURIComponent(address)}/txs/chain/${encodeURIComponent(after_txid)}${query ? '?' + query : ''}`;
+    return this.getJson(path, { signal, onValue, cache, memCache });
+  }
+
+  /**
+   * Address transaction summary
+   *
+   * What each of an address's confirmed transactions did to its balance, newest first: the transaction's ID, its block's height and time, its place in the block, and `value`, the satoshis the address received less those it spent. Up to `max_txs` are answered (5,000 by default and at most). For the next page, request `GET /api/address/{address}/txs/summary/{last_seen_txid}` with the last returned txid.
+   *
+   * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions-summary)*
+   *
+   * Endpoint: `GET /api/address/{address}/txs/summary`
+   *
+   * @param {Address} address
+   * @param {object} [options]
+   * @param {string} [options.max_txs] - Transactions to return, at most 5000 (the default); larger values return 5000, as does
+   *   anything but a whole number, as mempool.space answers.
+   * @param {AbortSignal} [options.signal]
+   * @param {(value: Frozen<AddressTxSummary[]>) => void} [options.onValue]
+   * @param {boolean} [options.cache]
+   * @param {boolean} [options.memCache]
+   * @returns {Promise<Frozen<AddressTxSummary[]>>}
+   */
+  async getAddressTxsSummary(address, { max_txs, signal, onValue, cache, memCache } = {}) {
+    const params = new URLSearchParams();
+    if (max_txs != null) params.set('max_txs', String(max_txs));
+    const query = params.toString();
+    const path = `/api/address/${encodeURIComponent(address)}/txs/summary${query ? '?' + query : ''}`;
+    return this.getJson(path, { signal, onValue, cache, memCache });
+  }
+
+  /**
+   * Address transaction summary (paginated)
+   *
+   * What each of an address's confirmed transactions older than `last_seen_txid` did to its balance: the next page of `GET /api/address/{address}/txs/summary`. Up to `max_txs` are answered (5,000 by default and at most). A txid outside the address's history, or one waiting in the mempool, answers `[]`; one the server doesn't know answers 422.
+   *
+   * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions-summary)*
+   *
+   * Endpoint: `GET /api/address/{address}/txs/summary/{last_seen_txid}`
+   *
+   * @param {Address} address
+   * @param {string} last_seen_txid - Last txid from the previous page (return transactions strictly older than this). A value
+   *   that isn't a txid is ignored, as mempool.space does.
+   * @param {object} [options]
+   * @param {string} [options.max_txs] - Transactions to return, at most 5000 (the default); larger values return 5000, as does
+   *   anything but a whole number, as mempool.space answers.
+   * @param {AbortSignal} [options.signal]
+   * @param {(value: Frozen<AddressTxSummary[]>) => void} [options.onValue]
+   * @param {boolean} [options.cache]
+   * @param {boolean} [options.memCache]
+   * @returns {Promise<Frozen<AddressTxSummary[]>>}
+   */
+  async getAddressTxsSummaryAfter(address, last_seen_txid, { max_txs, signal, onValue, cache, memCache } = {}) {
+    const params = new URLSearchParams();
+    if (max_txs != null) params.set('max_txs', String(max_txs));
+    const query = params.toString();
+    const path = `/api/address/${encodeURIComponent(address)}/txs/summary/${encodeURIComponent(last_seen_txid)}${query ? '?' + query : ''}`;
     return this.getJson(path, { signal, onValue, cache, memCache });
   }
 
@@ -10273,6 +11097,61 @@ class BitviewClient extends BitviewClientBase {
    */
   async getBlockV1(hash, { signal, onValue, cache, memCache } = {}) {
     const path = `/api/v1/block/${encodeURIComponent(hash)}`;
+    return this.getJson(path, { signal, onValue, cache, memCache });
+  }
+
+  /**
+   * Block summary
+   *
+   * Every transaction of a block, in block order, as mempool.space summarises them.
+   *
+   * `vsize` is the weight / 4, unrounded, and `value` the sum of the outputs. `rate` is the effective feerate, unrounded: the fee over the virtual size Bitcoin Core's policy uses (larger for a transaction with many signature operations), as `GET /api/v1/cpfp/{txid}` measures it, or that of its chunk, the group of related transactions it was worth mining with. mempool.space's rates can differ: in many blocks it divides by the weight / 4 rounded up, which makes most of them slightly lower, and it groups transactions by a quicker approximation.
+   *
+   * `flags` takes mempool.space's bits. Some follow Bitview's own definition:
+   * - `nonstandard`: Bitcoin Core's default policy at the block's height, as far as one transaction shows.
+   * - `p2pk`: only when the key's first byte fits its length; mempool.space goes by the script's shape.
+   * - `cpfp_parent`, `cpfp_child`: only where a transaction paid less, or more, than its share of its group's fee, by weight, by at least one satoshi and the price of one vbyte at the group's rate; mempool.space marks any relative in the block.
+   * - `op_return`: only when nothing but data follows `OP_RETURN`.
+   * - `inscription`: Ordinals envelopes only, not other protocols'.
+   * - `fake_scripthash`: data that fills its scripts exactly counts only over two outputs or more, the last of at most 10,000 sats.
+   * - `coinjoin`: no address may repeat, even among the inputs alone, and a bare public key counts as an address; mempool.space allows both. There is no `OP_RETURN` output and no inscription, and neither the inputs nor the outputs are five times as many as the other, or more. An amount found on both sides counts once, where mempool.space counts it on each.
+   * - `batch_payout`: never the coinbase.
+   * - `sighash_*`: from signatures read as a node reads them, where mempool.space goes by their sizes.
+   * - `replacement`: never set, as the chain doesn't tell.
+   *
+   * Endpoint: `GET /api/v1/block/{hash}/summary`
+   *
+   * @param {BlockHash} hash
+   * @param {object} [options]
+   * @param {AbortSignal} [options.signal]
+   * @param {(value: Frozen<BlockTxSummary[]>) => void} [options.onValue]
+   * @param {boolean} [options.cache]
+   * @param {boolean} [options.memCache]
+   * @returns {Promise<Frozen<BlockTxSummary[]>>}
+   */
+  async getBlockSummary(hash, { signal, onValue, cache, memCache } = {}) {
+    const path = `/api/v1/block/${encodeURIComponent(hash)}/summary`;
+    return this.getJson(path, { signal, onValue, cache, memCache });
+  }
+
+  /**
+   * Block summary of one transaction
+   *
+   * One transaction of a block, as `GET /api/v1/block/{hash}/summary` shows it. 404 when the block doesn't hold it.
+   *
+   * Endpoint: `GET /api/v1/block/{hash}/tx/{txid}/summary`
+   *
+   * @param {BlockHash} hash
+   * @param {Txid} txid
+   * @param {object} [options]
+   * @param {AbortSignal} [options.signal]
+   * @param {(value: Frozen<BlockTxSummary>) => void} [options.onValue]
+   * @param {boolean} [options.cache]
+   * @param {boolean} [options.memCache]
+   * @returns {Promise<Frozen<BlockTxSummary>>}
+   */
+  async getBlockTxSummary(hash, txid, { signal, onValue, cache, memCache } = {}) {
+    const path = `/api/v1/block/${encodeURIComponent(hash)}/tx/${encodeURIComponent(txid)}/summary`;
     return this.getJson(path, { signal, onValue, cache, memCache });
   }
 
@@ -10653,6 +11532,30 @@ class BitviewClient extends BitviewClientBase {
    */
   async getStaleTipsBelow(height, { signal, onValue, cache, memCache } = {}) {
     const path = `/api/v1/stale-tips/${encodeURIComponent(height)}`;
+    return this.getJson(path, { signal, onValue, cache, memCache });
+  }
+
+  /**
+   * Blocks likely mined by Satoshi
+   *
+   * The blocks `is_patoshi` marks, about 21,000 from 2009 and 2010, by UTC day, with which of their coins have moved, when, and how much never has. It is an estimate: they share one early miner's pattern (Sergio Lerner's 'Patoshi'), often taken to be Satoshi Nakamoto's; the chain shows a way of mining, not who mined. The series `is_patoshi` says how it is read and how far to trust it.
+   *
+   * Amounts are in sats. Each block mined `value`, except those in `other_values`; block 0 is there at 0, as its 50 BTC can never be spent. The blocks' amounts less those in `moved` add up to `unmoved`, which is `patoshi_supply` at the latest block.
+   *
+   * Beside them, `unmarked_blocks` counts the other blocks up to the last marked one, and `unmarked_unmoved_blocks` those of them whose coins have never moved. Nearly all of the first are other miners'. Of the second, about 1,100 are likely the pattern's own, which the method leaves out (their nonces say how many, not which), so other miners' are nearer 3,800.
+   *
+   * The answer changes only when coins of the chain's first 70,000 blocks move: some months never, some days many times. A client that has it gets 304 until then. The `Bitview-Height` header, sent with the 304 too, is the latest block it was checked against. About 136 KB. 404 off mainnet, and until the chain holds block 70,000.
+   *
+   * Endpoint: `GET /api/blocks/patoshi`
+   * @param {object} [options]
+   * @param {AbortSignal} [options.signal]
+   * @param {(value: Frozen<PatoshiBlocks>) => void} [options.onValue]
+   * @param {boolean} [options.cache]
+   * @param {boolean} [options.memCache]
+   * @returns {Promise<Frozen<PatoshiBlocks>>}
+   */
+  async getPatoshiBlocks({ signal, onValue, cache, memCache } = {}) {
+    const path = `/api/blocks/patoshi`;
     return this.getJson(path, { signal, onValue, cache, memCache });
   }
 
@@ -11753,6 +12656,34 @@ class BitviewClient extends BitviewClientBase {
   }
 
   /**
+   * Output spend statuses of several transactions
+   *
+   * Whether each output of up to 50 transactions has been spent and, if so, by which transaction: one array per transaction, in the order asked, each as `GET /api/tx/{txid}/outspends` answers it. A transaction not found, or a value that isn't a transaction ID, gets an empty array. Together they may have 50000 outputs.
+   *
+   * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-transaction-outspends)*
+   *
+   * Endpoint: `GET /api/txs/outspends`
+   *
+   * @param {object} options
+   * @param {string} options.txids - Transaction IDs, separated by commas: at most `outspends_txids_per_request` of `x-limits`
+   *   (in `/openapi.json`)
+   * @param {AbortSignal} [options.signal]
+   * @param {(value: Frozen<TxOutspend[][]>) => void} [options.onValue]
+   * @param {boolean} [options.cache]
+   * @param {boolean} [options.memCache]
+   * @returns {Promise<Frozen<TxOutspend[][]>>}
+   */
+  // @ts-expect-error Missing options are checked at runtime.
+  async getTxsOutspends({ txids, signal, onValue, cache, memCache } = {}) {
+    if (txids == null) throw new TypeError('getTxsOutspends: options.txids is required');
+    const params = new URLSearchParams();
+    params.set('txids', String(txids));
+    const query = params.toString();
+    const path = `/api/txs/outspends${query ? '?' + query : ''}`;
+    return this.getJson(path, { signal, onValue, cache, memCache });
+  }
+
+  /**
    * Transaction raw
    *
    * The raw transaction, as binary data.
@@ -11840,6 +12771,91 @@ class BitviewClient extends BitviewClientBase {
   async postTx(body, { signal } = {}) {
     const path = `/api/tx`;
     return this.postText(path, body, { signal, contentType: 'text/plain; charset=utf-8' });
+  }
+
+  /**
+   * The oldest coin that moved each day
+   *
+   * For every UTC day since 1 January 2009, the oldest coin that moved: the block it moved in, the block it had last moved in and when, how much it held, and how much of that had never moved since it was mined (all or nothing). A coin is a transaction output, and the oldest is the one created first. Entries line up with the series at `day1`; the last is today's so far, and the `Bitview-Height` header is the last block read. The largest gap between the two blocks is, to within a day, the longest any coin was ever still. How much moved each day by age is in the `age_*_transfer_volume` series.
+   *
+   * Endpoint: `GET /api/old-coins/days`
+   * @param {object} [options]
+   * @param {AbortSignal} [options.signal]
+   * @param {(value: Frozen<OldestCoins>) => void} [options.onValue]
+   * @param {boolean} [options.cache]
+   * @param {boolean} [options.memCache]
+   * @returns {Promise<Frozen<OldestCoins>>}
+   */
+  async getOldestCoins({ signal, onValue, cache, memCache } = {}) {
+    const path = `/api/old-coins/days`;
+    return this.getJson(path, { signal, onValue, cache, memCache });
+  }
+
+  /**
+   * Old coins that moved lately
+   *
+   * The coins that moved in the past 24 hours (the blocks the `_24h` series cover) after staying still for at least an age. The layout is that of `GET /api/old-coins/{age}/{date}`.
+   *
+   * Endpoint: `GET /api/old-coins/{age}`
+   *
+   * @param {string} age - How long the coins had been still, at least: an age the `age_*` series start at, such as `10y`, `1y` or `6m`; `0` for every coin
+   * @param {object} [options]
+   * @param {AbortSignal} [options.signal]
+   * @param {(value: Frozen<OldCoins>) => void} [options.onValue]
+   * @param {boolean} [options.cache]
+   * @param {boolean} [options.memCache]
+   * @returns {Promise<Frozen<OldCoins>>}
+   */
+  async getOldCoinsLatest(age, { signal, onValue, cache, memCache } = {}) {
+    const path = `/api/old-coins/${encodeURIComponent(age)}`;
+    return this.getJson(path, { signal, onValue, cache, memCache });
+  }
+
+  /**
+   * Old coins that moved on a day
+   *
+   * The coins that moved on a UTC day after staying still for at least an age, such as 10 years, by the block each had last moved in. An entry is the coins that had come in with one block and moved that day, in whichever payments; `origins` counts them. `longest` has the 100 oldest, oldest first; when `origins` is more, the rest are left out. `largest_by_month` has the largest of each month they had last moved in, oldest month first. `value` and `coins` are the totals of every entry, listed or not, and equal the sums of the day's `age_*` series from that age up.
+   *
+   * Each entry says how much of it had never moved since it was mined (the block's coinbase), and what it was worth in US dollars then and on moving (null before the first price). A coin is a transaction output. One made and spent on the same day counts if it was still for the age asked, at `0` even within one block; bitcoin that moves twice counts each time.
+   *
+   * The ages are `0`, `1h`, `1d`, `1w`, `1m`, `2m`, `3m`, `4m`, `5m`, `6m`, `9m`, `1y`, `18m`, `2y`, `3y`, `4y`, `5y`, `6y`, `7y`, `8y`, `10y`, `12y`, `15y`, in years of 365 days. Days and ages are on the running maximum of block times, as in the series, since a block can be dated before the one it follows; `last_moved_time` is the block's own date. For a day not over, `last` is the latest block. The chain shows that coins moved, not who moved them or why, nor that they were sold. 404 for a day without a block yet.
+   *
+   * Endpoint: `GET /api/old-coins/{age}/{date}`
+   *
+   * @param {string} age - How long the coins had been still, at least: an age the `age_*` series start at, such as `10y`, `1y` or `6m`; `0` for every coin
+   * @param {Date} date - UTC day, on the running maximum of block times, as the series by day have it
+   * @param {object} [options]
+   * @param {AbortSignal} [options.signal]
+   * @param {(value: Frozen<OldCoins>) => void} [options.onValue]
+   * @param {boolean} [options.cache]
+   * @param {boolean} [options.memCache]
+   * @returns {Promise<Frozen<OldCoins>>}
+   */
+  async getOldCoins(age, date, { signal, onValue, cache, memCache } = {}) {
+    const path = `/api/old-coins/${encodeURIComponent(age)}/${encodeURIComponent(date)}`;
+    return this.getJson(path, { signal, onValue, cache, memCache });
+  }
+
+  /**
+   * A day's transactions
+   *
+   * What a UTC day's transactions were for and what they sent: totals of four kinds (tokens, inscriptions, other `OP_RETURN` data, plain ones), an even sample of up to 4,000, and the 150 that sent the most, each with the others of them it spends from. What is sent is an upper limit: all that didn't go back to an address the transaction spent from, so change to a new address counts too, as the chain doesn't tell it from a payment.
+   *
+   * Days are on the running maximum of block times, as in the series by day, so a block's own `time` can fall in the day before, or be earlier than the block before it. A closed day always gives the same rows; while a day isn't over, `last` is the latest block and the sample changes with each one. Coinbases are left out. Each kind is counted after the ones before it, so `inscription` and `op_return` can be below `inscription_tx_count` and `op_return_tx_count`, which counts coinbases too, while `plain` equals `plain_tx_count` over the day. 404 for a day without a block yet.
+   *
+   * Endpoint: `GET /api/txs/day/{date}`
+   *
+   * @param {Date} date - UTC day, on the running maximum of block times, as the series by day have it
+   * @param {object} [options]
+   * @param {AbortSignal} [options.signal]
+   * @param {(value: Frozen<DayTxs>) => void} [options.onValue]
+   * @param {boolean} [options.cache]
+   * @param {boolean} [options.memCache]
+   * @returns {Promise<Frozen<DayTxs>>}
+   */
+  async getDayTxs(date, { signal, onValue, cache, memCache } = {}) {
+    const path = `/api/txs/day/${encodeURIComponent(date)}`;
+    return this.getJson(path, { signal, onValue, cache, memCache });
   }
 
   /**

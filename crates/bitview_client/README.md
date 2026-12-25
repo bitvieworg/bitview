@@ -43,6 +43,28 @@ fn main() -> bitview_client::Result<()> {
 }
 ```
 
+## One number from many
+
+The server works numbers out too, so a record, an average, a count or a ratio
+takes one small answer instead of every day's value. `compute_series` takes a
+[formula](https://bitview.space/api/#tag/series/GET/api/series/compute) over series names: `argmax` is the
+highest value and its day, `mean(price_close)` an average, `market_cap / realized_cap`
+a ratio for every day.
+
+```rust,ignore
+use bitview_client::{Date, Index};
+
+// The day of 2024 whose transactions paid the most fees, and how much, in BTC.
+let record = client.compute_series(
+    "argmax(fees)",
+    Some(Index::Day1),
+    Some(Date::new(2024, 1, 1).into()),
+    Some(Date::new(2025, 1, 1).into()),
+    None,
+)?;
+// {"value": 1257.71544525, "row": 5588, "date": "2024-04-20"}
+```
+
 ## Missing and undefined values
 
 A value is `None` where it is missing (mostly a period before the first block) or
@@ -52,10 +74,21 @@ types that can be undefined (floats, `Cents`, ratios, parts per million).
 
 ## Date and timestamp selectors
 
-Date and timestamp selectors return `Result`: use
-`endpoint.get_date(date)?.fetch()` (and likewise for `date_range`,
-`get_timestamp`, and `timestamp_range`). Invalid or unsupported selectors fail
-locally.
+`date_range` and `timestamp_range` select the rows between two dates, in UTC, the
+end's own row left out. They work by day, week and so on, and by block, with the
+series at `Height`:
+
+```rust,ignore
+// The blocks of 1 January 2024: the fees each one collected, in BTC.
+let blocks = client
+    .series_endpoint("fees", Index::Height)
+    .date_range(Date::new(2024, 1, 1), Date::new(2024, 1, 2))?
+    .fetch()?;
+// blocks.start is 823786, the first block's height
+```
+
+`get_date` and `get_timestamp` select the one row that holds a date, by day, week
+and so on, and fail for a date before the first row. All four return a `Result`.
 
 ## Errors
 

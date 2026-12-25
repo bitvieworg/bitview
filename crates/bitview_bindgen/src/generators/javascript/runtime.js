@@ -167,7 +167,7 @@ const _UNIT_MS = { second: 1000, day: 86400000 };
 /** @param {string} index */
 const _calendar = (index) => {
   const calendar = _CALENDARS.get(index);
-  if (!calendar) throw new Error(`${index} is not a date-based index`);
+  if (!calendar) throw new Error(`${index} is not a date-based index: use slice(start, end)`);
   return calendar;
 };
 
@@ -255,7 +255,6 @@ function _wrapSeriesData(raw) {
   });
 }
 
-
 /**
  * @template T
  * @param {BitviewClient} client
@@ -268,22 +267,21 @@ function _endpoint(client, name, index) {
 
   /**
    * Counted selections send `limit`: the server ends them after resolving a negative start.
-   * @param {{ start?: number, end?: number, limit?: number }} range
+   * @param {{ start?: number | globalThis.Date, end?: number | globalThis.Date, limit?: number }} range
    * @param {string} [format]
    * @returns {string}
    */
-  const buildPath = ({ start, end, limit }, format) => {
+  const buildPath = (range, format) => {
     const params = new URLSearchParams();
-    if (start !== undefined) params.set('start', String(start));
-    if (end !== undefined) params.set('end', String(end));
-    if (limit !== undefined) params.set('limit', String(limit));
-    if (format) params.set('format', format);
+    for (const [name, value] of Object.entries({ ...range, format })) {
+      if (value !== undefined) params.set(name, value instanceof Date ? value.toISOString() : `${value}`);
+    }
     const query = params.toString();
     return query ? `${path}?${query}` : path;
   };
 
   /**
-   * @param {{ start?: number, end?: number, limit?: number }} range
+   * @param {{ start?: number | globalThis.Date, end?: number | globalThis.Date, limit?: number }} range
    * @returns {DateRangeBuilder<T>}
    */
   const rangeBuilder = (range) => ({
@@ -297,31 +295,26 @@ function _endpoint(client, name, index) {
    * @returns {DateSkippedBuilder<T>}
    */
   const skippedBuilder = (start) => ({
+    ...rangeBuilder({ start }),
     take(n) { return rangeBuilder({ start, limit: n }); },
-    fetch(arg, options) { return client._fetchSeriesData(buildPath({ start }), arg, options); },
-    fetchCsv(options) { return client.getText(buildPath({ start }, 'csv'), options); },
-    then(resolve, reject) { return this.fetch().then(resolve, reject); },
   });
+
+  /**
+   * A date as its row, so a range counted from now keeps its cached answer; without a calendar the server finds it.
+   * @param {number | globalThis.Date} [date]
+   */
+  const row = (date) => date instanceof Date && _CALENDARS.has(index) ? dateToIndex(index, date) : date;
 
   /** @type {DateSeriesEndpoint<T>} */
   const endpoint = {
-    get(idx) {
-      if (idx instanceof Date) idx = dateToIndex(index, idx);
-      return rangeBuilder({ start: idx, limit: 1 });
-    },
-    slice(start, end) {
-      if (start instanceof Date) start = dateToIndex(index, start);
-      if (end instanceof Date) end = dateToIndex(index, end);
-      return rangeBuilder({ start, end });
-    },
+    ...rangeBuilder({}),
+    get(at) { return rangeBuilder({ start: at instanceof Date ? dateToIndex(index, at) : at, limit: 1 }); },
+    slice(start, end) { return rangeBuilder({ start: row(start), end: row(end) }); },
     first(n) { return rangeBuilder({ end: n }); },
     last(n) { return rangeBuilder(n === 0 ? { end: 0 } : { start: -n }); },
     skip(n) { return skippedBuilder(n); },
-    fetch(arg, options) { return client._fetchSeriesData(buildPath({}), arg, options); },
-    fetchCsv(options) { return client.getText(buildPath({}, 'csv'), options); },
     len() { return client.getSeriesLen(name, index); },
     version() { return client.getSeriesVersion(name, index); },
-    then(resolve, reject) { return this.fetch().then(resolve, reject); },
     get path() { return path; },
   };
 
@@ -430,10 +423,10 @@ class BitviewClientBase {
    */
   _memSet(key, etag, value) {
     if (!this._memCacheMax) return;
-    if (this._memCache.has(key)) this._memCache.delete(key);
-    else if (this._memCache.size >= this._memCacheMax) {
-      const oldest = this._memCache.keys().next().value;
-      if (oldest !== undefined) this._memCache.delete(oldest);
+    this._memCache.delete(key);
+    for (const oldest of this._memCache.keys()) {
+      if (this._memCache.size < this._memCacheMax) break;
+      this._memCache.delete(oldest);
     }
     this._memCache.set(key, { etag, value: _deepFreeze(value) });
   }
@@ -716,8 +709,8 @@ class BitviewClientBase {
    */
   async _fetchSeriesData(path, arg, options) {
     const requestOptions = typeof arg === 'function'
-      ? { ...(options ?? {}), onValue: arg }
-      : { ...(arg ?? {}), ...(options ?? {}) };
+      ? { ...options, onValue: arg }
+      : { ...arg, ...options };
     const onValue = requestOptions.onValue;
     const wrappedOnValue = onValue ? (/** @type {SeriesData<T>} */ raw) => onValue(_wrapSeriesData(raw)) : undefined;
     const raw = await this._getSeriesJson(path, { ...requestOptions, onValue: wrappedOnValue });

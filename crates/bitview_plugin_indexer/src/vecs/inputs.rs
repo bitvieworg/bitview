@@ -1,4 +1,4 @@
-use bitview_primitives::{TxInIndex, TxOutIndex, TypeIndex};
+use bitview_primitives::{leads, TxInIndex, TxOutIndex, TypeIndex};
 use bitview_traversable::{Compact, Traversable};
 use bitview_error::Result;
 use bitview_primitives::{Height, OutPoint, OutputType, Sats, TxIndex, Version, Vout};
@@ -251,15 +251,19 @@ pub struct InputsVecs<M: StorageMode = Rw> {
     /// At `height`, this is where the block begins and equals the number of
     /// inputs in preceding blocks; at `tx_index`, it identifies the
     /// transaction's first input.
+    #[traversable(lead = leads::FIRST_INPUT)]
     pub first_txin_index: M::Stored<PcoVec<Height, TxInIndex, Budgeted>>,
     /// Previous-output reference encoded as the global transaction index and
     /// zero-based output position within that transaction; null for a coinbase
     /// input, which spends none.
+    #[traversable(lead = "Output spent, by transaction and place: the coin an input spends, named by the transaction that made it and its place there.")]
     pub outpoint: LazyOutPointVec,
     /// The output the input spends; null for a coinbase input.
     // Stored as `u64::MAX` for a coinbase input.
+    #[traversable(lead = "Output spent: the number of the output an input spends.")]
     pub txout_index: Compact<PcoVec<TxInIndex, TxOutIndex>, Option<TxOutIndex>, M>,
     /// The transaction containing the input.
+    #[traversable(lead = "Transaction of an input: the number of the transaction it belongs to.")]
     pub tx_index: M::Stored<PcoVec<TxInIndex, TxIndex>>,
     /// Co-located input metadata (`value`, `output_type`) stored in an ANS-free `PackedVec`.
     /// Coinbase inputs store `value = Sats::MAX` and `output_type = OutputType::UnknownScript`.
@@ -268,6 +272,7 @@ pub struct InputsVecs<M: StorageMode = Rw> {
     /// Bitview's locking-script classification of an output. At `txout_index`, this
     /// classifies the indexed output; at `txin_index`, it classifies the
     /// previous output spent by the input. Coinbase inputs use `unknown_script`.
+    #[traversable(lead = leads::OUTPUT_KIND)]
     pub output_type: LazyVec<TxInIndex, OutputType, InputRow>,
     /// Zero-based index within Bitview's collection of the output's type. At
     /// `txout_index`, this identifies the indexed output; at `txin_index`, it
@@ -275,10 +280,12 @@ pub struct InputsVecs<M: StorageMode = Rw> {
     /// input. Address types index distinct addresses, while other types index
     /// outputs in canonical order.
     // Stored as `u32::MAX` for a coinbase input.
+    #[traversable(lead = leads::OUTPUT_NUMBER_IN_ITS_KIND)]
     pub type_index: Compact<PcoVec<TxInIndex, TypeIndex>, Option<TypeIndex>, M>,
     /// Value of the output the input spends, in satoshis; 0 for a coinbase input, which
     /// spends none.
     #[traversable(accumulation = Flow)]
+    #[traversable(lead = "Value of an input: the bitcoin in the coin it spends.")]
     pub value: LazyVec<TxInIndex, Sats, InputRow>,
 }
 

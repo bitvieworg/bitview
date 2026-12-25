@@ -6,6 +6,7 @@ macro_rules! cohort_table {
     (
         $(#[$meta:meta])*
         $svis:vis struct $collection:ident<T> as $id:ident;
+        choice $family:literal $(opens $opens:ident)?;
         names $names:ident;
         $(#[$edges_meta:meta])*
         edges $edges:ident: $edge:ty;
@@ -15,10 +16,11 @@ macro_rules! cohort_table {
         ),+ $(,)?
     ) => {
         $(#[$meta])*
+        #[cfg_attr(feature = "storage", traversable(choice = $family $(, opens = $opens)?))]
         $svis struct $collection<T> {
             $(
                 $(#[doc = $doc])*
-                #[cfg_attr(feature = "storage", traversable(lead = $lead))]
+                #[cfg_attr(feature = "storage", traversable(lead = $lead, choice = $short))]
                 $vis $field: T,
             )+
         }

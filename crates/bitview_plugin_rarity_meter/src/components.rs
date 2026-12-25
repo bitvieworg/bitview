@@ -1,5 +1,6 @@
-use bitview_primitives::leads;
+use bitview_primitives::{choices, leads};
 use bitview_cohort::{AgeAggregate, AgeAggregateId};
+use bitview_compute::NumericValue;
 use bitview_plugin_coinflow::Vecs as CoinflowVecs;
 use bitview_plugin_cointime::Vecs as CointimeVecs;
 use bitview_plugin_holders::Vecs as HoldersVecs;
@@ -30,65 +31,70 @@ pub struct Components<M: StorageMode = Rw> {
 
 /// All coins' prices, and the cointime prices.
 #[derive(Traversable)]
+#[traversable(choice = "Which price")]
 pub struct AllComponents<M: StorageMode = Rw> {
     #[traversable(flatten)]
     cohort: BySupply<M>,
     /// Cointime vaulted price: realized price divided by one minus liveliness,
     /// where liveliness is cumulative coinblocks destroyed divided by
     /// cumulative coinblocks created.
-    #[traversable(lead = leads::VAULTED_PRICE)]
+    #[traversable(choice, lead = leads::VAULTED_PRICE)]
     vaulted_price: Component<M>,
     /// Cointime True Market Mean: realized capitalization minus cumulative
     /// issuance-date subsidy value, divided by active supply; active supply is
     /// circulating supply multiplied by liveliness.
-    #[traversable(lead = leads::TRUE_MARKET_MEAN)]
+    #[traversable(choice, lead = leads::TRUE_MARKET_MEAN)]
     true_market_mean: Component<M>,
     /// Cointime price: cumulative cointime value destroyed divided by cumulative coinblocks
     /// stored, as a price per BTC.
-    #[traversable(lead = leads::COINTIME_PRICE)]
+    #[traversable(choice, lead = leads::COINTIME_PRICE)]
     cointime_price: Component<M>,
     /// Active price: realized price divided by liveliness, cumulative coinblocks destroyed over
     /// cumulative coinblocks created.
-    #[traversable(lead = leads::ACTIVE_PRICE)]
+    #[traversable(choice, lead = leads::ACTIVE_PRICE)]
     active_price: Component<M>,
     /// CVDD: coin days destroyed valued at spot and summed, over the market's age in days and
     /// 6 million.
-    #[traversable(lead = leads::CVDD)]
+    #[traversable(choice, lead = leads::CVDD)]
     cvdd: LazyComponent<M>,
     /// Balanced price: the realized price less the transferred price.
-    #[traversable(lead = leads::BALANCED_PRICE)]
+    #[traversable(choice, lead = leads::BALANCED_PRICE)]
     balanced_price: LazyComponent<M>,
     /// Delta price: realized capitalization less average capitalization, per coin.
-    #[traversable(lead = leads::DELTA_PRICE)]
+    #[traversable(choice, lead = leads::DELTA_PRICE)]
     delta_price: LazyComponent<M>,
 }
 
 /// A cohort's prices: of its coins, and of its awake and mobile coins.
 #[derive(Traversable)]
+#[traversable(choice = choices::COINS)]
 pub struct BySupply<M: StorageMode = Rw> {
     #[traversable(flatten)]
     raw: CohortComponents<M>,
     /// The cohort's awake supply: each age range weighted by its wakefulness.
-    #[traversable(lead = "The awake supply: the coins taking part in the economy at the time, from how much of each age's holding time has been spent.")]
+    #[traversable(choice, lead = "Awake coins: those taking part in the economy at the time, from how much of each age's holding time has been spent.")]
     awake: CohortComponents<M>,
     /// The cohort's mobile supply: each age range weighted by its mobility.
-    #[traversable(lead = "The mobile supply: each coin counted by how big a part coins of its age play in the economy at the time.")]
+    #[traversable(choice, lead = "Mobile coins: each counted by how big a part coins of its age play in the economy at the time.")]
     mobile: CohortComponents<M>,
 }
 
 /// A supply's means and medians.
 #[derive(Traversable)]
+#[traversable(choice = "Which price", opens = realized_price)]
 pub struct CohortComponents<M: StorageMode = Rw> {
-    #[traversable(lead = leads::REALIZED_PRICE)]
+    #[traversable(choice, lead = leads::REALIZED_PRICE)]
     realized_price: Component<M>,
     /// Capitalized price: the mean creation price weighted by value at creation.
-    #[traversable(lead = leads::CAPITALIZED_PRICE)]
+    #[traversable(choice, lead = leads::CAPITALIZED_PRICE)]
     capitalized_price: Component<M>,
     /// The median creation price, weighted by BTC supply.
-    #[traversable(lead = leads::MEDIAN_REALIZED_PRICE)]
+    #[traversable(choice, lead = leads::MEDIAN_REALIZED_PRICE)]
+    #[traversable(sheet = Holders, group = CostBasis)]
     median_realized_price: LazyComponent<M>,
     /// The median creation price, weighted by creation-date USD value.
-    #[traversable(lead = leads::MEDIAN_CAPITALIZED_PRICE)]
+    #[traversable(choice, lead = leads::MEDIAN_CAPITALIZED_PRICE)]
+    #[traversable(sheet = Holders, group = CostBasis)]
     median_capitalized_price: LazyComponent<M>,
 }
 
@@ -117,16 +123,32 @@ impl Imports<'_> {
         )
     }
 
-    /// The component of a price with no stored spot ratio, with a lazy one.
-    fn lazy(&self, name: &str, price: &Price<LazyPerBlock<Cents, State>>) -> Result<LazyComponent> {
+    /// The component of a price with no stored spot ratio, with a lazy one over `unrounded`, the
+    /// price before it is rounded to the cent.
+    fn lazy<D: NumericValue>(
+        &self,
+        name: &str,
+        price: &Price<LazyPerBlock<Cents, State>>,
+        unrounded: &impl ReadableCloneableVec<Height, D>,
+    ) -> Result<LazyComponent> {
         LazyComponent::import(
             self.db,
             name,
             self.version,
             self.mappings,
             &price.cents.height,
+            unrounded,
             &self.price.spot.cents.height,
         )
+    }
+
+    /// The component of a median: a coin's creation price, in whole cents already.
+    fn median(
+        &self,
+        name: &str,
+        price: &Price<LazyPerBlock<Cents, State>>,
+    ) -> Result<LazyComponent> {
+        self.lazy(name, price, &price.cents.height)
     }
 
     /// One cohort's components, its supply's prices from each owner's cost basis.
@@ -149,9 +171,9 @@ impl Imports<'_> {
                     &by_dollar.avg.relative.fixed.height,
                 )?,
                 median_realized_price: self
-                    .lazy(&name("median_realized_price"), &by_coin.percentiles.median)?,
+                    .median(&name("median_realized_price"), &by_coin.percentiles.median)?,
                 median_capitalized_price: self
-                    .lazy(&name("median_capitalized_price"), &by_dollar.percentiles.median)?,
+                    .median(&name("median_capitalized_price"), &by_dollar.percentiles.median)?,
             })
         };
         Ok(BySupply {
@@ -200,6 +222,7 @@ impl Components {
                 )?
             };
         }
+        let unrounded = &cointime.prices.unrounded;
         let from_cointime = |name: &str, price: &PriceWithRatio| {
             imports.mean(name, price, &price.relative.fixed.height)
         };
@@ -214,9 +237,17 @@ impl Components {
                     )?,
                     cointime_price: from_cointime("cointime_price", &cointime.prices.cointime)?,
                     active_price: from_cointime("active_price", &cointime.prices.active)?,
-                    cvdd: imports.lazy("cvdd", &cointime.prices.cvdd)?,
-                    balanced_price: imports.lazy("balanced_price", &cointime.prices.balanced)?,
-                    delta_price: imports.lazy("delta_price", &cointime.prices.delta)?,
+                    cvdd: imports.lazy("cvdd", &cointime.prices.cvdd, &unrounded.cvdd)?,
+                    balanced_price: imports.lazy(
+                        "balanced_price",
+                        &cointime.prices.balanced,
+                        &unrounded.balanced,
+                    )?,
+                    delta_price: imports.lazy(
+                        "delta_price",
+                        &cointime.prices.delta,
+                        &unrounded.delta,
+                    )?,
                 },
                 sth: by_supply!(Sth, sth),
                 lth: by_supply!(Lth, lth),

@@ -28,51 +28,52 @@ pub const AMOUNT_RANGE_NAMES: AmountRange<CohortName> = AmountRange {
 #[cfg_attr(feature = "storage", derive(Traversable))]
 /// The 15 amount bands. `Z`, the zero band's type, is the others' unless a family's zero band
 /// holds less (its values all zero).
+#[cfg_attr(feature = "storage", traversable(choice = "How much each holds", opens = _1_to_10_btc))]
 pub struct AmountRange<T, Z = T> {
     /// Uses zero-satoshi values.
-    #[cfg_attr(feature = "storage", traversable(lead = "0 sats."))]
+    #[cfg_attr(feature = "storage", traversable(lead = "0 sats.", choice = AMOUNT_RANGE_NAMES._0_sats.short))]
     _0_sats: Z,
     /// Uses values of at least 1 and less than 10 satoshis.
-    #[cfg_attr(feature = "storage", traversable(lead = "1 to 10 sats."))]
+    #[cfg_attr(feature = "storage", traversable(lead = "1 to 10 sats.", choice = AMOUNT_RANGE_NAMES._1_to_10_sats.short))]
     _1_to_10_sats: T,
     /// Uses values of at least 10 and less than 100 satoshis.
-    #[cfg_attr(feature = "storage", traversable(lead = "10 to 100 sats."))]
+    #[cfg_attr(feature = "storage", traversable(lead = "10 to 100 sats.", choice = AMOUNT_RANGE_NAMES._10_to_100_sats.short))]
     _10_to_100_sats: T,
     /// Uses values of at least 100 and less than 1,000 satoshis.
-    #[cfg_attr(feature = "storage", traversable(lead = "100 to 1,000 sats."))]
+    #[cfg_attr(feature = "storage", traversable(lead = "100 to 1,000 sats.", choice = AMOUNT_RANGE_NAMES._100_to_1k_sats.short))]
     _100_to_1k_sats: T,
     /// Uses values of at least 1,000 and less than 10,000 satoshis.
-    #[cfg_attr(feature = "storage", traversable(lead = "1,000 to 10,000 sats."))]
+    #[cfg_attr(feature = "storage", traversable(lead = "1,000 to 10,000 sats.", choice = AMOUNT_RANGE_NAMES._1k_to_10k_sats.short))]
     _1k_to_10k_sats: T,
     /// Uses values of at least 10,000 and less than 100,000 satoshis.
-    #[cfg_attr(feature = "storage", traversable(lead = "10,000 to 100,000 sats."))]
+    #[cfg_attr(feature = "storage", traversable(lead = "10,000 to 100,000 sats.", choice = AMOUNT_RANGE_NAMES._10k_to_100k_sats.short))]
     _10k_to_100k_sats: T,
     /// Uses values of at least 100,000 and less than 1,000,000 satoshis.
-    #[cfg_attr(feature = "storage", traversable(lead = "100,000 sats to 0.01 BTC."))]
+    #[cfg_attr(feature = "storage", traversable(lead = "100,000 sats to 0.01 BTC.", choice = AMOUNT_RANGE_NAMES._100k_to_1m_sats.short))]
     _100k_to_1m_sats: T,
     /// Uses values of at least 1,000,000 and less than 10,000,000 satoshis.
-    #[cfg_attr(feature = "storage", traversable(lead = "0.01 to 0.1 BTC."))]
+    #[cfg_attr(feature = "storage", traversable(lead = "0.01 to 0.1 BTC.", choice = AMOUNT_RANGE_NAMES._1m_to_10m_sats.short))]
     _1m_to_10m_sats: T,
     /// Uses values of at least 10,000,000 satoshis and less than 1 BTC.
-    #[cfg_attr(feature = "storage", traversable(lead = "0.1 to 1 BTC."))]
+    #[cfg_attr(feature = "storage", traversable(lead = "0.1 to 1 BTC.", choice = AMOUNT_RANGE_NAMES._10m_to_100m_sats.short))]
     _10m_to_100m_sats: T,
     /// Uses values of at least 1 and less than 10 BTC.
-    #[cfg_attr(feature = "storage", traversable(lead = "1 to 10 BTC."))]
+    #[cfg_attr(feature = "storage", traversable(lead = "1 to 10 BTC.", choice = AMOUNT_RANGE_NAMES._1_to_10_btc.short))]
     _1_to_10_btc: T,
     /// Uses values of at least 10 and less than 100 BTC.
-    #[cfg_attr(feature = "storage", traversable(lead = "10 to 100 BTC."))]
+    #[cfg_attr(feature = "storage", traversable(lead = "10 to 100 BTC.", choice = AMOUNT_RANGE_NAMES._10_to_100_btc.short))]
     _10_to_100_btc: T,
     /// Uses values of at least 100 and less than 1,000 BTC.
-    #[cfg_attr(feature = "storage", traversable(lead = "100 to 1,000 BTC."))]
+    #[cfg_attr(feature = "storage", traversable(lead = "100 to 1,000 BTC.", choice = AMOUNT_RANGE_NAMES._100_to_1k_btc.short))]
     _100_to_1k_btc: T,
     /// Uses values of at least 1,000 and less than 10,000 BTC.
-    #[cfg_attr(feature = "storage", traversable(lead = "1,000 to 10,000 BTC."))]
+    #[cfg_attr(feature = "storage", traversable(lead = "1,000 to 10,000 BTC.", choice = AMOUNT_RANGE_NAMES._1k_to_10k_btc.short))]
     _1k_to_10k_btc: T,
     /// Uses values of at least 10,000 and less than 100,000 BTC.
-    #[cfg_attr(feature = "storage", traversable(lead = "10,000 to 100,000 BTC."))]
+    #[cfg_attr(feature = "storage", traversable(lead = "10,000 to 100,000 BTC.", choice = AMOUNT_RANGE_NAMES._10k_to_100k_btc.short))]
     _10k_to_100k_btc: T,
     /// Uses values of at least 100,000 BTC.
-    #[cfg_attr(feature = "storage", traversable(lead = "100,000 BTC or more."))]
+    #[cfg_attr(feature = "storage", traversable(lead = "100,000 BTC or more.", choice = AMOUNT_RANGE_NAMES.over_100k_btc.short))]
     over_100k_btc: T,
 }
 

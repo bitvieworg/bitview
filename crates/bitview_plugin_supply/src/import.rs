@@ -1,9 +1,10 @@
 use std::sync::LazyLock;
 
-use bitview_distribution::AllChainSources;
+use bitview_distribution::{AllChainSources, families::Supply};
 use bitview_plugin::ImportContext;
 use bitview_plugin_holders::Vecs as HoldersVecs;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
+use bitview_plugin_price::Vecs as PriceVecs;
 use bitview_plugin_transactions::Vecs as TransactionsVecs;
 use bitview_primitives::{Multiple, PartsPerMillionSigned64};
 use bitview_vecs::{
@@ -30,6 +31,7 @@ impl Vecs {
         holders: &HoldersVecs,
         all_chain: &AllChainSources,
         transactions: &TransactionsVecs,
+        price: &PriceVecs,
     ) -> Result<Self> {
         let db = STORAGE.open_database(context, 1_000_000)?;
         let version = STORAGE.schema_version();
@@ -48,6 +50,16 @@ impl Vecs {
             mappings,
             window_starts,
         )?;
+
+        let mut unspendable_script = Supply::import(
+            &db,
+            "unspendable_script_supply",
+            version,
+            mappings,
+            &price.spot.cents.height.read_only_boxed_clone(),
+        )?;
+        // Its dollar value is `unspendable_script_supply_usd` alone.
+        unspendable_script.value.market_cap = None;
 
         let inflation_version = version + Version::new(4);
         let inflation_source = LazyVec::new(
@@ -137,6 +149,7 @@ impl Vecs {
             db,
             circulating,
             burned,
+            unspendable_script,
             inflation_rate,
             unmined,
             velocity,

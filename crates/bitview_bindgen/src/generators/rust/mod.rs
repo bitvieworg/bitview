@@ -4,7 +4,6 @@ mod tree;
 mod types;
 
 use std::{
-    fmt::Write as _,
     io::{self, Write as _},
     path::Path,
     process::{Command, Stdio},
@@ -22,14 +21,16 @@ pub(crate) fn generate_rust_client(
     endpoints: &[Endpoint],
     output_path: &Path,
 ) -> io::Result<()> {
-    let mut output = String::new();
+    let mut output = String::from(
+        "// Auto-generated Bitview Rust client
+// Do not edit manually
 
-    writeln!(output, "// Auto-generated Bitview Rust client").unwrap();
-    writeln!(output, "// Do not edit manually\n").unwrap();
-    writeln!(output, "#![allow(non_snake_case)]").unwrap();
-    writeln!(output, "#![allow(clippy::useless_format)]").unwrap();
-    writeln!(output, "#![allow(clippy::vec_init_then_push)]\n").unwrap();
+#![allow(non_snake_case)]
+#![allow(clippy::useless_format)]
+#![allow(clippy::vec_init_then_push)]
 
+",
+    );
     client::generate_imports(&mut output);
     client::generate_index_accessors(&mut output, accessors);
     tree::generate_tree(&mut output, model, shape_names, accessors, value_types);

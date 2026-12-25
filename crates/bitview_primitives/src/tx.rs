@@ -1,6 +1,9 @@
 use bitcoin::{
-    Script, Transaction as BitcoinTransaction, TxIn as BitcoinTxIn, TxOut as BitcoinTxOut, Witness,
-    consensus::Encodable, constants::WITNESS_SCALE_FACTOR,
+    OutPoint, Script, Witness,
+    absolute::LockTime,
+    consensus::{Encodable, encode::VarInt},
+    constants::WITNESS_SCALE_FACTOR,
+    transaction::Version,
 };
 #[cfg(feature = "schemars")]
 use schemars::JsonSchema;
@@ -72,13 +75,41 @@ impl Transaction {
         self.input.iter().all(|txin| txin.prevout.is_some())
     }
 
-    /// Canonical Bitcoin protocol bytes, via `bitcoin::Transaction`.
+    /// Canonical Bitcoin protocol bytes.
     pub fn encode_bytes(&self) -> Vec<u8> {
-        let bitcoin_tx: BitcoinTransaction = self.into();
         let mut buf = Vec::with_capacity(self.total_size);
-        Encodable::consensus_encode(&bitcoin_tx, &mut buf)
-            .expect("in-memory consensus_encode is infallible");
+        self.encode_into(&mut buf);
         buf
+    }
+
+    /// Appends the canonical Bitcoin protocol bytes, each field by `bitcoin`'s own encoder: a
+    /// `bitcoin::Transaction` made for it would copy every script and witness first.
+    pub fn encode_into(&self, out: &mut Vec<u8>) {
+        fn put(field: &impl Encodable, out: &mut Vec<u8>) {
+            field.consensus_encode(out).expect("in-memory consensus_encode is infallible");
+        }
+        let segwit = self.input.iter().any(|input| !input.witness.is_empty());
+        put(&Version::from(self.version), out);
+        if segwit {
+            out.extend([0, 1]);
+        }
+        put(&VarInt::from(self.input.len()), out);
+        for input in &self.input {
+            put(&OutPoint::new((&input.txid).into(), u32::from(input.vout)), out);
+            put(&input.script_sig, out);
+            put(&input.sequence, out);
+        }
+        put(&VarInt::from(self.output.len()), out);
+        for output in &self.output {
+            put(&u64::from(output.value), out);
+            put(&output.script_pubkey, out);
+        }
+        if segwit {
+            for input in &self.input {
+                put(&input.witness, out);
+            }
+        }
+        put(&LockTime::from(self.lock_time), out);
     }
 
     /// Virtual size in vbytes (weight / 4, rounded up)
@@ -146,18 +177,5 @@ fn count_sigops_with_witness_program(witness: &Witness, witness_program: &Script
             .map_or(0, |script| SigOpCount::of(script).accurate)
     } else {
         0
-    }
-}
-
-/// Lossless: the canonical `bitcoin::Transaction`.
-impl From<&Transaction> for BitcoinTransaction {
-    #[inline]
-    fn from(tx: &Transaction) -> Self {
-        Self {
-            version: tx.version.into(),
-            lock_time: tx.lock_time.into(),
-            input: tx.input.iter().map(BitcoinTxIn::from).collect(),
-            output: tx.output.iter().map(BitcoinTxOut::from).collect(),
-        }
     }
 }

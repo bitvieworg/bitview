@@ -2,8 +2,6 @@
 
 use std::{backtrace::Backtrace, env, io, panic, path::Path};
 
-pub use file::log_file_date;
-pub use format::{MalformedRequestLine, RequestLine};
 use layer::Logger;
 pub use layer::{log_to, register_hook};
 pub use tail::{Line, Now, Recent, now, recent, started};

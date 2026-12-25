@@ -8,6 +8,12 @@ use crate::linearize::{Scratch, linearize};
 #[cfg(test)]
 use crate::linearize::ancestor_sets;
 
+/// A served CPFP feerate in sat/vB, unrounded: what the members pay over their weight / 4, as
+/// mempool.space serves it (one division of exact integers, so the same double as theirs).
+pub fn served_rate(fee: Sats, weight: Weight) -> f64 {
+    u64::from(fee) as f64 * 4.0 / u64::from(weight) as f64
+}
+
 /// One member: the fee it pays (served), the fee it ranks by (Core's authoritative signed
 /// modified fee), its weight, its place in the fallback order
 /// that settles equal feerates (Core's: by txid) and its range in [`Cluster::parents`]' flat
@@ -124,7 +130,7 @@ impl Cluster {
     pub fn shortfall(
         &self,
         seed: CpfpClusterTxIndex,
-        chunks: &[CpfpClusterChunk],
+        chunks: &[Vec<CpfpClusterTxIndex>],
         target: FeeRate,
         incremental: FeeRate,
         longer: Weight,
@@ -132,8 +138,8 @@ impl Cluster {
         let replacement = self.replacement_fee(seed, chunks, incremental, longer);
         let seed = u32::from(seed) as usize;
         let mut paid = vec![false; self.nodes.len()];
-        for chunk in chunks.iter().filter(|chunk| chunk.feerate >= target) {
-            for &tx in &chunk.txs {
+        for chunk in chunks.iter().filter(|chunk| FeeRate::from(self.paid(chunk)) >= target) {
+            for &tx in chunk {
                 paid[u32::from(tx) as usize] = true;
             }
         }
@@ -168,14 +174,14 @@ impl Cluster {
     pub fn replacement_fee(
         &self,
         seed: CpfpClusterTxIndex,
-        chunks: &[CpfpClusterChunk],
+        chunks: &[Vec<CpfpClusterTxIndex>],
         incremental: FeeRate,
         longer: Weight,
     ) -> Sats {
         let rate = chunks
             .iter()
-            .find(|chunk| chunk.txs.contains(&seed))
-            .map_or(FeeRate::ZERO, |chunk| chunk.feerate);
+            .find(|chunk| chunk.contains(&seed))
+            .map_or(FeeRate::ZERO, |chunk| FeeRate::from(self.paid(chunk)));
         let seed = u32::from(seed) as usize;
         let mut evicted = vec![false; self.nodes.len()];
         evicted[seed] = true;
@@ -198,6 +204,14 @@ impl Cluster {
             .map(|&parent| u32::from(parent) as usize)
     }
 
+    /// What a chunk's members pay, and the weight their feerate is over.
+    fn paid(&self, chunk: &[CpfpClusterTxIndex]) -> (Sats, Weight) {
+        chunk.iter().fold((Sats::ZERO, Weight::default()), |(fee, weight), &tx| {
+            let node = &self.nodes[u32::from(tx) as usize];
+            (fee + node.fee, weight + node.weight)
+        })
+    }
+
     /// The cluster as served for the member `seed`, and the seed's effective feerate: that of
     /// the chunk holding it. A lone transaction has no cluster (mempool.space omits it) and its
     /// own feerate. `member(local)` is each member's txid and weight.
@@ -205,46 +219,42 @@ impl Cluster {
         &mut self,
         seed: CpfpClusterTxIndex,
         member: impl Fn(usize) -> (Txid, Weight),
-    ) -> (Option<CpfpCluster>, FeeRate) {
-        if self.nodes.len() == 1 {
-            // A lone transaction's rate is what it pays (its ranked fee only orders).
-            let node = &self.nodes[u32::from(seed) as usize];
-            return (None, FeeRate::from((node.fee, node.weight)));
-        }
+    ) -> (Option<CpfpCluster>, f64) {
         let mut chunks = Vec::new();
-        self.linearize(|txs, feerate| {
-            chunks.push(CpfpClusterChunk {
-                txs: txs.to_vec(),
-                feerate,
-            });
-        });
+        self.linearize(|txs, _| chunks.push(txs.to_vec()));
         self.project_from(seed, member, chunks)
     }
 
     /// [`Self::project`] from this cluster's linearization made already: its chunks in order,
-    /// each its members' local indices in the linearization's order.
+    /// each its members' local indices in the linearization's order. A chunk is shown by what its
+    /// members pay (a ranked fee only orders).
     pub fn project_from(
         &self,
         seed: CpfpClusterTxIndex,
         member: impl Fn(usize) -> (Txid, Weight),
-        chunks: Vec<CpfpClusterChunk>,
-    ) -> (Option<CpfpCluster>, FeeRate) {
-        if self.nodes.len() == 1 {
-            // A lone transaction's rate is what it pays (its ranked fee only orders).
-            let node = &self.nodes[u32::from(seed) as usize];
-            return (None, FeeRate::from((node.fee, node.weight)));
-        }
+        chunks: Vec<Vec<CpfpClusterTxIndex>>,
+    ) -> (Option<CpfpCluster>, f64) {
         debug_assert_eq!(
-            chunks.iter().map(|chunk| chunk.txs.len()).sum::<usize>(),
+            chunks.iter().map(Vec::len).sum::<usize>(),
             self.nodes.len(),
             "every member in one chunk"
         );
+        let chunks: Vec<_> = chunks
+            .into_iter()
+            .map(|txs| {
+                let (fee, weight) = self.paid(&txs);
+                CpfpClusterChunk { txs, feerate: served_rate(fee, weight) }
+            })
+            .collect();
         let (chunk_index, rate) = chunks
             .iter()
             .enumerate()
             .find(|(_, chunk)| chunk.txs.contains(&seed))
             .map(|(i, chunk)| (i as u32, chunk.feerate))
             .expect("every member is in a chunk");
+        if self.nodes.len() == 1 {
+            return (None, rate);
+        }
         let txs = self
             .nodes
             .iter()

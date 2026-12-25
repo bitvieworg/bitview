@@ -95,7 +95,8 @@ macro_rules! addr_state_vecs {
                     unsafe { options.with_unread_updates() }
                 };
                 let vecs = Self {
-                    $($field: MutableVec::import_with(options("address_state", version))?,)+
+                    // (These two first: they refuse what another version stored, where the others discard it. So a
+                    // refusal leaves everything as it was, which `check_room` counts on.)
                     funded: OverflowVec::import_with(options(
                         "funded_address_data",
                         version + FUNDED_DATA_VERSION,
@@ -104,6 +105,7 @@ macro_rules! addr_state_vecs {
                         "extended_empty_address_data",
                         version,
                     ))?,
+                    $($field: MutableVec::import_with(options("address_state", version))?,)+
                     stable: Arc::default(),
                 };
                 vecs.stable.write().written = Some(vecs.min_stamped_len());

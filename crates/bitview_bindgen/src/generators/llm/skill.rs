@@ -80,7 +80,7 @@ fn render_skill(
     let others = render_others(&others, tags);
     let indexes = render_indexes();
     let description = description();
-    let bulk = find(endpoints, "get_series_bulk")?.path.as_str();
+    let compute = find(endpoints, "compute_series")?.path.as_str();
     Ok(format!(
         "---\n\
 name: {SKILL}\n\
@@ -93,15 +93,16 @@ Bitcoin data API at {BASE_URL}, read from a full node. {ACCESS} Plain HTTPS GETs
 Ids are snake_case metric names: request a likely one directly, as an unknown id returns 404 with the nearest ids and a wrong index 400 with the valid ones. Otherwise:\n\n\
 {flow}\n\
 {SERIES_RULE} `{SERIES}` maps the series by topic, for browsing.\n\n\
-Fetch and compute in one command, Python reading the JSON:\n\n\
+The day of 2024 with the most fees, in one request:\n\n\
 ```sh\n\
-python3 -c 'import json, urllib.request as r; q = r.Request(\"{BASE_URL}{bulk}?series=<a>,<b>&index=day1&start=2025-01-01&end=2025-01-03\", headers={{\"User-Agent\": \"bitview-skill\"}}); a, b = (s[\"data\"] for s in json.load(r.urlopen(q))); print(a, b, b[-1] / a[-1])'\n\
+curl -sG {BASE_URL}{compute} --data-urlencode 'formula=argmax(fees)' -d index=day1 -d start=2024-01-01 -d end=2025-01-01\n\
 ```\n\n\
+Where no formula does it, fetch the rows and work it out in one `python3 -c`, with a `User-Agent` header of your own.\n\n\
 Indexes:\n\n\
 {indexes}\n\
 Traps:\n\n\
 {traps}\
-- Answer in as few commands as you can: fetch and compute in one `python3 -c` as above, with `time.sleep(1)` between requests.\n\n\
+- Answer in as few commands as you can: a formula or one bulk request before many, and a second between requests.\n\n\
 ## Other endpoints\n\n\
 {others}\n\
 What each returns and takes: `{ENDPOINTS}`. Files under `references/` are also at {BASE_URL}/{SKILLS_PATH}/{SKILL}/references/. The full reference with response schemas: {BASE_URL}/llms-full.txt.\n",

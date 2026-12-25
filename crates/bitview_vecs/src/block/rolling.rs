@@ -21,7 +21,7 @@ pub struct PerBlockRolling<T, M: StorageMode = Rw>
 where
     T: NumericValue + JsonSchema + Quantity,
 {
-    /// Cumulative value through the represented block.
+    /// All blocks so far, added up.
     pub cumulative: PerBlock<T::Sum, RunningTotal, M>,
     #[traversable(flatten)]
     rolling: RollingComplete<T, M>,

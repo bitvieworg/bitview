@@ -2,6 +2,7 @@
 //! mobile): one tree, one set of names and descriptions, every series read from the stored
 //! amounts.
 
+use bitview_primitives::choices;
 use bitview_primitives::leads;
 use bitview_compute::NumericValue;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
@@ -24,12 +25,15 @@ pub type Share = LazyPercentPerBlock<PartsPerMillion32, State>;
 
 /// A part of a cohort quantity and its share of the cohort's whole.
 #[derive(Clone, Traversable)]
+#[traversable(choice = choices::SHOWN, opens = value)]
 pub struct Part<T> {
     #[traversable(flatten)]
+    #[traversable(choice = "amount")]
     pub value: T,
     /// Share of the cohort's total (for capital, of the in-profit and in-loss sides together,
     /// which keeps each within 100%); undefined (null) when that total is zero.
     #[traversable(lead = "Share in profit or in loss: the part of a group's bitcoin, or of what was paid for it, that is in profit or in loss, in percent.")]
+    #[traversable(choice = "share")]
     pub share: Share,
 }
 
@@ -67,7 +71,7 @@ pub struct Supply {
         lead = leads::SUPPLY_IN_PROFIT
     )]
     in_profit: Part<LazySpotValuePerBlock>,
-    /// Supply in loss: creation price above the spot price. This is about coins, not addresses:
+    /// Supply in loss: creation price above the spot price. Coins in loss are often called underwater. This is about coins, not addresses:
     /// Bitview doesn't count the addresses in loss.
     #[traversable(priced)]
     #[traversable(
@@ -75,8 +79,7 @@ pub struct Supply {
         lead = leads::SUPPLY_IN_LOSS
     )]
     pub in_loss: Part<LazySpotValuePerBlock>,
-    /// Change in the cohort's supply over a trailing window. Other sites call the change in a
-    /// group's bitcoin over 30 days its net position change.
+    /// Change in the cohort's supply over a trailing window.
     #[traversable(lead = leads::SUPPLY_CHANGE)]
     delta: LazyRollingDeltasAmountFromHeight<Sats, SatsSigned, PartsPerMillionSigned64>,
 }
@@ -158,6 +161,7 @@ pub struct Capital {
     /// Total capital: the cohort's unspent outputs valued at Bitcoin's spot price when each was
     /// created.
     #[traversable(
+        twin,
         lead = leads::CAPITAL
     )]
     pub total: LazyFiatPerBlock<Cents, State>,
@@ -256,7 +260,7 @@ pub struct Unrealized {
     /// zero.
     #[traversable(priced)]
     #[traversable(
-        lead = "NUPL (net unrealized profit and loss): holders' gains minus losses on paper, as a share of what their bitcoin is worth. At 0.5, half of its worth is gain; below 0, holders are behind overall."
+        lead = "NUPL: holders' gains minus losses on paper (net unrealized profit and loss), as a share of what their bitcoin is worth. At 0.5, half of its worth is gain; below 0, holders are behind overall."
     )]
     pub nupl: LazyRatioPerBlock<PartsPerMillionSigned32, State>,
 }

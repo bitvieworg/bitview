@@ -10,9 +10,9 @@ use crate::{
 #[derive(Clone, Traversable)]
 #[traversable(client = "Flow")]
 pub struct LazyFiatPerBlockCumulativeWithSums<C: FiatType> {
-    /// Value for the represented block.
+    /// Each block's own value.
     block: LazyFiatBlock<C>,
-    /// Cumulative value through the represented block.
+    /// All blocks so far, added up.
     cumulative: LazyFiatPerBlock<C, RunningTotal>,
     pub sum: LazyRollingSumsFiatFromHeight<C>,
 }

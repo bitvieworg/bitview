@@ -88,7 +88,8 @@ union fallback.
 
 Results rank by matched-word count, fuzzy score and how many query words match a word whole (not
 only as a prefix or a plural: `1` holds `1` before `13`), all descending, then first match
-position, item length, text and original index (ascending).
+position, item length, text and original index (ascending). In Rust, `in_item_order()` takes the
+original index alone after the match position.
 
 ## Config
 

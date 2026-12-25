@@ -56,7 +56,7 @@
  * @template T
  * @typedef {Object} SeriesEndpoint
  * @property {(index: number) => RangeBuilder<T>} get
- * @property {(start?: number, end?: number) => RangeBuilder<T>} slice
+ * @property {(start?: number | globalThis.Date, end?: number | globalThis.Date) => RangeBuilder<T>} slice - Rows from start up to, not including, end: positions or, on `height` and the epochs, dates
  * @property {(n: number) => RangeBuilder<T>} first
  * @property {(n: number) => RangeBuilder<T>} last
  * @property {(n: number) => SkippedBuilder<T>} skip - Skip first n items, chain with take()
@@ -72,7 +72,7 @@
  * @template T
  * @typedef {Object} DateSeriesEndpoint
  * @property {(index: number | globalThis.Date) => DateRangeBuilder<T>} get
- * @property {(start?: number | globalThis.Date, end?: number | globalThis.Date) => DateRangeBuilder<T>} slice
+ * @property {(start?: number | globalThis.Date, end?: number | globalThis.Date) => DateRangeBuilder<T>} slice - Rows from start up to, not including, end: positions or dates
  * @property {(n: number) => DateRangeBuilder<T>} first
  * @property {(n: number) => DateRangeBuilder<T>} last
  * @property {(n: number) => DateSkippedBuilder<T>} skip - Skip first n items, chain with take()

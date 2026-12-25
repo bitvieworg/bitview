@@ -23,6 +23,7 @@ struct ByCoin {
     #[traversable(
         lead = leads::REALIZED_PRICE
     )]
+    #[traversable(twin)]
     avg: Price<LazyPerBlock<Cents, State>>,
     /// The price is undefined (null) while the cohort holds no supply.
     #[traversable(

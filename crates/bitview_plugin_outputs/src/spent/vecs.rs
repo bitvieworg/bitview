@@ -19,10 +19,13 @@ pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     pub(super) unpublished: M::WriteOnly<Option<Stamp>>,
     /// The transaction input that spends the output; null while the output is unspent.
+    #[traversable(lead = "Input that spent an output: its number, counting every input of the chain from 0, or nothing while the output is unspent.")]
+    #[traversable(group = OneByOne)]
     pub spending_txin_index: SpendingIndex<M>,
     /// Height of the spending block, the one holding the input that spends the output; null while the
     /// output is unspent.
-    #[traversable(lead = "The block each output was spent in.")]
+    #[traversable(lead = "Block an output was spent in: its height, or nothing while the output is unspent.")]
+    #[traversable(group = OneByOne)]
     pub(super) spending_txin_height: HeightOfVec<TxOutIndex, TxInIndex>,
 }
 

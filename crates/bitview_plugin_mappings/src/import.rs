@@ -1,12 +1,8 @@
 use bitview_plugin::ImportContext;
 use bitview_plugin_indexer::Indexer;
-use bitview_primitives::{
-    Date, Day1, Day3, DifficultyEpoch, HalvingEpoch, Hour1, Hour4, Hour12, Minute10, Minute30,
-    Month1, Month3, Month6, Week1, Year1, Year10,
-};
 use bitview_vecs::{IndexSources, LazyPreviousDeltaVec, shapes::PerResolution};
 use bitview_error::Result;
-use bitview_primitives::{Height, Timestamp, Version};
+use bitview_primitives::{DifficultyEpoch, HalvingEpoch, Height, Timestamp, Version};
 use vecdb::{Budgeted, ImportableVec, IndexVec, PcoVec, ReadableCloneableVec};
 
 use crate::{
@@ -50,64 +46,46 @@ impl Vecs {
         let halving = ResolutionVecs::new(&halving_source);
         // Fixed-duration buckets are cheaper to read with timestamp arithmetic;
         // calendar conversions below use the shared resident reverse lookups.
-        let minute10_source =
-            HeightVecs::from_timestamps("block_minute10", monotonic_source.clone(), |_, t| {
-                Minute10::from_timestamp(t)
-            });
-        let minute30_source =
-            HeightVecs::from_timestamps("block_minute30", monotonic_source.clone(), |_, t| {
-                Minute30::from_timestamp(t)
-            });
-        let hour1_source =
-            HeightVecs::from_timestamps("block_hour1", monotonic_source.clone(), |_, t| {
-                Hour1::from_timestamp(t)
-            });
-        let hour4_source =
-            HeightVecs::from_timestamps("block_hour4", monotonic_source.clone(), |_, t| {
-                Hour4::from_timestamp(t)
-            });
-        let hour12_source =
-            HeightVecs::from_timestamps("block_hour12", monotonic_source.clone(), |_, t| {
-                Hour12::from_timestamp(t)
-            });
-        let day3_source =
-            HeightVecs::from_timestamps("block_day3", monotonic_source.clone(), |_, t| {
-                Day3::from_timestamp(t)
-            });
+        let minute10_source = HeightVecs::from_timestamps("block_minute10", &monotonic_source);
+        let minute30_source = HeightVecs::from_timestamps("block_minute30", &monotonic_source);
+        let hour1_source = HeightVecs::from_timestamps("block_hour1", &monotonic_source);
+        let hour4_source = HeightVecs::from_timestamps("block_hour4", &monotonic_source);
+        let hour12_source = HeightVecs::from_timestamps("block_hour12", &monotonic_source);
+        let day3_source = HeightVecs::from_timestamps("block_day3", &monotonic_source);
         let minute10 = ResolutionVecs::new(&minute10_source);
         let minute30 = ResolutionVecs::new(&minute30_source);
         let hour1 = ResolutionVecs::new(&hour1_source);
         let hour4 = ResolutionVecs::new(&hour4_source);
         let hour12 = ResolutionVecs::new(&hour12_source);
-        let day1 = DatedResolutionVecs::new(
-            &HeightVecs::dated_from_timestamps::<Day1>("block_day1", monotonic_source.clone()),
-            Date::from,
-        );
-        let day3 = DatedResolutionVecs::new(&day3_source, |day3| Date::from(day3.to_timestamp()));
-        let week1 = DatedResolutionVecs::new(
-            &HeightVecs::dated_from_timestamps::<Week1>("block_week1", monotonic_source.clone()),
-            Date::from,
-        );
-        let month1 = DatedResolutionVecs::new(
-            &HeightVecs::dated_from_timestamps::<Month1>("block_month1", monotonic_source.clone()),
-            Date::from,
-        );
-        let month3 = DatedResolutionVecs::new(
-            &HeightVecs::dated_from_timestamps::<Month3>("block_month3", monotonic_source.clone()),
-            Date::from,
-        );
-        let month6 = DatedResolutionVecs::new(
-            &HeightVecs::dated_from_timestamps::<Month6>("block_month6", monotonic_source.clone()),
-            Date::from,
-        );
-        let year1 = DatedResolutionVecs::new(
-            &HeightVecs::dated_from_timestamps::<Year1>("block_year1", monotonic_source.clone()),
-            Date::from,
-        );
-        let year10 = DatedResolutionVecs::new(
-            &HeightVecs::dated_from_timestamps::<Year10>("block_year10", monotonic_source.clone()),
-            Date::from,
-        );
+        let day1 = DatedResolutionVecs::new(&HeightVecs::from_timestamps(
+            "block_day1",
+            &monotonic_source,
+        ));
+        let day3 = DatedResolutionVecs::new(&day3_source);
+        let week1 = DatedResolutionVecs::new(&HeightVecs::from_timestamps(
+            "block_week1",
+            &monotonic_source,
+        ));
+        let month1 = DatedResolutionVecs::new(&HeightVecs::from_timestamps(
+            "block_month1",
+            &monotonic_source,
+        ));
+        let month3 = DatedResolutionVecs::new(&HeightVecs::from_timestamps(
+            "block_month3",
+            &monotonic_source,
+        ));
+        let month6 = DatedResolutionVecs::new(&HeightVecs::from_timestamps(
+            "block_month6",
+            &monotonic_source,
+        ));
+        let year1 = DatedResolutionVecs::new(&HeightVecs::from_timestamps(
+            "block_year1",
+            &monotonic_source,
+        ));
+        let year10 = DatedResolutionVecs::new(&HeightVecs::from_timestamps(
+            "block_year10",
+            &monotonic_source,
+        ));
         let height = HeightVecs {
             minute10: minute10_source,
             minute30: minute30_source,

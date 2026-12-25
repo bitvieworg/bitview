@@ -52,7 +52,8 @@ const TAGS: [(&str, &str); 13] = [
         or CSV. An alias, a renamed series' earlier id, answers with the series' current values, \
         corrections included; the series' info lists its aliases. A request may read at most \
         `series_value_bytes` of values (`x-limits` in `info`), counted as rows times series times \
-        each value's size in bytes, before any formatting: past it the request is refused with 400 \
+        each value's size in bytes, before any formatting (a table's row counts 8 bytes more, 16 by \
+        block or epoch, for its name and time): past it the request is refused with 400 \
         `weight_exceeded`.",
     ),
     (
@@ -148,10 +149,7 @@ const TAGS: [(&str, &str); 13] = [
         oracle's paths, so a wallet switches by changing the host. Per block: the tweaks of its \
         eligible transactions, BIP158 filters of its new Taproot outputs and of its spends of \
         Taproot outputs, its eligible transactions' Taproot outputs and its spent index. \
-        Precomputed: no tweak or filter math per request. When a server has the whole chain or \
-        months of it to prepare (a first sync, an upgrade that changes this data), it opens before \
-        that is done: until then every read here answers 503 with the code `state_updating` and how \
-        far it is.\n\n\
+        Precomputed: no tweak or filter math per request.\n\n\
         Transactions whose Taproot outputs all hold less than 600 sats are left out: such an \
         output costs more to spend than it holds, and wallets skip it already. `dustLimit` is \
         optional and defaults to 0. Cut-through checks each unspent Taproot output against it.\n\n\
@@ -183,7 +181,10 @@ fn limits(
     #[cfg(feature = "full-api")]
     for (key, cap) in [
         ("address_unspent_outputs", max_utxos),
+        ("address_history_rows", bitview_query::ADDRESS_HISTORY_ROWS),
         ("txids_per_request", crate::params::MAX_TXIDS),
+        ("outspends_txids_per_request", super::transactions::MAX_OUTSPENDS_TXIDS),
+        ("outspends_per_request", bitview_query::BATCH_OUTSPENDS),
         ("kind_txs_per_request", bitview_query::KIND_TXS_PER_REQUEST),
         ("broadcast_body_bytes", super::broadcast::MAX_BODY_BYTES),
     ] {

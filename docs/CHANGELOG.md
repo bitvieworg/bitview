@@ -8,18 +8,50 @@ All notable changes to Bitview will be documented in this file.
 
 ## Unreleased
 
+In short, since v2026.12.3:
+
+- **If you run Bitview:** the first start works out the data of every address again, and a few other series named below,
+  once: about 4 minutes on an Apple M6, with up to 5.4 GB of memory. The price stays as it is. Have 50 GB of free disk
+  before you upgrade (December 2026; it grows with the chain); with 90 GB it is quickest, with 50 it takes about 5
+  minutes. With less it changes nothing, says how much is missing and waits: make room and it goes on by itself, or
+  start v2026.12.3 again, which still runs on the same data. Until it is ready every request gets 503, and
+  `localhost:3110` says how far it is: a script or a load balancer waits for `/health` to answer 200.
+- **Before bitcoin had a price,** at the blocks up to 74,640 (16 August 2010), the price and what is worked out from it are
+  now empty (`null`). It read 0 dollars, or a profit nobody had.
+
+### Known faults in this release
+
+All three are put right in a coming release. Until then the relative locks and the series of Bitproof, Blockstack and
+Eternity Wall say so in their first line.
+
+- `relative_height_locktime_tx_count`, its running total and its sums are about four times too high: they also count
+  locks of zero blocks, which hold nothing. In a sample of 7,170 such transactions, 1,616 had a real lock. Studio's
+  “Relative, share” chart shows the same.
+- `OP_RETURN` outputs under a wrong protocol. All 370 counted as Bitproof's are something else, and its own are under
+  “Unknown”. Most outputs counted as Blockstack or Eternity Wall since April 2025 are swap memos whose first letters
+  match. Some readable text counts as a bare hash, Komodo or VeriBlock, whose outputs are told by their length.
+- Series search can answer a question with a typing error in it by the wrong series. “how many bictoins are there” is
+  read as “how many bitcoins are there”, but gets the day's transactions, marked as a full match. Of 37 such questions
+  tried, 6 got a wrong first answer. Spelt right, they get the right one.
+
+If your Bitcoin Core is pruned and Bitview is still running, leave it running and don't upgrade until Core has every block
+again. Bitview reads the chain's first block at each start and ends without it, in this release as in every one before.
+
 ### Breaking Changes
 
 #### Crates
 
-- `bitview_plugin`: `ComputePluginSet` gains a required method, `catch_up`, called between updates for work left until after
-  the site has opened. A composition hands it on to the default one (`self.defaults.catch_up(context)`).
 - `vecdb`: `AnyExportableVec::read_f64` and `BoundedVec::read_f64` answer a `Result`, an error when the column ends early.
   `WritableVec::reset_unsaved` is gone, which nothing in Bitview called any more.
+  So is `ComputeVec::compute_subtract`.
 - `bitview_plugin_utxo_set`: `UrpdConsumer::new` takes the `UpdateContext`, no longer its `Exit`.
 - `bitview_api`: `Urpd` gains two required fields, `in_profit` and `in_loss` (`UrpdSide`). `bitview_plugin_cointime` and
   `bitview_plugin_coinflow`: `Vecs::urpd_weight` returns a `BoundedRatio` (was `f64`). `bitview_query`: with `full-api`, a
-  composition also needs `HasHolders`, new in `bitview_plugin_holders`.
+  composition also needs `HasHolders`, new in `bitview_plugin_holders`, `HasPatoshi`, new in
+  `bitview_plugin_patoshi`, and `HasInputs`.
+- `bitview_plugin_holders`: `Vecs::realized_caps` is `group_totals`, each group's supply beside its realized cap
+  (`GroupTotals`, new in `bitview_distribution`), which `bitview_plugin_cointime` and `bitview_plugin_coinflow` import
+  with. `WeightedCohortSources` has no `complement_supply`: it is that supply less the weighted one.
 - `vecdb`: a vector can be used after a failed write. A program that catches the error drops the vector itself, and
   checks or rebuilds its data. `Error::WriteFailed`, `AnyStoredVec::flush`, `truncate_if_needed_with_stamp` and the
   trait `MutableRawVec` are gone.
@@ -28,6 +60,9 @@ All notable changes to Bitview will be documented in this file.
   `simple_compress_into`, `simple_decompress`, `with_max_prealloc` and `with_uniform_type` are gone.
 - `bitview_fjall` and `bitview_lsm_tree`: a keyspace's options are `KeyspaceConfig` alone. `CreateOptions`, the weak
   tombstones a caller makes and the reads of a tree that nothing here used are gone.
+- `bitviewd_latency`, which made a report of a server's request times from its logs, is gone, and with it
+  `bitview_logger`'s `RequestLine`, `MalformedRequestLine` and `log_file_date`.
+- `bitview_traversable`: `describe` takes the series' `Statistic`, if it has one.
 - `bitview_exit`: `Exit::close` runs the clean-up registered with `register_cleanup`, once.
 - `bitview_mempool`: `Mempool::keep_graveyard` takes the `Exit`, and the list of removed transactions is saved only by
   the saver it returns. `TxEntry::rbf` is gone.
@@ -35,8 +70,19 @@ All notable changes to Bitview will be documented in this file.
 - `bitview_compute`: `resolve_cohort_weight` is `cohort_weight`, and `collect_cohort_weights` takes no supplies.
 - `bitview_primitives`: `Sats::_1` to `Sats::_100K_BTC`, `CostBasisByPercentile::NAN`, `Transaction::compute_fee`,
   `OutputType::is_not_addr`, `TxInIndex::is_unspent` and `FeeRate::round_to` are gone.
+  The period indexes (`Minute10` to `Year10`) all convert from a `Timestamp` or a `Date` with `try_from`, an error
+  outside the periods the type can count. So `Minute10`, `Minute30`, `Hour1`, `Hour4`, `Hour12` and `Day3` lose
+  `from_timestamp`, `Year10::try_from` refuses a date of 2000 to 2008 (it gave the first decade), and the conversions
+  from one period to another, the ones to `u64` and `i64` and `Day1 % usize` are gone.
+  Also gone: the conversions of `CentsSigned` from `u64` and `u128` and into `usize`, `u64`, `i128` and `u128`, of
+  `SatsSigned` with `f32` and from `Bitcoin`, of `Weight32` from `VSize` and `u64`, of `CentsSquaredSats` from `usize`,
+  and its `+=` and `-=` with a `u128`.
 - `bitview_query`: `AsyncQuery::build` and `SeriesRegistry::build` take the ids of earlier releases, to answer or to
   refuse with today's: `bitview_server::former_series()` for those the site records, or `Vec::new()`.
+- `bitview_primitives`: `VersionSignal::BITS`, `VERSIONS` and its `Display` are gone.
+- `bitview_primitives`: `Transaction`, `TxIn` and `TxOut` no longer convert into the `bitcoin` crate's with `From`.
+- `bitview_api`: `effective_fee_per_vsize` (`CpfpInfo`, `ConfirmedCpfp`) and `CpfpClusterChunk::feerate` are `f64`, were `FeeRate`.
+  `PageSize` takes its largest size as a parameter: in an expression, `PageSize::MAX` is written `<PageSize>::MAX`.
 
 #### Rust client
 
@@ -46,15 +92,16 @@ All notable changes to Bitview will be documented in this file.
 
 - Changed definition: before bitcoin's first price (block 74,641, 16 August 2010) a series that rests on the price has no
   value, null, or an empty cell in CSV. It read 0 dollars, or all coins for `supply_in_profit`, which passed for a price
-  and a profit nobody had. The bitcoin spent in profit or in loss over 1, 7, 30 or 365 days starts with the first block
-  whose days are all priced, as sums in dollars did. Rows stay where they were, and `version` moves by one for each of
-  these series. `price_ohlc`, whose type had no null, now has one in the clients. In `/api/series/compute` those days
-  are a gap: `mean(price)` by day over 2009 and 2010 is 0.156, not 0.030.
+  and a profit nobody had. The bitcoin spent in profit or in loss over 1, 7, 30 or 365 days
+  (`*transfer_volume_in_{profit,loss}_sum_{24h,1w,1m,1y}`) starts with the first block whose days are all priced, as sums
+  in dollars did. Rows stay where they were, and `version` moves by one for each of these series. `price_ohlc`, whose type
+  had no null, now has one in the clients. In `/api/series/compute` those days are a gap: `mean(price)` by day over 2009
+  and 2010 is 0.156, not 0.030.
 - Before the first price, `/api/urpd/{cohort}/{point}` answers 404 `no_data` and says where the price starts, and the
   `USD` of `/api/v1/mining/blocks/fees` and `/api/v1/mining/blocks/rewards` is null, or the mean over the priced blocks
   of a stretch that holds some. A block's `extras.price` (`/api/v1/blocks`, `/api/v1/block/{hash}`) is null too. They
   read 0.
-- Changed definition: bitcoin spent in profit (`transfer_volume_in_profit`, and each group's) is counted from the
+- Changed definition: bitcoin spent in profit (`*transfer_volume_in_profit`, each group's too) is counted from the
   first price on. What moved before it, 7,689,008.79 BTC, counted as in profit, so the running totals in bitcoin
   (`*transfer_volume_in_profit_cumulative`) were that much too high at every block, 0.12% of all holders' today, and
   the year 2010 read 18,098,484 BTC, not 10,762,108. The totals in profit and in loss together are now that much less
@@ -66,10 +113,72 @@ All notable changes to Bitview will be documented in this file.
   $41,559.91, its MVRV 0.989, not 1.137, and it is $5.8 billion in loss, not $71.5 billion in profit. Its volume, coin
   days, outputs spent and realized profit lose those coins too, at every block. Before the first price both groups hold
   0 BTC, 0 outputs and 0 coin days, and their values in dollars are null. The premium group's numbers are unchanged.
+  The first start after the upgrade works out both groups again.
 - An age's mobility (`age_*_mobility`, 23 series) is null until the first coin is that old. It gave a weight, up to 0.22,
   to coins that didn't exist yet: 0.026 on 28 November 2012 for coins of 4 to 5 years, though the first turned four on
   8 January 2013. From an age's first coin on its values are unchanged, and so are the mobile and immobile series at every
   block. On Bedrock, with Mobile, "In November 2012, 3 of 100 did" now reads "No coin was that old in November 2012."
+- Changed definition: the time between blocks (`block_interval`) is counted from the latest time any block before it gave,
+  so that the times add up to the time that passed. A miner's clock can put a block before the one it follows: that step
+  back counted as 0 and was never taken off, so `block_interval_avg_*`, `block_interval_sum_*` and
+  `block_interval_cumulative` read too high, by 0.65% over a year, on average. The blocks of 2014 were 549.6 seconds apart
+  and are 535.7, as Bitcoin Core's times give. A block's own value changes on 20,447 blocks, 2% of them, while clocks
+  catch up after such a step; it is 0 for a block whose time is no later than one already seen. The first start after the
+  upgrade works out this one column again.
+- The price's ratio to its averages and to six reference prices divides by the exact average or price, not by the one
+  rounded to the cent. While prices were a few cents, that rounding put the ratios off by up to a half: at block 77,777
+  the ratio to the Vaulted Price was 6.0 and is 11.08, at block 90,000 the ratio to the Balanced Price was 9.33 and is
+  8.12, and at block 110,000 the ratio to CVDD was 45 and is 48.72. The six are `active_price_ratio`,
+  `vaulted_price_ratio`, `cointime_price_ratio`, `cvdd_ratio`, `balanced_price_ratio` and `delta_price_ratio` (the first
+  three are also served as `active_mvrv`, `vaulted_mvrv` and `cointime_mvrv`); none was more than 1% off at any block
+  after 9 June 2011. The averages are `price_sma_*_ratio` and `price_ema_*_ratio` (up to 8.3% off at a day's close, over
+  1% at some block until 31 May 2011), with the Mayer Multiple (`mayer_multiple`) among them (up to 1.3%). Where a price
+  rounded to zero cents there was no ratio, and there is one now; it stops at 4,294.967, the most the type holds, on 523
+  blocks up to April 2011. The prices themselves are unchanged.
+- **Rarity Meter's bands move, up to today,** as they rank every ratio since block 210,000, and some of those were still
+  off, by 0.21% at most: a band of these six prices
+  (`{active_price,vaulted_price,cointime_price,cvdd,balanced_price,delta_price}_*rarity_*`) by at most 0.29% at a day's
+  close, and with them the meters of the whole cycle and of everything together (`cycle_rarity_*`, `rarity_meter_*`). The
+  power law moves by at most 0.0005%, its edges by 0.044%. The first start after the upgrade works these out again.
+- Changed definition: a transaction counts as paid for (`cpfp_parent_tx_*`) when it paid less than its share, by weight,
+  of its group's fee, and as paying for others (`cpfp_child_tx_*`) when it paid more: by at least one satoshi, and at
+  least the price of one vbyte at the group's rate. Before, it was enough that its own fee rate and its group's, each
+  rounded up to a thousandth of a sat/vB, came out different, so many counted where nothing had been paid for another. One
+  can count without the other: nine transactions each helped by less than a satoshi, and one that gave seven. Up to block
+  981,304 there are 173,037,395 parents, not 258,171,823, and 88,028,755 children, not 161,672,506. A block's transaction
+  summaries mark the same ones, and `rate` there is the group's exact rate even where it differs by less.
+- `tx_effective_fee_rate_low_estimate`, and with it `feeRange[0]` on the block routes and `avgFee_0` in the block fee
+  rates, leaves free transactions out: one of them over 1% of a block's vsize, a pool's own payout, made it 0. Block
+  980112 goes from 0 to 0.152 sat/vB. It is 0 only when nobody paid: 3 of the last 52,560 blocks, was 377. The other
+  fee statistics, by block and by period, count free transactions as before. The first start after the upgrade works out
+  the fee statistics and the stored block rows again, within the time given at the top.
+- The bitcoin spent by addresses of each balance, and the realized profit and loss beside it
+  (`balance_{range}_{transfer_volume,realized_profit,realized_loss}`, and over time
+  `balance_{range}_{transfer_volume,realized_profit,realized_loss}_*`), was wrong whenever an address received and spent
+  in the same block, or one transaction spent several of its coins. Over 14 blocks on 22 December, the 10 to 100 BTC
+  band showed 61% too little and the 1,000 to 10,000 BTC band 31% too much. An address's receipts were all counted
+  before its spends; they are now taken in the chain's order, transaction by transaction, and an input counts by what
+  its address held just before the transaction that spends it. Every past value is corrected.
+- Four counts change with it, and their shares. In all to block 285,000, `input_from_reused_address_*` was 3.8% too high
+  and `output_to_respent_address_*` 2.3% too low. `input_from_exposed_address_*` and `input_from_respent_address_*` were
+  too high too, by 4.5% and 5.0%: a transaction's first inputs counted as earlier spends for its later ones. By address
+  type, `{type}_input_from_{reused,respent}_address_*` and `{type}_output_to_respent_address_*` change for every type,
+  `{p2pkh,p2sh,p2wpkh,p2wsh}_input_from_exposed_address_*` for those four: the others show their key from the start.
+  Every past value is corrected.
+- Direct address reuse, outputs paying back an address being spent (`output_back_to_input_address_count`, and over time
+  `output_back_to_input_address_count_{cumulative,sum_24h,sum_1w,sum_1m,sum_1y}`), counted pay-to-anchor outputs too.
+  They have no address type, anyone can spend them, and every other address count leaves them out. It mattered from July
+  2026 on: 20 December has 422,152, not 577,216. Every past value is corrected.
+
+#### API
+
+- A block's average fee rate (`extras.avgFeeRate`) is a whole number of sat/vB, rounded down, as Bitcoin Core's
+  `getblockstats` and mempool.space give it: 10 for block 709,632, where it was 10.702. If you need the decimals, divide
+  `extras.totalFees` by the virtual size of the block's transactions but its coinbase: their weight / 4.
+- `GET /api/v1/cpfp/{txid}` no longer rounds its fee rates, `effectiveFeePerVsize` and each chunk's `feerate`: they are the
+  fee over the weight / 4, such as 0.22838871759, where the answer was 0.229. mempool.space gives the same for waiting and
+  recent payments, and six digits for older ones. The `rate` of a replaced or replacing payment
+  (`GET /api/v1/replacements`, `GET /api/v1/tx/{txid}/rbf`) is still rounded up to a thousandth.
 
 ### Website
 
@@ -168,11 +277,59 @@ All notable changes to Bitview will be documented in this file.
 
 ### API
 
+- `GET /api/txs/outspends?txids=…` says, for up to 50 transactions at once, whether each of their outputs has been spent and
+  by which transaction: one list per transaction, in the order asked, as mempool.space answers. A transaction not found, or
+  a value that isn't a transaction ID, gets an empty list. Together they may have 50,000 outputs; past that the answer is 400.
+- `GET /api/address/{address}/txs/summary` says what each of an address's confirmed transactions did to its balance, newest
+  first: the amount received less the amount spent, with the transaction's ID, block and time, and its place in the block, as
+  mempool.space answers. Up to 5,000 at once; `GET /api/address/{address}/txs/summary/{last_seen_txid}` gives the next ones.
+- `GET /api/v1/block/{hash}/summary` gives every transaction of a block with its fee, size, amount, effective fee rate and
+  mempool.space's `flags` (its kinds of scripts, signatures and more, a bit each), and
+  `GET /api/v1/block/{hash}/tx/{txid}/summary` one of them. Fees, sizes, amounts and order are mempool.space's; a rate or a
+  flag can differ where Bitview finds it another way, which the route's description lists.
+- A block's `extras.sv2` says whether its coinbase carries Stratum V2's tag (`Sv2/pool/miner/`), as mempool.space's does.
+- The unit of the counts asked for most says what is counted: `/api/series/tx_count` answers "Transactions, the miners' own
+  reward transactions included." where it said "A number of things.", and blocks, inputs, outputs, unspent and spent
+  outputs, addresses by balance and transactions by kind or fee rate likewise. Values are unchanged.
+- The unit of a series taken over several blocks says over how long, and, for a change, an average per block, a median or
+  the lowest, highest or percentile block of its window, that it is one: "Addresses. Change over 24 hours.",
+  "Transactions. Since the first block." The price's lowest, highest and averages say which they are too: `price_min_1y`
+  answers "A price in US dollars per bitcoin. The lowest over 365 days."
+- The description of an average per block says so in its first lines, as does that of a median, a percentile, a lowest or a
+  highest: `fees_avg_24h` opens with "Fees: what transactions paid miners. The average for a block." It read as a total.
 - `GET /api/tx/{txid}/progress`: where a payment stands. It waits, was mined, replaced or dropped, or is unknown. For one
   that waits: its place in the line, from when to when it should be in a block, what it pays, and what a new version
   would have to pay, at the least and to be near the front of the line. A time is given for the next three blocks' worth
   of the line; further back only the place is told. None is given until the server has followed the mempool for an hour,
   or when it would be over 6 hours wide.
+- `GET /api/blocks/patoshi`: the 21,373 blocks likely mined by Satoshi (those `is_patoshi` marks, an estimate by the
+  pattern Sergio Lerner found) by UTC day, which of their coins have moved and when (22 blocks, 1,100 BTC, the last in
+  2011), and how much never has. Beside them, how many other blocks there were up to the last one (32,944), and how many
+  of those have never moved (4,929, of which about 1,100 are likely the pattern's own, left out by the method). About
+  136 KB, 44 KB compressed. It changes only when coins of the first 70,000 blocks move: some months never, some days
+  many times. The `Bitview-Height` header is the latest block it was checked against.
+- `GET /api/old-coins/{age}/{date}` and `GET /api/old-coins/{age}`: the coins that moved on a UTC day, or in the past
+  24 hours, after staying still for at least an age (`10y`; `0` for all), by the block each had last moved in: the 100
+  oldest of those blocks and the largest of each month, each with when that was, how much moved, how much of it had
+  never moved since it was mined, and its worth then and on moving. With the totals of all, which equal the `age_*`
+  series, and `origins`, how many such blocks there were.
+- `GET /api/old-coins/days`: the oldest coin that moved on each UTC day since 2009: when, since when it had been still,
+  how much it held, and whether that had never moved since it was mined.
+- `GET /api/txs/day/{date}`: a UTC day's transactions in one answer. How many there were and how much they sent, in four
+  kinds that add up to the day (tokens, inscriptions, other `OP_RETURN` data, plain ones); an even sample of up to 4,000;
+  and the 150 that sent the most, each with the others of them it spends from. What is sent is an upper limit:
+  change to a new address counts too. About 175 KB, 26 KB compressed.
+- `oldest_spent_txout_index` and `oldest_spent_txout_height`, two new series by block: the oldest output each block
+  spends, and the block that created it. The first start after the upgrade reads every spend once more for them.
+- `fees_above_cheapest_rate`, a new series: what a block's transactions paid beyond the cheapest rate in the same block
+  (its `tx_effective_fee_rate_low_estimate`), in bitcoin and in dollars, added up over any period, with its share of all
+  fees (`fees_above_cheapest_rate_share_24h` to `_1y`). Over the 52,560 blocks to 981,359, about 60 cents of every
+  dollar paid in fees were above the cheapest rate in the same block.
+- `GET /health` says what the server answered since it started: `served.answers` and, of them, `served.failed` (a status of
+  500 or more). Both are kept in memory and start again at a restart.
+- `GET /api/address/breakdown` says how many unspent outputs the addresses hold: `outputs`, beside `count` and `supply`,
+  for all of them, in each group and in each of its `bins`. Times the size of an input of that type, it says how much
+  block space moving their bitcoin takes, such as all that sits at exposed addresses.
 - `/api/urpd/{cohort}/{point}` says what the coins hold in profit and in loss: `in_profit` and `in_loss`, each with
   `supply`, `realized_cap` and `unrealized_pnl`, split at the exact price and the same with any `agg`. They equal the
   series wherever one exists, and with a `weight` they also answer for a single age, which has none. Read the split
@@ -194,6 +351,14 @@ All notable changes to Bitview will be documented in this file.
   its blocks this server holds an audit of, what they held in fees, and what its node expected of them. The last two give
   the share of the money a pool missed; `avgFeeDelta`, unchanged, averages each block's percentage, so a block with few
   fees weighs as much as one with many.
+- It also gains `auditedBlocksMissingTxs`: how many of its audited blocks left out at least one payment expected in them.
+  `avgMatchRate`, unchanged, can be pulled down by a few blocks that left out many. It is what one server saw: the pool may
+  never have received that payment.
+- `plain_tx_count` counts the transactions with neither an `OP_RETURN` nor an inscription, the miners' own left out:
+  239,057 of the 495,836 on 23 December 2026. With it come their share (`plain_tx_share`), the bitcoin they moved
+  (`plain_tx_value`) and its share of all bitcoin moved (`plain_tx_value_share`), each with the usual sums. Until now that
+  count lay between two bounds, as a transaction can carry both. Data hidden in false keys or false scripts isn't told
+  apart. They are worked out on the first start after the upgrade, in the same pass as the low estimate below.
 - Addresses gone since v0.13.0 answer again where today's answer has the form theirs had: `/api/metric/{metric}` with its
   `/{index}`, `/data`, `/latest`, `/len` and `/version`; `/api/metrics` with its `/count`, `/list` and `/search`;
   `/api/vecs/{index}-to-{series}`; `/api/metrics/bulk` and `/api/vecs/query` for one series, or for several as CSV. They
@@ -206,14 +371,43 @@ All notable changes to Bitview will be documented in this file.
 - The [Changes page](https://bitview.space/changes/) sends `/api/metric/{metric}/{index}` and `/api/vecs/{variant}` to
   `/api/series/{series}/{index}/data`, whose answer is the plain list they gave, and says that `/api/series/bulk` answers
   objects.
+- `GET /api/series/last-time?series=price,tx_count`: whether a value is unusual. The last day a series was as high and the
+  last it was as low, or never, what the 90 days before were like, and a sentence that says it. For the latest day, for
+  another with `at=2026-12-18`, or for a figure of your own, `value=100000`: when was the price last at $100,000? One series
+  or up to 32, one item each; a series without an answer says why in its item, and the others keep theirs.
 - `GET /api/fees/usual`: when blocks have usually been cheaper to get into. The low end of what they took over the last
   8 weeks, by hour of the day (UTC), and on Sunday against the other days. It ranks the hours; it isn't a rate to pay.
-- BlindBit's routes (`/blindbit/mainnet/...`) answer 503 with the code `state_updating` while a server that has just opened
-  still prepares the silent payments of more than 10,000 blocks: on a first sync, and after an upgrade that changes this
-  data. The message says how far it is ("Silent payments are still being prepared: 40% done"). They answer so for blocks
-  already prepared too, since a wallet can't tell an empty block from one not reached yet. Sending a transaction works from
-  the start.
-- A series renamed since v0.12.2 answers under its former id too, where its unit and its calculation are the same: 7,361
+- `GET /api/series/search/latest` finds the series that answer a question or a few words, best first, and says of each what it
+  is, its latest value and its unit, all as of one block: the search, the unit and the value took a call each. A series
+  without a value per block is read at its current day, and `unfinished` says that this day isn't over; a series that has
+  no value there says `null`. 10 results, or `limit`, up to 50.
+- Series search answers questions: "how many bitcoins are there" finds `circulating_supply`, "blocks mined per day"
+  `block_count_sum_24h`. The first results are each of another figure, its series that fits the words best. A word
+  weighs by where it stands (a name before the text) and by how rare it is; a typing error or a word cut short is read
+  as the nearest word.
+- An answer that isn't what was asked says so. In `/api/series/search/latest` and MCP's `search`, each result has a
+  `match` and `met`, how much of the question it says, 0 to 1. `full` is when its name, its id or one sentence about it
+  says every word ("bitcoin" goes without saying); else it is `closest`, and so is every value when the question has a
+  date or a "not", which a latest value doesn't answer. `searched_for` gives the words as they were read when one was
+  corrected. `/api/series/search`, a bare list of ids, gives those of them that fit, in that order; when none does, the
+  closest.
+- Series search takes "per day", "daily", "a month" or "every year" as the period asked for: it finds the figure by the
+  other words, then gives its series over that period. "fees per month" finds `fees_sum_1m`, "daily blocks"
+  `block_count_sum_24h`. A figure with nothing over that period comes later, and isn't `full`.
+- Series search reads "btc", "usd", "tx", "addr" and "percentage" as bitcoin, dollar, transaction, address and percent, in
+  a question as in an id, "1btc" as "1 btc", and an id's own words in their order ("hashrate sma") before a text that has
+  them.
+- MCP: `search` gives each series' latest value and unit beside its title, with the block they are as of. The title no
+  longer names the value type: `unit` says it in words.
+- Series search: among a figure's windows, `24h` comes first. "sopr" answered with `sopr_1m`, `sopr_1w` and `sopr_1y`
+  before `sopr_24h`. The names offered for an unknown id are what the search finds for its words.
+- Series descriptions say more in the words people ask with, and the search finds them there: "left to mine" is
+  `unmined_supply`, "highest price ever" `price_ath`, "lost forever" `burned_cumulative`, "halvings left" `halving_epoch`.
+  The 210 series asked for most each say what else they are called and what they answer.
+- `/api/series/{series}/{index}/latest` answers a bare number: its description now says where to read the unit.
+- The clients' short names of the ranges of gain and loss read as ranges: "+500 to 1000%" was "+500-1000%", "over
+  +1000%" was "+>1000%", "-10 to -20%" was "-10-20%". No id changes.
+- A series renamed since v0.12.2 answers under its former id too, where its unit and its calculation are the same: 7,385
   ids answer now, 319 before, such as `utxos_5y_to_6y_old_realized_price`, now `age_5y_to_6y_realized_price`. The answer is
   the renamed series' own, its header `Link: <...>; rel="canonical"` gives today's id, and `/api/series/{series}` lists
   the former ones in `aliases`. The same calculation can still give another number than v0.12.2 did:
@@ -230,16 +424,30 @@ All notable changes to Bitview will be documented in this file.
     where v0.12.2 cut it to a whole number: a program that reads an integer there has to change.
   - 141 ids answer although their numbers changed, as they already did: 138 of Bedrock's, in v2026.12.0, and 3 hash rates
     of the pool BTC.com, in v2026.12.3.
-- The other 14,877 former ids are still refused: their series has another unit or another calculation now, or nobody
+- The other 14,853 former ids are still refused: their series has another unit or another calculation now, or nobody
   compared the two. The 404 says which series it is today and which of these it is: "'realized_price_cents' is now
   'realized_price', in dollars, not cents (the old number times 0.01)." Before, it only named up to three
-  look-alikes. The same in `bulk`, `compute` and MCP. The [Changes page](https://bitview.space/changes/) says it for each
-  id, and no longer takes 1,398 of them for plain renames.
+  look-alikes. The same in `bulk`, `compute` and MCP. An id that was another series by one index alone, as `total_size`
+  by `tx_index`, now `tx_size`, says so when it is asked by that index. The
+  [Changes page](https://bitview.space/changes/) says it for each id, and no longer takes 1,398 of them for plain renames.
+- The client READMEs, `llms.txt` and the agent skill say how to get one number in one request, such as the day with the
+  most fees: `/api/series/compute` with `argmax(fees)`. They sent people to download every day and work it out themselves.
+- The clients select blocks by date: a range of dates works on `height` and the epochs in JavaScript (`slice`), Rust
+  (`date_range`, `timestamp_range`) and Python (`[start:end]`, now with a `datetime` too). JavaScript threw, and Rust had no
+  such method. In Rust the server now finds the rows on every index, so a range that begins before 2009 starts at the first
+  row instead of failing. A single date still needs a day, a week or another period.
 
 ### MCP
 
+- An answer made of several reads of the chain is of one block, the one `as_of` names: when a block arrives in between, they
+  are made again. An address's balance could be from before that block and its unspent outputs from after.
 - `get_distribution` has a new kind, `balances`: how many addresses hold 1 BTC or more, or any power of ten, and what
   share of the supply that is, at the latest block, a height or a date.
+- `get_series` answers the API's new table: `unit` says what each column holds instead of naming its value type, a block's
+  row has its time, and `unfinished` names the last row when its period isn't over. The first column of a period shorter
+  than a day is `time`, in `compute` too, where it was `date`, and an output's or a transaction's row is named by its
+  index, where it was `row`. An answer by block holds about half as many rows, as each has its time. The columns' names are
+  on every page of a long answer, however many they are.
 - One value of a series is said in a sentence that can be repeated as it is, in `fetch`'s text and in the `cite` of a
   `get_series` that answers one row: the value with its unit, the day and block it holds for, what it means and, when it
   rests on Bitview's price, how far off that price was at its worst block and at the year's. A sum, an average or a
@@ -250,16 +458,66 @@ All notable changes to Bitview will be documented in this file.
 
 ### New Features
 
+- `GET /api/series/{series}/{index}/table`: one or more series as rows that can be read alone, each with its date, or its
+  height or epoch and the time. Beside the rows, `unit` says how long a row is, what the values measure, over which
+  blocks, and how a period's blocks make one; `unfinished` names the last row when its period isn't over, with the block it
+  holds data to, so that a week's total on its third day isn't read as a fall; `note`, for what rests on Bitview's price,
+  says how far off that can be, and where there is no price yet. `format=csv` gives the columns and rows alone. The other
+  series answers are unchanged, and their texts point here.
+- `GET /api/address/{address}/history`: every payment to and from an address, a row each, newest first: when, by which
+  transaction, how much the balance changed, the balance after it, and what the change was worth by Bitview's own estimate
+  of the price. `start` and `end` take heights or dates, `format=csv` gives the rows alone, and `opening_sat` plus every
+  change is `closing_sat`. An answer holds at most 100 rows in blocks; older ones follow with `after_txid`, and a block that
+  arrives meanwhile loses or repeats none. Payments not in a block yet are all on the first page, up to 100 of them; with
+  more they are left out, and `waiting_left_out` says how many. More than about 200 payments from both ends of a history,
+  the balance is `null`, and goes on from the last one read: a row's balance is the one above it less the change above it.
+  `get_address` answers it as `history`.
+- `GET /api/catalog` and `/api/catalog/{sheet}`: every series, sorted as a reader looks for it. Seven sheets (Price,
+  Coins, Fees, Transactions, Addresses, Mining, Holders) in groups of figures, those asked for most first; each figure
+  has a short name, one line that says what it is, and its series with the words that tell them apart ("a day",
+  "median", "dollars"). The first is the figure's whole: all holders, over a day, in bitcoin where it has it. Of two ids
+  for one number, such as `vaulted_supply` and `hodled_or_lost_supply`, one is listed; both answer as before. The
+  coins of a year to come are listed by a server started in the 31 days before it, zero or null until it begins; one
+  started earlier lists them from its next start.
+- Series descriptions open with the name people know the number by, and say what it is in one plain sentence. Words
+  only: no id, unit or value changes.
+- While an upgrade works out the data of every address again, the start page at `localhost:3110` shows a bar and the
+  minutes left for it, at your machine's own pace. The charts follow. Before, it only said that the charts were being
+  computed.
 - `GET /api/address/balances`, and `/api/address/balances/{point}` at a block or a day: every funded address by balance,
   a row for each power of ten, with the addresses in that band and those holding its lowest balance or more: how many,
   how much bitcoin, and what share of each. At block 981,000, 979,131 addresses held 1 BTC or more, 93.03% of what
   addresses hold. The series of the bands gave it only after adding up twelve of them.
-- `bitviewd` now writes a record of the mempool to `mempool/minutes` in its data folder: one row of totals a minute, about
-  300 MB a year. Nothing serves it yet. The folder can be deleted.
 - `GET /api/mempool-blocks/{index}` and its `/diff/{since}` say of each waiting transaction how much of its `value` goes
   back to an address it was spent from, `value_returned`: most likely change, or somebody paying themselves. Change sent
   to a fresh address can't be told apart and counts as sent. The field is left out while an output the transaction
   spends isn't known yet.
+- `tx_fee_avg` and `tx_fee_avg_usd`: the average transaction fee, also called the fee per transaction. All the fees of a
+  block, a day or a year divided by its transactions, coinbases left out: 199,362 sats, or $127.58, on 20 April 2024.
+  A few high fees pull it up: `tx_fee_median` is what a usual payment paid. Over the last 24 hours, week, month and year
+  too: `tx_fee_avg_24h` moves with each block, where `tx_fee_avg` by day is the UTC day's own. All in dollars as well.
+- `received_unspent_after_1y_share`, for 22 times from an hour to 15 years: of 100 bitcoin received, how many would stay
+  unspent that long if each age were spent as often as it has been since 2009. On 23 December 2026, 0.61 for a year and
+  0.15 for five. Change counts, and a coin counts again each time it moves.
+- `realized_profit_to_market_cap` and `realized_loss_to_market_cap`: the gains and the losses on the coins spent in a
+  block, a day or a year, against the market cap at its end, so that days years apart compare. A year can pass 100%:
+  the gains of 2011 came to 155.6%.
+- Coins unmoved for years: `age_over_10y_supply` is the bitcoin unmoved for ten years or more, `age_over_10y_supply_share`
+  its share of all bitcoin, and `age_over_10y_transfer_volume` how much of it moved in a block, a day or a year, also called
+  revived supply. The same for 1 to 8 and 12 years; 15 years or more was there. Amounts come in dollars too (`_usd`),
+  and what moved also as a running total and over the last 24 hours, week, month and year (`_cumulative`, `_sum_1y`).
+- Addresses holding an amount or more: `balance_over_1_btc_address_count` counts those with 1 BTC or more, often called
+  wholecoiners. The same for 0.01, 0.1, 10, 100, 1,000 (often called whales) and 10,000 BTC; 100,000 BTC or more was
+  there. They are addresses, not people.
+- v0.12.2's ids for these two, `utxos_over_10y_old_supply` and `addrs_over_1btc_addr_count` and their like, lead to them.
+- `unspendable_script_supply` and `unspendable_script_supply_usd`: the bitcoin locked by a broken script that nobody can
+  ever satisfy, block by block. At block 981,373 it is 2,616.34 BTC in 9,100 outputs, none of them ever spent, and 2,609 of
+  it is from one block of October 2011. Bitcoin Core still counts these coins, so they stay in the circulating supply, and
+  `burned` leaves them out. A lower bound: a script hidden behind a hash can't be judged. The first start after the
+  upgrade reads the 262,333 transactions it needs, once: 2 seconds on an M6 with an SSD, up to
+  20 minutes on a hard disk by our estimate; the log says how far it is.
+- A server can serve files of its own: put one in the data directory's `files/` folder and it is at `/api/files/<its name>`,
+  read again at each request; there is no such folder unless you make it.
 
 ### Performance
 
@@ -282,18 +540,20 @@ All notable changes to Bitview will be documented in this file.
   transactions, addresses and unspent outputs), on a 16 GB Mac mini M6 with nothing beside it, one run each. Blocks are
   taken in groups, with every unspent output in memory. The most memory that part holds is about the same, 5.67 GB where
   it was 5.73.
-- After a first sync the site opens before the silent payments are ready, and prepares them between new blocks. Everything
-  else is there from the moment it opens.
 - A server with nothing to do holds less memory after a start: 905 MB where it held 2,458, on the same Mac. The tables that
   say where each compressed page of a column lies are kept packed.
-- **If you upgrade:** a finished index is taken as it is, and nothing is computed again for these changes. A first sync that an
-  older version left unfinished starts again from the first block, unless what it had read ends 72 to 10,000 blocks before
+- **If you upgrade:** a finished index is taken as it is, and the changes to the first sync have nothing computed again. A
+  first sync that an older version left unfinished starts again from the first block, unless what it had read ends 72 to 10,000 blocks before
   the chain's end: then it goes on from there.
-- **If you go back to v2026.12.3:** a finished index is taken as it is. A first sync stopped while it was still reading the
-  chain starts again from the first block.
+- **If you go back to v2026.12.3:** a finished index is taken as it is, and the data of every address and the other series
+  this release worked out again are worked out once more. Have 90 GB of free disk first: v2026.12.3 doesn't look, and with
+  too little it fills the disk, Bitcoin Core's too. A first sync stopped while it was still reading the chain starts again
+  from the first block.
 
 ### Fixes
 
+- An upgrade that works out every address's data again asks for the room on the disk before it replaces anything. Versions
+  before this one didn't look: with too little room they filled the disk, Bitcoin Core's too.
 - On a Mac, a copy of the data folder made on the same disk just after Bitview stopped (Finder's Duplicate, `cp -c`) could
   be damaged: opened with it, Bitview didn't start, or threw the data of `addresses` or `indexer` away and worked it out
   again. The table of what a plugin's file holds was longer than its content, and macOS could leave a piece of another
@@ -312,11 +572,6 @@ All notable changes to Bitview will be documented in this file.
 - Before a long step that logged nothing until its end, the log says what is computed and for how many blocks ("Ages:
   computing 981262 blocks"): on a first sync, and on a start that computes something again after an upgrade. The longest
   silent one, Silent payments, took 12 minutes on a laptop. A normal update adds no line.
-- `tx_effective_fee_rate_low_estimate`, and with it `feeRange[0]` on the block routes and `avgFee_0` in the block fee
-  rates, leaves free transactions out: one of them over 1% of a block's vsize, a pool's own payout, made it 0. Block
-  980112 goes from 0 to 0.152 sat/vB. It is 0 only when nobody paid: 3 of the last 52,560 blocks, was 377. The other
-  fee statistics, by block and by period, count free transactions as before. The first start after the upgrade works out
-  the fee statistics and the stored block rows again, about a minute and a half on an M6.
 - After a reorg, a stop during the next update could leave the replaced block's rows in the series for good: they were cut
   in memory, and the next start no longer knew to work them out again. On a test chain 266 of 115,760 series reads were
   wrong, one showing 300 BTC moved in a block that moved none.

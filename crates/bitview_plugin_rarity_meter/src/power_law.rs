@@ -43,21 +43,21 @@ struct Lines<M: StorageMode = Rw> {
     /// 2013-01-01. Refitted each month on the days before that month, so each value uses only
     /// days before its own month and is never redrawn. Null before 2016-01-01.
     #[traversable(
-        lead = "The active price's 5% rarity band, fitted as a power law of Bitcoin's age."
+        lead = "Active price's rare low: its 5% rarity band, drawn as one long line that grows with Bitcoin's age (a power law)."
     )]
     trend: M::Stored<DayVec<Dollars, State>>,
     /// The lower edge of the tunnel around `active_price_rarity_p5_power_law`: the law moved by
     /// the 5th percentile of the band's distance from it (in ln) over the fitted days, each day
     /// weighted by half for every two years before the month. Refitted monthly with the law.
     #[traversable(
-        lead = "The lower edge of the active price's 5% rarity band's power-law tunnel."
+        lead = "Active price's rare low, lower edge: a line the 5% rarity band has rarely been below, drawn alongside the long line fitted to it."
     )]
     low: M::Stored<DayVec<Dollars, State>>,
     /// The upper edge of the tunnel around `active_price_rarity_p5_power_law`: the law moved by
     /// the 95th percentile of the band's distance from it (in ln) over the fitted days, each day
     /// weighted by half for every two years before the month. Refitted monthly with the law.
     #[traversable(
-        lead = "The upper edge of the active price's 5% rarity band's power-law tunnel."
+        lead = "Active price's rare low, upper edge: a line the 5% rarity band has rarely been above, drawn alongside the long line fitted to it."
     )]
     high: M::Stored<DayVec<Dollars, State>>,
 }

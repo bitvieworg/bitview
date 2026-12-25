@@ -12,7 +12,7 @@ pub type BlockCount<M = Rw> = Compact<PcoVec<Height, Count16>, Count, M>;
 pub struct FeatureVecs<M: StorageMode = Rw> {
     /// Whether the transaction is one of them.
     pub flag: M::Stored<PcoVec<TxIndex, Boolean>>,
-    /// Value for the represented block.
+    /// Each block's own value.
     #[traversable(accumulation = Flow)]
     pub block: BlockCount<M>,
 }
@@ -36,7 +36,7 @@ impl FeatureVecs {
 /// A per-block transaction count without a per-transaction flag.
 #[derive(Traversable)]
 pub struct CountVecs<M: StorageMode = Rw> {
-    /// Value for the represented block.
+    /// Each block's own value.
     #[traversable(accumulation = Flow)]
     pub block: BlockCount<M>,
 }

@@ -196,8 +196,8 @@ impl Query {
                 let total_fees = Sats::from(row.total_fees);
                 let fee_range = row.fee_range.map(FeeRate::from_milli);
                 let fee_percentiles = row.fee_percentiles.map(Sats::from);
-                // Bitcoin Core's average fee rate (`getblockstats`): fees over the fee-paying
-                // transactions' weight, without the header, the transaction count and the coinbase.
+                // The transactions' weight as `getblockstats` sums it: without the header, the
+                // transaction count and the coinbase.
                 let fee_paying_weight = u64::from(weight)
                     .saturating_sub(4 * (HEADER_SIZE + varint_len) as u64)
                     .saturating_sub(u64::from(coinbase_weight));
@@ -235,10 +235,7 @@ impl Query {
                     reward: Sats::from(row.reward),
                     pool,
                     avg_fee: Sats::from(row.total_fees.checked_div(non_coinbase).unwrap_or(0)),
-                    avg_fee_rate: FeeRate::from(
-                        row.total_fees as f64 * 4.0 / fee_paying_weight as f64,
-                    )
-                    .or_zero(),
+                    avg_fee_rate: (row.total_fees * 4).checked_div(fee_paying_weight).unwrap_or(0),
                     coinbase_raw,
                     coinbase_address,
                     coinbase_addresses,
@@ -266,6 +263,7 @@ impl Query {
                         coinbase_lock_time,
                         coinbase_sequence,
                     ),
+                    sv2: Coinbase::sv2(&scriptsig_bytes),
                     first_seen: None,
                     orphans: Vec::new(),
                     match_rate: None,

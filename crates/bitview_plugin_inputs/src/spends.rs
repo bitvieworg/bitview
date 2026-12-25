@@ -23,6 +23,8 @@ const _: () = assert!(SpendAges::AGES[SpendAges::AGES.len() - 1] < RECENT_WINDOW
 struct BlockAges {
     within: [u64; SpendAges::AGES.len()],
     same_block: u64,
+    /// The oldest output the block spends, `COINBASE` (past every output) if it spends none.
+    oldest: TxOutIndex,
 }
 
 struct EncodedChunk {
@@ -65,9 +67,12 @@ impl BlockAggregator {
             .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "height exceeds u32"))?;
         self.older.clear();
         self.touched.clear();
+        let mut oldest = TxOutIndex::COINBASE;
         for _ in 0..input_count {
             let value = next_value();
-            let origin = output_heights.get(next_origin()).ok_or_else(|| {
+            let output = next_origin();
+            oldest = oldest.min(output);
+            let origin = output_heights.get(output).ok_or_else(|| {
                 Error::NotFound("missing creation height for spent output".into())
             })?;
             let origin = u32::from(origin);
@@ -124,7 +129,7 @@ impl BlockAggregator {
             }
         }
 
-        Ok(BlockAges { within, same_block })
+        Ok(BlockAges { within, same_block, oldest })
     }
 }
 
@@ -188,7 +193,7 @@ pub(crate) fn compute(
             let mut rec_idx = 0;
             for (offset, block_ages) in chunk.ages.into_iter().enumerate() {
                 let h = chunk.start + offset;
-                ages.push_counts(block_ages.within, block_ages.same_block);
+                ages.push_block(block_ages.within, block_ages.same_block, block_ages.oldest);
                 // No lock: a push only buffers, and the journal drops what no commit covers when
                 // it opens.
                 if h >= journaled {

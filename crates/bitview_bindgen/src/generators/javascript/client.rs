@@ -144,14 +144,8 @@ fn write_const(output: &mut String, name: &str, json: &str) {
 
 pub(crate) fn generate_index_accessors(output: &mut String, patterns: &[IndexSetPattern]) {
     for (i, pattern) in patterns.iter().enumerate() {
-        write!(output, "const _i{} = /** @type {{const}} */ ([", i + 1).unwrap();
-        for (j, index) in pattern.indexes.iter().enumerate() {
-            if j > 0 {
-                write!(output, ", ").unwrap();
-            }
-            write!(output, "\"{}\"", index.name()).unwrap();
-        }
-        writeln!(output, "]);").unwrap();
+        let indexes: Vec<String> = pattern.indexes.iter().map(|index| format!("\"{}\"", index.name())).collect();
+        writeln!(output, "const _i{} = /** @type {{const}} */ ([{}]);", i + 1, indexes.join(", ")).unwrap();
     }
     writeln!(output).unwrap();
 

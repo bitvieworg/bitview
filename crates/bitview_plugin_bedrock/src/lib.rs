@@ -59,7 +59,7 @@ fn aliases() -> Vec<SeriesAlias> {
 }
 
 #[derive(Traversable, Plugin)]
-#[plugin(storage = STORAGE, aliases = aliases())]
+#[plugin(storage = STORAGE, sheet = Price, group = Floors, aliases = aliases())]
 pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     db: Database,

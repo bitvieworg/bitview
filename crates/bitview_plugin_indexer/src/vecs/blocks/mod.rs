@@ -18,10 +18,12 @@ use super::transactions::features::{BlockCount, block_count};
 pub struct BlocksVecs<M: StorageMode = Rw> {
     /// Double-SHA256 hash of the block header, displayed in Bitcoin's
     /// conventional hexadecimal byte order.
+    #[traversable(lead = "Block hash: the block's ID, made from its header.")]
     pub blockhash: M::Stored<BytesVec<Height, BlockHash>>,
     /// First 100 bytes of the coinbase transaction's first-input `scriptSig`,
     /// exposed as a string by mapping each byte to the same-valued Unicode code
     /// point. This is raw coinbase data, not a normalized mining-pool label.
+    #[traversable(lead = "Coinbase tag: what the block's miner wrote in it, often the pool's name.")]
     pub coinbase_tag: M::Stored<BytesVec<Height, CoinbaseTag>>,
     /// Mining difficulty encoded by the block header, calculated as Bitcoin's
     /// maximum target divided by this block's proof-of-work target.
@@ -31,10 +33,12 @@ pub struct BlocksVecs<M: StorageMode = Rw> {
     /// Unix timestamp in seconds: at a height, the block's header time (not guaranteed to
     /// increase between heights); at a calendar period, its UTC start; at a halving or
     /// difficulty epoch, its first block's header time.
+    #[traversable(lead = leads::BLOCK_TIME)]
     pub timestamp: M::Stored<PcoVec<Height, Timestamp, Budgeted>>,
-    /// Median time past: the median of this block's header timestamp and up to
+    /// The median of this block's header timestamp and up to
     /// ten predecessors (the upper middle for the first blocks' even-length
     /// windows), which consensus requires each next block's timestamp to exceed.
+    #[traversable(lead = "Median time past: the middle one of the times of a block and the ten before it. The next block's must be later.")]
     pub median_time: M::Stored<PcoVec<Height, Timestamp>>,
     /// Serialized block size in bytes, including witness data: its 80-byte header,
     /// transaction-count CompactSize, and every serialized transaction. Value for the represented
@@ -42,7 +46,7 @@ pub struct BlocksVecs<M: StorageMode = Rw> {
     #[traversable(lead = leads::BLOCK_SIZE, accumulation = Flow)]
     pub size: Compact<PcoVec<Height, Bytes32>, Bytes, M>,
     /// BIP-141 block weight in weight units: non-witness bytes count as four
-    /// weight units and witness bytes count as one. Value for the represented block.
+    /// weight units and witness bytes count as one. Each block's own value.
     #[traversable(lead = leads::BLOCK_WEIGHT, accumulation = Flow)]
     pub weight: Compact<PcoVec<Height, Weight32>, Weight, M>,
     #[traversable(hidden)]
@@ -57,16 +61,22 @@ pub struct BlocksVecs<M: StorageMode = Rw> {
     /// coinbase it is a random read per block.
     #[traversable(hidden)]
     pub coinbase_locktime: M::Stored<PcoVec<Height, RawLockTime>>,
-    /// Non-coinbase transactions using SegWit serialization. Value for the represented block.
+    /// Non-coinbase transactions using SegWit serialization. Each block's own value.
     #[traversable(accumulation = Flow)]
+    #[traversable(sheet = Transactions, group = Written)]
+    #[traversable(lead = "SegWit transactions in a block: how many use SegWit's format, the coinbase left out.")]
     pub segwit_tx_count: BlockCount<M>,
     /// Combined total serialized size in bytes of the block's non-coinbase
     /// SegWit transactions; excludes block overhead and all other transactions.
     #[traversable(accumulation = Flow)]
+    #[traversable(sheet = Transactions, group = Written)]
+    #[traversable(lead = "Size of SegWit transactions: the bytes they take in a block, all together, the coinbase left out.")]
     pub segwit_tx_size: Compact<PcoVec<Height, Bytes32>, Bytes, M>,
     /// Combined BIP-141 weight in weight units of the block's non-coinbase
     /// SegWit transactions; excludes block overhead and all other transactions.
     #[traversable(accumulation = Flow)]
+    #[traversable(sheet = Transactions, group = Written)]
+    #[traversable(lead = "Weight of SegWit transactions: the weight units they take in a block, all together, the coinbase left out.")]
     pub segwit_tx_weight: Compact<PcoVec<Height, Weight32>, Weight, M>,
     median_window: M::WriteOnly<MedianTimeWindow>,
 }

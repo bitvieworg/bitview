@@ -1,3 +1,4 @@
+mod also;
 mod compute;
 mod concentration;
 mod dependencies;
@@ -56,7 +57,7 @@ fn aliases(pools: &BySlug) -> Vec<SeriesAlias> {
 }
 
 #[derive(Traversable, Plugin)]
-#[plugin(storage = STORAGE, aliases = aliases(&self.by_slug))]
+#[plugin(storage = STORAGE, sheet = Mining, group = Pools, aliases = aliases(&self.by_slug), also = also::ALSO)]
 pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     db: Database,
@@ -65,25 +66,28 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// Mining pool attributed to each block: the first pool in the known-pool list that matches
     /// either a payout address among the coinbase transaction's outputs or, by case-insensitive
     /// substring, the coinbase tag (mempool.space's order). Unmatched blocks are `unknown`.
-    #[traversable(lead = "Which mining pool mined each block.")]
+    #[traversable(lead = "Who mined each block: the mining pool that found it, as far as the block tells.")]
     pub block_pool: M::Stored<BytesVec<Height, PoolSlug>>,
     #[traversable(skip)]
     pub heights: PoolHeights,
     // Each known mining pool, plus `unknown` for unattributed blocks.
     #[traversable(flatten)]
+    #[traversable(lead = "Pool: miners who work together and share what they earn.")]
     pub by_slug: BySlug,
     /// What the largest pools of each day found, ranked by that day's blocks: how concentrated
     /// mining is. Divided by the day's blocks, counts like these make what is called a mining
-    /// centralization index. The hashrate distribution, each pool's own share, is in the `pool_<name>_block_share_1m` series.
+    /// centralization index.
+    #[traversable(lead = "The largest pools together: how many of a day's blocks they found.")]
     concentration: Concentration<M>,
     /// The same, with AntPool and the pools sharing its block templates counted as one:
     /// `pool_antpool_group_block_count_cumulative` says which, from which heights and on what evidence.
     /// That AntPool writes the templates is assumed. A pool only some of whose blocks match the group's
     /// jobs, as Luxor's and SECPOOL's do, stays a pool of its own: the chain doesn't show which.
+    #[traversable(lead = "The largest pools, AntPool's group as one: how many of a day's blocks they found, with the pools that share AntPool's block templates counted as one.")]
     concentration_grouped: Concentration<M>,
     /// The pool that found the most blocks each day; on a tie, the one that reached that count
     /// first. `unknown` on a day no pool claims a block of.
-    #[traversable(lead = "Which mining pool found the most blocks each day.")]
+    #[traversable(lead = "The day's biggest pool: the mining pool that found the most blocks.")]
     top_pool: M::Stored<DayVec<PoolSlug, Whole>>,
     /// AntPool counts throughout; Binance Pool, Ultimus and Mining Squared from height 743,088 (the
     /// first block of 2022-07-01), CloverPool from 748,849, Poolin from 765,204, Braiins from 820,859
@@ -103,7 +107,8 @@ pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(
         wrap = "groups/antpool",
         rename = "block_count",
-        lead = "Blocks of AntPool's group: how many blocks were found by AntPool and the pools that share AntPool's block templates."
+        lead = "AntPool's group: how many blocks were found by AntPool and the pools that share AntPool's block templates.",
+        unit = "Blocks."
     )]
     antpool_group: CumulativeRolling<Count, M>,
     /// Blocks whose coinbase tag holds `Sv2/` in any letter case, as MARA Pool's first did at height
@@ -112,7 +117,8 @@ pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(
         wrap = "stratum_v2",
         rename = "tagged_block_count",
-        lead = "Stratum V2 blocks: how many blocks were tagged by a pool as mined over Stratum V2."
+        lead = "Stratum V2: how many blocks were tagged by a pool as mined over Stratum V2.",
+        unit = "Blocks."
     )]
     stratum_v2_tagged: PerBlockCumulativeRolling<Count, M>,
 }
@@ -157,8 +163,15 @@ impl Traversable for BySlug {
     ) {
         let pools = pools();
         for (slug, vecs) in &self.0 {
+            let pool = pools.get(*slug);
             let lead = bitview_traversable::MetadataFragment::Description(
-                bitview_traversable::Fragment::Lead(pools.get(*slug).lead),
+                bitview_traversable::Fragment::Choice {
+                    of: "Pool",
+                    word: pool.name,
+                    lead: pool.lead,
+                    // (The largest.)
+                    opens: *slug == PoolSlug::FoundryUsa,
+                },
             );
             path_fragments.push(lead);
             vecs.collect_series_metadata(path_fragments, metadata);

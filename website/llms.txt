@@ -1,6 +1,6 @@
 # Bitview
 
-> Bitview is a free, open-source Bitcoin data server: on-chain metrics, blocks, mempool and mining data, with charts and an API, at bitview.space or beside your own Bitcoin Core node. 34204 on-chain time-series and 128 API operations.
+> Bitview is a free, open-source Bitcoin data server: on-chain metrics, blocks, mempool and mining data, with charts and an API, at bitview.space or beside your own Bitcoin Core node. 34444 on-chain time-series and 144 API operations.
 
 ## API
 
@@ -27,7 +27,10 @@ A request over one of these caps is refused. These are the defaults; each server
 - `bulk_name_bytes`: 2048
 - `series_name_bytes`: 1024
 - `address_unspent_outputs`: 500
+- `address_history_rows`: 100
 - `txids_per_request`: 100
+- `outspends_txids_per_request`: 50
+- `outspends_per_request`: 50000
 - `kind_txs_per_request`: 25
 - `broadcast_body_bytes`: 800000
 
@@ -35,9 +38,10 @@ Since v2026.12.0, a series renamed in a release still answers at its old id, wit
 
 ## Series workflow
 
-1. `GET /api/series/search?q=<q>`: search by meaning with plain words; it returns series ids.
+1. `GET /api/series/search?q=<q>`, `GET /api/series/search/latest?q=<q>`: search by meaning with plain words; the first returns series ids, the second each one's meaning, latest value and unit too.
 2. `GET /api/series/{series}`: read a returned id's description, supported indexes, value type, unit (what the values measure), accumulation (how its values combine over time), and the indexes whose values can be null (missing or undefined).
-3. `GET /api/series/{series}/{index}`, `GET /api/series/{series}/{index}/latest`, `GET /api/series/bulk?series=<series>&index=<index>`: pick one of those indexes and fetch its values (`start` inclusive, `end` exclusive), the latest value alone, or several comma-separated series at once.
+3. `GET /api/series/{series}/{index}/table`, `GET /api/series/{series}/{index}`, `GET /api/series/{series}/{index}/latest`, `GET /api/series/bulk?series=<series>&index=<index>`: pick one of those indexes and fetch its rows (`start` inclusive, `end` exclusive), of one or several comma-separated series: as a table, each row with its date, what the values measure and which row isn't over yet beside them; or the values alone, the latest alone, or several series' values.
+4. `GET /api/series/compute?formula=<formula>`: when the question is one number worked out from many rows (a record and its day, an average, a count, a ratio), send the formula and get the number alone: `formula=argmax(fees)` with `index=day1` answers the day whose transactions paid the most fees, and how much.
 
 Never invent a series id: only ids the API returned exist.
 

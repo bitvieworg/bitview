@@ -63,7 +63,7 @@ impl AppState {
         Gate::waiting(&self.chain_query, &self.chain_bodies)
     }
 
-    /// Whole-history aggregates (the mining statistics).
+    /// Reads across the whole history: the mining statistics, an address's summary.
     #[cfg(feature = "full-api")]
     pub fn history(&self) -> Gate<'_> {
         Gate::waiting(&self.history_query, &self.chain_bodies)

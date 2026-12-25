@@ -4,11 +4,12 @@
 //! - `ancestors`: DFS up `parents` only.
 //! - `descendants`: DFS down `children` only.
 //! - cluster: the connected component over `parents ∪ children`, in one order whatever the seed,
-//!   linearized for wire shape and the seed's chunk feerate (the snapshot's rates the same).
+//!   linearized for wire shape and the seed's chunk feerate, unrounded (the snapshot's are rounded
+//!   up to milli-sat/vB).
 
 use bitview_cpfp::Cluster;
 use bitview_error::{Error, Result};
-use bitview_primitives::{CpfpClusterChunk, CpfpClusterTxIndex, Txid, Weight};
+use bitview_primitives::{CpfpClusterTxIndex, Txid, Weight};
 use bitview_api::{CpfpEntry, CpfpInfo};
 use rustc_hash::{FxHashMap, FxHashSet};
 
@@ -58,7 +59,7 @@ impl Snapshot {
     pub(super) fn component(
         &self,
         seed_idx: TxIndex,
-    ) -> (Cluster, Vec<TxIndex>, CpfpClusterTxIndex, Vec<CpfpClusterChunk>) {
+    ) -> (Cluster, Vec<TxIndex>, CpfpClusterTxIndex, Vec<Vec<CpfpClusterTxIndex>>) {
         let mut graph = Cluster::default();
         let members = cluster::load(&self.txs, &cluster::walk(&self.txs, seed_idx), &mut graph);
         let local: FxHashMap<TxIndex, u32> = members
@@ -72,16 +73,11 @@ impl Snapshot {
             .component_chunks(self.chunk_of[seed_idx.as_usize()] as usize)
             .map(|c| {
                 // In the linearization's order, as Core lists a chunk.
-                let txs: Vec<CpfpClusterTxIndex> = self
-                    .chunks
+                self.chunks
                     .members(c)
                     .iter()
                     .map(|m| CpfpClusterTxIndex::from(local[m]))
-                    .collect();
-                CpfpClusterChunk {
-                    txs,
-                    feerate: self.chunks.rate(c),
-                }
+                    .collect()
             })
             .collect();
         (graph, members, seed_local, chunks)
@@ -100,15 +96,8 @@ impl Snapshot {
             .iter()
             .position(|&member| member == seed_idx)
             .expect("the seed is a member");
-        // Ordered by modified fees, shown by what each chunk pays, as the snapshot's.
         let mut chunks = Vec::new();
-        graph.linearize(|txs, _| {
-            let paid = txs.iter().map(|&local| members[u32::from(local) as usize]);
-            chunks.push(CpfpClusterChunk {
-                txs: txs.to_vec(),
-                feerate: cluster::paid_rate(&self.txs, paid),
-            });
-        });
+        graph.linearize(|txs, _| chunks.push(txs.to_vec()));
         let seed_local = CpfpClusterTxIndex::from(seed_local as u32);
         self.cpfp_info_from(seed_idx, seed_local, &graph, &members, chunks, keep)
     }
@@ -121,7 +110,7 @@ impl Snapshot {
         seed_local: CpfpClusterTxIndex,
         graph: &Cluster,
         members: &[TxIndex],
-        chunks: Vec<CpfpClusterChunk>,
+        chunks: Vec<Vec<CpfpClusterTxIndex>>,
         keep: impl Fn(TxIndex) -> bool,
     ) -> CpfpInfo {
         let seed = &self.txs[seed_idx.as_usize()];

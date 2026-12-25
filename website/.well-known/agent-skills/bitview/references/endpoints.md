@@ -8,12 +8,16 @@ Base URL: https://bitview.space. Every operation, with its query parameters (`*`
 - `GET /api/server/logs` Logs. Query: `after`
 - `GET /api/server/disk` Disk usage
 - `GET /api/series` Series catalog
+- `GET /api/catalog` Catalog front
+- `GET /api/catalog/{sheet}` Catalog sheet
 - `GET /api/series/count` Series count
 - `GET /api/series/indexes` List available indexes
 - `GET /api/series/list` Series list. Query: `page`, `per_page`, `q`
 - `GET /api/series/search` Search series. Query: `q`*, `limit`
+- `GET /api/series/search/latest` Search series, with their latest values. Query: `q`*, `limit`
 - `GET /api/series/{series}` Get series info
 - `GET /api/series/{series}/{index}` Get series data. Query: `start`, `end`, `limit`, `format`
+- `GET /api/series/{series}/{index}/table` Get series as a table. Query: `start`, `end`, `limit`, `format`
 - `GET /api/series/{series}/{index}/data` Get raw series data. Query: `start`, `end`, `limit`, `format`
 - `GET /api/series/{series}/{index}/latest` Get latest series value
 - `GET /api/series/{series}/{index}/len` Get series data length
@@ -23,6 +27,7 @@ Base URL: https://bitview.space. Every operation, with its query parameters (`*`
 - `GET /api/urpd` Available URPD cohorts
 - `GET /api/urpd/{cohort}` Latest URPD. Query: `agg`, `weight`
 - `GET /api/urpd/{cohort}/{point}` URPD at block height or date. Query: `agg`, `weight`
+- `GET /api/series/last-time` Get the last time a series was like this. Query: `series`*, `at`, `value`
 - `GET /api/v1/difficulty-adjustment` Difficulty adjustment
 - `GET /api/v1/prices` Current BTC price
 - `GET /api/v1/historical-price` Historical price. Query: `timestamp`, `currency`
@@ -33,14 +38,19 @@ Base URL: https://bitview.space. Every operation, with its query parameters (`*`
 - `GET /api/address/hash-prefix/{address_type}/{prefix}` Address hash-prefix matches
 - `GET /api/address/{address}` Address information
 - `GET /api/address/{address}/exposed` Address exposure
+- `GET /api/address/{address}/history` Address history. Query: `start`, `end`, `after_txid`, `limit`, `format`
 - `GET /api/address/{address}/txs` Address transactions. Query: `after_txid`, `max_txs`
 - `GET /api/address/{address}/txs/chain` Address confirmed transactions. Query: `max_txs`
 - `GET /api/address/{address}/txs/chain/{after_txid}` Address confirmed transactions (paginated). Query: `max_txs`
+- `GET /api/address/{address}/txs/summary` Address transaction summary. Query: `max_txs`
+- `GET /api/address/{address}/txs/summary/{last_seen_txid}` Address transaction summary (paginated). Query: `max_txs`
 - `GET /api/address/{address}/txs/mempool` Address mempool transactions. Query: `max_txs`
 - `GET /api/address/{address}/utxo` Address UTXOs
 - `GET /api/v1/validate-address/{address}` Validate address
 - `GET /api/block/{hash}` Block information
 - `GET /api/v1/block/{hash}` Block with extras
+- `GET /api/v1/block/{hash}/summary` Block summary
+- `GET /api/v1/block/{hash}/tx/{txid}/summary` Block summary of one transaction
 - `GET /api/block/{hash}/header` Block header
 - `GET /api/block-height/{height}` Block hash by height
 - `GET /api/v1/mining/blocks/timestamp/{timestamp}` Block by timestamp
@@ -59,6 +69,7 @@ Base URL: https://bitview.space. Every operation, with its query parameters (`*`
 - `GET /api/v1/chain-tips` Chain tips
 - `GET /api/v1/stale-tips` Stale tips
 - `GET /api/v1/stale-tips/{height}` Stale tips below a height
+- `GET /api/blocks/patoshi` Blocks likely mined by Satoshi
 - `GET /api/server/audits/{start}` Block audits as a text file
 - `GET /api/server/audits` Audited heights
 - `GET /api/v1/block/{hash}/audit-summary` Block health of a block
@@ -110,9 +121,14 @@ Base URL: https://bitview.space. Every operation, with its query parameters (`*`
 - `GET /api/tx/{txid}/outspend/{vout}` Output spend status
 - `GET /api/tx/{txid}/outspends` All output spend statuses
 - `GET /api/tx/{txid}/progress` Where a payment stands
+- `GET /api/txs/outspends` Output spend statuses of several transactions. Query: `txids`*
 - `GET /api/tx/{txid}/raw` Transaction raw
 - `GET /api/tx/{txid}/status` Transaction status
 - `GET /api/v1/transaction-times` Transaction first-seen times. Query: `txId[]`*
+- `GET /api/old-coins/days` The oldest coin that moved each day
+- `GET /api/old-coins/{age}` Old coins that moved lately
+- `GET /api/old-coins/{age}/{date}` Old coins that moved on a day
+- `GET /api/txs/day/{date}` A day's transactions
 - `GET /api/utxo-set` Latest UTXO set. Query: `index`
 - `GET /api/utxo-set/{point}` UTXO set at block height or date. Query: `index`
 - `GET /api/utxo-set/{point}/diff` UTXO set changes of a block or date

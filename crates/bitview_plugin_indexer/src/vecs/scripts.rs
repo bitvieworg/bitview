@@ -1,5 +1,5 @@
 use bitview_primitives::{
-    Boolean, EmptyScriptOutputIndex, P2MSOutputIndex, TypeIndex, UnknownScriptOutputIndex,
+    leads, Boolean, EmptyScriptOutputIndex, P2MSOutputIndex, TypeIndex, UnknownScriptOutputIndex,
 };
 use bitview_traversable::{Compact, Traversable};
 use bitview_error::Result;
@@ -15,9 +15,13 @@ pub use script_type::ScriptTypeVecs;
 pub use script_type_with_sigops::ScriptTypeWithSigOpsVecs;
 
 #[derive(Traversable)]
+#[traversable(choice = "Kind of output", opens = p2ms)]
 pub struct ScriptsVecs<M: StorageMode = Rw> {
+    #[traversable(lead = leads::P2MS_OUTPUTS, choice = "P2MS")]
     pub p2ms: ScriptTypeWithSigOpsVecs<P2MSOutputIndex, M>,
+    #[traversable(lead = leads::EMPTY_SCRIPT_OUTPUTS, choice = "Empty")]
     pub empty_script: ScriptTypeVecs<EmptyScriptOutputIndex, M>,
+    #[traversable(lead = leads::UNKNOWN_SCRIPT_OUTPUTS, choice = "Unknown")]
     pub unknown_script: ScriptTypeWithSigOpsVecs<UnknownScriptOutputIndex, M>,
     /// Whether the unknown script is built to a post-quantum scheme: the one mark a bare one's
     /// spend and the utxos cohort read (by type index), rolled back with the unknown scripts it

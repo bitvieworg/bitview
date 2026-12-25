@@ -1,5 +1,12 @@
 #[cfg(unix)]
-use std::os::{fd::AsRawFd, unix::fs::FileExt};
+use std::{
+    ffi::CString,
+    mem::MaybeUninit,
+    os::{
+        fd::AsRawFd,
+        unix::{ffi::OsStrExt, fs::FileExt},
+    },
+};
 #[cfg(target_os = "macos")]
 use std::slice;
 use std::{
@@ -330,6 +337,20 @@ pub fn set_page_cache(file: &File, cached: bool) {
     }
     #[cfg(not(target_os = "macos"))]
     let _ = (file, cached);
+}
+
+/// The bytes this process may still write on the disk `path` lies on.
+#[cfg(unix)]
+pub fn free_space(path: &Path) -> io::Result<u64> {
+    let path = CString::new(path.as_os_str().as_bytes())?;
+    let mut stat = MaybeUninit::<libc::statvfs>::zeroed();
+    // SAFETY: `path` is NUL-terminated and `stat` is a writable `statvfs`.
+    if unsafe { libc::statvfs(path.as_ptr(), stat.as_mut_ptr()) } != 0 {
+        return Err(io::Error::last_os_error());
+    }
+    // SAFETY: `statvfs` succeeded, so it initialized `stat`.
+    let stat = unsafe { stat.assume_init() };
+    Ok(u64::from(stat.f_bavail) * stat.f_frsize)
 }
 
 /// Asks the kernel to start reading a range of `file` into the page cache, without waiting for

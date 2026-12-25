@@ -2,8 +2,8 @@ use bitview_plugin_age::Vecs as AgeVecs;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_primitives::{CoinBlocks, PartsPerMillion64};
 use bitview_vecs::{
-    LazyPerBlock, LazyPerBlockCumulativeRolling, LazyRatioRollingWindows, LazyWindowStartVec,
-    PerBlock, PerBlockCumulativeRolling,
+    LazyIndexedVec, LazyPerBlock, LazyPerBlockCumulativeRolling, LazyRatioRollingWindows,
+    LazyWindowStartVec, PerBlock,
     ops::{BoundedOdds, BoundedToRatio, Quotient},
     shapes::Windows,
 };
@@ -84,16 +84,23 @@ impl Vecs {
             window_starts,
             mappings,
         );
+        let coinblocks_stored = LazyPerBlockCumulativeRolling::from_cumulative_source(
+            "coinblocks_stored",
+            version,
+            &LazyIndexedVec::new(
+                "coinblocks_stored_cumulative_source",
+                version,
+                coinblocks_created.cumulative_source(),
+                age.coinblocks_destroyed.cumulative_source(),
+                |_, created: CoinBlocks, destroyed: CoinBlocks| created - destroyed,
+            ),
+            window_starts,
+            mappings,
+        );
         Ok(Vecs {
             coinblocks_created,
             coinblocks_destroyed,
-            coinblocks_stored: PerBlockCumulativeRolling::import(
-                db,
-                "coinblocks_stored",
-                version,
-                mappings,
-                window_starts,
-            )?,
+            coinblocks_stored,
             derived: DerivedVecs::import(db, version, mappings)?,
             concurrent_liveliness,
             created_sat_blocks: Default::default(),

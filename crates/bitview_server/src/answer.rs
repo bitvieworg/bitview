@@ -13,9 +13,11 @@ use axum::{
 };
 use bitview_http::{BITVIEW_HEIGHT, IMMUTABLE, REVALIDATE};
 #[cfg(feature = "full-api")]
-use bitview_query::RepresentationId;
-use bitview_query::{Error as QueryError, Query, Result};
+use bitview_primitives::BlockHashPrefix;
 use bitview_primitives::{Height, tag_hash};
+#[cfg(feature = "full-api")]
+use bitview_query::{RepresentationId, ResolvedDay};
+use bitview_query::{Error as QueryError, Query, Result};
 use serde::Serialize;
 use serde_json::to_vec;
 use tokio::{
@@ -110,6 +112,19 @@ impl Answer {
         value: impl FnOnce(&Query) -> Result<T> + 'static,
     ) -> Self {
         Self::new(tag, move |q| Content::json(&value(q)?))
+    }
+
+    /// An answer about a day's blocks, named by the last of them; `name` tells apart those about the
+    /// same day.
+    #[cfg(feature = "full-api")]
+    pub fn of_day<T: Serialize>(
+        name: &str,
+        day: ResolvedDay,
+        value: impl FnOnce(&Query, &ResolvedDay) -> Result<T> + 'static,
+    ) -> Self {
+        let (last, settled) = (day.last(), day.is_settled());
+        let tag = format!("{name}-{:x}", *BlockHashPrefix::from(&day.hash()));
+        Self::json(tag, move |q| value(q, &day)).settled(settled).at_height(Some(last))
     }
 
     /// An answer whose content came with its name: `tag` saves a request holding it the

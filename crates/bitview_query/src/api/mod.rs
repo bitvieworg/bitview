@@ -4,11 +4,14 @@ mod audit_file;
 mod block;
 mod calendar;
 mod cpfp;
+mod day_txs;
 mod facts;
 mod json;
 mod mempool;
 mod mining;
+mod old_coins;
 mod oracle;
+mod patoshi;
 mod price;
 mod silent_payments;
 mod tx;
@@ -17,8 +20,8 @@ mod utxo_set;
 
 pub(crate) use addr::exposed::P2pkKeys;
 pub use addr::{
-    PreparedAddrTxs, ResolvedAddrChainTxs, ResolvedAddrMempoolTxs, ResolvedAddrTxs,
-    ResolvedAddrUtxos,
+    ADDRESS_HISTORY_ROWS, AddrHistory, AddrHistoryRange, PreparedAddrTxs, ResolvedAddrChainTxs,
+    ResolvedAddrMempoolTxs, ResolvedAddrTxs, ResolvedAddrUtxos,
 };
 pub(crate) use audit::Audits;
 pub use audit_file::ResolvedAuditFile;
@@ -29,13 +32,19 @@ pub use bitview_plugin_silent_payments::DUST_FLOOR;
 pub use bitview_plugin_silent_payments::silent_payments_available;
 pub(crate) use block::StaleBlocks;
 pub use block::{ResolvedBlockTimestamp, ResolvedBlocks, ResolvedBlocksV1};
+pub use calendar::ResolvedDay;
 pub use cpfp::ResolvedCpfp;
 pub use facts::{AddressFacts, BlockFacts, BlockName, TxFacts};
 pub use mempool::{MempoolBlockSource, MempoolTxids, ResolvedMempoolBlockDiff, ResolvedRbf};
 pub use mining::ResolvedPoolBlocks;
+pub use old_coins::{ResolvedOldCoins, old_coins_ages};
 pub use oracle::{ORACLE_PAYMENTS_CHUNK, ResolvedOracleBlocks};
+pub use patoshi::ResolvedPatoshiBlocks;
 pub use price::ResolvedHistoricalPrice;
 pub use silent_payments::{BlindbitBlock, BlindbitOutputs};
-pub use tx::{KIND_TXS_PER_REQUEST, ResolvedConfirmedTx, ResolvedKindTxs, ResolvedTransaction};
+pub use tx::{
+    BATCH_OUTSPENDS, KIND_TXS_PER_REQUEST, ResolvedConfirmedTx, ResolvedKindTxs,
+    ResolvedTransaction,
+};
 pub use urpd::ResolvedUrpd;
 pub use utxo_set::UtxoSetPoint;

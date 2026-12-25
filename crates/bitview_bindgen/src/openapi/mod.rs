@@ -24,7 +24,7 @@ pub(crate) struct Spec {
     pub(crate) info: Info,
     /// The tags' names, the order the document lists them.
     pub(crate) tags: Vec<String>,
-    paths: Map<String, Value>,
+    pub(crate) paths: Map<String, Value>,
 }
 
 /// The policy URLs, the caps and the stability sentence are required: the OpenAPI document is their

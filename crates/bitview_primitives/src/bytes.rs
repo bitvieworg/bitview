@@ -320,14 +320,10 @@ macro_rules! impl_hash32 {
 
         #[cfg(feature = "storage")]
         impl ::vecdb::Formattable for $t {
+            const TEXT: bool = true;
+
             fn write_to(&self, buf: &mut Vec<u8>) {
                 buf.extend_from_slice(&self.hex());
-            }
-
-            fn fmt_json(&self, buf: &mut Vec<u8>) {
-                buf.push(b'"');
-                self.write_to(buf);
-                buf.push(b'"');
             }
         }
     };
@@ -383,15 +379,11 @@ macro_rules! hex_bytes {
 
             #[cfg(feature = "storage")]
             impl ::vecdb::Formattable for $name {
+                const TEXT: bool = true;
+
                 #[inline]
                 fn write_to(&self, buf: &mut Vec<u8>) {
                     crate::bytes::push_hex(&self.0[..], buf);
-                }
-
-                fn fmt_json(&self, buf: &mut Vec<u8>) {
-                    buf.push(b'"');
-                    self.write_to(buf);
-                    buf.push(b'"');
                 }
             }
         )+

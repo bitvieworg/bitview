@@ -32,7 +32,7 @@ macro_rules! with_op_return_kinds {
                 "Stacks: another chain, anchoring itself in Bitcoin.",
                 "Restricted to OP_RETURN outputs whose first non-empty pushed payload starts with a Stacks marker, `X2` or `X1`.",
             Blockstack => blockstack, "Blockstack",
-                "Blockstack: names and identities, Stacks' forerunner.",
+                "Blockstack: names and identities, Stacks' forerunner. Since April 2025 most of the few counted are swap memos whose first letters match.",
                 "Restricted to OP_RETURN outputs whose first non-empty pushed payload starts with the Blockstack marker `id`.",
             Colu => colu, "Colu",
                 "Colu: colored coins, assets issued on Bitcoin.",
@@ -56,13 +56,13 @@ macro_rules! with_op_return_kinds {
                 "Factom: another chain's records, anchored in Bitcoin.",
                 "Restricted to OP_RETURN outputs whose first non-empty pushed payload is a Factom anchor: the marker `Fa` followed by a 6-byte directory-block height and a 32-byte Merkle root (40 bytes).",
             EternityWall => eternity_wall, "Eternity Wall",
-                "Eternity Wall: messages written on Bitcoin.",
+                "Eternity Wall: messages written on Bitcoin. Reads too high: since April 2025 most are swap memos whose first letters match.",
                 "Restricted to OP_RETURN outputs whose first non-empty pushed payload starts with the Eternity Wall marker `EW`.",
             Memo => memo, "Memo",
                 "Memo: social posts written on Bitcoin.",
                 "Restricted to OP_RETURN outputs whose first non-empty pushed payload starts with a Memo action prefix (byte 0x6d followed by 0x01 to 0x07 or 0x0c): a two-byte heuristic that can also match unrelated payloads.",
             Bitproof => bitproof, "Bitproof",
-                "Bitproof: proofs that a document existed.",
+                "Bitproof: proofs that a document existed. Wrong for now: it counts outputs that begin with BP, none of them Bitproof's.",
                 "Restricted to OP_RETURN outputs whose first non-empty pushed payload starts with the Bitproof marker.",
             Ascribe => ascribe, "Ascribe",
                 "Ascribe: ownership records for digital art.",
@@ -141,19 +141,40 @@ impl OpReturnKind {
     pub fn index(self) -> usize {
         self as usize
     }
+
+    /// Whether it issues or moves tokens. Every kind is named, so that a new one has to say.
+    pub fn is_token(self) -> bool {
+        match self {
+            Self::Runes | Self::Omni | Self::Colu | Self::OpenAssets | Self::Coinspark => true,
+            Self::WitnessCommitment
+            | Self::Veriblock
+            | Self::Stacks
+            | Self::Blockstack
+            | Self::Komodo
+            | Self::Poet
+            | Self::Docproof
+            | Self::Factom
+            | Self::EternityWall
+            | Self::Memo
+            | Self::Bitproof
+            | Self::Ascribe
+            | Self::Stampery
+            | Self::Bip47
+            | Self::BareHash
+            | Self::Text
+            | Self::Empty
+            | Self::Unknown => false,
+        }
+    }
 }
 
 #[cfg(feature = "storage")]
 impl Formattable for OpReturnKind {
+    const TEXT: bool = true;
+
     #[inline(always)]
     fn write_to(&self, buf: &mut Vec<u8>) {
         buf.extend_from_slice(self.as_ref().as_bytes());
-    }
-
-    fn fmt_json(&self, buf: &mut Vec<u8>) {
-        buf.push(b'"');
-        self.write_to(buf);
-        buf.push(b'"');
     }
 }
 
@@ -170,12 +191,7 @@ unsafe impl Bytes for OpReturnKind {
 
     #[inline]
     fn from_bytes(bytes: &[u8]) -> Result<Self> {
-        if bytes.len() != size_of::<Self>() {
-            return Err(Error::WrongLength {
-                expected: size_of::<Self>(),
-                received: bytes.len(),
-            });
-        }
+        Self::validate_length(bytes)?;
         let value = bytes[0];
         if usize::from(value) >= OP_RETURN_KIND_COUNT {
             return Err(Error::InvalidArgument("invalid OpReturnKind"));

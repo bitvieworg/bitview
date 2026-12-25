@@ -49,6 +49,14 @@ pub struct BlockHashParam {
     pub hash: BlockHash,
 }
 
+/// A transaction of the block at `hash`.
+#[cfg(feature = "full-api")]
+#[derive(Deserialize, JsonSchema)]
+pub struct BlockTxidParam {
+    pub hash: BlockHash,
+    pub txid: Txid,
+}
+
 #[cfg(feature = "full-api")]
 #[derive(Deserialize, JsonSchema)]
 pub struct HeightOrDateParam {

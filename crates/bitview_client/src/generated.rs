@@ -587,19 +587,19 @@ pub mod tree {
     } }
     shape! { PendulumSeries at "series().rarity_meter.pendulum.awake" {
         index: SeriesPattern14<Option<Float>> = "*_index",
+        index_at_extreme_low: SeriesPattern14<Option<Float>> = "*_index_at_extreme_low",
+        index_at_extreme_high: SeriesPattern14<Option<Float>> = "*_index_at_extreme_high",
         short_term_cloud_position: SeriesPattern14<Option<Float>> = "*_short_term_cloud_position",
         long_term_cloud_position: SeriesPattern14<Option<Float>> = "*_long_term_cloud_position",
         short_term_cloud_low_price: SeriesPattern14<Option<Dollars>> = "*_short_term_cloud_low_price",
         short_term_cloud_high_price: SeriesPattern14<Option<Dollars>> = "*_short_term_cloud_high_price",
         long_term_cloud_low_price: SeriesPattern14<Option<Dollars>> = "*_long_term_cloud_low_price",
         long_term_cloud_high_price: SeriesPattern14<Option<Dollars>> = "*_long_term_cloud_high_price",
-        mood: SeriesPattern14<Option<Mood>> = "*_mood",
-        extreme: SeriesPattern14<Option<Flag>> = "*_extreme",
         extreme_low_price: SeriesPattern14<Option<Dollars>> = "*_extreme_low_price",
         extreme_high_price: SeriesPattern14<Option<Dollars>> = "*_extreme_high_price",
-        index_at_extreme_low: SeriesPattern14<Option<Float>> = "*_index_at_extreme_low",
-        index_at_extreme_high: SeriesPattern14<Option<Float>> = "*_index_at_extreme_high",
+        mood: SeriesPattern14<Option<Mood>> = "*_mood",
         mood_days: SeriesPattern14<Option<Days>> = "*_mood_days",
+        extreme: SeriesPattern14<Option<Flag>> = "*_extreme",
     } }
     shape! { Pendulum<A> at "series().rarity_meter.pendulum" {
         mobile: A = "mobile_*",
@@ -1006,6 +1006,10 @@ pub mod tree {
         realized_cap: SeriesPattern1<Option<Dollars>> = "*_realized_cap",
         share: SeriesPattern1<Option<Percent>> = "*_capital_share",
     } }
+    shape! { RealizedToMarketCap at "series().holders.realized_to_market_cap" {
+        profit: SeriesPattern1<Option<Percent>> = "realized_profit_*",
+        loss: SeriesPattern1<Option<Percent>> = "realized_loss_*",
+    } }
     shape! { Density at "series().holders.all.cost_basis.capital_density" {
         total: SeriesPattern1<Option<Percent>> = "*",
         in_profit: SeriesPattern1<Option<Percent>> = "*_in_profit",
@@ -1068,6 +1072,15 @@ pub mod tree {
         usd: SeriesPattern1<Option<Dollars>> = "*_usd",
         market_cap: SeriesPattern1<Option<Dollars>> = "market_cap",
     } }
+    shape! { AddressesHolding at "series().addresses.holding" {
+        _1m_sats: SeriesPattern1<Count> = "*_1m_sats_address_count",
+        _10m_sats: SeriesPattern1<Count> = "*_10m_sats_address_count",
+        _1_btc: SeriesPattern1<Count> = "*_1_btc_address_count",
+        _10_btc: SeriesPattern1<Count> = "*_10_btc_address_count",
+        _100_btc: SeriesPattern1<Count> = "*_100_btc_address_count",
+        _1k_btc: SeriesPattern1<Count> = "*_1k_btc_address_count",
+        _10k_btc: SeriesPattern1<Count> = "*_10k_btc_address_count",
+    } }
     shape! { ExposedCount at "series().addresses.balances._0_sats.exposed" {
         count: SeriesPattern1<Count> = "*",
     } }
@@ -1123,6 +1136,42 @@ pub mod tree {
     shape! { ReusedCount at "series().addresses.reused.count" {
         funded: SeriesPattern1<Count> = "*_funded_reused_address_count",
         total: SeriesPattern1<Count> = "*_total_reused_address_count",
+    } }
+    shape! { TimeUnspent at "series().age.unspent" {
+        _1h: SeriesPattern1<Option<Percent>> = "*_1h_share",
+        _1d: SeriesPattern1<Option<Percent>> = "*_1d_share",
+        _1w: SeriesPattern1<Option<Percent>> = "*_1w_share",
+        _1m: SeriesPattern1<Option<Percent>> = "*_1m_share",
+        _2m: SeriesPattern1<Option<Percent>> = "*_2m_share",
+        _3m: SeriesPattern1<Option<Percent>> = "*_3m_share",
+        _4m: SeriesPattern1<Option<Percent>> = "*_4m_share",
+        _5m: SeriesPattern1<Option<Percent>> = "*_5m_share",
+        _6m: SeriesPattern1<Option<Percent>> = "*_6m_share",
+        _9m: SeriesPattern1<Option<Percent>> = "*_9m_share",
+        _1y: SeriesPattern1<Option<Percent>> = "*_1y_share",
+        _18m: SeriesPattern1<Option<Percent>> = "*_18m_share",
+        _2y: SeriesPattern1<Option<Percent>> = "*_2y_share",
+        _3y: SeriesPattern1<Option<Percent>> = "*_3y_share",
+        _4y: SeriesPattern1<Option<Percent>> = "*_4y_share",
+        _5y: SeriesPattern1<Option<Percent>> = "*_5y_share",
+        _6y: SeriesPattern1<Option<Percent>> = "*_6y_share",
+        _7y: SeriesPattern1<Option<Percent>> = "*_7y_share",
+        _8y: SeriesPattern1<Option<Percent>> = "*_8y_share",
+        _10y: SeriesPattern1<Option<Percent>> = "*_10y_share",
+        _12y: SeriesPattern1<Option<Percent>> = "*_12y_share",
+        _15y: SeriesPattern1<Option<Percent>> = "*_15y_share",
+    } }
+    shape! { SupplyShare at "series().age.unmoved.supply_share" {
+        _1y: SeriesPattern1<Option<Percent>> = "*_1y_supply_share",
+        _2y: SeriesPattern1<Option<Percent>> = "*_2y_supply_share",
+        _3y: SeriesPattern1<Option<Percent>> = "*_3y_supply_share",
+        _4y: SeriesPattern1<Option<Percent>> = "*_4y_supply_share",
+        _5y: SeriesPattern1<Option<Percent>> = "*_5y_supply_share",
+        _6y: SeriesPattern1<Option<Percent>> = "*_6y_supply_share",
+        _7y: SeriesPattern1<Option<Percent>> = "*_7y_supply_share",
+        _8y: SeriesPattern1<Option<Percent>> = "*_8y_supply_share",
+        _10y: SeriesPattern1<Option<Percent>> = "*_10y_supply_share",
+        _12y: SeriesPattern1<Option<Percent>> = "*_12y_supply_share",
     } }
     shape! { ByCoin at "series().entry.discount.cost_basis.by_coin" {
         avg: SeriesPattern1<Option<Dollars>> = "*_cost_basis_by_coin_avg",
@@ -1381,6 +1430,18 @@ pub mod tree {
         ath: SeriesPattern1<Option<Hashrate>> = "*_ath",
         drawdown: SeriesPattern1<Option<Percent>> = "*_drawdown",
     } }
+    shape! { MiningAverageFee at "series().mining.rewards.fees.per_transaction._1m" {
+        sats: SeriesPattern1<Option<SatsFract>> = "*",
+        usd: SeriesPattern1<Option<Dollars>> = "*_usd",
+    } }
+    shape! { AverageFee at "series().mining.rewards.fees.per_transaction" {
+        sats: SeriesPattern1<Option<SatsFract>> = "*",
+        usd: SeriesPattern1<Option<Dollars>> = "*_usd",
+        _24h: MiningAverageFee = "*_24h",
+        _1w: MiningAverageFee = "*_1w",
+        _1m: MiningAverageFee = "*_1m",
+        _1y: MiningAverageFee = "*_1y",
+    } }
     shape! { EffectiveFeeRate at "series().transactions.fees.effective_fee_rate" {
         tx: SeriesPattern26<Option<FeeRate>> = "*",
         min: SeriesPattern24<Option<FeeRate>> = "*_low_estimate",
@@ -1513,6 +1574,18 @@ pub mod tree {
         mobile: Mode<MobileEntrySupplyBetweenP95AndP98Floors> = "*_mobile",
         unweighted: Mode<UnweightedEntrySupplyBetweenP95AndP98Floors> = "*_unweighted",
     } }
+    shape! { AgeSupply at "series().age.unmoved.supply" {
+        _1y: Value = "*_1y_supply",
+        _2y: Value = "*_2y_supply",
+        _3y: Value = "*_3y_supply",
+        _4y: Value = "*_4y_supply",
+        _5y: Value = "*_5y_supply",
+        _6y: Value = "*_6y_supply",
+        _7y: Value = "*_7y_supply",
+        _8y: Value = "*_8y_supply",
+        _10y: Value = "*_10y_supply",
+        _12y: Value = "*_12y_supply",
+    } }
     shape! { OpReturnWindows at "series().op_return.fees.sum" {
         _24h: Value = "*_24h",
         _1w: Value = "*_1w",
@@ -1538,6 +1611,23 @@ pub mod tree {
     } }
     shape! { Activity at "series().addresses.balances._100_to_1k_btc.activity" {
         transfer_volume: ValueFlow = "*",
+    } }
+    shape! { TransferVolume at "series().age.unmoved.transfer_volume" {
+        _1y: ValueFlow = "*_1y_transfer_volume",
+        _2y: ValueFlow = "*_2y_transfer_volume",
+        _3y: ValueFlow = "*_3y_transfer_volume",
+        _4y: ValueFlow = "*_4y_transfer_volume",
+        _5y: ValueFlow = "*_5y_transfer_volume",
+        _6y: ValueFlow = "*_6y_transfer_volume",
+        _7y: ValueFlow = "*_7y_transfer_volume",
+        _8y: ValueFlow = "*_8y_transfer_volume",
+        _10y: ValueFlow = "*_10y_transfer_volume",
+        _12y: ValueFlow = "*_12y_transfer_volume",
+    } }
+    shape! { Unmoved at "series().age.unmoved" {
+        supply: AgeSupply = "*",
+        supply_share: SupplyShare = "*",
+        transfer_volume: TransferVolume = "*",
     } }
     shape! { HoldersValueFlow at "series().holders.all.activity.transfer_volume" {
         block: Value = "*",
@@ -1571,6 +1661,7 @@ pub mod tree {
         median: OpReturnWindows = "*_median",
         p75: OpReturnWindows = "*_p75",
         p90: OpReturnWindows = "*_p90",
+        per_transaction: AverageFee = "tx_fee_avg",
         share: Share = "fee_share",
     } }
     shape! { FeesSeries at "series().op_return.fees" {
@@ -1721,14 +1812,15 @@ pub mod tree {
         delta: Delta<B> = "*_delta",
     } }
     shape! { Supply at "series().supply" {
-        circulating: SeriesPattern1<Option<Bitcoin>> = "circulating_supply",
+        circulating: SeriesPattern1<Option<Bitcoin>> = "circulating_*",
         burned: ValueFlow = "burned",
+        unspendable_script: Value = "unspendable_script_*",
         inflation_rate: SeriesPattern1<Option<Percent>> = "inflation_rate",
-        unmined: SeriesPattern1<Option<Bitcoin>> = "unmined_supply",
+        unmined: SeriesPattern1<Option<Bitcoin>> = "unmined_*",
         velocity: Velocity = "velocity",
         market_cap: WithDelta<Option<Dollars>, Option<Dollars>> = "market_cap",
-        nvt: SeriesPattern1<Option<Multiple>> = "*",
-        nvt_signal: SeriesPattern1<Option<Multiple>> = "*_signal",
+        nvt: SeriesPattern1<Option<Multiple>> = "nvt",
+        nvt_signal: SeriesPattern1<Option<Multiple>> = "nvt_signal",
     } }
     shape! { BalanceUtxos at "series().addresses.balances._0_sats.utxos" {
         count: WithDelta<Count, CountSigned> = "*",
@@ -1795,13 +1887,6 @@ pub mod tree {
         consolidation: TransactionsFlagged = "consolidation",
         batch_payout: TransactionsFlagged = "batch_payout",
     } }
-    shape! { TxCount at "series().transactions.features.one_input" {
-        block: SeriesPattern1<Count> = "*_count",
-        cumulative: SeriesPattern1<Count> = "*_count_cumulative",
-        sum: Windows<Count> = "*_count_sum",
-        share: Share = "*_share",
-        value: TxValue = "*_value",
-    } }
     shape! { Flagged at "series().transactions.features.dust_output" {
         flag: SeriesPattern26<Boolean> = "has_*",
         block: SeriesPattern1<Count> = "*_tx_count",
@@ -1832,6 +1917,13 @@ pub mod tree {
         post_quantum_script: Flagged = "post_quantum_*",
         fake_pubkey: Flagged = "fake_pubkey",
         fake_scripthash: Flagged = "fake_scripthash",
+    } }
+    shape! { TxCount at "series().transactions.plain" {
+        block: SeriesPattern1<Count> = "*_count",
+        cumulative: SeriesPattern1<Count> = "*_count_cumulative",
+        sum: Windows<Count> = "*_count_sum",
+        share: Share = "*_share",
+        value: TxValue = "*_value",
     } }
     shape! { InputsFlowStats at "series().inputs.count" {
         block: SeriesPattern1<Count> = "*",
@@ -2109,6 +2201,7 @@ pub mod tree {
         over_6m: CreationCohort<SharedSupply, SharedCapital, HoldersActivity, HoldersRealized, Unrealized, HoldersCostBasis> = "*_over_6m",
         mvrv_z: SeriesPattern14<Option<Float>> = "mvrv_z",
         seller_exhaustion: SeriesPattern14<Option<Float>> = "seller_exhaustion",
+        realized_to_market_cap: RealizedToMarketCap = "to_market_cap",
     } }
     shape! { Vintage at "series().age.vintages" {
         _2009: CreationCohort<CreationSupply, CreationCapital, CreationActivity, CreationRealized, CreationUnrealized, CohortCostBasis> = "*_2009",
@@ -2182,6 +2275,8 @@ pub mod tree {
     } }
     shape! { Age at "series().age" {
         ranges: AgeRange<CreationCohort<AgeCreationSupply, CreationCapital, AgeCreationActivity, CreationRealized, CreationUnrealized, CohortCostBasis>> = "*",
+        unmoved: Unmoved = "*_over",
+        unspent: TimeUnspent = "received_unspent_after",
         rhodl_ratio: SeriesPattern1<Option<Ratio>> = "rhodl_ratio",
         halving_epochs: ByHalvingEpoch = "halving_epoch",
         vintages: Vintage = "vintage",
@@ -2213,6 +2308,7 @@ pub mod tree {
         types: AddressType = "p2pk",
         hidden: Hidden = "hidden_*_outflow",
         balances: AmountRange<ZeroBalance, Balance> = "balance",
+        holding: AddressesHolding = "balance_over",
     } }
     shape! { Sizes at "series().op_return.sizes" {
         over_42_bytes: OutputCount = "*_42_bytes_output_count",
@@ -2328,6 +2424,7 @@ pub mod tree {
     } }
     shape! { Fees at "series().transactions.fees" {
         fee: Fee = "*_fee",
+        above_cheapest_rate: TxValue = "fees_above_cheapest_rate",
         fee_rate: SeriesPattern26<Option<FeeRate>> = "*_fee_rate",
         effective_fee_rate: EffectiveFeeRate = "*_effective_fee_rate",
         cpfp_parent: TransactionsFlagged = "cpfp_parent",
@@ -2715,6 +2812,8 @@ pub mod tree {
         inscriptions: Flow<Count> = "inscription_input_*",
         spent_within: SpentWithin = "spent_utxo_*",
         same_block: Flow<Count> = "same_block_spent_utxo_*",
+        oldest_output: SeriesPattern25<TxOutIndex> = "oldest_spent_txout_index",
+        oldest_output_height: SeriesPattern25<Height> = "oldest_spent_txout_height",
         coinbase_witness: CumulativeFlow = "coinbase_witness_block_*",
         spent_txout_height: SeriesPattern28<Height> = "spent_txout_height",
     } }
@@ -3019,6 +3118,7 @@ pub mod tree {
     } }
     shape! { Transactions at "series().transactions" {
         count: InputsFlowStats = "*_count",
+        plain: TxCount = "plain_*",
         features: Features = "*",
         vsize: Vsize = "*_vsize",
         fees: Fees = "*",
@@ -3123,7 +3223,7 @@ pub mod tree {
         holders: Holders = "age",
         entry: Entry = "entry",
         profitability: Profitability = "sth",
-        supply: Supply = "nvt",
+        supply: Supply = "supply",
         cointime: Cointime = "age",
         coinflow: Coinflow = "age",
         bedrock: Bedrock = "bedrock",
@@ -3243,7 +3343,7 @@ impl BitviewClient {
 
     /// Health check
     ///
-    /// Whether the server is up, with its version, its uptime and how far its data is behind the chain. That last part is the answer of `GET /api/server/sync`. No request asks the Bitcoin node. `status` says the server answers, whatever `blocks_behind` is and whether its node answers: `node_silent_since` says that. While a block is being processed it reads the last published state; an empty index answers 503 `state_updating` at once. Answers are not cached.
+    /// Whether the server is up, with its version, its uptime, how many requests it answered since it started, and how far its data is behind the chain. That last part is the answer of `GET /api/server/sync`. No request asks the Bitcoin node. `status` says the server answers, whatever `blocks_behind` is and whether its node answers: `node_silent_since` says that. While a block is being processed it reads the last published state; an empty index answers 503 `state_updating` at once. Answers are not cached.
     ///
     /// Endpoint: `GET /health`
     pub fn get_health(&self) -> Result<Health> {
@@ -3305,6 +3405,25 @@ impl BitviewClient {
         self.base.get_json("/api/series")
     }
 
+    /// Catalog front
+    ///
+    /// The sheets the Catalog page sorts every series into, in its order, each with how many series it holds and the one that stands for it.
+    ///
+    /// Endpoint: `GET /api/catalog`
+    pub fn get_catalog(&self) -> Result<Catalog> {
+        self.base.get_json("/api/catalog")
+    }
+
+    /// Catalog sheet
+    ///
+    /// Every series of one sheet, under the names their own descriptions open with. Series that measure the same thing are one figure, whose id is its first series': `series` gives each its id and the words that tell it apart, as places in the sheet's `choices` laid end to end, the plainest first. The figures people ask for most stand first in their group, as of the release.
+    ///
+    /// Endpoint: `GET /api/catalog/{sheet}`
+    pub fn get_catalog_sheet(&self, sheet: &str) -> Result<CatalogSheet> {
+        self.base
+            .get_json(&format!("/api/catalog/{}", path_segment(sheet)))
+    }
+
     /// Series count
     ///
     /// How many series Bitview has: `distinct` counts each current series id once, whatever its indexes, and leaves out the earlier ids that renamed series still answer to. It is the number of names in `/api/series/list`, and of those in `/api/series` whose description doesn't open with `Earlier id of`.
@@ -3355,7 +3474,7 @@ impl BitviewClient {
 
     /// Search series
     ///
-    /// The ids of the series that match a few plain words, best match first. A series is an on-chain metric: MVRV, realized price, SOPR, NUPL, supply held by long-term or short-term holders, coin age, addresses by balance, hashrate, fees, volume, and thousands more. Start here for any metric question, then read an id with `GET /api/series/{series}/{index}/latest` or `GET /api/series/{series}/{index}`. Results prioritize whole query words in names, then names matching every word by its start, joined words or a plural, then descriptions holding every word whole, singular or plural (never a part of a word or a typo), then names with a typo. Word order does not matter. Descriptions provide cohort terminology and formulas. The decoded q parameter is limited to 1024 UTF-8 bytes.
+    /// The ids of the series that fit a question or a few plain words, best match first: those whose name, id or one sentence about them says every word ("bitcoin" goes without saying); when none fits them all, the closest. `GET /api/series/search/latest` says which they are, with what each is, its latest value and how much of the question it meets. A series is an on-chain metric: MVRV, realized price, SOPR, NUPL, supply held by long-term or short-term holders, coin age, addresses by balance, hashrate, fees, volume, and thousands more. Start here for any metric question, then read an id with `GET /api/series/{series}/{index}/latest` or `GET /api/series/{series}/{index}`. The first results are each of another figure, its series that fits the words best; the other series of those figures follow. A word counts for more in a name than in a description, and a rare word for more than a common one; a typing error and a word cut short are read as the nearest word there is. The decoded q parameter is limited to 1024 UTF-8 bytes.
     ///
     /// Endpoint: `GET /api/series/search`
     pub fn search_series(&self, q: &str, limit: Option<usize>) -> Result<Vec<SeriesName>> {
@@ -3373,6 +3492,26 @@ impl BitviewClient {
         self.base.get_json(&path)
     }
 
+    /// Search series, with their latest values
+    ///
+    /// What is MVRV now, in one call: the series closest to a question or to a few plain words, best first, each with what it is, its latest value and its unit. `match` says whether a series is what was asked: `full` when its name, its id or one sentence about it says every word, `closest` when none does, or the question has a date or a "not", with `met` for how much of it the series says; `series` is empty when nothing is close. `searched_for` gives the words as they were read when one was a typing error or cut short. Every value is as of one block, whose `height` and `time` come once. A series that has no value per block is read at its current day, and `unfinished` says that this day isn't over. `value` is `null` where the series has none at that block, never 0. The decoded q parameter is limited to 1024 UTF-8 bytes.
+    ///
+    /// Endpoint: `GET /api/series/search/latest`
+    pub fn search_series_latest(&self, q: &str, limit: Option<usize>) -> Result<SearchLatest> {
+        let mut query = Vec::new();
+        query.push(query_pair("q", q));
+        if let Some(v) = limit {
+            query.push(query_pair("limit", v));
+        }
+        let query_str = if query.is_empty() {
+            String::new()
+        } else {
+            format!("?{}", query.join("&"))
+        };
+        let path = format!("/api/series/search/latest{}", query_str);
+        self.base.get_json(&path)
+    }
+
     /// Get series info
     ///
     /// What a series measures and how it can be read: its description, unit and value type, how its values combine over time (the accumulation), the indexes it is served at, and those where values can be null. The description and the unit are left out when a series has none. The decoded series name is limited to 1024 UTF-8 bytes.
@@ -3385,7 +3524,7 @@ impl BitviewClient {
 
     /// Get series data
     ///
-    /// The values of an on-chain metric (a series), all of them or a range, as JSON or CSV. The range is given as row numbers, dates (`2026-12-20`) or UTC times (`2026-12-20T00:00:00Z`), never as Unix seconds; `GET /api/series/search` finds the series' id. The values come with no dates beside them. `date` and `timestamp` are series too: ask for either one with yours through `GET /api/series/bulk`, as in `/api/series/bulk?series=date,realized_price&index=day1&start=-3&format=csv`, three days with their dates. `date` is served at `day1` and longer periods; `timestamp` (Unix seconds) also at `height` and at periods shorter than a day.
+    /// The values of an on-chain metric (a series), all of them or a range, as JSON or CSV. The range is given as row numbers, dates (`2026-12-20`) or UTC times (`2026-12-20T00:00:00Z`), never as Unix seconds; `GET /api/series/search` finds the series' id. The values come with no dates beside them: `GET /api/series/{series}/{index}/table` answers the same rows, each with its date, and what the values measure.
     ///
     /// Endpoint: `GET /api/series/{series}/{index}`
     pub fn get_series(
@@ -3417,6 +3556,51 @@ impl BitviewClient {
         };
         let path = format!(
             "/api/series/{}/{}{}",
+            path_segment(series),
+            index.name(),
+            query_str
+        );
+        if format == Some(Format::CSV) {
+            self.base.get_text(&path).map(FormatResponse::Csv)
+        } else {
+            self.base.get_json(&path).map(FormatResponse::Json)
+        }
+    }
+
+    /// Get series as a table
+    ///
+    /// One or more series (comma-separated) as rows that can be read alone, each with its date: `/api/series/price,mvrv/day1/table?start=-7` is the last seven days of both. Beside the rows, JSON says what each column holds, which row isn't over yet (a week's total on its third day is not a fall), and, for values made with Bitview's own price, how far off that can be. CSV is the columns and rows alone. The range is given as row numbers, dates (`2026-12-20`) or UTC times (`2026-12-20T00:00:00Z`), `end` not included; `GET /api/series/search` finds a series' id. `date` and `timestamp` needn't be asked for: every row says its own.
+    ///
+    /// Endpoint: `GET /api/series/{series}/{index}/table`
+    pub fn get_series_table(
+        &self,
+        series: SeriesList,
+        index: Index,
+        start: Option<RangeIndex>,
+        end: Option<RangeIndex>,
+        limit: Option<Limit>,
+        format: Option<Format>,
+    ) -> Result<FormatResponse<SeriesTable>> {
+        let mut query = Vec::new();
+        if let Some(v) = start {
+            query.push(query_pair("start", v));
+        }
+        if let Some(v) = end {
+            query.push(query_pair("end", v));
+        }
+        if let Some(v) = limit {
+            query.push(query_pair("limit", v));
+        }
+        if let Some(v) = format {
+            query.push(query_pair("format", v));
+        }
+        let query_str = if query.is_empty() {
+            String::new()
+        } else {
+            format!("?{}", query.join("&"))
+        };
+        let path = format!(
+            "/api/series/{}/{}/table{}",
             path_segment(series),
             index.name(),
             query_str
@@ -3475,7 +3659,7 @@ impl BitviewClient {
 
     /// Get latest series value
     ///
-    /// The latest value of an on-chain metric (a series), alone rather than inside an object. `GET /api/series/search` finds the series' id.
+    /// The latest value of an on-chain metric (a series), alone rather than inside an object: a bare number has no unit, time or block beside it. The `unit` of `GET /api/series/{series}` says what it counts. `GET /api/series/search` finds the series' id.
     ///
     /// Endpoint: `GET /api/series/{series}/{index}/latest`
     pub fn get_series_latest(&self, series: SeriesName, index: Index) -> Result<serde_json::Value> {
@@ -3514,7 +3698,7 @@ impl BitviewClient {
 
     /// Bulk series data
     ///
-    /// The values of several series at once, read at one index and over one range. JSON answers an array with one `SeriesData` object per series, CSV one table. For a single series, use `GET /api/series/{series}/{index}`. For dates beside the values, ask for `date` (at `day1` and longer periods) or `timestamp` (Unix seconds; also at `height` and shorter periods) as one of the series: `?series=date,realized_price&index=day1&start=-3&format=csv`.
+    /// The values of several series at once, read at one index and over one range. JSON answers an array with one `SeriesData` object per series, CSV one table. For a single series, use `GET /api/series/{series}/{index}`. For rows with their dates, use `GET /api/series/{series}/{index}/table`, which takes several series too.
     ///
     /// Endpoint: `GET /api/series/bulk`
     pub fn get_series_bulk(
@@ -3659,6 +3843,34 @@ impl BitviewClient {
         self.base.get_json(&path)
     }
 
+    /// Get the last time a series was like this
+    ///
+    /// Whether a value is unusual: the last day a series was as high and the last day it was as low, or never, and what the 90 days before were like, with a sentence that says it. For one series or several (comma-separated): `series=price,tx_count`. For the latest day (today so far, where a value is read at a block); for another, `at=2026-12-18`; for a figure of your own, `value=100000`: when was the price last at $100,000? The answer is a list, an item per series in the order asked. A series that can't be answered (no value that day, not served by day, unknown) has an `error` in its item and the others their answers; when none can, the request fails with the first one's error. Days are compared: a series read at a day's last block is compared there; where its days' highs and lows are series too, as the price's are, a figure is looked for in those.
+    ///
+    /// Endpoint: `GET /api/series/last-time`
+    pub fn get_series_last_time(
+        &self,
+        series: SeriesList,
+        at: Option<Date>,
+        value: Option<f64>,
+    ) -> Result<Vec<LastTimeItem>> {
+        let mut query = Vec::new();
+        query.push(query_pair("series", series));
+        if let Some(v) = at {
+            query.push(query_pair("at", v));
+        }
+        if let Some(v) = value {
+            query.push(query_pair("value", v));
+        }
+        let query_str = if query.is_empty() {
+            String::new()
+        } else {
+            format!("?{}", query.join("&"))
+        };
+        let path = format!("/api/series/last-time{}", query_str);
+        self.base.get_json(&path)
+    }
+
     /// Difficulty adjustment
     ///
     /// Progress toward the next mining difficulty adjustment, with its estimated size and date. Every field is computed from the chain alone, so the answer changes only with a new block: elapsed time is measured to the tip block, and `estimatedRetargetDate` is the tip block's time plus `remainingTime`, where mempool.space counts both from its clock. That date is early by the tip's age and, with a block or two left in the epoch, can be before now; add `remainingTime` to your own clock for a date counted from now.
@@ -3730,7 +3942,7 @@ impl BitviewClient {
 
     /// Funded addresses by type, exposure, last signed year and balance
     ///
-    /// How many addresses hold bitcoin and how much they hold, split by address type, by whether their public key is exposed, by the year they last signed and by balance. It covers every address of the types below holding unspent outputs after the latest published block (pay-to-anchor ones are left out); each cell has its address count and the BTC they hold. Summed, the cells give the funded address count and the bitcoin addresses hold, overall or along any of these. Returns `{ height, hash, date, count, supply, edges, groups }`. `edges` are the balance bins' edges: bin `i` holds balances from `edges[i]` up to, not including, `edges[i + 1]`; bin 0 is a zero balance (only zero-value outputs held), the others cover 1 satoshi to the 21M BTC cap, 16 a decade: edges at 10^(k/16) satoshis rounded, each listed once, so every power of ten is one and the lowest bins are a satoshi or two wide. `groups` has one entry per type, exposure and year holding any address, `{ type, exposed, last_signed_year, count, supply, bins }`, its `bins` columns `{ bin, count, supply }` from the lowest balances. Types are p2pk (33- and 65-byte keys together), p2pkh, p2sh, p2wpkh, p2wsh and p2tr. An address is exposed once the chain shows its public key: a pay-to-key or Taproot address from its funding, any other once it spent. Counted per address: a key made public by another address of the same key isn't counted; that was 2,832 BTC (0.04% more exposed) at block 979,786. The last-signed year is the UTC calendar year of the address's last spend, or of its first funding if it never spent: funding it more keeps the year, and an address emptied and funded again counts from that funding. Amounts are BTC.
+    /// How many addresses hold bitcoin and how much they hold, split by address type, by whether their public key is exposed, by the year they last signed and by balance. It covers every address of the types below holding unspent outputs after the latest published block (pay-to-anchor ones are left out); each cell has its address count, the BTC and the unspent outputs these addresses hold. Summed, the cells give the funded address count, the bitcoin and the outputs addresses hold, overall or along any of these. Returns `{ height, hash, date, count, supply, outputs, edges, groups }`. `edges` are the balance bins' edges: bin `i` holds balances from `edges[i]` up to, not including, `edges[i + 1]`; bin 0 is a zero balance (only zero-value outputs held), the others cover 1 satoshi to the 21M BTC cap, 16 a decade: edges at 10^(k/16) satoshis rounded, each listed once, so every power of ten is one and the lowest bins are a satoshi or two wide. `groups` has one entry per type, exposure and year holding any address, `{ type, exposed, last_signed_year, count, supply, outputs, bins }`, its `bins` columns `{ bin, count, supply, outputs }` from the lowest balances. Types are p2pk (33- and 65-byte keys together), p2pkh, p2sh, p2wpkh, p2wsh and p2tr. An address is exposed once the chain shows its public key: a pay-to-key or Taproot address from its funding, any other once it spent. Counted per address, not per key: an address whose key was made public by another address counts as hidden until it shows the key itself. Over all addresses, that left 2,832 BTC out of the exposed supply (0.04%) at block 979,786. The last-signed year is the UTC calendar year of the address's last spend, or of its first funding if it never spent: funding it more keeps the year, and an address emptied and funded again counts from that funding. Amounts are BTC.
     ///
     /// Endpoint: `GET /api/address/breakdown`
     pub fn get_address_breakdown(&self) -> Result<AddressBreakdown> {
@@ -3739,7 +3951,7 @@ impl BitviewClient {
 
     /// Exposed addresses by balance
     ///
-    /// How many addresses with a public key visible on the chain hold bitcoin, and how much, by balance. These are the pay-to-key and Taproot addresses, and any address once it spent, that hold more than zero after the latest published block. Returns `{ height, hash, date, count, supply, bins }` where `bins` is columns, `{ min, max, count, supply }`, one entry per balance bin holding any, from the lowest balances: each bin holds balances from `min` up to, not including, `max`, 1/64 of a decade (3.7%) wide, its edges 10^(i/64) satoshis rounded, from 1 satoshi to the 21M BTC cap. Amounts are BTC. Counted per address: a key made public by another address of the same key isn't counted; that was 2,832 BTC (0.04% more exposed) at block 979,786.
+    /// How many addresses with a public key visible on the chain hold bitcoin, and how much, by balance. These are the pay-to-key and Taproot addresses, and any address once it spent, that hold more than zero after the latest published block. Returns `{ height, hash, date, count, supply, bins }` where `bins` is columns, `{ min, max, count, supply }`, one entry per balance bin holding any, from the lowest balances: each bin holds balances from `min` up to, not including, `max`, 1/64 of a decade (3.7%) wide, its edges 10^(i/64) satoshis rounded, from 1 satoshi to the 21M BTC cap. Amounts are BTC. Counted per address, not per key: an address whose key was made public by another address counts as hidden until it shows the key itself. Over all addresses, that left 2,832 BTC out of the exposed supply (0.04%) at block 979,786.
     ///
     /// Endpoint: `GET /api/address/exposed-balances`
     pub fn get_exposed_balances(&self) -> Result<ExposedBalances> {
@@ -3785,6 +3997,53 @@ impl BitviewClient {
     pub fn get_address_exposed(&self, address: Address) -> Result<AddressExposed> {
         self.base
             .get_json(&format!("/api/address/{}/exposed", path_segment(address)))
+    }
+
+    /// Address history
+    ///
+    /// Every payment to and from an address, newest first, a row each: when, by which transaction, how much its balance changed, the balance after it, and what that change was worth in dollars by Bitview's own estimate of the price. For a year: `?start=2025-01-01&end=2026-01-01`; for a spreadsheet: `format=csv`, the columns and rows alone. `opening_sat` plus every `change_sat` is `closing_sat`. An answer holds at most 100 rows in blocks; more are read page by page with `limit=100`, then `after_txid`, the last row's `txid`, while `more` is `true`. The balance after a row is the balance after the row above it, less the change of that row above: further than about 200 payments from both ends of a long history, `balance_sat`, `opening_sat` and `closing_sat` are `null`, which is not zero, and whoever reads from the newest page goes on from the last balance they had by that sum. Payments not in a block yet come first, all on the first page, without a time, a height or dollars, and `unfinished` says how many; while what one of them spends is still being looked up, its change and the balances from it on are `null`. Asking with an `end` leaves them out, and more than 100 of them are left out too: `waiting_left_out` says how many, and beside a CSV the header `Bitview-Waiting-Left-Out`. Dates pick blocks as they do in a series, so a block's own time can lie a little outside them. An address never used answers no rows and a balance of 0. Blockchain data only: which payments belong to one person, or what tax is due, it can't say.
+    ///
+    /// Endpoint: `GET /api/address/{address}/history`
+    pub fn get_address_history(
+        &self,
+        address: Address,
+        start: Option<RangeIndex>,
+        end: Option<RangeIndex>,
+        after_txid: Option<Txid>,
+        limit: Option<usize>,
+        format: Option<Format>,
+    ) -> Result<FormatResponse<AddressHistory>> {
+        let mut query = Vec::new();
+        if let Some(v) = start {
+            query.push(query_pair("start", v));
+        }
+        if let Some(v) = end {
+            query.push(query_pair("end", v));
+        }
+        if let Some(v) = after_txid {
+            query.push(query_pair("after_txid", v));
+        }
+        if let Some(v) = limit {
+            query.push(query_pair("limit", v));
+        }
+        if let Some(v) = format {
+            query.push(query_pair("format", v));
+        }
+        let query_str = if query.is_empty() {
+            String::new()
+        } else {
+            format!("?{}", query.join("&"))
+        };
+        let path = format!(
+            "/api/address/{}/history{}",
+            path_segment(address),
+            query_str
+        );
+        if format == Some(Format::CSV) {
+            self.base.get_text(&path).map(FormatResponse::Csv)
+        } else {
+            self.base.get_json(&path).map(FormatResponse::Json)
+        }
     }
 
     /// Address transactions
@@ -3876,6 +4135,66 @@ impl BitviewClient {
         self.base.get_json(&path)
     }
 
+    /// Address transaction summary
+    ///
+    /// What each of an address's confirmed transactions did to its balance, newest first: the transaction's ID, its block's height and time, its place in the block, and `value`, the satoshis the address received less those it spent. Up to `max_txs` are answered (5,000 by default and at most). For the next page, request `GET /api/address/{address}/txs/summary/{last_seen_txid}` with the last returned txid.
+    ///
+    /// *[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions-summary)*
+    ///
+    /// Endpoint: `GET /api/address/{address}/txs/summary`
+    pub fn get_address_txs_summary(
+        &self,
+        address: Address,
+        max_txs: Option<&str>,
+    ) -> Result<Vec<AddressTxSummary>> {
+        let mut query = Vec::new();
+        if let Some(v) = max_txs {
+            query.push(query_pair("max_txs", v));
+        }
+        let query_str = if query.is_empty() {
+            String::new()
+        } else {
+            format!("?{}", query.join("&"))
+        };
+        let path = format!(
+            "/api/address/{}/txs/summary{}",
+            path_segment(address),
+            query_str
+        );
+        self.base.get_json(&path)
+    }
+
+    /// Address transaction summary (paginated)
+    ///
+    /// What each of an address's confirmed transactions older than `last_seen_txid` did to its balance: the next page of `GET /api/address/{address}/txs/summary`. Up to `max_txs` are answered (5,000 by default and at most). A txid outside the address's history, or one waiting in the mempool, answers `[]`; one the server doesn't know answers 422.
+    ///
+    /// *[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions-summary)*
+    ///
+    /// Endpoint: `GET /api/address/{address}/txs/summary/{last_seen_txid}`
+    pub fn get_address_txs_summary_after(
+        &self,
+        address: Address,
+        last_seen_txid: &str,
+        max_txs: Option<&str>,
+    ) -> Result<Vec<AddressTxSummary>> {
+        let mut query = Vec::new();
+        if let Some(v) = max_txs {
+            query.push(query_pair("max_txs", v));
+        }
+        let query_str = if query.is_empty() {
+            String::new()
+        } else {
+            format!("?{}", query.join("&"))
+        };
+        let path = format!(
+            "/api/address/{}/txs/summary/{}{}",
+            path_segment(address),
+            path_segment(last_seen_txid),
+            query_str
+        );
+        self.base.get_json(&path)
+    }
+
     /// Address mempool transactions
     ///
     /// An address's transactions still waiting in the mempool, newest first, up to `max_txs` (50 by default and at most).
@@ -3953,6 +4272,43 @@ impl BitviewClient {
     pub fn get_block_v1(&self, hash: BlockHash) -> Result<BlockInfoV1> {
         self.base
             .get_json(&format!("/api/v1/block/{}", path_segment(hash)))
+    }
+
+    /// Block summary
+    ///
+    /// Every transaction of a block, in block order, as mempool.space summarises them.
+    ///
+    /// `vsize` is the weight / 4, unrounded, and `value` the sum of the outputs. `rate` is the effective feerate, unrounded: the fee over the virtual size Bitcoin Core's policy uses (larger for a transaction with many signature operations), as `GET /api/v1/cpfp/{txid}` measures it, or that of its chunk, the group of related transactions it was worth mining with. mempool.space's rates can differ: in many blocks it divides by the weight / 4 rounded up, which makes most of them slightly lower, and it groups transactions by a quicker approximation.
+    ///
+    /// `flags` takes mempool.space's bits. Some follow Bitview's own definition:
+    /// - `nonstandard`: Bitcoin Core's default policy at the block's height, as far as one transaction shows.
+    /// - `p2pk`: only when the key's first byte fits its length; mempool.space goes by the script's shape.
+    /// - `cpfp_parent`, `cpfp_child`: only where a transaction paid less, or more, than its share of its group's fee, by weight, by at least one satoshi and the price of one vbyte at the group's rate; mempool.space marks any relative in the block.
+    /// - `op_return`: only when nothing but data follows `OP_RETURN`.
+    /// - `inscription`: Ordinals envelopes only, not other protocols'.
+    /// - `fake_scripthash`: data that fills its scripts exactly counts only over two outputs or more, the last of at most 10,000 sats.
+    /// - `coinjoin`: no address may repeat, even among the inputs alone, and a bare public key counts as an address; mempool.space allows both. There is no `OP_RETURN` output and no inscription, and neither the inputs nor the outputs are five times as many as the other, or more. An amount found on both sides counts once, where mempool.space counts it on each.
+    /// - `batch_payout`: never the coinbase.
+    /// - `sighash_*`: from signatures read as a node reads them, where mempool.space goes by their sizes.
+    /// - `replacement`: never set, as the chain doesn't tell.
+    ///
+    /// Endpoint: `GET /api/v1/block/{hash}/summary`
+    pub fn get_block_summary(&self, hash: BlockHash) -> Result<Vec<BlockTxSummary>> {
+        self.base
+            .get_json(&format!("/api/v1/block/{}/summary", path_segment(hash)))
+    }
+
+    /// Block summary of one transaction
+    ///
+    /// One transaction of a block, as `GET /api/v1/block/{hash}/summary` shows it. 404 when the block doesn't hold it.
+    ///
+    /// Endpoint: `GET /api/v1/block/{hash}/tx/{txid}/summary`
+    pub fn get_block_tx_summary(&self, hash: BlockHash, txid: Txid) -> Result<BlockTxSummary> {
+        self.base.get_json(&format!(
+            "/api/v1/block/{}/tx/{}/summary",
+            path_segment(hash),
+            path_segment(txid)
+        ))
     }
 
     /// Block header
@@ -4175,6 +4531,21 @@ impl BitviewClient {
     pub fn get_stale_tips_below(&self, height: Height) -> Result<Vec<ChainTip>> {
         self.base
             .get_json(&format!("/api/v1/stale-tips/{}", path_segment(height)))
+    }
+
+    /// Blocks likely mined by Satoshi
+    ///
+    /// The blocks `is_patoshi` marks, about 21,000 from 2009 and 2010, by UTC day, with which of their coins have moved, when, and how much never has. It is an estimate: they share one early miner's pattern (Sergio Lerner's 'Patoshi'), often taken to be Satoshi Nakamoto's; the chain shows a way of mining, not who mined. The series `is_patoshi` says how it is read and how far to trust it.
+    ///
+    /// Amounts are in sats. Each block mined `value`, except those in `other_values`; block 0 is there at 0, as its 50 BTC can never be spent. The blocks' amounts less those in `moved` add up to `unmoved`, which is `patoshi_supply` at the latest block.
+    ///
+    /// Beside them, `unmarked_blocks` counts the other blocks up to the last marked one, and `unmarked_unmoved_blocks` those of them whose coins have never moved. Nearly all of the first are other miners'. Of the second, about 1,100 are likely the pattern's own, which the method leaves out (their nonces say how many, not which), so other miners' are nearer 3,800.
+    ///
+    /// The answer changes only when coins of the chain's first 70,000 blocks move: some months never, some days many times. A client that has it gets 304 until then. The `Bitview-Height` header, sent with the 304 too, is the latest block it was checked against. About 136 KB. 404 off mainnet, and until the chain holds block 70,000.
+    ///
+    /// Endpoint: `GET /api/blocks/patoshi`
+    pub fn get_patoshi_blocks(&self) -> Result<PatoshiBlocks> {
+        self.base.get_json("/api/blocks/patoshi")
     }
 
     /// Block audits as a text file
@@ -4848,6 +5219,25 @@ impl BitviewClient {
             .get_json(&format!("/api/tx/{}/progress", path_segment(txid)))
     }
 
+    /// Output spend statuses of several transactions
+    ///
+    /// Whether each output of up to 50 transactions has been spent and, if so, by which transaction: one array per transaction, in the order asked, each as `GET /api/tx/{txid}/outspends` answers it. A transaction not found, or a value that isn't a transaction ID, gets an empty array. Together they may have 50000 outputs.
+    ///
+    /// *[Mempool.space docs](https://mempool.space/docs/api/rest#get-transaction-outspends)*
+    ///
+    /// Endpoint: `GET /api/txs/outspends`
+    pub fn get_txs_outspends(&self, txids: &str) -> Result<Vec<Vec<TxOutspend>>> {
+        let mut query = Vec::new();
+        query.push(query_pair("txids", txids));
+        let query_str = if query.is_empty() {
+            String::new()
+        } else {
+            format!("?{}", query.join("&"))
+        };
+        let path = format!("/api/txs/outspends{}", query_str);
+        self.base.get_json(&path)
+    }
+
     /// Transaction raw
     ///
     /// The raw transaction, as binary data.
@@ -4904,6 +5294,54 @@ impl BitviewClient {
         self.base
             .post_text("/api/tx", body, "text/plain; charset=utf-8")
             .and_then(parse_text)
+    }
+
+    /// The oldest coin that moved each day
+    ///
+    /// For every UTC day since 1 January 2009, the oldest coin that moved: the block it moved in, the block it had last moved in and when, how much it held, and how much of that had never moved since it was mined (all or nothing). A coin is a transaction output, and the oldest is the one created first. Entries line up with the series at `day1`; the last is today's so far, and the `Bitview-Height` header is the last block read. The largest gap between the two blocks is, to within a day, the longest any coin was ever still. How much moved each day by age is in the `age_*_transfer_volume` series.
+    ///
+    /// Endpoint: `GET /api/old-coins/days`
+    pub fn get_oldest_coins(&self) -> Result<OldestCoins> {
+        self.base.get_json("/api/old-coins/days")
+    }
+
+    /// Old coins that moved lately
+    ///
+    /// The coins that moved in the past 24 hours (the blocks the `_24h` series cover) after staying still for at least an age. The layout is that of `GET /api/old-coins/{age}/{date}`.
+    ///
+    /// Endpoint: `GET /api/old-coins/{age}`
+    pub fn get_old_coins_latest(&self, age: &str) -> Result<OldCoins> {
+        self.base
+            .get_json(&format!("/api/old-coins/{}", path_segment(age)))
+    }
+
+    /// Old coins that moved on a day
+    ///
+    /// The coins that moved on a UTC day after staying still for at least an age, such as 10 years, by the block each had last moved in. An entry is the coins that had come in with one block and moved that day, in whichever payments; `origins` counts them. `longest` has the 100 oldest, oldest first; when `origins` is more, the rest are left out. `largest_by_month` has the largest of each month they had last moved in, oldest month first. `value` and `coins` are the totals of every entry, listed or not, and equal the sums of the day's `age_*` series from that age up.
+    ///
+    /// Each entry says how much of it had never moved since it was mined (the block's coinbase), and what it was worth in US dollars then and on moving (null before the first price). A coin is a transaction output. One made and spent on the same day counts if it was still for the age asked, at `0` even within one block; bitcoin that moves twice counts each time.
+    ///
+    /// The ages are `0`, `1h`, `1d`, `1w`, `1m`, `2m`, `3m`, `4m`, `5m`, `6m`, `9m`, `1y`, `18m`, `2y`, `3y`, `4y`, `5y`, `6y`, `7y`, `8y`, `10y`, `12y`, `15y`, in years of 365 days. Days and ages are on the running maximum of block times, as in the series, since a block can be dated before the one it follows; `last_moved_time` is the block's own date. For a day not over, `last` is the latest block. The chain shows that coins moved, not who moved them or why, nor that they were sold. 404 for a day without a block yet.
+    ///
+    /// Endpoint: `GET /api/old-coins/{age}/{date}`
+    pub fn get_old_coins(&self, age: &str, date: Date) -> Result<OldCoins> {
+        self.base.get_json(&format!(
+            "/api/old-coins/{}/{}",
+            path_segment(age),
+            path_segment(date)
+        ))
+    }
+
+    /// A day's transactions
+    ///
+    /// What a UTC day's transactions were for and what they sent: totals of four kinds (tokens, inscriptions, other `OP_RETURN` data, plain ones), an even sample of up to 4,000, and the 150 that sent the most, each with the others of them it spends from. What is sent is an upper limit: all that didn't go back to an address the transaction spent from, so change to a new address counts too, as the chain doesn't tell it from a payment.
+    ///
+    /// Days are on the running maximum of block times, as in the series by day, so a block's own `time` can fall in the day before, or be earlier than the block before it. A closed day always gives the same rows; while a day isn't over, `last` is the latest block and the sample changes with each one. Coinbases are left out. Each kind is counted after the ones before it, so `inscription` and `op_return` can be below `inscription_tx_count` and `op_return_tx_count`, which counts coinbases too, while `plain` equals `plain_tx_count` over the day. 404 for a day without a block yet.
+    ///
+    /// Endpoint: `GET /api/txs/day/{date}`
+    pub fn get_day_txs(&self, date: Date) -> Result<DayTxs> {
+        self.base
+            .get_json(&format!("/api/txs/day/{}", path_segment(date)))
     }
 
     /// Latest UTXO set

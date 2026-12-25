@@ -195,4 +195,13 @@ impl ValueWriter for NullsThen<'_> {
         self.0 -= 1;
         Ok(())
     }
+
+    fn write_next_json(&mut self, buf: &mut Vec<u8>) -> Result<()> {
+        if self.0 == 0 {
+            return self.1.write_next_json(buf);
+        }
+        self.0 -= 1;
+        buf.extend_from_slice(b"null");
+        Ok(())
+    }
 }

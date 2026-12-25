@@ -10,13 +10,13 @@ pub struct PriceBands<T> {
     /// (exact under $100, then steps of at most 0.1%). If spot equaled this floor, that
     /// higher-cost supply or capital would be in loss. Unavailable when no mode-weighted supply
     /// has a positive creation price, or without a historical threshold.
-    #[traversable(lead = "Bedrock floor: the price at which the share of holdings in loss would top that of most earlier blocks,")]
+    #[traversable(lead = "Floor price: the price at which the share of holdings in loss would top that of most earlier blocks. Most, here, is")]
     pub floor: Percentiles<T>,
     /// Creation-price percentiles of the version's measure above the rock: at prices whose share
     /// in loss is short of the 95th-percentile threshold (mode-weighted supply by coin, or its
     /// capital by dollar), on the same rounded creation prices. Unavailable when that threshold
     /// is, or nothing is above the rock.
-    #[traversable(lead = "Cost above the floor: the price that part of what was bought above Bedrock's 95% floor was bought below, about")]
+    #[traversable(lead = "Coins above the floor: the price that part of what was bought above Bedrock's 95% floor was bought below. Here, that part is about")]
     pub cost_basis_above_p95_floor: Levels<T>,
 }
 

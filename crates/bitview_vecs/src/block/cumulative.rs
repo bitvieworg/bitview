@@ -20,7 +20,7 @@ pub struct PerBlockCumulative<T, M: StorageMode = Rw>
 where
     T: NumericValue + JsonSchema + Quantity<Sum = T>,
 {
-    /// Cumulative value through the represented block.
+    /// All blocks so far, added up.
     pub cumulative: PerBlock<T, RunningTotal, M>,
     last: M::WriteOnly<CumulativeState<T>>,
 }
@@ -60,28 +60,11 @@ where
     where
         S: VecValue,
     {
-        self.compute_from(max_from, source, |_, value| transform(value), exit)
-    }
-
-    /// Adds up `transform` of each block's height and `source` value.
-    pub fn compute_from<S>(
-        &mut self,
-        max_from: Height,
-        source: &impl ReadableVec<Height, S>,
-        mut transform: impl FnMut(Height, S) -> T,
-        exit: &Exit,
-    ) -> Result<()>
-    where
-        S: VecValue,
-    {
         let last = &mut self.last;
         Ok(self.cumulative.height.compute_transform(
             max_from,
             source,
-            |(height, value, this)| {
-                let value = transform(height, value);
-                last.add_at(height, this, value)
-            },
+            |(height, value, this)| last.add_at(height, this, transform(value)),
             exit,
         )?)
     }
@@ -158,8 +141,8 @@ macro_rules! counter_group {
         )+
     ) => {
         $(
-            $(#[$struct_attr])*
             #[derive($crate::__macro::Traversable)]
+            $(#[$struct_attr])*
             $vis struct $name<M: $crate::__macro::StorageMode = $crate::__macro::Rw> {
                 $($(#[$attr])* pub $field: $crate::PerBlockCumulativeRolling<$crate::__macro::$value, M>,)+
             }
@@ -209,8 +192,8 @@ macro_rules! counter_group {
         )+
     ) => {
         $(
-            $(#[$struct_attr])*
             #[derive($crate::__macro::Traversable)]
+            $(#[$struct_attr])*
             $vis struct $name<M: $crate::__macro::StorageMode = $crate::__macro::Rw> {
                 $($(#[$attr])* pub $field: $group<M>,)+
             }

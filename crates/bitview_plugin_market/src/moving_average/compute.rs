@@ -1,13 +1,13 @@
 use bitview_plugin_indexer::Indexer;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_plugin_price::Vecs as PriceVecs;
-use bitview_primitives::{Cents, Day1};
+use bitview_primitives::{Cents, Day1, Height, PriceRatio};
 use bitview_vecs::priced_from;
 use bitview_error::Result;
 use bitview_exit::Exit;
 use vecdb::{AnyVec, ComputeVec, ReadableVec, VecIndex};
 
-use super::Vecs;
+use super::{Vecs, vecs::StoredAverage};
 
 impl Vecs {
     /// Averages of daily closes, each day's close being the price at its last block; at a block,
@@ -54,19 +54,13 @@ impl Vecs {
         }
         for (days, sma) in self.sma.periods.iter_mut() {
             // Null until the window's first day is the first priced day or later.
-            sma.cents.compute_transform2(
-                from,
-                spot,
-                day1,
-                |(_, spot, day, ..)| match offset(day) {
-                    Some(k) if k + 1 >= days => {
-                        Cents::from((sums[k] - sums[k + 1 - days] + f64::from(spot)) / days as f64)
-                    }
-                    _ => Cents::NAN,
-                },
-                exit,
-            )?;
-            sma.price.compute_ratio(from, spot, exit)?;
+            let average = |_, spot: Cents, day| match offset(day) {
+                Some(k) if k + 1 >= days => {
+                    (sums[k] - sums[k + 1 - days] + f64::from(spot)) / days as f64
+                }
+                _ => f64::NAN,
+            };
+            sma.compute(from, spot, day1, average, exit)?;
         }
 
         let mut ends = Vec::with_capacity(closes.len());
@@ -77,22 +71,44 @@ impl Vecs {
             for &close in &closes {
                 ends.push(ends.last().map_or(close, |&end| alpha * close + (1.0 - alpha) * end));
             }
-            ema.cents.compute_transform2(
-                from,
-                spot,
-                day1,
-                |(height, spot, day, ..)| match offset(day) {
-                    Some(0) if height >= priced => spot,
-                    Some(k) if k > 0 => {
-                        Cents::from(alpha * f64::from(spot) + (1.0 - alpha) * ends[k - 1])
-                    }
-                    _ => Cents::NAN,
-                },
-                exit,
-            )?;
-            ema.price.compute_ratio(from, spot, exit)?;
+            let average = |height, spot: Cents, day| match offset(day) {
+                Some(0) if height >= priced => f64::from(spot),
+                Some(k) if k > 0 => alpha * f64::from(spot) + (1.0 - alpha) * ends[k - 1],
+                _ => f64::NAN,
+            };
+            ema.compute(from, spot, day1, average, exit)?;
         }
 
+        Ok(())
+    }
+}
+
+impl StoredAverage {
+    /// Stores the average, in whole cents, and spot's ratio to it, each rounded once.
+    fn compute(
+        &mut self,
+        from: Height,
+        spot: &impl ReadableVec<Height, Cents>,
+        day1: &impl ReadableVec<Height, Day1>,
+        average: impl Fn(Height, Cents, Day1) -> f64,
+        exit: &Exit,
+    ) -> Result<()> {
+        self.cents.compute_transform2(
+            from,
+            spot,
+            day1,
+            |(height, spot, day, ..)| Cents::from(average(height, spot, day)),
+            exit,
+        )?;
+        self.price.relative.fixed.height.compute_transform2(
+            from,
+            spot,
+            day1,
+            |(height, spot, day, ..)| {
+                PriceRatio::from(f64::from(spot) / average(height, spot, day))
+            },
+            exit,
+        )?;
         Ok(())
     }
 }

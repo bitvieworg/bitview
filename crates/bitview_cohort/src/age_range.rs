@@ -14,6 +14,7 @@ cohort_table! {
     #[derive(Debug, Default, Clone, Serialize, Deserialize, JsonSchema)]
     #[cfg_attr(feature = "storage", derive(Traversable))]
     pub struct AgeRange<T> as AgeRangeId;
+    choice "Time since they moved" opens _1y_to_18m;
     names AGE_RANGE_NAMES;
     /// Age boundaries in hours. Defines the cohort ranges:
     /// [0, 1h), [1h, 1d), [1d, 1w), [1w, 1m), ..., [15y, ∞)
@@ -99,6 +100,13 @@ impl AgeRangeId {
     pub fn from_full_name(name: &str) -> Option<Self> {
         let name = name.strip_prefix("age_")?;
         Self::ALL.iter().copied().find(|id| id.name().id == name)
+    }
+
+    /// The age the range starts at, as its id spells it: `12y` of `12y_to_15y`, `15y` of
+    /// `over_15y`, `0` of the youngest.
+    pub fn start_name(self) -> &'static str {
+        let id = self.name().id;
+        id.strip_prefix("over_").or_else(|| id.split_once("_to_").map(|(start, _)| start)).unwrap_or("0")
     }
 
     #[inline]

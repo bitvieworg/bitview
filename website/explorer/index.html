@@ -3159,7 +3159,8 @@
 
       const SETTLE = 6;
       const STRIP = 14;
-      const aheadOf = (r) => (state.mempool?.fee_histogram ?? []).reduce((s, [rr, vs]) => (rr > r ? s + vs : s), 0);
+      // (The histogram's rates are rounded up to thousandths: within one, it's the payment's own.)
+      const aheadOf = (r) => (state.mempool?.fee_histogram ?? []).reduce((s, [rr, vs]) => (rr > r + 0.001 ? s + vs : s), 0);
       function takesFrom() {
         const queue = [...(state.mempool?.fee_histogram ?? [])].sort((a, b) => b[0] - a[0]);
         const cut = [];
@@ -3265,7 +3266,7 @@
         const floorSats = Math.ceil(floor * t.vsize);
         // Below the block's cheapest (an estimate, so by over 1%), a transaction got in on what one spending it paid.
         const under = (rate) => rate < floor * 0.99;
-        const carried = under(t.effective) && t.cpfp?.effectiveFeePerVsize > t.effective;
+        const carried = under(t.effective) && t.cpfp?.effectiveFeePerVsize > (t.tx.fee * 4) / t.tx.weight;
         // (Mined as one with it: an earlier transaction may already have been paid for by another that spends it.)
         const { txs, chunks, chunkIndex } = t.cpfp?.cluster ?? {};
         const mates = new Set(chunks?.[chunkIndex].txs.map((i) => txs[i].txid));

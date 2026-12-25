@@ -1,8 +1,6 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use bitview_primitives::FeeRate;
-
 use bitview_primitives::CpfpCluster;
 use crate::{CpfpEntry, CpfpInfo};
 
@@ -29,8 +27,9 @@ pub struct ConfirmedCpfp {
     pub ancestors: Vec<CpfpEntry>,
     pub descendants: Vec<CpfpEntry>,
     /// Feerate of the chunk holding the transaction when its block's relatives are linearized
-    /// (sat/vB).
-    pub effective_fee_per_vsize: FeeRate,
+    /// (sat/vB), unrounded.
+    #[schemars(example = 2.4097646033129902)]
+    pub effective_fee_per_vsize: f64,
     /// The transaction's relatives in its block.
     pub cluster: CpfpCluster,
 }

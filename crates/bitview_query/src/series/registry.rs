@@ -7,23 +7,26 @@ use std::{
 use bitview_catalog::{Retired, SeriesAlias, TreeNode};
 use bitview_plugin::PluginSet;
 use bitview_primitives::{Accumulation, Index, SeriesName};
-use bitview_traversable::Traversable;
-use bitview_api::{DetailedSeriesCount, PaginatedSeries, SeriesCount, SeriesInfo, SeriesListQuery};
-use quickmatch::QuickMatch;
+#[cfg(feature = "full-api")]
+use bitview_traversable::Blocks;
+use bitview_traversable::{Fragment, MetadataFragment, Traversable};
+use bitview_api::{Catalog, CatalogSheet, DetailedSeriesCount, PaginatedSeries, SeriesCount, SeriesInfo, SeriesListQuery};
 use rustc_hash::{FxHashMap, FxHashSet};
 use vecdb::{AnyExportableVec, vec_region_name};
 
-pub mod normalize;
 pub mod resolved_series_info;
-pub mod search;
+mod search;
 mod series;
 pub mod series_entry;
+mod sheets;
 
+use search::{Listed, Search};
 use series::Series;
 
 pub use resolved_series_info::ResolvedSeriesInfo;
 pub use series_entry::SeriesEntry;
 pub use series_entry::SeriesEntryLookup;
+pub use search::{Answer, Found};
 
 /// A series id two plugins publish at the same index. Compositions are open, so ids may collide: the
 /// first plugin in the composition's declaration order keeps the colliding indexes, and a later
@@ -49,8 +52,11 @@ pub struct SeriesRegistry<'a> {
     counts: SeriesCount,
     counts_by_db: BTreeMap<String, SeriesCount>,
     catalog: TreeNode,
-    matcher: QuickMatch<'a>,
-    sentences: search::SentenceIndex,
+    /// The same series as the Catalog page shows them.
+    front: Catalog,
+    sheets: Vec<CatalogSheet>,
+    catalog_faults: Vec<String>,
+    search: Search<'a>,
     /// Each value type's unit description, by type name.
     units: BTreeMap<String, Arc<str>>,
     /// Each alias's id, with the id of the series it answers as: those plugins declare (see
@@ -62,6 +68,9 @@ pub struct SeriesRegistry<'a> {
     alias_places: Vec<SeriesAlias>,
     /// What each retired id or period answers, by the id asked for (see [`Retired`]).
     retired: FxHashMap<Box<str>, Box<str>>,
+    /// See [`Self::range`].
+    #[cfg(feature = "full-api")]
+    ranges: FxHashMap<&'a str, [SeriesName; 2]>,
 }
 
 /// A series' id in an earlier release.
@@ -89,6 +98,7 @@ impl<'a> SeriesRegistry<'a> {
             ..Builder::default()
         };
         let mut metadata = Vec::new();
+        let mut also = Vec::new();
         let mut aliases = Vec::new();
         let mut retired = Vec::new();
         plugins.for_each_plugin(&mut |plugin| {
@@ -99,6 +109,15 @@ impl<'a> SeriesRegistry<'a> {
             plugin.for_each_visible(&mut |vec| builder.push(vec, db, available));
             let mut plugin_metadata = BTreeMap::new();
             plugin.collect_metadata(&mut plugin_metadata);
+            let place = plugin.place();
+            for fragments in plugin_metadata.values_mut() {
+                fragments.splice(0..0, place.iter().copied());
+            }
+            for &(id, text) in plugin.also() {
+                let known = also.len();
+                also.extend(plugin_metadata.keys().filter(|series| is_named(id, series)).map(|&series| (series, text)));
+                debug_assert!(also.len() > known, "plugin {db} has no series {id}, as its `also` says");
+            }
             metadata.push((db, plugin_metadata));
             aliases.extend(plugin.aliases().into_iter().map(|mut alias| {
                 if !alias.path.is_empty() {
@@ -109,7 +128,7 @@ impl<'a> SeriesRegistry<'a> {
             retired.extend(plugin.retired());
         });
 
-        let mut registry = Self::finish_build(builder, catalog, metadata, aliases, former_series);
+        let mut registry = Self::finish_build(builder, catalog, metadata, also, aliases, former_series);
         registry.retired = registry.retired_answers(&retired);
         registry
     }
@@ -119,8 +138,9 @@ impl<'a> SeriesRegistry<'a> {
         mut catalog: TreeNode,
         metadata_by_plugin: Vec<(
             &'a str,
-            BTreeMap<&'a str, Vec<bitview_traversable::MetadataFragment>>,
+            BTreeMap<&'a str, Vec<MetadataFragment>>,
         )>,
+        also: Vec<(&'a str, &'static str)>,
         alias_places: Vec<SeriesAlias>,
         former_series: Vec<FormerSeries>,
     ) -> Self {
@@ -136,8 +156,17 @@ impl<'a> SeriesRegistry<'a> {
         // spanning plugins through different indexes must carry the same.
         let mut series_metadata = BTreeMap::new();
         let mut copies_periods = BTreeMap::new();
+        // Its place in the Catalog is the first plugin's that names it on a sheet, in the order they
+        // are composed, unless a later claim is stronger ([`sheets::Placed::claim`]).
+        let mut placed = BTreeMap::<_, sheets::Placed>::new();
         for (db, plugin_metadata) in metadata_by_plugin {
             for (series, fragments) in plugin_metadata {
+                if !excluded.contains(&(series, db)) {
+                    let place = sheets::Placed::new(&fragments);
+                    if placed.get(series).is_none_or(|kept| place.claim() > kept.claim()) {
+                        placed.insert(series, place);
+                    }
+                }
                 if collided.get(series).is_some_and(|&served_by| served_by != db) {
                     if !excluded.contains(&(series, db))
                         && let Some(rule) = bitview_traversable::split_metadata(&fragments).period
@@ -164,7 +193,15 @@ impl<'a> SeriesRegistry<'a> {
             if let Some(fragments) = series_metadata.get_mut(series)
                 && bitview_traversable::split_metadata(fragments).period.is_none()
             {
-                fragments.push(bitview_traversable::MetadataFragment::Period(rule));
+                fragments.push(MetadataFragment::Period(rule));
+            }
+        }
+        // An id's sentences are its own, whichever of its paths it is served from.
+        let mut called = FxHashMap::<&str, Vec<&'static str>>::default();
+        for (series, text) in also {
+            if let Some(fragments) = series_metadata.get_mut(series) {
+                fragments.push(MetadataFragment::Description(Fragment::Also(text)));
+                called.entry(series).or_default().push(text);
             }
         }
         let mut interned_descriptions = BTreeMap::<_, Arc<str>>::new();
@@ -180,6 +217,7 @@ impl<'a> SeriesRegistry<'a> {
                 debug_assert!(false, "Metadata references unknown series: {series}");
                 continue;
             };
+            let metadata = bitview_traversable::split_metadata(&fragments);
             let bitview_traversable::Metadata {
                 description: mut fragments,
                 period,
@@ -188,15 +226,20 @@ impl<'a> SeriesRegistry<'a> {
                 window,
                 statistic,
                 priced,
-            } = bitview_traversable::split_metadata(&fragments);
+                ..
+            } = metadata;
             if let Some(rule) = period
                 && unsaid.remove(series)
             {
-                fragments.push(bitview_traversable::Fragment::Detail(rule.sentence));
+                fragments.push(Fragment::Detail(rule.sentence));
             }
             entry.period = period;
             entry.accumulation = accumulation;
-            entry.unit = unit.map(|unit| interned_units.entry(unit).or_insert_with(|| Arc::from(unit)).clone());
+            // A percentage is one, whatever it's a share or a change of.
+            let unit = unit.filter(|_| entry.first().is_none_or(|entry| entry.vec.value_type_name() != "Percent"));
+            entry.unit = unit.map(|unit| {
+                interned_units.entry(unit.to_owned()).or_insert_with(|| Arc::from(unit)).clone()
+            });
             entry.window = window;
             entry.statistic = statistic;
             entry.priced = priced;
@@ -205,8 +248,10 @@ impl<'a> SeriesRegistry<'a> {
             }
             // Equal texts share one string.
             let description = interned_descriptions
-                .entry(fragments)
-                .or_insert_with_key(|fragments| Arc::from(bitview_traversable::describe(fragments)))
+                .entry((fragments, statistic))
+                .or_insert_with_key(|(fragments, statistic)| {
+                    Arc::from(bitview_traversable::describe(fragments, *statistic))
+                })
                 .clone();
             descriptions.insert(series, description);
         }
@@ -226,7 +271,10 @@ impl<'a> SeriesRegistry<'a> {
                 .get(name)
                 .unwrap_or_else(|| panic!("Catalog leaf {name} has no series"));
             leaf.leaf.accumulation = series.accumulation;
-            leaf.leaf.unit.clone_from(&series.unit);
+            leaf.leaf.unit = series.unit.as_ref().map(|measure| {
+                let unit = series.unit(measure);
+                interned_units.entry(unit).or_insert_with_key(|unit| Arc::from(unit.as_str())).clone()
+            });
             let missing = series.missing().filter(|index| leaf.leaf.indexes.contains(index)).collect::<Vec<_>>();
             leaf.leaf.nullable.extend(&missing);
             leaf.missing.extend(missing);
@@ -296,12 +344,6 @@ impl<'a> SeriesRegistry<'a> {
         for (name, series) in &mut by_series {
             series.description = catalog_descriptions.get(*name).cloned();
         }
-        let sentences = search::SentenceIndex::new(series_names.iter().map(|name| {
-            catalog_descriptions
-                .get(name)
-                .map(AsRef::as_ref)
-                .unwrap_or_default()
-        }));
         let units: BTreeMap<String, Arc<str>> = catalog
             .units()
             .into_iter()
@@ -321,7 +363,23 @@ impl<'a> SeriesRegistry<'a> {
             .into_iter()
             .collect();
 
-        let matcher = QuickMatch::new(&series_names);
+        let (front, sheets, catalog_faults) = sheets::sheets(&catalog, &by_series, placed);
+        let search = Search::new(&sheets, sheets::ASKED, |id| {
+            let (&id, series) = by_series.get_key_value(id).expect("a sheet's series exists");
+            let listed = Listed {
+                description: series.description.as_deref().unwrap_or_default(),
+                also: called.get(id).map_or(&[], Vec::as_slice),
+                value_type: series.first().expect("a series has an index").vec.value_type_name(),
+                daily: series.get(Index::Day1).is_some(),
+            };
+            (id, listed)
+        });
+        #[cfg(feature = "full-api")]
+        let ranges = {
+            let mut ranges = FxHashMap::default();
+            collect_ranges(&catalog, &by_series, &mut ranges);
+            ranges
+        };
 
         Self {
             by_series,
@@ -332,8 +390,10 @@ impl<'a> SeriesRegistry<'a> {
             counts,
             counts_by_db,
             catalog,
-            matcher,
-            sentences,
+            front,
+            sheets,
+            catalog_faults,
+            search,
             units,
             aliases,
             changed,
@@ -341,6 +401,8 @@ impl<'a> SeriesRegistry<'a> {
                 .filter(|alias| !alias.path.is_empty())
                 .collect(),
             retired: FxHashMap::default(),
+            #[cfg(feature = "full-api")]
+            ranges,
         }
     }
 
@@ -402,6 +464,11 @@ impl<'a> SeriesRegistry<'a> {
         &self.value_type_conflicts
     }
 
+    /// Figures of the Catalog the marks on the fields leave without a series to open on: reported, as above.
+    pub fn catalog_faults(&self) -> &[String] {
+        &self.catalog_faults
+    }
+
     pub fn series_names(&self) -> &[&'a str] {
         &self.series_names
     }
@@ -413,9 +480,26 @@ impl<'a> SeriesRegistry<'a> {
             .or_else(|| self.by_series.get(self.aliases.get(name)?))
     }
 
+    /// Where a series' newest value is read: at the last block, else its day, else the first index it is served at.
+    pub(crate) fn latest_entry(&self, name: &str) -> Option<SeriesEntry<'a>> {
+        let series = self.series(name)?;
+        [Index::Height, Index::Day1]
+            .into_iter()
+            .find_map(|index| series.get(index))
+            .or_else(|| series.first())
+            .copied()
+    }
+
     /// The id of the series an alias answers as; `None` for any other name.
     pub(crate) fn canonical(&self, alias: &str) -> Option<&'a str> {
         self.aliases.get(alias).copied()
+    }
+
+    /// The highest and the lowest of each period's blocks for a series read at a period's last block, as the price is:
+    /// the two beside it in the tree that say so of themselves, in its value type.
+    #[cfg(feature = "full-api")]
+    pub(crate) fn range(&self, series: &str) -> Option<&[SeriesName; 2]> {
+        self.ranges.get(self.canonical(series).unwrap_or(series))
     }
 
     /// Every alias with a released place, for the clients (see [`SeriesAlias`]).
@@ -507,14 +591,31 @@ impl<'a> SeriesRegistry<'a> {
         self.changed.get(former)
     }
 
-    /// What a name no series has was most likely meant to be: three names at most, read from
-    /// the search's word lists with no search, the name split as the search splits a query.
-    pub(crate) fn nearest_names(&self, missing: &str) -> Vec<&'a str> {
-        self.matcher
-            .nearest_ids(&normalize::normalize(missing), 3)
-            .into_iter()
-            .map(|id| self.series_names[id as usize])
-            .collect()
+    /// The Catalog page's front.
+    pub fn front(&self) -> &Catalog {
+        &self.front
+    }
+
+    /// The Catalog page's sheets, in the front's order.
+    pub fn sheets(&self) -> &[CatalogSheet] {
+        &self.sheets
+    }
+
+    /// The series that answer `query` in words, best first. An id typed as it is, spaces or not, a former one too, is that
+    /// series, one the Catalog leaves out as well.
+    pub(crate) fn search(&self, query: &str, limit: usize) -> Found<'a> {
+        self.ask(query, limit, false)
+    }
+
+    /// Those of them that are what was asked ([`Answer::full`]), or all of them when none is.
+    pub(crate) fn search_fitting(&self, query: &str, limit: usize) -> Found<'a> {
+        self.ask(query, limit, true)
+    }
+
+    fn ask(&self, query: &str, limit: usize, full: bool) -> Found<'a> {
+        let id = query.trim().to_lowercase().replace([' ', '-'], "_");
+        let itself = (self.by_series.get_key_value(&*id).map(|(&id, _)| id)).or_else(|| self.canonical(&id));
+        self.search.ask(query, itself, limit, full)
     }
 
     pub(crate) fn lookup_entry(&self, series: &SeriesName, index: Index) -> SeriesEntryLookup<'a> {
@@ -526,6 +627,39 @@ impl<'a> SeriesRegistry<'a> {
             Some(entry) => SeriesEntryLookup::Found(entry),
             None => SeriesEntryLookup::Unsupported(series.indexes().collect()),
         }
+    }
+}
+
+/// What [`SeriesRegistry::range`] answers, for every series under `node`.
+#[cfg(feature = "full-api")]
+fn collect_ranges<'a>(
+    node: &TreeNode,
+    by_series: &FxHashMap<&'a str, Series<'a>>,
+    ranges: &mut FxHashMap<&'a str, [SeriesName; 2]>,
+) {
+    let TreeNode::Branch(branch) = node else {
+        return;
+    };
+    let read_at = |blocks| {
+        branch.children.values().filter_map(move |child| {
+            let TreeNode::Leaf(leaf) = child else {
+                return None;
+            };
+            let (&id, series) = by_series.get_key_value(leaf.leaf.name.as_str())?;
+            let is_read_at = series.window().is_none() && series.period.is_some_and(|rule| rule.blocks == blocks);
+            is_read_at.then_some((id, leaf.leaf.kind.as_str()))
+        })
+    };
+    for (highest, kind) in read_at(Blocks::Highest) {
+        let Some((lowest, _)) = read_at(Blocks::Lowest).find(|&(_, of)| of == kind) else {
+            continue;
+        };
+        for (last, _) in read_at(Blocks::Last).filter(|&(_, of)| of == kind) {
+            ranges.entry(last).or_insert_with(|| [highest.into(), lowest.into()]);
+        }
+    }
+    for child in branch.children.values() {
+        collect_ranges(child, by_series, ranges);
     }
 }
 
@@ -550,6 +684,16 @@ struct Resolution<'a> {
     /// Plugins that lost an id: (id, plugin).
     excluded: FxHashSet<(&'a str, &'a str)>,
     value_type_conflicts: Vec<&'a str>,
+}
+
+/// Whether `pattern`, an id where `*` stands for anything, is the id `series`.
+fn is_named(pattern: &str, series: &str) -> bool {
+    match pattern.split_once('*') {
+        None => pattern == series,
+        Some((start, rest)) => series
+            .strip_prefix(start)
+            .is_some_and(|series| (0..=series.len()).any(|at| is_named(rest, &series[at..]))),
+    }
 }
 
 /// A vec's value type as collisions compare it: its short name and whether it serves `null`.

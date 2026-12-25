@@ -8,9 +8,9 @@ use crate::{CumulativeState, IndexSources, LazyValueBlock, ValuePerBlock};
 
 #[derive(Traversable)]
 pub struct ValuePerBlockCumulative<M: StorageMode = Rw> {
-    /// Value for the represented block.
+    /// Each block's own value.
     pub block: LazyValueBlock,
-    /// Cumulative value through the represented block.
+    /// All blocks so far, added up.
     pub cumulative: ValuePerBlock<RunningTotal, M>,
     last_sats: M::WriteOnly<CumulativeState<Sats>>,
     last_cents: M::WriteOnly<CumulativeState<Cents>>,

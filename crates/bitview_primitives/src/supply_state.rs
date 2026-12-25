@@ -66,6 +66,8 @@ impl fmt::Display for SupplyState {
 
 #[cfg(feature = "storage")]
 impl Formattable for SupplyState {
+    const TEXT: bool = true;
+
     fn write_to(&self, buf: &mut Vec<u8>) {
         use std::io::Write;
         write!(buf, "{self}").unwrap();
@@ -75,12 +77,6 @@ impl Formattable for SupplyState {
         let start = buf.len();
         self.write_to(buf);
         vecdb::escape_csv_cell(buf, start);
-    }
-
-    fn fmt_json(&self, buf: &mut Vec<u8>) {
-        buf.push(b'"');
-        self.write_to(buf);
-        buf.push(b'"');
     }
 }
 

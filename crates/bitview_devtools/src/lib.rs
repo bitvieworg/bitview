@@ -8,6 +8,7 @@
 //! not included, so a changed version formula must be reviewed by hand.
 
 mod api;
+mod catalog;
 mod errors;
 mod import;
 mod snapshot;
@@ -16,6 +17,7 @@ mod surface;
 use std::path::Path;
 
 pub use api::render_api;
+pub use catalog::catalog_faults;
 pub use import::{Imported, import};
 pub use snapshot::{Snapshot, run};
 pub use surface::render_surface;

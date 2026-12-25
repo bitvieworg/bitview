@@ -42,17 +42,14 @@ fn share_of<S: VecValue>(
 #[derive(Clone, Traversable)]
 pub struct Fullness {
     /// Block weight as a share of the 4,000,000-weight-unit consensus limit.
-    #[traversable(lead = "Block fullness: how full each block is, against the weight limit.")]
     block: LazyPercentVec<PartsPerMillion32, Weight32>,
     /// Mean fullness (block weight as a share of the 4,000,000-weight-unit consensus limit) of
     /// the blocks in a trailing window, each block weighted equally.
-    #[traversable(lead = "Block fullness: how full blocks were, on average.")]
     #[traversable(statistic = Average)]
     avg: Windows<LazyPercentPerBlock<PartsPerMillion32, State>>,
     /// Fullness (block weight as a share of the 4,000,000-weight-unit consensus limit) of the
     /// blocks in a trailing window.
     #[traversable(flatten)]
-    #[traversable(lead = "Block fullness: how full blocks were, from the emptiest to the fullest.")]
     distribution: DistributionStats<Windows<LazyPercentPerBlock<PartsPerMillion32, State>>>,
 }
 

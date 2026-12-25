@@ -11,6 +11,9 @@ pub use stamped_array::{RealizedCaps, StampedArray};
 mod all_chain_sources;
 pub use all_chain_sources::AllChainSources;
 
+mod group_totals;
+pub use group_totals::GroupTotals;
+
 mod weighted_cohort_sources;
 pub use weighted_cohort_sources::WeightedCohortSources;
 

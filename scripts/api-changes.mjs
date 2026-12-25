@@ -4,9 +4,9 @@
 //
 //   bun scripts/api-changes.mjs SERVER COMMIT     writes website/changes/names.txt, and the list in the page from it
 //
-// It can be run again, on another build too: it starts each time from the record git holds, the last release's, and never
-// from what a run wrote. It stops, and writes nothing, when SERVER can't be read, runs another commit than COMMIT, or
-// lacks a series that commit's own client has.
+// It can be run again, on another build too: it starts each time from the record git holds, the last release's, and takes one
+// thing from COMMIT's own: the row of a name it says stopped that leads to a series again, put right by hand. It stops, and
+// writes nothing, when SERVER can't be read, runs another commit than COMMIT, or lacks a series that commit's own client has.
 //
 // names.txt holds every series, address, option and spelling a release since 0.12.2 had and today's server doesn't list as
 // it was, one a line: was, now ("-": gone), do, multiply (old number times this is the new one), since, note, answers. `do`
@@ -58,6 +58,7 @@ const CHANGED = [
   { names: /^(nonstandard_count|tx_count_(sighash_\w+|inscription|fake_\w+|p2ms))(_|$)/, suspected: "scripts are read by stricter rules" },
   { names: /_delta_(24h|1w|1m|1y)(_|$)/, note: "counted from the value before the window, so its first block is in it" },
   { names: /(^|_)(pct|p)\d+(_|$)|_median(_|$)/, note: "ranked another way, or over prices rounded another way" },
+  { names: /^(block_(size|vbytes|weight)|fees|\w+_count|tx_vsize)_(median|pct\d+)(?!.*_(usd|cents)$)/, note: "ranked another way" },
   { names: /rarity_meter/, note: "read from other models, its percentiles at their outer edge" },
   { names: /^addrs_\w+_(transfer_volume|realized_(profit|loss)|net_realized_pnl)(_|$)/, note: "computed with an address's spends in their order, so some count in another balance band" },
   { names: /_in_(loss|profit)_(lth_)?(supply|realized_cap)(_|$)/, note: "computed with its edges placed exactly" },
@@ -155,11 +156,12 @@ if (!out.includes(BY_HAND.after)) stop(`BY_HAND is of the release after ${BY_HAN
 /** @typedef {[was: string, now: string, todo: string, multiply: string, since: string, note: string, answers?: string]} Row */
 // (v2026.12.2 is older than names.txt: its record is the file as it was first committed.)
 const held = await git("ls-tree", "--name-only", `v${last}`, NAMES) ? `v${last}` : await git("log", "-1", "--diff-filter=A", "--format=%H", "--", NAMES);
-const [head, ...lines] = (await git("show", `${held}:${NAMES}`)).split("\n");
-/** @type {Map<string, Row>} */
-const rows = new Map(lines.map((line) => [line.slice(0, line.indexOf("\t")), /** @type {Row} */ (line.split("\t"))]));
+const record = async (/** @type {string} */ at) => (await git("show", `${at}:${NAMES}`)).split("\n").map((line) => /** @type {Row} */ (line.split("\t")));
+const [head, ...lines] = await record(held), rows = new Map(lines.map((row) => [row[0], row]));
+// (Asked of the list, not of the old name: one in another unit is refused, and leads there all the same.)
+for (const row of await record(build)) if (rows.get(row[0])?.[2] === "stopped" && today.has(row[1])) rows.set(row[0], row);
 const isSeries = (/** @type {string} */ name) => /^[a-z\d_]+$/.test(name);
-for (const row of rows.values()) if (row[4] === "next") row[4] = next;
+for (const row of rows.values()) for (const at of [4, 6]) if (row[at] === "next") row[at] = next;
 for (const [was, now, todo, multiply, note] of BY_HAND.rows) {
   if (BY_HAND.after === last) rows.set(was, [was, now, todo, multiply, next, note]);
   else if (!rows.has(was)) stop(`${was}: BY_HAND is of the release after ${BY_HAND.after}, and the last one is ${last}`);
@@ -193,6 +195,15 @@ for (const release of out) {
     seen.set(name, { from, by });
     for (const index of indexes) by.set(rows.get(`index=${index}`)?.[1].slice("index=".length) ?? index, release);
   }
+}
+
+/** Whether a note says anything of a series: one on its periods is nothing to a series no release had by any. @param {string} name @param {string} note */
+const concerns = (name, note) => !note.startsWith("the same by block, and ") || [...seen.get(name).by.keys()].some((index) => index !== "height");
+for (const [name, row] of rows) {
+  const said = row[5].split("; "), left = seen.has(name) ? said.filter((note) => concerns(name, note)) : said;
+  if (left.length === said.length) continue;
+  row[5] = left.join("; ");
+  if (row[2] === "check" && !left.length) row[2] = "rename";
 }
 
 // ── Each name, today ──
@@ -267,7 +278,7 @@ for (const [names, note] of BY_HAND.changed) {
   let found = false;
   for (const [name, { from }] of seen) {
     const row = rows.get(name), now = row?.[1] ?? name;
-    if (!names.test(now) || since.indexOf(from) > since.indexOf(BY_HAND.after)) continue;
+    if (!names.test(now) || since.indexOf(from) > since.indexOf(BY_HAND.after) || !concerns(name, note)) continue;
     found = true;
     if (BY_HAND.after !== last) row?.[5].includes(note) || stop(`${names}: BY_HAND is of the release after ${BY_HAND.after}, the last one is ${last}, and its record doesn't say it of ${name}`);
     // (Beside its unit, and what an earlier release did to a renamed one.)
@@ -289,11 +300,12 @@ if (unsettled.length) stop(...unsettled, `To settle in BY_HAND, in scripts/api-c
 
 // ── Written ──
 
-const table = [head, ...[...rows.values()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map((row) => row.join("\t"))].join("\n") + "\n";
+// (In the names' order, on the page too: the server's answers come in another one each time.)
+const sorted = [...rows.values()].sort((a, b) => (a[0] < b[0] ? -1 : 1)), table = [head, ...sorted].map((row) => row.join("\t")).join("\n") + "\n";
 const recent = (/** @type {string} */ release) => release === "next" || since.indexOf(release) > since.indexOf(LISTED_AFTER);
 /** What each release after LISTED_AFTER did to the series, as the page lists it. `answers`: 1 where the old id still does. @type {Record<string, [was: string, now: string, multiply: number, note: string, answers: 0 | 1][]>} */
 const listed = {};
-for (const [was, now, , multiply, release, note, answers] of rows.values()) {
+for (const [was, now, , multiply, release, note, answers] of sorted) {
   if (recent(release) && /^[a-z\d_]+(\/[a-z\d_]+)?$/.test(was)) (listed[release] ??= []).push([was, now, Number(multiply || 1), note, answers ? 1 : 0]);
 }
 const html = readFileSync(join(REPO, PAGE), "utf8"), list = html.match(/const NAMES = .*;/)?.[0] ?? stop(`${PAGE} has no NAMES list`);

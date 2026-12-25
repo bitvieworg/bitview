@@ -18,9 +18,9 @@ pub struct PerBlockFullFromCumulative<T, M: StorageMode = Rw>
 where
     T: NumericValue + JsonSchema + Quantity,
 {
-    /// Value for the represented block.
+    /// Each block's own value.
     pub block: LazyFlow<T::Sum>,
-    /// Cumulative value through the represented block.
+    /// All blocks so far, added up.
     pub cumulative: LazyPerBlock<T::Sum, RunningTotal>,
     #[traversable(flatten)]
     pub rolling: RollingComplete<T, M>,

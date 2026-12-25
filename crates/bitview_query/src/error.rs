@@ -1,3 +1,5 @@
+#[cfg(feature = "full-api")]
+use std::ops::Range;
 use std::{borrow::Cow, fmt, result::Result as StdResult, sync::Arc};
 
 use bitview_error::Updating;
@@ -45,6 +47,8 @@ pub enum Error {
     LimitExceeded(Cow<'static, str>),
     #[error("after_txid not found")]
     UnknownAfterTxid,
+    #[error("after_txid is not in a block yet: ask with the last row that is in a block, or without it for the first page")]
+    WaitingAfterTxid,
 
     // Missing data.
     #[error("Address has no confirmed transactions")]
@@ -74,9 +78,6 @@ pub enum Error {
     MempoolNotAvailable,
     #[error("State is updating")]
     StateUpdating(Updating),
-    /// Data prepared after the server opens, with how much of it is done.
-    #[error("{what} are still being prepared: {percent}% done")]
-    Preparing { what: &'static str, percent: usize },
     #[error("Read exceeded its time limit")]
     ReadTimeout,
 
@@ -140,6 +141,25 @@ pub(crate) fn read_sorted<I: VecIndex, T: VecValue>(
         None => Ok(values),
         Some(&index) => Err(vecdb::Error::short_read(column, index).into()),
     }
+}
+
+/// The values of `rows`, read as one range; a short read fails naming the column and the row
+/// where it stopped.
+#[cfg(feature = "full-api")]
+pub(crate) fn read_range<I: VecIndex, T: VecValue>(
+    column: &impl ReadableVec<I, T>,
+    rows: Range<usize>,
+) -> Result<Vec<T>> {
+    let values = column.collect_range_at(rows.start, rows.end);
+    if values.len() == rows.len() {
+        return Ok(values);
+    }
+    Err(vecdb::Error::IndexTooHigh {
+        index: rows.start + values.len(),
+        len: column.len(),
+        name: column.name().to_owned(),
+    }
+    .into())
 }
 
 /// Lower-layer error types the query propagates with `?`; all are internal failures.

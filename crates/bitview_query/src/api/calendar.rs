@@ -4,9 +4,43 @@ use bitview_plugin_indexer::SafeLengths;
 use bitview_primitives::{BlockHash, Date, Day1, Height};
 use vecdb::ReadableVec;
 
-use crate::{Error, OptionData, Query, Result, check_bound};
+use crate::{Error, OptionData, Query, ReadPin, Result, TipPin, check_bound};
+
+/// A UTC day's blocks, under the pin the answer about them reads under.
+pub struct ResolvedDay {
+    pub(super) pin: ReadPin,
+    pub(super) blocks: Range<usize>,
+    hash: BlockHash,
+    settled: bool,
+}
+
+impl ResolvedDay {
+    /// The last block the answer covers.
+    pub fn last(&self) -> Height {
+        Height::from(self.blocks.end - 1)
+    }
+
+    /// That block's hash.
+    pub fn hash(&self) -> BlockHash {
+        self.hash
+    }
+
+    /// Whether the day is over and below the reorg window: nothing changes it.
+    pub fn is_settled(&self) -> bool {
+        self.settled
+    }
+}
 
 impl Query {
+    /// The blocks of a UTC day, up to the tip for one not over.
+    pub fn resolve_day(&self, date: Date) -> Result<ResolvedDay> {
+        let TipPin { pin, height: tip } = self.pin_tip()?;
+        let (blocks, settled) = self.day_heights(Day1::try_from(date)?, usize::from(tip) + 1, &pin)?;
+        let last = Height::from(blocks.end - 1);
+        let hash = self.indexer().vecs().blocks.blockhash.collect_one(last).data()?;
+        Ok(ResolvedDay { pin, blocks, hash, settled })
+    }
+
     /// The block heights `[first, end)` of calendar `day`, clamped to `end`, and whether the day
     /// is settled: it ends within `end` and the next day's first block, which ends it, lies below
     /// the reorg window. 404 when the day has no block below `end`; 503 while a lowered

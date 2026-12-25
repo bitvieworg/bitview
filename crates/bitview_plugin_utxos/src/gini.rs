@@ -26,6 +26,7 @@ pub struct AmountGini<M: StorageMode = Rw> {
     #[traversable(
         lead = "Gini coefficient of UTXO amounts: how unevenly bitcoin is split among unspent outputs, from 0 (evenly) to 1 (a few hold nearly all)."
     )]
+    #[traversable(group = EveryCoin)]
     amount_gini: M::Stored<DayVec<Float, State>>,
     #[traversable(skip)]
     day_of_height: ReadableBoxedVec<Height, Day1>,

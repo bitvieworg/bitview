@@ -2,6 +2,7 @@ mod percentiles;
 mod tally;
 
 pub use percentiles::{Percentiles, Rows};
+use bitview_primitives::choices;
 use tally::Tally;
 
 use bitview_compute::{ComputedVecValue, DistributionStats, NumericValue};
@@ -97,14 +98,17 @@ impl Kind for Rates {
 
 /// The statistics of a value each transaction counts once for, ids `{name}_{statistic}`.
 #[derive(Deref, DerefMut, Traversable)]
+#[traversable(choice = choices::FIGURE)]
 pub struct CountedDistribution<T, K, M: StorageMode = Rw>
 where
     T: ComputedVecValue + JsonSchema,
     K: Kind,
 {
     #[traversable(lead = K::LEADS.min)]
+    #[traversable(choice = "lowest")]
     pub min: PerBlockExtreme<T, Lowest, M>,
     #[traversable(lead = K::LEADS.max)]
+    #[traversable(choice = "highest")]
     pub max: PerBlockExtreme<T, Highest, M>,
     #[deref]
     #[deref_mut]

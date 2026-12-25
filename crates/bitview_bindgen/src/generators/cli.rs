@@ -20,19 +20,17 @@ pub(crate) fn generate_cli(endpoints: &[Endpoint], output_path: &Path) -> io::Re
     );
 
     for (name, endpoint) in commands {
-        writeln!(output, "    Command {{").unwrap();
-        writeln!(output, "        name: {name:?},").unwrap();
-        writeln!(output, "        method: {:?},", endpoint.method).unwrap();
-        writeln!(output, "        path: {:?},", endpoint.path).unwrap();
         writeln!(
             output,
-            "        summary: {:?},",
-            endpoint.summary.as_deref().unwrap_or("")
-        )
-        .unwrap();
-        writeln!(
-            output,
-            "        description: {:?},",
+            "    Command {{
+        name: {name:?},
+        method: {:?},
+        path: {:?},
+        summary: {:?},
+        description: {:?},",
+            endpoint.method,
+            endpoint.path,
+            endpoint.summary.as_deref().unwrap_or(""),
             endpoint.description.as_deref().unwrap_or("")
         )
         .unwrap();

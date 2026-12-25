@@ -190,7 +190,6 @@ export function read(folder, contents) {
     ...facts,
     status: statusOf(run),
     duration_s: round(end, 1),
-    opened_s: runPhase(run, "opened")?.ms / 1000 || null,
     indexingEnd_s,
     // The first height initial indexing logged (every 100th block): 0 on an empty data directory, null when the run
     // began with compute, the chain already indexed. Catch-up after compute doesn't count.
@@ -343,13 +342,12 @@ const shownCapacity = (r) => ({ label: r.label, revision: r.revision, dirty: r.d
 /** website/benchmarks/data.js's text: a module, so the page's modules block preloads it in every browser. */
 const dataText = ({ capacityOnly, machines, ...git }) =>
   `// Written by scripts/benches.mjs from benches/: run it, never edit this.\nexport default {"capacity_only":${JSON.stringify(capacityOnly)},"machines":[${machines.map((m) => `\n{"name":${JSON.stringify(m.name)},"skipped":${JSON.stringify(m.skipped)},"capacity":${list(m.capacity.map(shownCapacity))},"runs":${list(m.runs.map((r) => shownRun(r, r === shown(m.runs), git)))}}`).join(",")}\n]};\n`;
-/** The newest full sync, `height,seconds` every 20,000 blocks to the last it indexed, then `0,` and when a server opens:
- * before its end, once a run records what is prepared after. */
+/** The newest full sync, `height,seconds` every 20,000 blocks to the last it indexed, then `0,` and its end. */
 function wholeChain(machines) {
   const run = machines.flatMap((m) => m.runs.filter(isFull)).sort(byTime).at(-1), { times, values } = run.samples.height;
   const last = times.findLastIndex((t) => t < run.indexingEnd_s);
   const rows = times.map((t, i) => [values[i], t]).filter(([height], i) => i === last || (i < last && height % 20_000 === 0));
-  return [...rows, [0, run.opened_s ?? run.duration_s]].map(([height, t]) => `${height},${t.toFixed(1)}\n`).join("");
+  return [...rows, [0, run.duration_s]].map(([height, t]) => `${height},${t.toFixed(1)}\n`).join("");
 }
 
 if (import.meta.main) {

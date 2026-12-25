@@ -219,6 +219,9 @@ impl Query {
     fn tip_oracle(&self, pin: &ReadPin) -> Result<(usize, Oracle)> {
         let safe = pin.lengths();
         let height = safe.height.to_usize();
+        if bitview_vecs::first_price_height().is_none() {
+            return Err(Error::NotFound("this chain has no prices".to_string()));
+        }
         let last = height.checked_sub(1).ok_or_else(no_oracle_prices)?;
         let oracle = self.0.live_oracle.get_or_try_init(pin.revision(), || {
             self.build_live_oracle(height, last, &safe)

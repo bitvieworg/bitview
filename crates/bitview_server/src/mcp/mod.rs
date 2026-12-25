@@ -118,13 +118,13 @@ pub fn router(api: Router, server: ServerState, site_url: &str) -> Router {
 }
 
 impl AppState {
-    /// The value of `series` in row `row` of `index` (from the end when negative), and its sentence.
-    async fn figure(&self, series: &str, index: Index, row: i64) -> Result<Figure, String> {
+    /// The value of `series` in the row of `index` that `at` names, and its sentence.
+    async fn figure(&self, series: &str, index: Index, at: RangeIndex) -> Result<Figure, String> {
         let series = SeriesName::from(series);
         let admission = self.server.series_data().admission;
         self.server
             .query
-            .read(Some(admission), move |query| query.figure(&series, index, RangeIndex::Int(row)))
+            .read(Some(admission), move |query| query.figure(&series, index, at))
             .await
             .map_err(|error| error.to_string())
     }

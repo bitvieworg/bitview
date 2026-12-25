@@ -1,3 +1,4 @@
+use bitview_primitives::choices;
 use bitview_traversable::Traversable;
 
 /// A Bitcoin amount and its fiat value, with independently chosen representations.
@@ -19,6 +20,7 @@ pub struct Value<S, C, B, U> {
 
 /// A Bitcoin amount at the spot price, in BTC, USD and satoshis.
 #[derive(Clone, Traversable)]
+#[traversable(choice = choices::UNIT)]
 pub struct SpotValue<S, B, U> {
     /// Reported in BTC; one BTC equals 100,000,000 satoshis.
     pub btc: B,
@@ -28,10 +30,12 @@ pub struct SpotValue<S, B, U> {
     /// Reported in US dollars: the amount at the spot price (its market cap), null before the
     /// first exchange price (block 74,641, August 2010).
     #[traversable(lead = "Market value: the bitcoin held, valued at the price of the day, in US dollars.")]
+    #[traversable(choice = "dollars")]
     pub usd: U,
     /// Reported in US dollars: the amount at the spot price as its market cap, the same values
     /// as its USD series, null before the first exchange price (block 74,641, August 2010).
     // `None` where the amount is listed in dollars under its USD id only.
-    #[traversable(flatten, lead = "Market cap: the bitcoin held, valued at the price of the day.")]
+    #[traversable(flatten, twin, lead = "Market cap: the bitcoin held, valued at the price of the day.")]
+    #[traversable(choice = "dollars")]
     pub market_cap: Option<U>,
 }
