@@ -25,14 +25,13 @@ use evidence::{Decade, decade_around, evidence};
 pub use evidence::{ROUND_DOLLARS, offset_from_100};
 pub use filter::{PaymentFilter, Skip, Tally};
 pub use histogram::Histogram;
-pub use scale::PARTS;
-use scale::{BINS_PER_DECADE, NUM_BINS};
+use scale::{BINS_PER_DECADE, NUM_BINS, PARTS};
 pub use scale::{
     bin_to_cents, cents_to_bin, dollars_bin_offset, one_dollar_bin, one_dollar_bin_sats,
 };
 pub use seed::{FIRST_PRICE_HEIGHT, pre_oracle_prices_from};
 
-/// One block's payments per log-scale bin, in [`PARTS`].
+/// One block's payments per log-scale bin, in 256ths.
 pub type HistogramRaw = Histogram<u32, NUM_BINS>;
 /// The window's payments per log-scale bin, each block's worth half the next one's.
 pub type HistogramEma = Histogram<f64, NUM_BINS>;

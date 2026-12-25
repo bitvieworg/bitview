@@ -17,7 +17,7 @@ use serde::{
 use crate::{HistogramRaw, PARTS, scale::sats_to_parts};
 
 /// Fixed-length, log-scale bin histogram generic over the per-bin counter type: a block's payments
-/// in [`PARTS`] (`u32`) or their smoothed counts (`f64`). Serializes as a flat JSON array of `N` values.
+/// in 256ths (`u32`) or their smoothed counts (`f64`). Serializes as a flat JSON array of `N` values.
 #[derive(Clone, Debug)]
 pub struct Histogram<T, const N: usize>([T; N]);
 
