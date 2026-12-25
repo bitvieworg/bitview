@@ -1,7 +1,7 @@
 // Home and what hangs on the list of apps. Home is written here (website/index.html: its <main> and the lists at its end, from
 // assets/home/page.js, lines.js, apps.json and foot.js, so the page is whole before any script), and what it says is checked:
 // each app's name against its own page's title, every page in the repository on it, its pictures, titles and films there, and each
-// line's figure read from the server as a visitor's browser reads it; every Studio address any page links to (Studio's facts), the pool logos' list
+// line's figure read from the server as a visitor's browser reads it; every Studio address any page links to (Studio's facts), every series of the server's in the Catalog and none that has gone, the pool logos' list
 // every page draws from (assets/pools/logos.js) against that folder's files; who sponsors Bitview
 // (assets/sponsors/list.js) and who uses it (assets/used-by/list.js) against their logos, and written where they're
 // shown (docs/README.md, /api's lines, /support's for its sponsors, and /sponsors' wall for its users). With --pictures, every page's
@@ -792,6 +792,20 @@ for (const path of studioPaths) if (!studioAddresses.has(path)) problems.push(`/
   await readAll(() => {});
   (globalThis.fetch = real), (console.warn = warn);
   problems.push(...missed);
+}
+
+// ── The Catalog's names (its subjects/*.json) against the server's: a number it leaves out can't be found there, one that has gone opens on nothing ──
+
+const listed = async (/** @type {number} */ page) => { const r = await fetch(`${SERVER}/api/series/list?page=${page}`, { signal: AbortSignal.timeout(30_000) }); if (!r.ok) throw new Error(`page ${page} of its list answers ${r.status}`); return r.json(); };
+try {
+  const first = await listed(0), rest = await Promise.all(Array.from({ length: first.max_page }, (_, i) => listed(i + 1)));
+  const served = new Set([first, ...rest].flatMap(({ series }) => series)), at = join(SITE, "catalog", "subjects");
+  const named = new Set(readdirSync(at).flatMap((file) => JSON.parse(readFileSync(join(at, file), "utf8")).groups.flatMap((/** @type {any} */ group) => group.papers.flatMap((/** @type {any} */ paper) => paper.numbers.map((/** @type {any[]} */ [id]) => id)))));
+  const some = (/** @type {Set<string>} */ ids) => `${ids.size} (${[...ids].slice(0, 10).join(", ")}${ids.size > 10 ? ", …" : ""})`, missing = served.difference(named), gone = named.difference(served);
+  if (missing.size) problems.push(`catalog/subjects: names nothing for ${some(missing)} of ${SERVER}'s ${served.size} series: give each its place`);
+  if (gone.size) problems.push(`catalog/subjects: ${some(gone)} no longer on ${SERVER}: take them out`);
+} catch (error) {
+  problems.push(`catalog/subjects unchecked (${SERVER}): ${/** @type {Error} */ (error).message}`);
 }
 
 /** The cards' quality, Chromium's own encoder (JPEG: links to them are read by X, which takes no WebP). */

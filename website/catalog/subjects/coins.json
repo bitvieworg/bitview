@@ -1,0 +1,29 @@
+{
+"parts":{"24h":"24 hours|in 24 hours","1w":"a week|in a week","1m":"a month|in a month","1y":"a year|in a year","cumulative":"since 2009","block":"one block|in one block","btc":"bitcoin|","usd":"dollars|"},
+"first":[],
+"groups":[
+{"name":"","papers":[
+{"name":"Supply","says":"How many bitcoin exist.","line":"# in all","type":"Bitcoin","after":"","dated":"week1","rows":[],"numbers":[["circulating_supply"]]},
+{"name":"Still to be mined","says":"What is left of the 21 million.","line":"# of the 21 million","type":"Bitcoin","after":"","dated":"week1","rows":[],"numbers":[["unmined_supply"]]},
+{"name":"Growth in a year","says":"The new bitcoin of a year, against all there are.","line":"# more bitcoin a year","type":"Percent","after":"","dated":"week1","rows":[],"numbers":[["inflation_rate"]]},
+{"name":"Burned","says":"Bitcoin made impossible to spend, for good.","line":"# gone for good","type":"Bitcoin","after":"","dated":"week1","rows":[["24h","1w","1m","1y","cumulative","block"],["btc","usd"]],"numbers":[["burned_cumulative",4,0],["burned_sum_24h",0,0],["burned_sum_24h_usd",0,1],["burned_sum_1w",1,0],["burned_sum_1w_usd",1,1],["burned_sum_1m",2,0],["burned_sum_1m_usd",2,1],["burned_sum_1y",3,0],["burned_sum_1y_usd",3,1],["burned_cumulative_usd",4,1],["burned",5,0],["burned_usd",5,1]]},
+{"name":"Locked for good","says":"Bitcoin that nobody can ever spend, beside what is burned. At least this much: the rules it was locked by can only fail.","line":"# nobody can spend, beside those burned","type":"Bitcoin","after":"","dated":"week1","rows":[["btc","usd"]],"numbers":[["unspendable_script_supply",0],["unspendable_script_supply_usd",1]]}
+]},
+{"name":"How often they change hands","papers":[
+{"name":"How often each coin moves","says":"How many times all coins moved in a year.","gloss":"moves of a coin a year","line":"# in a year","type":"Ratio","after":"","dated":"week1","rows":[["btc","usd"]],"numbers":[["velocity_btc",0],["velocity_usd",1]]},
+{"name":"How often coins in use move","says":"How many times the coins in use moved in a year.","line":"# in a year","type":"Ratio","after":"","dated":"week1","rows":[["btc","usd"]],"numbers":[["cointime_adjusted_velocity_btc",0],["cointime_adjusted_velocity_usd",1]]},
+{"name":"New coins against those in use","says":"Growth in a year, scaled by how much is in use.","line":"# a year","type":"Percent","after":"","dated":"week1","rows":[],"numbers":[["cointime_adjusted_inflation_rate"]]}
+]},
+{"name":"In use, or unmoved","papers":[
+{"name":"Coins in use","says":"The bitcoin judged in use, by time held.","gloss":"judged in use","line":"#, judged by how long they stay","type":"Bitcoin","after":"","dated":"week1","rows":[["btc","usd"]],"numbers":[["active_supply",0],["active_supply_usd",1],["active_market_cap",1]]},
+{"name":"Coins at rest","says":"The rest. It may move tomorrow all the same.","gloss":"judged at rest","line":"#, judged by how long they stay","type":"Bitcoin","after":"","dated":"week1","rows":[["btc","usd"]],"numbers":[["vaulted_supply",0],["hodled_or_lost_supply",0],["vaulted_supply_usd",1],["vaulted_market_cap",1],["hodled_or_lost_supply_usd",1],["hodled_or_lost_market_cap",1]]}
+]},
+{"name":"The first miner, likely Satoshi","papers":[
+{"name":"Likely Satoshi’s coins","short":"Their coins","says":"One early miner’s, still unspent. An estimate.","line":"# still unspent","type":"Bitcoin","after":"","dated":"week1","rows":[],"numbers":[["patoshi_supply"]]},
+{"name":"What the first miner’s coins are worth","short":"What they’re worth","says":"At the price of the last block.","line":"# at the last block’s price","type":"Dollars","after":"","dated":"week1","rows":[],"numbers":[["patoshi_supply_usd"],["patoshi_market_cap"]]},
+{"name":"Moved from the first miner’s coins","short":"Moved since","says":"How much of that miner’s bitcoin was spent.","line":"# spent so far","type":"Bitcoin","after":"","dated":"week1","rows":[["24h","1w","1m","1y","cumulative","block"],["btc","usd"]],"numbers":[["patoshi_outflow_cumulative",4,0],["patoshi_outflow_sum_24h",0,0],["patoshi_outflow_sum_24h_usd",0,1],["patoshi_outflow_sum_1w",1,0],["patoshi_outflow_sum_1w_usd",1,1],["patoshi_outflow_sum_1m",2,0],["patoshi_outflow_sum_1m_usd",2,1],["patoshi_outflow_sum_1y",3,0],["patoshi_outflow_sum_1y_usd",3,1],["patoshi_outflow_cumulative_usd",4,1],["patoshi_outflow",5,0],["patoshi_outflow_usd",5,1]]},
+{"name":"The last block that moved the first miner’s coins","says":"Its height.","line":"#, in this block","type":"Height","after":"","dated":"week1","rows":[],"numbers":[["patoshi_last_outflow_height"]],"short":"Last moved"},
+{"name":"The first miner’s blocks","short":"Their blocks","says":"Whether each block bears the same pattern.","type":"Boolean","after":"","dated":"","rows":[],"numbers":[["is_patoshi"]]}
+]}
+]
+}
