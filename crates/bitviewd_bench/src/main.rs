@@ -14,6 +14,7 @@ mod benchmark;
 static GLOBAL: bitview_alloc::MiMalloc = bitview_alloc::MiMalloc;
 
 fn main() -> ExitCode {
+    bitview_alloc::tune();
     bitview_default::build_thread_pool();
     match run() {
         Ok(()) => ExitCode::SUCCESS,

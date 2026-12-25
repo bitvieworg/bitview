@@ -99,7 +99,10 @@ where
         };
         match action {
             BootstrapAction::Ready if needs_final_reimport => needs_final_reimport = false,
-            BootstrapAction::Ready => return Ok(plugins),
+            BootstrapAction::Ready => {
+                bitview_alloc::collect();
+                return Ok(plugins);
+            }
             BootstrapAction::Reimport => needs_final_reimport = true,
         }
 
