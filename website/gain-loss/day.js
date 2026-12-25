@@ -1,5 +1,5 @@
 // @ts-check
-// The day shown, taken apart: how much of what was sent had lost, and the bitcoin that wasn't sent.
+// The day shown, taken apart: how much of what moved had lost, and the bitcoin that didn't move.
 import { parts } from "/gain-loss/data.js";
 import { terraces } from "/gain-loss/marks.js";
 import { SIDES, date, dollars, each, span } from "/gain-loss/words.js";
@@ -28,7 +28,7 @@ export function theDay(place, shown, across) {
     drawn = day;
 
     const lost = Math.round((of.sent.loss / (of.sent.gain + of.sent.loss)) * SENT), one = (/** @type {"gain" | "loss"} */ s) => each(day[s] / of.sent[s]), only = (/** @type {"gain" | "loss"} */ s) => one(s).replace("$", "only $");
-    place("hundred").said.innerHTML = `${day.block ? `In the ${span(day)}` : `On ${date(day.time)}`}, ${Math.round(of.sent.gain + of.sent.loss).toLocaleString("en-US")} bitcoin were sent. <b>${of.sent.loss && !lost ? "Fewer than 1" : lost} of every ${SENT}</b> had lost value since they last moved.`;
+    place("hundred").said.innerHTML = `${day.block ? `In the ${span(day)}` : `On ${date(day.time)}`}, ${Math.round(of.sent.gain + of.sent.loss).toLocaleString("en-US")} bitcoin moved, change included. <b>${of.sent.loss && !lost ? "Fewer than 1" : lost} of every ${SENT}</b> had lost value since they last moved.`;
     /** The fewer can come to more: that is worth its own words. */ const few = day.loss > day.gain && lost < SENT / 2 ? "loss" : day.gain > day.loss && lost > SENT / 2 ? "gain" : "";
     place("hundred").rest.textContent = !of.sent.loss || !of.sent.gain ? `On average each was ${of.sent.loss ? `down ${one("loss")}` : `up ${one("gain")}`}.`
       : few === "loss" ? `Fewer had lost, but each lost more: they were down ${one("loss")} on average, the others up ${only("gain")}.`
@@ -37,7 +37,7 @@ export function theDay(place, shown, across) {
     place("hundred").picture.innerHTML = dots(SENT - lost, lost);
 
     const still = { ...of.still, worth: day.worth };
-    place("unsent").said.textContent = `Most bitcoin stays where it is. If all of it ${day.block ? "were sent now, this much would be" : "had been sent that day, this much would have been"} gained and lost.`;
+    place("unsent").said.textContent = `Most bitcoin stays where it is. If all of it ${day.block ? "moved now, this much would be" : "had moved that day, this much would have been"} gained and lost.`;
     place("unsent").picture.innerHTML = terraces([{ amounts: still, name: "", more: `<span class="under">${SIDES.map((s) => `<b class="${s}">${dollars(still[s])}<br />${s}</b>`).join("")}</span>` }], { width: across(), cols: [1], high: Math.min(260, across() * 0.4) }).html;
   };
 }

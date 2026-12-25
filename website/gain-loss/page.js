@@ -186,7 +186,7 @@ const place = (/** @type {string} */ name) => ({ said: /** @type {HTMLElement} *
 const drawYours = yours($("#yours"), () => days, across);
 function drawExample() {
   const { said, picture } = place("days"), now = days[days.length - 1], some = example(days), price = `<b>${dollars(now.price)}</b>`;
-  said.innerHTML = some.length > 1 ? `Take two bitcoins, both sent now at ${price}. One is worth more than when it was last sent: a gain, a hill. The other is worth less: a loss, a pit.` : `Take a bitcoin sent now at ${price}. It is worth more than when it was last sent: a gain, a hill. If it were worth less, it would be a loss, a pit.`;
+  said.innerHTML = some.length > 1 ? `Take two bitcoins, both moved now at ${price}. One is worth more than when it last moved: a gain, a hill. The other is worth less: a loss, a pit.` : `Take a bitcoin moved now at ${price}. It is worth more than when it last moved: a gain, a hill. If it were worth less, it would be a loss, a pit.`;
   picture.innerHTML = sentNow(some, now, across());
 }
 function draw() {
