@@ -27,5 +27,5 @@
  "bottoms": {"name": "Bottoms", "subjects": ["value"], "why": "What comes closest to a crash’s low, its lowest price? See many measures, ranked.", "foot": "#07061c", "still": "#73507a"},
  "blog": {"name": "Blog", "subjects": ["data"], "why": "Short posts on what is unusual on Bitcoin now. Every number is checked.", "foot": "#f8eedd", "still": "#767269"},
  "never": {"name": "Never", "subjects": ["value"], "why": "No day has ever ended below this long-term average. See how near it today’s price is.", "foot": "#16110d", "still": "#866d5f"},
- "gain-loss": {"name": "Gain and loss", "subjects": ["coins", "value"], "why": "Whenever bitcoin is sent, it has gained or lost since it was last sent. See how much, today and on any day since 2010.", "sky": ["#fbfbfa", "#0c0e13"], "foot": ["#f1e9dd", "#2f2620"], "still": "#4f4336", "glow": ["#e6cfae", "#5c3b28"]}
+ "gain-loss": {"name": "Gain and loss", "subjects": ["coins", "value"], "why": "Whenever bitcoin moves, it has gained or lost since it last moved. See how much, today and on any day since 2010.", "sky": ["#fbfbfa", "#0c0e13"], "foot": ["#f1e9dd", "#2f2620"], "still": "#4f4336", "glow": ["#e6cfae", "#5c3b28"]}
 }

@@ -156,9 +156,9 @@ export const LINES = {
     else: "How much bitcoin do big addresses hold?",
   },
   // (Both sides of the last 24 hours, in the words of its page.)
-  "gain-loss": { asks: "Did sent bitcoin gain or lose?", number: (_, lost) => [lost, "lost by the bitcoin sent in the last 24 hours, since each was last sent"],
-    long: (gained, lost) => `Bitcoin sent in the last 24 hours had gained *${gained}* and lost *${lost}*`, short: (_, lost) => `Bitcoin sent in a day lost *${lost}*`, like: ["$000 million", "$0.00 billion"],
-    read: () => Promise.all([tip("realized_profit_sum_24h"), tip("realized_loss_sum_24h")]), told: (both) => both.map(dollars), else: ["What all bitcoin sent in the last 24 hours had gained and lost", "What bitcoin sent in a day had gained and lost"],
+  "gain-loss": { asks: "Did coins that moved gain or lose?", number: (_, lost) => [lost, "lost by the bitcoin that moved in the last 24 hours, change included"],
+    long: (gained, lost) => `Bitcoin moved in the last 24 hours had gained *${gained}* and lost *${lost}*`, short: (_, lost) => `Bitcoin moved in a day lost *${lost}*`, like: ["$000 million", "$0.00 billion"],
+    read: () => Promise.all([tip("realized_profit_sum_24h"), tip("realized_loss_sum_24h")]), told: (both) => both.map(dollars), else: ["What all bitcoin moved in the last 24 hours had gained and lost", "What bitcoin moved in a day had gained and lost"],
   },
   // (April 26, 2016: 0.0001 bitcoin sent for a fee of 291.24. Long over: it stands without being read.)
   oops: { asks: "What are the largest fees ever?", number: () => ["$136,257", "paid by somebody to send 5 cents of bitcoin"], long: "Somebody paid *$136,257* to send 5 cents of bitcoin", short: "*$136,257* to send 5 cents" },

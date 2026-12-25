@@ -1,14 +1,14 @@
 // @ts-check
-// One bitcoin of the visitor's own: what it would gain or lose, sent now. The day they pick stays on their device.
+// One bitcoin of the visitor's own: what it would gain or lose, moved now. The day they pick stays on their device.
 import { iso } from "/gain-loss/data.js";
 import { terraces } from "/gain-loss/marks.js";
 import { PAST, date, dollars, each } from "/gain-loss/words.js";
 /** @typedef {import("/gain-loss/data.js").Day} Day */
 
-/** Bitcoins sent now, each by the day it was last sent. @param {Day[]} some @param {Day} now @param {number} width */
+/** Bitcoins moved now, each by the day it last moved. @param {Day[]} some @param {Day} now @param {number} width */
 export const sentNow = (some, now, width) => terraces(some.map((d) => {
   const change = now.price - d.price, side = change < 0 ? "loss" : "gain";
-  return { amounts: { gain: Math.max(0, change), loss: Math.max(0, -change), worth: now.price }, name: `Last sent ${date(d.time)},<br />at ${each(d.price)}:`, more: `<b class="${side}">${each(Math.abs(change))} ${PAST[side]}</b>` };
+  return { amounts: { gain: Math.max(0, change), loss: Math.max(0, -change), worth: now.price }, name: `Last moved ${date(d.time)},<br />at ${each(d.price)}:`, more: `<b class="${side}">${each(Math.abs(change))} ${PAST[side]}</b>` };
 }), { width, cols: [some.length], high: 190 }).html;
 
 /** The same calendar day some years before. @param {number} t @param {number} years */

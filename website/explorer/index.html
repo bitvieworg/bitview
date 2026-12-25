@@ -3757,6 +3757,8 @@
         const net = (tx) =>
           tx.vout.reduce((s, o) => s + (o.scriptpubkey_address === address ? o.value : 0), 0) -
           tx.vin.reduce((s, x) => s + (x.prevout?.scriptpubkey_address === address ? x.prevout.value : 0), 0);
+        // Every coin it spent was its own and all came back but the fee.
+        const paidItself = (tx, n) => n === -tx.fee && tx.vin.every((x) => x.prevout?.scriptpubkey_address === address);
         const alike = (state.alike = lookalikes(address, txs));
         const hits = [...alike.values()].flat();
         const like = [hits.some((h) => !h.from) && "this address", hits.some((h) => h.from) && "one in another of its transactions"].filter(Boolean).join(" or ");
@@ -3774,14 +3776,14 @@
           at: tx.status.confirmed ? tx.status.block_time : nowS(),
           mark: "dot",
           dir: n > 0 ? "in" : n < 0 ? "out" : "",
-          title: `<a href="${url.tx(tx.txid)}">${n > 0 ? `Received ${btc(n)}\u00a0BTC` : n < 0 ? `Sent ${btc(-n)}\u00a0BTC` : "Moved its own coins"}</a>`,
+          title: `<a href="${url.tx(tx.txid)}">${n > 0 ? `Received ${btc(n)}\u00a0BTC` : n < 0 ? (paidItself(tx, n) ? `Paid itself, fee ${btc(tx.fee)}\u00a0BTC` : `${btc(-n)}\u00a0BTC went out`) : "Moved its own coins"}</a>`,
           note: tx.status.confirmed ? `block ${int(tx.status.block_height)} · then held ${btc(then)}\u00a0BTC` : "waiting to confirm",
           wait: !tx.status.confirmed,
           alike: alike.get(tx.txid),
         });
         const earlier = c.tx_count - mined.length;
         const rows = [
-          ...(earlier > 0 ? [{ kind: "strip", n: earlier, say: `${plural(earlier, "earlier transaction")}`, sub: `${btc(c.funded_txo_sum)}\u00a0BTC received in all, ${btc(c.spent_txo_sum)}\u00a0BTC sent` }] : []),
+          ...(earlier > 0 ? [{ kind: "strip", n: earlier, say: `${plural(earlier, "earlier transaction")}`, sub: `${btc(c.funded_txo_sum)}\u00a0BTC in and ${btc(c.spent_txo_sum)}\u00a0BTC out in all` }] : []),
           ...mined.map((tx, i) => moment(tx, net(tx), afters[i])),
           // An empty address is said once, by the heading: "now" is marked only to hold something, or to part the waiting from the past.
           ...(balance || waiting.length ? [{ kind: "moment", at: nowS(), mark: "now", title: `Now, holding ${btc(balance)}\u00a0BTC`, note: balance ? `${listed ? `${plural(utxos.length, "coin")}, ` : ""}worth ${usd((balance / 1e8) * price)}` : "" }] : []),
@@ -3789,17 +3791,17 @@
         ];
         const coins = utxos.map((u) => ({ ...u, age: u.status.confirmed ? nowS() - u.status.block_time : null })).sort((x, y) => (y.age ?? -1) - (x.age ?? -1));
         const amount = balance ? `${btc(balance)}\u00a0BTC` : "";
-        // Its card's picture: each of its listed transactions, oldest first, a bar as long as what it moved, received up
-        // in green and sent down in red from one line, as its timeline's dots are coloured. (What it moved, not what it
+        // Its card's picture: each of its listed transactions, oldest first, a bar as long as what it moved, what came in up
+        // in green and what went out down in red from one line, as its timeline's dots are coloured. (What it moved, not what it
         // held: a large balance that grows by small payments would be a flat line.)
         const movedBars = () => {
           const moved = mined.map(net);
           // (In the square the transaction's flow is given: clear of Bitview's mark above, a margin each side and below.)
-          // (The line sits where the most received and the most sent share the height: all of it, for one only received.)
+          // (The line sits where the most that came in and the most that went out share the height: all of it, for one only received.)
           const [left, right, top, bottom] = [48, 582, 120, 570], most = { in: Math.max(0, ...moved), out: -Math.min(0, ...moved) };
           const k = (bottom - top) / (most.in + most.out || 1), middle = top + most.in * k;
           const w = Math.min(64, (right - left) / moved.length), gap = Math.min(8, w * 0.25), from = (left + right - w * moved.length) / 2;
-          return `<figure class="mapbox"><svg class="held" viewBox="0 0 630 630" role="img" aria-label="What each of its transactions received or sent">${moved
+          return `<figure class="mapbox"><svg class="held" viewBox="0 0 630 630" role="img" aria-label="What each of its transactions brought in or took out">${moved
             .map((n, i) => {
               const h = Math.max(3, Math.abs(n) * k);
               return `<rect x="${from + i * w + gap / 2}" y="${n > 0 ? middle - h : middle}" width="${w - gap}" height="${h}" rx="2" style="fill:var(--${n > 0 ? "profit" : n < 0 ? "loss" : "faint"})"/>`;
@@ -3812,7 +3814,7 @@
               <p class="lead-kicker"><span class="chip">${SCRIPTS[a.address_type] ?? a.address_type}</span>${key.exposed ? `<a class="chip" href="/exposed/">Key exposed</a>` : ""}${copyPill(address, "Copy")}</p>
               <p class="lead-addr">${esc(address)}</p>
               <h2 class="lead-title" style="--chars: ${amount.length || 1}">${amount ? `Holds ${amount}` : "Holds nothing"}</h2>
-              <p class="lead-lede">${balance ? `<span class="worth">Worth ${usd((balance / 1e8) * price)}.</span> ` : ""}<span class="flows">Received ${btc(c.funded_txo_sum)}\u00a0BTC and sent ${btc(c.spent_txo_sum)}\u00a0BTC over ${plural(c.tx_count, "transaction")}.</span></p>
+              <p class="lead-lede">${balance ? `<span class="worth">Worth ${usd((balance / 1e8) * price)}.</span> ` : ""}<span class="flows">In ${plural(c.tx_count, "transaction")}, ${btc(c.funded_txo_sum)}\u00a0BTC came in and ${btc(c.spent_txo_sum)}\u00a0BTC went out${c.spent_txo_sum ? ", change back to itself counted in both" : ""}.</span></p>
               ${pending ? `<p class="lead-note"><b>${pending > 0 ? "+" : "−"}${btc(Math.abs(pending))}\u00a0BTC</b> waiting to confirm.</p>` : ""}
               ${/* A key not seen is never called hidden. An anchor's address has no key: the server leaves nothing unchecked. An answer from before `unchecked` can't tell the two apart, so it gets no line. */ key.unchecked?.length ? `<p class="lead-note">Public key not seen. It may still be shown <a href="/exposed/#elsewhere">where Bitview doesn't look</a>.</p>` : ""}
               ${warn}
