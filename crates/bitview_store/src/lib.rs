@@ -38,7 +38,10 @@ pub use fjall::set_nocache;
 pub use kind::*;
 pub use pending_ingest::{PendingIngest, Ready};
 
-const BLOCK_CACHE_BYTES: u64 = 2 * 1024 * 1024 * 1024;
+/// An eighth holds data blocks, the rest indexes and filters. The system's page cache has the same files,
+/// so a miss there is usually a copy, not a read. The cache is cut into parts by core and refuses a block over
+/// four fifths of its part: 1.47 MB with 10 cores, 0.37 MB with 33 or more. Filters that may outgrow that are pinned.
+const BLOCK_CACHE_BYTES: u64 = 128 << 20;
 
 pub fn open_database(path: &Path) -> Result<Database> {
     let path = path.join("fjall");
@@ -111,6 +114,8 @@ where
                     Kind::Recent => config
                         .data_block_compression(CompressionType::None)
                         .expect_point_read_hits(true)
+                        // The coins' middle file has its filter in one block of over 1 MB.
+                        .filter_block_pinning_policy(PinningPolicy::new([true, true, true, false]))
                         .filter_policy(FilterPolicy::new([
                             FilterPolicyEntry::Bloom(BloomConstructionPolicy::FalsePositiveRate(
                                 0.0001,

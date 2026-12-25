@@ -329,7 +329,9 @@ The tools an AI assistant uses to read Bitview.
 
 - **New blocks.** The addresses one touches are read from disk a few hundred at a time, no longer one by one. On a Mac
   the old way used over twenty times as much processor for the same reads.
-- **Less memory.** The cache of series data takes 128 MiB of memory, not 1 GiB (`--cachebudget` sets it). The site's
+- **Less memory.** The cache of series data takes 128 MiB of memory, not 1 GiB (`--cachebudget` sets it). The cache
+  of the stores (transactions, addresses, unspent coins) takes 128 MiB, not 2 GiB, and freed memory goes back to the
+  system ten times sooner: 365 MB less together, after 138 new blocks on a Mac mini. The site's
   10,600 pages take some 90 MB less: each is made when asked for, in microseconds, and not kept in memory. The list of
   every series (`/api/series`) takes 67 MB less memory: its 45 MB are kept on disk while the server runs. The first
   block after a start takes TO MEASURE more memory, not TO MEASURE: lists with an entry for each block no longer double
