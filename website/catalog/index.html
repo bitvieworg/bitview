@@ -55,6 +55,10 @@
       html[data-drawing] {
         overflow-anchor: none;
       }
+      :root, .bitview-word {
+        --left: max(var(--side, 16px), env(safe-area-inset-left));
+        --right: max(var(--side, 16px), env(safe-area-inset-right));
+      }
       /* /craft rules */
       /* fallback fonts */
       /* Written by home.mjs from scripts/fallback-fonts.json: local faces given each web face's room while it loads, digits their own. */

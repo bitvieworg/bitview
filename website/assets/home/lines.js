@@ -49,7 +49,7 @@ const tip = async (/** @type {string} */ id) => {
   return v;
 };
 
-/** @typedef {{ number?: (...v: string[]) => [figure: string, what: string] | false, long?: string | ((...v: any[]) => string), short: string | ((...v: any[]) => string), like?: string[], read?: () => Promise<any[] | null>, told?: (got: any[]) => string[], else?: string | [long: string, short: string] }} Line */
+/** @typedef {{ asks?: string, number?: (...v: string[]) => [figure: string, what: string] | false, long?: string | ((...v: any[]) => string), short: string | ((...v: any[]) => string), like?: string[], read?: () => Promise<any[] | null>, told?: (got: any[]) => string[], else?: string | [long: string, short: string] }} Line */
 /** The day a series' place stands for: the first is 1 January 2009. */
 const dayOf = (/** @type {number} */ i) => new Date(Date.UTC(2009, 0, 1 + i));
 /** Every day's last price, null before the first; the day still open is the last. */
@@ -60,7 +60,7 @@ export const LINES = {
   // (The name of the row on what it is worth.)
   price: { long: cheap, short: cheap, like: ["$00,000"], read: async () => [usd(await price())], else: ["Is bitcoin cheap right now?", "Is bitcoin cheap right now?"] },
   // (Founded, as its page says: a pool's country says nothing of where its machines stand. Whoever leads is named: the second's share, behind it in one sentence, stopped every reader.)
-  globe: { number: (part, whose) => [part, `of the past week’s new bitcoin was made by mining groups founded in ${whose}`],
+  globe: { asks: "Where did mining groups start?", number: (part, whose) => [part, `of the past week’s new bitcoin was made by mining groups founded in ${whose}`],
     long: (part, whose) => `Mining groups founded in ~${whose}~ made *${part}* of the week’s new bitcoin`,
     short: (part, whose) => `*${part}* made by mining groups founded in ~${whose}~`,
     like: ["00%", "China"],
@@ -75,7 +75,7 @@ export const LINES = {
     else: ["Where the mining groups that make new bitcoin were founded", "Where mining groups were founded"],
   },
   // (A coin mined this year counts as moved this year: its miner was paid with it. And a block brings the same new bitcoin whoever finds it, so a share of the blocks is a share of that.)
-  vintages: { number: (part) => [part, "of bitcoin last moved this year"],
+  vintages: { asks: "When did bitcoin last move?", number: (part) => [part, "of bitcoin last moved this year"],
     long: (part) => `*${part}* of bitcoin last moved this year, the rest in earlier years`,
     short: (part) => `*${part}* of bitcoin moved this year`,
     like: ["00%"],
@@ -102,14 +102,14 @@ export const LINES = {
     },
     else: ["The longer bitcoin lies untouched, the less likely it is to move", "Does old bitcoin still move?"],
   },
-  exposed: { number: (part) => [part, "of bitcoin could be stolen once quantum computers are strong enough"],
+  exposed: { asks: "Which bitcoin could be stolen?", number: (part) => [part, "of bitcoin could be stolen once quantum computers are strong enough"],
     long: (part) => `*${part}* of bitcoin could be stolen once quantum computers are strong enough`,
     short: (part) => `Quantum computers could steal *${part}*`,
     like: ["00.0%"], read: async () => { const part = (await last("exposed_supply_share")) / 100; return [share(part, part, 1)]; },
     else: ["How much bitcoin a future quantum computer could reach", "Bitcoin’s quantum risk"],
   },
   // (Where its page has the day, from 0, all fear, to 100, all optimism. The page's name for it, apathy at 22, stopped every new reader.)
-  pendulum: { number: (at) => [at, "of 100 is today’s market mood: 0 is fear, 100 is optimism"],
+  pendulum: { asks: "Is the market fearful or hopeful?", number: (at) => [at, "of 100 is today’s market mood: 0 is fear, 100 is optimism"],
     long: (at) => `Market mood today: *${at}*\u00a0of\u00a0100. Zero is fear, 100 is optimism`,
     short: (at, side) => `Market mood: *${at}* of 100, ~${side}~`, like: ["00", "closer to optimism"],
     read: async () => [await last("mobile_pendulum_index")],
@@ -138,7 +138,7 @@ export const LINES = {
     read: async () => [`${((await tip("patoshi_supply")) / 1e6).toFixed(2)} million`], else: ["Somebody, likely Satoshi, left a fortune untouched", "Did Satoshi leave a fortune?"],
   },
   // (Its page's own count: all that last moved before 24 December 2011, whose years are its headline's fifteen.)
-  lost: { number: (left) => [left, "bitcoin haven’t moved in 15 years"], short: (left) => `*${left}* bitcoin haven’t moved in 15 years`, like: ["0.0 million"],
+  lost: { asks: "What hasn’t moved in 15 years?", number: (left) => [left, "bitcoin haven’t moved in 15 years"], short: (left) => `*${left}* bitcoin haven’t moved in 15 years`, like: ["0.0 million"],
     read: async () => {
       const { origins } = await json("/api/utxo-set?index=day1"), days = (Date.UTC(2011, 11, 24) - Date.UTC(2009, 0, 1)) / 864e5;
       const left = origins.supply.slice(0, days).reduce((/** @type {number} */ sum, /** @type {number} */ v) => sum + v, 0);
@@ -147,7 +147,7 @@ export const LINES = {
     else: "Millions of bitcoin haven’t moved in 15 years",
   },
   // (Its page's own headline, rounded as there.)
-  distribution: { number: (part) => [part, "of bitcoin is at addresses that hold over 1,000 each"], short: (part) => `Big addresses hold *${part}* of bitcoin`, like: ["00%"],
+  distribution: { asks: "How much do big addresses hold?", number: (part) => [part, "of bitcoin is at addresses that hold over 1,000 each"], short: (part) => `Big addresses hold *${part}* of bitcoin`, like: ["00%"],
     read: async () => {
       const sizes = ["over_100k", "10k_to_100k", "1k_to_10k"].map((size) => `balance_${size}_btc_supply`);
       const [all, ...big] = (await json(`/api/series/bulk?index=day1&start=-1&series=circulating_supply,${sizes}`)).map((/** @type {{ data: number[] }} */ s) => s.data.at(-1));
@@ -156,14 +156,14 @@ export const LINES = {
     else: "How much bitcoin do big addresses hold?",
   },
   // (Both sides of the last 24 hours, in the words of its page.)
-  "gain-loss": { number: (_, lost) => [lost, "lost by the bitcoin sent in the last 24 hours, since each was last sent"],
+  "gain-loss": { asks: "Did sent bitcoin gain or lose?", number: (_, lost) => [lost, "lost by the bitcoin sent in the last 24 hours, since each was last sent"],
     long: (gained, lost) => `Bitcoin sent in the last 24 hours had gained *${gained}* and lost *${lost}*`, short: (_, lost) => `Bitcoin sent in a day lost *${lost}*`, like: ["$000 million", "$0.00 billion"],
     read: () => Promise.all([tip("realized_profit_sum_24h"), tip("realized_loss_sum_24h")]), told: (both) => both.map(dollars), else: ["What all bitcoin sent in the last 24 hours had gained and lost", "What bitcoin sent in a day had gained and lost"],
   },
   // (April 26, 2016: 0.0001 bitcoin sent for a fee of 291.24. Long over: it stands without being read.)
-  oops: { number: () => ["$136,257", "paid by somebody to send 5 cents of bitcoin"], long: "Somebody paid *$136,257* to send 5 cents of bitcoin", short: "*$136,257* to send 5 cents" },
+  oops: { asks: "What are the largest fees ever?", number: () => ["$136,257", "paid by somebody to send 5 cents of bitcoin"], long: "Somebody paid *$136,257* to send 5 cents of bitcoin", short: "*$136,257* to send 5 cents" },
   // (Against the line the price stays closest to, whichever leads its page's ranking. A trend here and an average at Never, each with its years, or the two sound like one measure that contradicts itself.)
-  midlines: { number: (far) => far !== "right on" && [far.split(" ")[0], `${far.split(" ")[1]} the trend it has followed since 2017`],
+  midlines: { asks: "Is the price above its trend?", number: (far) => far !== "right on" && [far.split(" ")[0], `${far.split(" ")[1]} the trend it has followed since 2017`],
     short: (far) => `Bitcoin is *${far}* its trend since 2017`, like: ["00% below"],
     read: async () => {
       const [{ row }] = ranking((await json("/midlines/ranking.json")).rows), [now, middle] = await Promise.all([last("price_close"), last(row.id)]);
@@ -172,9 +172,9 @@ export const LINES = {
     },
     else: "Bitcoin’s price against its trend since 2017",
   },
-  bottoms: { short: "What comes closest to a *crash’s low*?" },
+  bottoms: { asks: "What marks a crash’s low?", short: "What comes closest to a *crash’s low*?" },
   // (Its page's own count: the shortest average of whole weeks no finished day closed under, since the day it got its first value, and the last block's price against it.)
-  never: { number: (far, years) => [far, `above the average of its last ${years} years`],
+  never: { asks: "Does the price have a floor?", number: (far, years) => [far, `above the average of its last ${years} years`],
     short: (_, years) => `Bitcoin stays above its *${years}-year average*`, like: ["00%", "0.0"],
     read: async () => {
       const all = await days(), first = all.findIndex((v) => v), now = Number(all.at(-1)), done = Float64Array.from(all.slice(first, -1), Number), weeks = shortest(done), far = now / standing(done, now, weeks).average - 1;
@@ -182,12 +182,12 @@ export const LINES = {
     },
     else: "The average bitcoin has never ended a day below",
   },
-  growth: { number: (times) => [`${times} times`, "as high as in 2018: bitcoin’s lowest price of 2022"],
+  growth: { asks: "How fast do bitcoin’s lows rise?", number: (times) => [`${times} times`, "as high as in 2018: bitcoin’s lowest price of 2022"],
     short: (times) => `Bitcoin’s low in 2022: *${times} times* 2018’s`, like: ["0.0"],
     read: async () => { const all = await days(), low = (/** @type {number} */ year) => Math.min(...all.filter((v, i) => v && dayOf(i).getUTCFullYear() === year).map(Number)); return [(low(2022) / low(2018)).toFixed(1)]; },
     else: "How fast have bitcoin’s lows risen?",
   },
-  calendar: { number: (far) => far !== "at" && [far.split(" ")[0], `${far.split(" ").slice(1).join(" ")} its record price`],
+  calendar: { asks: "What did bitcoin cost on any day?", number: (far) => far !== "at" && [far.split(" ")[0], `${far.split(" ").slice(1).join(" ")} its record price`],
     long: (far) => `Bitcoin’s price, day by day. Today it is *${far}* its record`,
     short: (far) => `Bitcoin is *${far}* its record price`, like: ["00% below"],
     read: async () => { const all = (await days()).map(Number), high = Math.max(...all), under = 1 - all[all.length - 1] / high; return [under < 0.005 ? "at" : `${percent(under)} below`]; },
@@ -195,7 +195,7 @@ export const LINES = {
   },
   // Explorer's own payment, and its own measure of the week: the next block's cheapest way in
   // against each hour's. Low when at least three hours in four were dearer, high when as many were cheaper.
-  explorer: { number: (cost, than) => [cost, `to send bitcoin now, ${than} usual`],
+  explorer: { asks: "When will my payment go through?", number: (cost, than) => [cost, `to send bitcoin now, ${than} usual`],
     long: (cost, than) => `Look up any payment. Sending one costs *${cost}* now, ~${than}~ usual`, short: (cost) => `Sending a payment costs *${cost}* now`,
     like: ["$0.00", "less than"],
     read: async () => {
@@ -212,11 +212,11 @@ export const LINES = {
     },
     else: ["Look up any payment, and see what sending bitcoin costs right now", "Look up a payment, or what sending costs"],
   },
-  rate: { number: (much) => [much, "bitcoin is what $100 buys right now"], long: (much) => `*$100* buys *${much}* bitcoin right now`, short: (much) => `$100 buys *${much}* bitcoin`, like: ["0.00000"], read: async () => [(100 / (await price())).toPrecision(3)], else: ["Turn dollars into bitcoin, and back", "Dollars into bitcoin, and back"] },
+  rate: { asks: "How much bitcoin is $100?", number: (much) => [much, "bitcoin is what $100 buys right now"], long: (much) => `*$100* buys *${much}* bitcoin right now`, short: (much) => `$100 buys *${much}* bitcoin`, like: ["0.00000"], read: async () => [(100 / (await price())).toPrecision(3)], else: ["Turn dollars into bitcoin, and back", "Dollars into bitcoin, and back"] },
   // (What the page is for, not how one plan did: true in any year, and nobody's money.)
   stack: { long: "Had you bought *$100 a week*, what would you have now?", short: "What if you bought *every week*?" },
-  studio: { long: "Make your own chart: pick from *thousands* of statistics about Bitcoin", short: "*Thousands* of charts" },
-  catalog: { number: (n) => [n, "statistics about Bitcoin, in one place"], long: (n) => `Look up any of *${n}* statistics about Bitcoin, each with its whole history`, short: (n) => `All *${n}* statistics`, like: ["00,000"], read: async () => [whole.format((await json("/api/series/count")).distinct)], else: ["Look up any statistic about Bitcoin, with its whole history", "Every statistic about Bitcoin"] },
+  studio: { asks: "Which numbers move together?", long: "Make your own chart: pick from *thousands* of statistics about Bitcoin", short: "*Thousands* of charts" },
+  catalog: { asks: "Which statistics are there?", number: (n) => [n, "statistics about Bitcoin, in one place"], long: (n) => `Look up any of *${n}* statistics about Bitcoin, each with its whole history`, short: (n) => `All *${n}* statistics`, like: ["00,000"], read: async () => [whole.format((await json("/api/series/count")).distinct)], else: ["Look up any statistic about Bitcoin, with its whole history", "Every statistic about Bitcoin"] },
   oracle: { number: (p) => [p, "is what one bitcoin is worth right now"], long: (p) => `One bitcoin is worth *${p}* right now. See how the price is worked out`, short: (p) => `One bitcoin is worth *${p}*`, like: ["$00,000"], read: async () => [usd(await price())], else: ["What is one bitcoin worth right now?", "What is one bitcoin worth?"] },
   // (The fewest that have half of the week's blocks together, as its page lights them.)
   miners: { number: (who, part) => [part, `of the past week’s new bitcoin, made by ${who}`],
@@ -227,7 +227,7 @@ export const LINES = {
     },
     else: "Who mines bitcoin?",
   },
-  blog: { short: "What’s *unusual* on Bitcoin now" },
+  blog: { asks: "What is unusual on Bitcoin now?", short: "What’s *unusual* on Bitcoin now" },
 };
 
 /** What was read so far, as its sentence says it, and the figures themselves; null where they couldn't be, or where today has none. @type {Map<string, string[] | null>} */
@@ -240,6 +240,8 @@ export function sentence(app, size) {
   const [long, short = long] = [line.else ?? ""].flat(), text = got === null ? (size === "long" ? long : short) : line[size] ?? line.short;
   return (typeof text === "string" ? text : text(...(got ?? line.like ?? []))).replace(/([*~])(.+?)\1/g, (_, mark, words) => { const tag = mark === "*" ? "strong" : "span"; return `<${tag}${waits ? ' class="waits"' : ""}>${words}</${tag}>`; });
 }
+/** The question an app answers, true on any day: its own, or its line without a figure where that is one. @param {string} app */
+export const asks = (app) => { const { asks, else: still, read, short } = LINES[app]; return asks ?? String(read ? [still].flat().at(-1) : short).replace(/[*~]/g, ""); };
 /** What it says where no script puts a figure in it. @param {string} app @param {"long" | "short"} size */
 export const unread = (app, size) => { const [long, short = long] = [LINES[app].read ? LINES[app].else ?? "" : ""].flat(), text = size === "long" ? long : short; return text && `<noscript>${text}</noscript>`; };
 /** Its figure for a card and what it is of; `null` where it has none today or it can't be had, `waits` until it's there. @param {string} app */

@@ -37,9 +37,11 @@
       /* word rules */
       svg.bitview-word {
         display: block;
-        width: min(100% - 2 * var(--word-side, 16px), 100vw - 2 * max(env(safe-area-inset-left), env(safe-area-inset-right)));
+        box-sizing: border-box;
+        width: 100%;
         height: auto;
-        margin: 48px auto calc(16px + env(safe-area-inset-bottom));
+        margin: 48px 0 calc(16px + env(safe-area-inset-bottom));
+        padding: 0 var(--right) 0 var(--left);
         fill: var(--ink, currentColor);
       }
       html[data-drawing] .bitview-word {
@@ -71,6 +73,10 @@
          and the built page is laid out as the one the reader left, so the same pixel is the same place. */
       html[data-drawing] {
         overflow-anchor: none;
+      }
+      :root, .bitview-word {
+        --left: max(var(--side, 16px), env(safe-area-inset-left));
+        --right: max(var(--side, 16px), env(safe-area-inset-right));
       }
       /* /craft rules */
       /* fallback fonts */
@@ -391,7 +397,7 @@
       code { font: 0.88em Lilex, "Lilex Fallback", ui-monospace, monospace; white-space: nowrap; }
       section a { color: var(--ink); }
       a { color: inherit; text-decoration: underline 1.5px var(--brand); text-underline-offset: 3px; }
-      .bitview-word { --word-side: var(--g); }
+      .bitview-word { --side: var(--g); }
       /* Its share card (scripts/home.mjs sets data-card): its name and what Bitview is. */
       [data-card] {
         --card: own;

@@ -61,14 +61,16 @@
       html[data-drawing] {
         overflow-anchor: none;
       }
+      :root, .bitview-word {
+        --left: max(var(--side, 16px), env(safe-area-inset-left));
+        --right: max(var(--side, 16px), env(safe-area-inset-right));
+      }
       /* /craft rules */
       /* Colours by type, so that the pictures drawn by script read the one that holds now, light or dark. */
       @property --ground { syntax: "<color>"; inherits: true; initial-value: #808080; }
       @property --ink { syntax: "<color>"; inherits: true; initial-value: #808080; }
       :root {
         color-scheme: light dark;
-        --left: max(16px, env(safe-area-inset-left));
-        --right: max(16px, env(safe-area-inset-right));
         --foot: env(safe-area-inset-bottom);
         --ground: light-dark(#f3f4f6, #07080a);
         --ink: light-dark(#101318, #f6eede);
