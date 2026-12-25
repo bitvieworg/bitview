@@ -2,7 +2,7 @@
 // The chart's toolbar as it shows: its title field, and its interval, window and ranges.
 import { ICONS, CHEVRON } from "/studio/icons.js";
 import { focusKey, $, restoreFocus, escapeHtml } from "/studio/dom.js";
-import { chart, chartWindow, phone } from "/studio/app.js";
+import { chart, chartWindow, windowComing, phone } from "/studio/app.js";
 import { capitalized, windowShort, windowSaid } from "/studio/words.js";
 import { presetFits, periodOf, presetShown, shownRange } from "/studio/chart.js";
 import { RANGES, INTERVAL_LABEL, CADENCE } from "/studio/intervals.js";
@@ -22,7 +22,10 @@ function renderRanges() {
 let rangesShown = "";
 function renderWindow() {
   const found = chart.layers.length ? chartWindow(chart) : null;
-  $("window").hidden = !found;
+  const coming = !found && windowComing(chart);
+  // (Its room, kept while it may come: #ranges beside it would move under the finger.)
+  $("window").hidden = !found && !coming;
+  $("window").style.visibility = coming ? "hidden" : "";
   if (!found) return;
   $("window").innerHTML = `${ICONS.hourglass}${windowShort(found.window)}${CHEVRON}`;
   $("window").setAttribute("aria-label", `${windowSaid(found.window)} window`);
