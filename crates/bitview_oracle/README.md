@@ -48,7 +48,7 @@ For each new block:
 
 ### 1. Filter outputs
 
-Skip the coinbase transaction, and skip every output of a transaction carrying an `OP_RETURN`: that transaction is protocol machinery, not a dollar-denominated payment, so its payout amounts are not price signal. Below height 630,000, also skip every output of a transaction with more than 100 outputs: a large fan-out is a batch payout (exchange sweep, mixer), not a round-dollar payment, and the thin early signal needs it removed. At and above height 630,000, the transaction fan-out cap relaxes to 250 outputs so dense-chain payment activity remains visible while very large fan-outs cannot dominate a block. Then exclude noisy outputs: script types dominated by protocol activity (P2TR), dust below 1,000 sats, and amounts round in bitcoin: three digits or fewer and then zeros (0.04, 0.125 BTC), or within 0.1% of 1, 2, 3, 5 or 6 times a power of ten sats.
+Skip the coinbase transaction, and skip every output of a transaction carrying an `OP_RETURN` output (that opcode, then only pushes): that transaction is protocol machinery, not a dollar-denominated payment, so its payout amounts are not price signal. Below height 630,000, also skip every output of a transaction with more than 100 outputs: a large fan-out is a batch payout (exchange sweep, mixer), not a round-dollar payment, and the thin early signal needs it removed. At and above height 630,000, the transaction fan-out cap relaxes to 250 outputs so dense-chain payment activity remains visible while very large fan-outs cannot dominate a block. Then exclude noisy outputs: P2TR ones (mostly protocol activity), dust below 1,000 sats, and amounts round in bitcoin: three digits or fewer and then zeros (0.04, 0.125 BTC), or at most 0.1% over or under 1, 2, 3, 5 or 6 times a power of ten sats.
 
 Round bitcoin amounts have to go because at some prices they line up exactly as round dollars do. At $2,512, 0.04 BTC is $100, 0.004 is $10 and 0.4 is $1,000: the oracle once held that price for days while the exchanges had left it.
 
@@ -60,11 +60,11 @@ Each remaining output amount has a place on a scale of 2,400 bins spanning 12 de
   place = log₁₀(sats) × 200       200 bins per decade
 ```
 
-The shares are whole 256ths, so a payment added and taken out again leaves no trace.
+The shares are whole 256ths, to the nearest, so a payment added and taken out again leaves no trace. An amount from bin 2,399 up (over 9,885 BTC) is left out.
 
 ### 3. Weigh each price against the block
 
-The fixed ratios between 19 round-dollar amounts ($1, $2, $3, $5, ... $10,000) make a fingerprint: at any price, each amount lands at a known distance from where $100 lands.
+The oracle listens to 19 amounts: $1, 2, 3, 5, 10, 15, 20, 25, 30, 50, 100, 150, 200, 300, 500, 1,000, 2,000, 5,000 and 10,000. The fixed ratios between them make a fingerprint: at any price, each amount lands at a known distance from where $100 lands.
 
 ```
    $1       $5     $10          $50  $100  $200        $1k          $10k
@@ -74,28 +74,38 @@ The fixed ratios between 19 round-dollar amounts ($1, $2, $3, $5, ... $10,000) m
                       bins from where $100 lands
 ```
 
-At each of the 200 prices, each amount says how far its payments stand over what is usual around it:
+At each of the 200 prices, each amount says how far its payments stand over what is usual around it. Its place falls between two bins, `log₁₀(dollars / 100) × 200` bins from the price's:
 
 ```
-  n = the block's payments at the amount's place
-  b = what is usual there: the share of the last 12 blocks' payments in the
-      12 bins either side, times the block's payments, and 0.02
-  the amount's word = (min(n, b + 2) − b) / (b + 3)
+  b = what is usual at a bin: W / 25 / T × B + 0.02
+      W, the payments of the last 12 blocks, this one included, in 25 bins:
+      the bin and the 12 either side; T, all those 12 blocks' payments;
+      B, all of this block's
+  h = the block's payments in a bin, held to that bin's own limit: b + 2 at most
+  n = h at the amount's place: read between its two bins, in proportion
+  the amount's word = (n − b) / (b + 3), with b of the lower of the two bins
 ```
 
 A price's fit is the sum of its 19 words. The limit of `b + 2` gives one service that pays the same amount a hundred times one voice, not a hundred; the 3 keeps a payment or two where none are usual from saying much.
 
-The pattern repeats at ten times the price, so it can't tell the decade. The last price does.
+The pattern repeats at ten times the price, so it can't tell the decade. The last price does: the 200 bins looked at run from 100 below the last answer, rounded to a whole bin, to 99 above. Each block is weighed once, around the answer before it.
 
 ### 4. Take the best way there
 
-Over the window's 12 blocks, from the answer before the first of them, a price's score is that of the best way to it: each block adds its fit where the way stands, and each bin moved costs a point. From one block of the window to the next a way moves at most 3 bins (3.5%). Into the window's first block it may come from any distance, for the same point a bin, so the answer itself can move further in one block: it did by more than 3.5 bins in 248 of 634,803 blocks, 26 bins at most. This is the dynamic programming pitch trackers use on sound, another pattern that repeats at multiples.
+The window is the last 12 blocks, this one included (fewer for the first 11, from 340,000 on: it starts empty). Over them, from the answer before the first of them (rounded to a whole bin), a price's score is that of the best way to it: each block adds its fit where the way stands, and each bin moved costs a point. The decade is a circle: a way that leaves one end comes in at the other. From one block of the window to the next a way moves at most 3 bins (3.5%). Into the window's first block it may come from any distance, for the same point a bin, so the answer itself can move further in one block: it did by more than 3.5 bins in 248 of 634,803 blocks, 26 bins at most. This is the dynamic programming pitch trackers use on sound, another pattern that repeats at multiples.
+
+For block 800,000, the window is blocks 799,989 to 800,000, the ways start from the answer at 799,988, and "the last answer" is 799,999's.
 
 The answer's bin is the one with the best score, its two neighbours' counted half; each bin between it and the last answer costs another quarter point, so two prices that fit about as well don't take turns.
 
-Where in the bin the price lies is read off the payments themselves: the middle of those within 2 bins on the 19 amounts, each amount at its exact place, each block's worth half the next one's, each amount's weight damped by a square root. It stays within 1.5 bins of the best one.
+Where in the bin the price lies is read off the payments themselves:
 
-An answer rests on the 12 blocks, on the 12 before that each was weighed against, and on the answer before each: `Oracle::new` with a stored answer, then `replay` of the last 24 blocks with theirs, is the oracle that ran throughout, bit for bit.
+- Add up the window's payments bin by bin, each block's worth half the next one's.
+- For each of the 19 amounts, take the seven bins around its place at the best bin: the nearest and the 3 either side. Each bin says a price: its own place less the amount's distance from $100. It says it with its payments, divided by the square root of all seven bins' payments, so a loud amount doesn't decide alone.
+- The answer is the mean of those prices, in bins. One counts in full where the mean stands, less the further it lies, and not at all from 2 bins on: `1 − distance / 2`. The mean starts at the best bin and is taken again around its own result until it moves by less than 0.0001 bin, ten times at most.
+- A mean more than 1.5 bins from the best bin speaks of another price: the best bin itself is then the answer. So it is when no payment counts.
+
+An answer rests on the 12 blocks, on the 11 before each of them that it was weighed against, and on the answer before each: `Oracle::new` with a stored answer, then `replay` of the last 24 blocks with theirs, is the oracle that ran throughout, bit for bit (23 would do; 24 is the window twice).
 
 ### 5. Convert bin to price
 

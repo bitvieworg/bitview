@@ -23,7 +23,12 @@ pub struct OracleBlock {
     pub mempool: bool,
     /// The price it found, in dollars: `bin` as a price, to the cent.
     pub price: Dollars,
-    /// The bin it picked, with where in the bin the payments around it lie.
+    /// The answer: the bin it picked (as `fit` says), moved to where the payments on the 19 amounts
+    /// lie around it. It is the mean of the prices they say, on `histogram`, each amount's payments
+    /// divided by the square root of their sum over the seven bins around its place: one counts less
+    /// the further it lies from the mean, and not at all from 2 bins on, and the mean is taken again
+    /// around its own result until it settles. Further than 1.5 bins from the bin picked, that bin
+    /// itself is the answer. `bitview_oracle`'s README has every step.
     pub bin: f64,
     /// The first bin of `scores`: 12 below the block before's answer, rounded, 24 in all.
     pub first_bin: u16,
@@ -37,12 +42,13 @@ pub struct OracleBlock {
     pub outputs: OracleOutputs,
     /// How each price stood once the block was read, the 200 bins of a decade around the block
     /// before's answer (round dollar amounts repeat at ten times the price). Each of the last 12
-    /// blocks adds, for each of the 19 amounts, how far its payments there stand over what is usual
-    /// around that amount, to a limit; each bin moved costs a point, any number of them from the
-    /// answer before those blocks to the first of them, at most 3 from each block to the next. The
-    /// lowest reads 0. The bin it picks is the highest once its two neighbours are counted half and
-    /// a quarter point is taken off for each bin from the block before's answer; `bin` is where the
-    /// payments lie around that one, at most 1.5 bins from it.
+    /// blocks (fewer before 340,011), this one included, adds, for each of the 19 amounts, how far its payments there stand
+    /// over what is usual around that amount, to a limit; each bin moved costs a point, any number of
+    /// them from the answer before those blocks to the first of them, at most 3 from each block to
+    /// the next. The decade is a circle: past its last bin comes its first. The lowest reads 0. The
+    /// bin it picks is the highest once its two neighbours are counted half and a quarter point is
+    /// taken off for each bin from the block before's answer; `bin` says where the price lies around
+    /// that one.
     pub fit: OracleFit,
     /// The amounts it listens to: each round-dollar amount and where it lands from $100's bin.
     pub stencil: [OracleAmount; ROUND_DOLLARS.len()],
