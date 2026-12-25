@@ -105,6 +105,12 @@ const RUSH: f64 = 0.95;
 const CHANCES: [f64; 3] = [0.05, 0.5, 0.94];
 /// The widest answer given, in minutes: past it, blocks as they come say more than we can.
 const WIDEST: f64 = 360.0;
+/// So many blocks have passed a payment over, and it is told no time: of those passed over that often
+/// or more, under four in ten were in a block within the time they would get (20 November to 16
+/// December 2026). From 4 to 20 the rule gains about the same on ordinary days. In a jam most of the
+/// line is passed over for hours, then taken: over eight jams, 2023 to 2025, by fee level, 5 takes
+/// 17% of the right times away and 29% in the worst, 10 takes 8% and 19%.
+const LEFT_OUT: usize = 10;
 /// Minutes looked ahead.
 const DAY: usize = 1_440;
 
@@ -113,13 +119,23 @@ const DAY: usize = 1_440;
 /// 2024). A payment a later block passed over, taking cheaper ones, is ahead of nobody: miners
 /// don't take it.
 ///
+/// One that [`LEFT_OUT`] blocks passed over is left out itself, for a reason the line doesn't show:
+/// no time can be told. Its own age isn't asked, as a child can have lifted it since: the blocks
+/// count from when the last of its chunk came.
+///
 /// Of 21,000 payments first seen from 4 to 17 December 2026, 78% were given a time ([`NEAR`] and
-/// [`WIDEST`] leave out the rest), and 88% of those were in a block within it. Those days held no
-/// jam. In three that were (May and December 2023, April and May 2024), checked against the queue
-/// by fee level, 90 to 93% of the next three blocks' were given one, 91 to 93% of them right.
+/// [`WIDEST`] leave out the rest), and 88% of those were in a block within it. Of all that waited in
+/// the next three blocks, whatever their age, at any hour from 4 to 16 December, 61% were given one,
+/// and 79% of those were in a block within it (65% and 76% before [`LEFT_OUT`]; of those that had
+/// waited over a day, 71% were given one, and 18% of those were). Those days held no jam. In three
+/// that were (May and December 2023, April and May 2024), checked against the queue by fee level, 90
+/// to 93% of the next three blocks' were given one when they came, 91 to 93% of them right.
 fn landing(pool: &Pool, seed: TxIndex, lows: &[(Timestamp, FeeRate)]) -> Option<LandingMinutes> {
     let (_, own_size) = pool.graph.fee_and_vsize(seed);
     let own_rate = pool.graph.chunk_rate(seed);
+    if passed_over(own_rate, pool.graph.chunk_came(seed), lows) >= LEFT_OUT {
+        return None;
+    }
     let (mut ahead, mut arrived) = (f64::from(own_size) / 2.0, 0.0);
     for (rate, waits, came) in crowd(pool, own_rate, lows) {
         // Half of what pays the same.
@@ -128,6 +144,13 @@ fn landing(pool: &Pool, seed: TxIndex, lows: &[(Timestamp, FeeRate)]) -> Option<
         arrived += came * part;
     }
     minutes(ahead, arrived)
+}
+
+/// How many blocks passed over what has paid `rate` since `came`: found later, they took payments as
+/// cheap.
+fn passed_over(rate: FeeRate, came: Timestamp, lows: &[(Timestamp, FeeRate)]) -> usize {
+    let since = lows.iter().skip_while(|&&(time, _)| time <= came);
+    since.filter(|&&(_, low)| low > FeeRate::ZERO && low <= rate).count()
 }
 
 /// What a time is told from, each payment at `least` or more: its rate, the room it takes in the

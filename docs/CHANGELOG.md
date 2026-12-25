@@ -84,7 +84,8 @@ In short, since v2026.12.4:
   - `difficultyChange` in `/api/v1/difficulty-adjustment` was too high, and reads lower.
   - `tip_height` and `blocks_behind` count every block Bitcoin Core knows of, so while Bitcoin Core is catching up they
     read higher.
-  - `/api/tx/{txid}/progress` gives later times after a jam.
+  - `/api/tx/{txid}/progress` gives later times after a jam, and none (`minutes` is null) for a payment that ten blocks
+    have passed over.
   - The series search reads "half a year" and "not moved in a year" differently.
   - Not a change yet: in January 2027 the kind `inscription` of `/api/txs/day/{date}` is planned to split in two ("API"
     below).
@@ -97,6 +98,15 @@ In short, since v2026.12.4:
   you copied the folder first (above).
 - **If you build on the Rust crates or the Rust client:** some signatures change ("Crates" below), and a bulk answer's item
   is a `SeriesDataItem`.
+
+### Known faults in this release
+
+- `minutes` in `GET /api/tx/{txid}/progress` can still be too early, above all for a payment that has waited an hour or
+  more and pays about the lowest rate recent blocks took. From 4 to 16 December 2026, of the times given to payments
+  that had waited 1 to 24 hours, 34% were too early; to those that had waited less than an hour, 13%. After more than a
+  day few get a time any more (11%), but most of those times are too early (63%). On the evening of 25 December, 323 of
+  600 payments weren't mined within the time v2026.12.4 gave them. 122 of these would still get one: 35 had waited less
+  than three hours, 75 about five hours and 12 three to nine days. Don't rely on it for a payment at that rate.
 
 ### Breaking Changes
 
@@ -351,6 +361,15 @@ The tools an AI assistant uses to read Bitview.
 - `/api/tx/{txid}/progress` gave times too soon after a jam: the few cheap payments a miner puts first counted as the
   queue having been passed over. After the top of eight jams, May 2023 to April 2025, the price whose `late` time was an
   hour got in within it 92.0% of the time, where it was 87.0%.
+- `minutes` in `GET /api/tx/{txid}/progress` could be far too early for a payment that miners had already passed over
+  for others as cheap or cheaper: v2026.12.4 told 150 of 150 that had waited over a day “within the hour”. It is null
+  now once ten blocks have taken payments as cheap or cheaper since it came (or since the last one it is mined with
+  did), as a time told then was wrong more often than right. Of the payments that had waited over a day in the next
+  three blocks' worth of the line, 71% were given a time and 11% are now (4 to 16 December 2026). In exchange, 3 in 100
+  of the times that were right are no longer given on such ordinary days, and in a jam more: 8 in 100 over eight past
+  ones, 19 in the worst. It isn't the whole mend: see “Known faults in this release” above.
+- The API says now that the time holds less often when asked while a payment waits than when it is first seen: 79% against
+  88%.
 - An address's history (`/api/address/{address}/history`):
   - Asked while the server's mempool is far behind the chain, it showed no waiting payment and said none was left out. It
     answers 503 `state_updating` now.

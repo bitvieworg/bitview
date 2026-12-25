@@ -22,6 +22,12 @@ impl Snapshot {
         self.txs[seed.as_usize()].chunk_rate
     }
 
+    /// When the last of the seed's chunk came: what the chunk pays was offered from then on.
+    pub(crate) fn chunk_came(&self, seed: TxIndex) -> Timestamp {
+        let members = self.chunks.members(self.chunk_of[seed.as_usize()] as usize);
+        members.iter().map(|m| self.txs[m.as_usize()].first_seen).max().expect("a chunk has members")
+    }
+
     /// Each waiting transaction's chunk rate, its size and when it came.
     pub(crate) fn waiting(&self) -> impl Iterator<Item = (FeeRate, VSize, Timestamp)> {
         self.waiting.iter().map(|tx| (tx.rate, tx.vsize, tx.came))
