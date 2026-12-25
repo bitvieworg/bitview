@@ -11,9 +11,8 @@ use crate::{
     cache::CachePolicy,
 };
 
-/// The most a column holds. A block adds a row of 1 to 16 bytes; a midnight adds the most, the blocks
-/// of its last 90 minutes to the rows kept around midnights: about 10, and under 64 of 8 bytes.
-const HELD_BYTES: usize = 512;
+/// The most a column holds: a few blocks' rows.
+const HELD_BYTES: usize = 64;
 
 impl<I, T, S, C: CachePolicy> ReadWriteCompressedVec<I, T, S, C>
 where
