@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*", "examples/custom_plugin"]
 package.license = "MIT"
 package.edition = "2024"
-package.version = "2026.12.3"
+package.version = "2026.12.4"
 package.homepage = "https://bitview.space/dev/"
 package.repository = "https://github.com/bitvieworg/bitview"
 
@@ -52,76 +52,76 @@ base64 = "0.23.1"
 # secp-lowmemory: its small tables are fine, as this crate's secp256k1 only parses keys and
 # signatures; Silent payments does its curve math in bitview_secp256k1_sys.
 bitcoin = { version = "0.32.103", default-features = false, features = ["std", "serde", "secp-lowmemory"] }
-bitview = { version = "2026.12.3", path = "crates/bitview", default-features = false }
-bitview_bindgen = { version = "2026.12.3", path = "crates/bitview_bindgen" }
-bitview_catalog = { version = "2026.12.3", path = "crates/bitview_catalog" }
-bitview_cohort = { version = "2026.12.3", path = "crates/bitview_cohort" }
-bitview_compute = { version = "2026.12.3", path = "crates/bitview_compute" }
-bitview_default = { version = "2026.12.3", path = "crates/bitview_default" }
-bitview_http = { version = "2026.12.3", path = "crates/bitview_http" }
-bitview_plugin = { version = "2026.12.3", path = "crates/bitview_plugin", features = ["derive"] }
-bitview_plugin_derive = { version = "2026.12.3", path = "crates/bitview_plugin_derive" }
-bitview_distribution = { version = "2026.12.3", path = "crates/bitview_distribution" }
-bitview_plugin_addresses = { version = "2026.12.3", path = "crates/bitview_plugin_addresses" }
-bitview_plugin_age = { version = "2026.12.3", path = "crates/bitview_plugin_age" }
-bitview_plugin_bedrock = { version = "2026.12.3", path = "crates/bitview_plugin_bedrock" }
-bitview_plugin_blocks = { version = "2026.12.3", path = "crates/bitview_plugin_blocks" }
-bitview_plugin_blocks_v1 = { version = "2026.12.3", path = "crates/bitview_plugin_blocks_v1" }
-bitview_plugin_coinflow = { version = "2026.12.3", path = "crates/bitview_plugin_coinflow" }
-bitview_plugin_cointime = { version = "2026.12.3", path = "crates/bitview_plugin_cointime" }
-bitview_plugin_entry = { version = "2026.12.3", path = "crates/bitview_plugin_entry" }
-bitview_plugin_exposed = { version = "2026.12.3", path = "crates/bitview_plugin_exposed" }
-bitview_plugin_holders = { version = "2026.12.3", path = "crates/bitview_plugin_holders" }
-bitview_plugin_indexer = { version = "2026.12.3", path = "crates/bitview_plugin_indexer" }
-bitview_plugin_inputs = { version = "2026.12.3", path = "crates/bitview_plugin_inputs" }
-bitview_plugin_mappings = { version = "2026.12.3", path = "crates/bitview_plugin_mappings" }
-bitview_plugin_market = { version = "2026.12.3", path = "crates/bitview_plugin_market" }
-bitview_plugin_mining = { version = "2026.12.3", path = "crates/bitview_plugin_mining" }
-bitview_plugin_op_return = { version = "2026.12.3", path = "crates/bitview_plugin_op_return" }
-bitview_plugin_outputs = { version = "2026.12.3", path = "crates/bitview_plugin_outputs" }
-bitview_plugin_patoshi = { version = "2026.12.3", path = "crates/bitview_plugin_patoshi" }
-bitview_plugin_pools = { version = "2026.12.3", path = "crates/bitview_plugin_pools" }
-bitview_plugin_price = { version = "2026.12.3", path = "crates/bitview_plugin_price" }
-bitview_plugin_profitability = { version = "2026.12.3", path = "crates/bitview_plugin_profitability" }
-bitview_plugin_rarity_meter = { version = "2026.12.3", path = "crates/bitview_plugin_rarity_meter" }
-bitview_plugin_silent_payments = { version = "2026.12.3", path = "crates/bitview_plugin_silent_payments" }
-bitview_plugin_supply = { version = "2026.12.3", path = "crates/bitview_plugin_supply" }
-bitview_plugin_transactions = { version = "2026.12.3", path = "crates/bitview_plugin_transactions" }
-bitview_plugin_utxo_set = { version = "2026.12.3", path = "crates/bitview_plugin_utxo_set" }
-bitview_plugin_utxos = { version = "2026.12.3", path = "crates/bitview_plugin_utxos" }
-bitview_primitives = { version = "2026.12.3", path = "crates/bitview_primitives" }
-bitview_query = { version = "2026.12.3", path = "crates/bitview_query", default-features = false }
-bitview_server = { version = "2026.12.3", path = "crates/bitview_server", default-features = false }
-bitview_traversable = { version = "2026.12.3", path = "crates/bitview_traversable", features = ["pco", "derive"] }
-bitview_traversable_derive = { version = "2026.12.3", path = "crates/bitview_traversable_derive" }
-bitview_api = { version = "2026.12.3", path = "crates/bitview_api" }
-bitview_urpd = { version = "2026.12.3", path = "crates/bitview_urpd" }
-bitview_vecs = { version = "2026.12.3", path = "crates/bitview_vecs" }
-bitview_website = { version = "2026.12.3", path = "crates/bitview_website" }
+bitview = { version = "2026.12.4", path = "crates/bitview", default-features = false }
+bitview_bindgen = { version = "2026.12.4", path = "crates/bitview_bindgen" }
+bitview_catalog = { version = "2026.12.4", path = "crates/bitview_catalog" }
+bitview_cohort = { version = "2026.12.4", path = "crates/bitview_cohort" }
+bitview_compute = { version = "2026.12.4", path = "crates/bitview_compute" }
+bitview_default = { version = "2026.12.4", path = "crates/bitview_default" }
+bitview_http = { version = "2026.12.4", path = "crates/bitview_http" }
+bitview_plugin = { version = "2026.12.4", path = "crates/bitview_plugin", features = ["derive"] }
+bitview_plugin_derive = { version = "2026.12.4", path = "crates/bitview_plugin_derive" }
+bitview_distribution = { version = "2026.12.4", path = "crates/bitview_distribution" }
+bitview_plugin_addresses = { version = "2026.12.4", path = "crates/bitview_plugin_addresses" }
+bitview_plugin_age = { version = "2026.12.4", path = "crates/bitview_plugin_age" }
+bitview_plugin_bedrock = { version = "2026.12.4", path = "crates/bitview_plugin_bedrock" }
+bitview_plugin_blocks = { version = "2026.12.4", path = "crates/bitview_plugin_blocks" }
+bitview_plugin_blocks_v1 = { version = "2026.12.4", path = "crates/bitview_plugin_blocks_v1" }
+bitview_plugin_coinflow = { version = "2026.12.4", path = "crates/bitview_plugin_coinflow" }
+bitview_plugin_cointime = { version = "2026.12.4", path = "crates/bitview_plugin_cointime" }
+bitview_plugin_entry = { version = "2026.12.4", path = "crates/bitview_plugin_entry" }
+bitview_plugin_exposed = { version = "2026.12.4", path = "crates/bitview_plugin_exposed" }
+bitview_plugin_holders = { version = "2026.12.4", path = "crates/bitview_plugin_holders" }
+bitview_plugin_indexer = { version = "2026.12.4", path = "crates/bitview_plugin_indexer" }
+bitview_plugin_inputs = { version = "2026.12.4", path = "crates/bitview_plugin_inputs" }
+bitview_plugin_mappings = { version = "2026.12.4", path = "crates/bitview_plugin_mappings" }
+bitview_plugin_market = { version = "2026.12.4", path = "crates/bitview_plugin_market" }
+bitview_plugin_mining = { version = "2026.12.4", path = "crates/bitview_plugin_mining" }
+bitview_plugin_op_return = { version = "2026.12.4", path = "crates/bitview_plugin_op_return" }
+bitview_plugin_outputs = { version = "2026.12.4", path = "crates/bitview_plugin_outputs" }
+bitview_plugin_patoshi = { version = "2026.12.4", path = "crates/bitview_plugin_patoshi" }
+bitview_plugin_pools = { version = "2026.12.4", path = "crates/bitview_plugin_pools" }
+bitview_plugin_price = { version = "2026.12.4", path = "crates/bitview_plugin_price" }
+bitview_plugin_profitability = { version = "2026.12.4", path = "crates/bitview_plugin_profitability" }
+bitview_plugin_rarity_meter = { version = "2026.12.4", path = "crates/bitview_plugin_rarity_meter" }
+bitview_plugin_silent_payments = { version = "2026.12.4", path = "crates/bitview_plugin_silent_payments" }
+bitview_plugin_supply = { version = "2026.12.4", path = "crates/bitview_plugin_supply" }
+bitview_plugin_transactions = { version = "2026.12.4", path = "crates/bitview_plugin_transactions" }
+bitview_plugin_utxo_set = { version = "2026.12.4", path = "crates/bitview_plugin_utxo_set" }
+bitview_plugin_utxos = { version = "2026.12.4", path = "crates/bitview_plugin_utxos" }
+bitview_primitives = { version = "2026.12.4", path = "crates/bitview_primitives" }
+bitview_query = { version = "2026.12.4", path = "crates/bitview_query", default-features = false }
+bitview_server = { version = "2026.12.4", path = "crates/bitview_server", default-features = false }
+bitview_traversable = { version = "2026.12.4", path = "crates/bitview_traversable", features = ["pco", "derive"] }
+bitview_traversable_derive = { version = "2026.12.4", path = "crates/bitview_traversable_derive" }
+bitview_api = { version = "2026.12.4", path = "crates/bitview_api" }
+bitview_urpd = { version = "2026.12.4", path = "crates/bitview_urpd" }
+bitview_vecs = { version = "2026.12.4", path = "crates/bitview_vecs" }
+bitview_website = { version = "2026.12.4", path = "crates/bitview_website" }
 # (Exactly its own version's: which of them holds a file can change with any release.)
-bitview_website_media_1 = { version = "=2026.12.3", path = "crates/bitview_website_media_1" }
-bitview_website_media_2 = { version = "=2026.12.3", path = "crates/bitview_website_media_2" }
-bitview_website_media_3 = { version = "=2026.12.3", path = "crates/bitview_website_media_3" }
-bitview_website_media_4 = { version = "=2026.12.3", path = "crates/bitview_website_media_4" }
-bitview_website_media_5 = { version = "=2026.12.3", path = "crates/bitview_website_media_5" }
-bitview_website_media_6 = { version = "=2026.12.3", path = "crates/bitview_website_media_6" }
-bitview_website_media_7 = { version = "=2026.12.3", path = "crates/bitview_website_media_7" }
-bitview_alloc = { version = "2026.12.3", path = "crates/bitview_alloc" }
-bitview_cpfp = { version = "2026.12.3", path = "crates/bitview_cpfp" }
-bitview_error = { version = "2026.12.3", path = "crates/bitview_error" }
-bitview_exit = { version = "2026.12.3", path = "crates/bitview_exit" }
-bitview_logger = { version = "2026.12.3", path = "crates/bitview_logger" }
-bitview_mempool = { version = "2026.12.3", path = "crates/bitview_mempool" }
-bitview_oracle = { version = "2026.12.3", path = "crates/bitview_oracle" }
-bitview_reader = { version = "2026.12.3", path = "crates/bitview_reader" }
-bitview_rpc = { version = "2026.12.3", path = "crates/bitview_rpc" }
-bitview_secp256k1_sys = { version = "2026.12.3", path = "crates/bitview_secp256k1_sys" }
-bitview_store = { version = "2026.12.3", path = "crates/bitview_store" }
-byteview = { package = "bitview_byteview", version = "2026.12.3", path = "crates/byteview" }
+bitview_website_media_1 = { version = "=2026.12.4", path = "crates/bitview_website_media_1" }
+bitview_website_media_2 = { version = "=2026.12.4", path = "crates/bitview_website_media_2" }
+bitview_website_media_3 = { version = "=2026.12.4", path = "crates/bitview_website_media_3" }
+bitview_website_media_4 = { version = "=2026.12.4", path = "crates/bitview_website_media_4" }
+bitview_website_media_5 = { version = "=2026.12.4", path = "crates/bitview_website_media_5" }
+bitview_website_media_6 = { version = "=2026.12.4", path = "crates/bitview_website_media_6" }
+bitview_website_media_7 = { version = "=2026.12.4", path = "crates/bitview_website_media_7" }
+bitview_alloc = { version = "2026.12.4", path = "crates/bitview_alloc" }
+bitview_cpfp = { version = "2026.12.4", path = "crates/bitview_cpfp" }
+bitview_error = { version = "2026.12.4", path = "crates/bitview_error" }
+bitview_exit = { version = "2026.12.4", path = "crates/bitview_exit" }
+bitview_logger = { version = "2026.12.4", path = "crates/bitview_logger" }
+bitview_mempool = { version = "2026.12.4", path = "crates/bitview_mempool" }
+bitview_oracle = { version = "2026.12.4", path = "crates/bitview_oracle" }
+bitview_reader = { version = "2026.12.4", path = "crates/bitview_reader" }
+bitview_rpc = { version = "2026.12.4", path = "crates/bitview_rpc" }
+bitview_secp256k1_sys = { version = "2026.12.4", path = "crates/bitview_secp256k1_sys" }
+bitview_store = { version = "2026.12.4", path = "crates/bitview_store" }
+byteview = { package = "bitview_byteview", version = "2026.12.4", path = "crates/byteview" }
 cc = "1.2"
 crossbeam-channel = "0.5.17"
 derive_more = { version = "2.1.1", features = ["add_assign", "deref", "deref_mut"] }
-fjall = { package = "bitview_fjall", path = "crates/fjall", version = "2026.12.3" }
+fjall = { package = "bitview_fjall", path = "crates/fjall", version = "2026.12.4" }
 flate2 = "1.1.10"
 hashbrown = { version = "0.17.1", default-features = false }
 indexmap = { version = "2.14.2", features = ["serde"] }
@@ -130,17 +130,17 @@ http-body = "1.1.0"
 jiff = { version = "1.0.2", features = ["perf-inline", "std"], default-features = false }
 libc = "0.2"
 log = "0.4.34"
-lsm-tree = { package = "bitview_lsm_tree", path = "crates/lsm-tree", version = "2026.12.3" }
+lsm-tree = { package = "bitview_lsm_tree", path = "crates/lsm-tree", version = "2026.12.4" }
 lz4_flex = { version = "0.13.2", default-features = false }
 memchr = "2.8.3"
 memmap2 = "0.9.12"
 parking_lot = "0.12.5"
-pco = { package = "bitview_pco", path = "crates/pco", version = "2026.12.3" }
+pco = { package = "bitview_pco", path = "crates/pco", version = "2026.12.4" }
 percent-encoding = "2.3.2"
 proc-macro2 = "1.0.107"
 quote = "1.0"
-rangeindex = { version = "2026.12.3", path = "crates/rangeindex" }
-rawdb = { path = "crates/rawdb", version = "2026.12.3" }
+rangeindex = { version = "2026.12.4", path = "crates/rangeindex" }
+rawdb = { path = "crates/rawdb", version = "2026.12.4" }
 rayon = "1.12.0"
 rapidhash = "4.5.1"
 rustc-hash = "2.1.3"
@@ -151,7 +151,7 @@ serde = "1.0.229"
 serde_json = { version = "1.0.157", features = ["float_roundtrip", "preserve_order", "raw_value"] }
 sha2 = { version = "0.11", default-features = false }
 smallvec = "1.16.3"
-statedb = { path = "crates/statedb", version = "2026.12.3" }
+statedb = { path = "crates/statedb", version = "2026.12.4" }
 syn = "3.0"
 thiserror = "2.0.21"
 tokio = "1.54.1"
@@ -161,8 +161,8 @@ tracing = { version = "0.1", default-features = false, features = ["std"] }
 # No default provider: 3.6 makes it aws-lc (four more crates and a cmake build). Each agent sets one, or panics at its
 # first HTTPS request. Its type follows ureq's rustls, outside semver: the two are bumped together.
 ureq = { version = "3.5.0", default-features = false, features = ["gzip", "rustls-no-provider", "rustls-webpki-roots"] }
-vecdb = { path = "crates/vecdb", version = "2026.12.3" }
-vecdb_derive = { path = "crates/vecdb_derive", version = "2026.12.3" }
+vecdb = { path = "crates/vecdb", version = "2026.12.4" }
+vecdb_derive = { path = "crates/vecdb_derive", version = "2026.12.4" }
 zerocopy = "0.8.63"
 
 

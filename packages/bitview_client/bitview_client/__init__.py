@@ -7146,7 +7146,7 @@ def __getattr__(name: str) -> Any:
 class BitviewClient(BitviewClientBase):
     """A method per API endpoint, and the typed series tree."""
 
-    VERSION = "v2026.12.3"
+    VERSION = "v2026.12.4"
 
     INDEXES = [
       "minute10",

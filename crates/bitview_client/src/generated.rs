@@ -3266,7 +3266,7 @@ pub struct BitviewClient {
 }
 
 impl BitviewClient {
-    pub const VERSION: &'static str = "v2026.12.3";
+    pub const VERSION: &'static str = "v2026.12.4";
 
     pub fn new(base_url: impl Into<String>) -> Self {
         let base = Arc::new(BitviewClientBase::new(base_url));
