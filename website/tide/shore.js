@@ -1,5 +1,5 @@
 /**
- * The waiting payments as stones on a beach, seen from above. Nearest the water goes first; a stone is as large as the bitcoin its payment moves;
+ * The waiting payments as stones on a beach, seen from above. Nearest the water goes first; a stone is as large as the bitcoin that passes through its payment, change included;
  * the wet ones stand in the next block; a block is the wave that takes them. The browser scrolls painted canvases; at rest no script runs.
  * Who waits comes from live.js every few seconds. The beach is laid out once, and again under the water of each block; between two blocks a small wave brings who came and takes who left.
  */
@@ -14,7 +14,7 @@ const still = matchMedia("(prefers-reduced-motion: reduce)"), night = matchMedia
 const sleep = /** @param {number} ms */ ms => new Promise(r => setTimeout(r, ms));
 
 // ---------- who waits ----------
-/** By number, as in the pool. @type {Float64Array} */ let value, /** @type {Float64Array} */ fee, /** @type {Float64Array} */ vsize;
+/** By number, as in the pool. @type {Float64Array} */ let value, /** @type {Float64Array} */ returned, /** @type {Float64Array} */ fee, /** @type {Float64Array} */ vsize;
 let CAP = 0, /** @type {Float32Array} */ X, /** @type {Float32Array} */ Y, /** @type {Float32Array} */ R, /** @type {Float32Array} */ LOOK, /** @type {Float32Array} */ RATE, /** how many blocks' worth stands in front @type {Float32Array} */ DEEP, /** how many stand in front @type {Int32Array} */ POS, /** when it came, as far as seen here @type {Float64Array} */ SINCE, /** in which band it lies, from 1; 0: nowhere @type {Uint8Array} */ AT, /** @type {Uint8Array} */ tells, /** @type {Int32Array} */ SEEN;
 /** @param {number} n */
 function grow(n) {
@@ -27,6 +27,8 @@ function grow(n) {
   const d = sats / 1e8 * Number(pool.figures.usd);
   return d == 0 ? "nothing" : d < .01 ? "under 1 cent" : d < .995 ? (c => c + (c == 1 ? " cent" : " cents"))(Math.round(d * 100)) : d < 100 ? "$" + d.toFixed(2) : "$" + Math.round(d).toLocaleString("en-US");
 };
+/** What is sure of the bitcoin a payment moves: `value` counts change. Where some goes back to an address it came from the rest is the least that moves; where none does, any output may be change to a new address. @param {number} i */
+const moved = i => returned[i] && returned[i] == value[i] ? "All goes back to its sender" : returned[i] ? `Moves at least ${money(value[i] - returned[i])}` : value[i] ? `Moves at most ${money(value[i])}` : "Moves no bitcoin";
 /** @param {number} sats */ const short = sats => { const d = sats / 1e8 * Number(pool.figures.usd); return d < 999500 ? "$" + Math.round(d / 1e3) + "K" : "$" + (d < 9.95e6 ? Math.round(d / 1e5) / 10 : Math.round(d / 1e6)) + "M"; };
 /** @param {string} t */ const Up = t => t[0].toUpperCase() + t.slice(1);
 /** @param {number} n */ const many = n => n.toLocaleString("en-US");
@@ -88,8 +90,8 @@ function settleIsles() {
     if (it.since) rest += ` ${here(it.since)}.`; const r = slab ? slab[0] / 2 : radius(value[it.n], grit), [w, h] = size(words([title, claim + rest], 0, 0, Math.min(330, RIGHT - LEFT - 2 * r - 14))), wide = 2 * r + 14 + w, high = Math.max(h, slab ? slab[1] : 2 * r);
     isles.push({ i: it.n, id: pool.idOf(it.n), sunk: false, k, r, w: wide, h: high, slab, title, claim, rest });
   };
-  if (largest && value[largest.n] / 1e8 * usd >= WORTH) isle(largest, `${money(value[largest.n])} for a fee of ${money(fee[largest.n])}`, `The largest in ${LATER()}.`, "", null);
-  if (heaviest && vsize[heaviest.n] >= ROOM && heaviest.n != largest?.n) isle(heaviest, `Fills ${part(vsize[heaviest.n] / 1e6)}`, "", `As much room as ${many(Math.round(vsize[heaviest.n] / USUAL))} payments like yours, to move ${money(value[heaviest.n])}.`, [440, 290].map(n => n * Math.sqrt(vsize[heaviest.n] / 1e6 * unit)));
+  if (largest && value[largest.n] / 1e8 * usd >= WORTH) isle(largest, `The largest in ${LATER()}`, `Its fee: ${money(fee[largest.n])}.`, "", null);
+  if (heaviest && vsize[heaviest.n] >= ROOM && heaviest.n != largest?.n) isle(heaviest, `Fills ${part(vsize[heaviest.n] / 1e6)}`, "", `As much room as ${many(Math.round(vsize[heaviest.n] / USUAL))} payments like yours.`, [440, 290].map(n => n * Math.sqrt(vsize[heaviest.n] / 1e6 * unit)));
 }
 /** One that stands at the edge of the last block read falls behind it and comes back every few seconds, each time with another number: it stays where it lies, words and all. @param {Int32Array} sunk */
 function retain(sunk) {
@@ -208,7 +210,7 @@ function stamp(g, i, x, y, r, wet, bare) {
 /** How large its amount stands on a stone, so that the stone holds it. @param {number} i @param {number} r */ const cut = (i, r) => r * Math.min(.62, 2.3 / short(value[i]).length);
 /** Half the width of its amount, with a little air. @param {number} i @param {number} r */ const half = (i, r) => cut(i, r) * short(value[i]).length * .3 + 4;
 /** Would its amount be clear of both sides? @param {number} i @param {number} x */ const fits = (i, x) => x - half(i, R[i]) >= LEFT && x + half(i, R[i]) <= RIGHT;
-/** Has it its amount cut in? The two largest of a wave have, where that can be read. @param {number} i */ const says = i => tells[i] == 1 && cut(i, R[i]) >= 12;
+/** Has it its amount cut in? None has: `value` counts change, and what surely moves isn't known of all. */ const says = (/** @type {number} */ _) => false;
 /** The amounts stand above the foam of the small waves, else that runs over them. @param {number} i */
 function figure(i) { const s = document.createElement("span"), pale = theme() == "dark" ? LOOK[i] < .52 : LOOK[i] > .58; s.className = pale ? "pale" : ""; s.textContent = short(value[i]); s.dataset.n = String(i); s.style.cssText = `left:${X[i]}px;top:${Y[i]}px;font-size:${cut(i, R[i])}px`; return s; }
 const inscribe = () => amounts.replaceChildren(...bands.flatMap(b => b.there ? [...b.ids, ...b.more.map(m => m[0])].filter(i => AT[i] && says(i)) : []).map(figure));
@@ -383,7 +385,7 @@ function pick(i, sought, news) {
   const g = /** @type {CanvasRenderingContext2D} */ (c.getContext("2d")); g.globalAlpha = .75; shadow(g, z * D / 2 + 1.5 * D, z * D / 2 + 3 * D, r * D); g.globalAlpha = 1; stamp(g, i, z * D / 2, z * D / 2, r * D, Y[i] < wetTo(), true);
   const came = document.createElement("span"); came.style.display = "block"; came.textContent = `Came ${SINCE[i] ? ago(SINCE[i]) : "10 hours ago"}`; if (!SINCE[i]) { came.style.visibility = "hidden"; pool.since(i).catch(() => undefined).then(at => { if (at) { came.textContent = `Came ${ago(at)}`; came.style.visibility = ""; } }); } // (its line's room is there before the answer)
   const j = b.ids.indexOf(i), there = back || j < 0 ? rateAt(Y[i]) : around(b, j), room = vsize[i] / USUAL;
-  paper(X[i], Y[i], r, [bold(money(value[i])), ...news ? [news] : [], ...sought ? [back ? "Far back: this can take days" : `Goes with the ${NTH[wave]} wave, in about ${wait(wave)}`] : [], `Pays ${money(fee[i])}, yours ${price(me.rate)}`, room >= 1.15 ? `It takes ${room < 10 ? room.toFixed(1).replace(".0", "") : many(Math.round(room))} times your room in the block` : room > .87 ? "It takes as much room in the block as yours" : "It takes less room in the block than yours", POS[i] ? `About ${many(POS[i])} payments go before it` : "No payment goes before it", came, beside(X[i], Y[i], R[i], there)], rock ? undefined : c); one.classList.toggle("lit", !!sought);
+  paper(X[i], Y[i], r, [bold(moved(i)), ...news ? [news] : [], ...sought ? [back ? "Far back: this can take days" : `Goes with the ${NTH[wave]} wave, in about ${wait(wave)}`] : [], `Pays ${money(fee[i])}, yours ${price(me.rate)}`, room >= 1.15 ? `It takes ${room < 10 ? room.toFixed(1).replace(".0", "") : many(Math.round(room))} times your room in the block` : room > .87 ? "It takes as much room in the block as yours" : "It takes less room in the block than yours", POS[i] ? `About ${many(POS[i])} payments go before it` : "No payment goes before it", came, beside(X[i], Y[i], R[i], there)], rock ? undefined : c); one.classList.toggle("lit", !!sought);
   if (!rock && !still.matches) c.animate([{ transform: `scale(${R[i] / r})` }, { transform: "scale(1)" }], { duration: 260, easing: "cubic-bezier(.2, .8, .2, 1)" });
 }
 /** @param {number} p */ const often = p => p < 1 / 12 ? "hardly ever" : (([n, of]) => `${n} ${n == 1 ? "time" : "times"} in ${of}`)([[1, 10], [1, 5], [1, 3], [1, 2], [2, 3], [3, 4], [4, 5], [6, 7], [9, 10], [19, 20]].reduce((a, b) => Math.abs(b[0] / b[1] - p) < Math.abs(a[0] / a[1] - p) ? b : a));
@@ -475,7 +477,7 @@ async function wave(found, came) {
   dry = true; await sleep(3500); if (mine) await ripple(true); priced(); dry = false;
 }
 /** The payment you had touched, after the block. @param {number} i @param {number} y where it lay @param {number} height @param {boolean} went */
-function keep(i, y, height, went) { if (AT[i] && !went) return pick(i, false, `Block ${many(height)} left it for the next`); open = i; paper(X[i], y, 0, [bold(money(value[i])), went ? `went into block ${many(height)}` : "isn’t waiting any more"]); one.classList.remove("lit"); }
+function keep(i, y, height, went) { if (AT[i] && !went) return pick(i, false, `Block ${many(height)} left it for the next`); open = i; paper(X[i], y, 0, [bold(moved(i)), went ? `went into block ${many(height)}` : "isn’t waiting any more"]); one.classList.remove("lit"); }
 /** One who is far down sees nothing move while the beach before it, or the heading, changes. The stones in the middle of the screen stay where they are, by their median: a wave laid out anew mixes them a little. */
 function anchor() {
   const y = scrollY + H / 2 - SHORE, foot = () => beach.offsetHeight, edge = y + SHORE > foot() ? foot : sand && y > sand.top ? (y > (sand.top + sand.base) / 2 ? () => SHORE + (sand?.base ?? NaN) : () => SHORE + (sand?.top ?? NaN)) : null;
@@ -488,7 +490,7 @@ let looks = 0, stirred = false, begun = false;
 /** What the beach still has to do: blocks to tell, who came with them, or all to be laid out anew. */ const due = { blocks: /** @type {import("./pool.js").Block[]} */ ([]), came: /** @type {number[]} */ ([]), whole: false };
 const pool = listen(news => {
   if (!pool.order.length && !pool.heard) return say("Our server doesn’t answer. Trying again…"), drawn(), void (marks.hidden = !begun);
-  marks.hidden = false; ({ value, fee, vsize } = pool); grow(Math.max(1, value.length)); looks++; let sum = 0; const { order } = pool; for (let p = 0; p < order.length; p++) { const i = order[p]; SEEN[i] = looks; POS[i] = p; DEEP[i] = sum / 1e6; sum += vsize[i]; }
+  marks.hidden = false; ({ value, returned, fee, vsize } = pool); grow(Math.max(1, value.length)); looks++; let sum = 0; const { order } = pool; for (let p = 0; p < order.length; p++) { const i = order[p]; SEEN[i] = looks; POS[i] = p; DEEP[i] = sum / 1e6; sum += vsize[i]; }
   retain(news.sunk); for (const i of news.came) SINCE[i] = news.first || news.missed ? 0 : Date.now(); for (const i of news.rose) SINCE[i] = 0;
   if (news.came.length + news.rose.length + news.left.length + news.sunk.length) stirred = true;
   if (pool.state == "live") known = !news.first || pool.coming.length < 2;
