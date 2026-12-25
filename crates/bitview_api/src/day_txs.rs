@@ -13,8 +13,9 @@ pub struct DayTxs {
     /// How many transactions
     #[schemars(example = 495_719)]
     pub count: usize,
-    /// Sats they sent: all outputs but those to an address the transaction spent from and
-    /// `OP_RETURN` ones. An upper limit, as change to a new address counts
+    /// Sats they sent at most: all outputs but those to an address the transaction spent from and
+    /// `OP_RETURN` ones. Change to a new address counts too, as the chain doesn't tell it from a
+    /// payment
     #[schemars(example = 62_269_149_546_192u64)]
     pub sent: Sats,
     /// The same by kind: all four, `token` first, adding up to the day
@@ -25,7 +26,8 @@ pub struct DayTxs {
     /// The `every`-th transaction of the day in the chain's order, the one `every` further on, and
     /// so on. `every` grows with a day that isn't over, so only a closed day keeps its rows
     pub sample: DayTxSample,
-    /// The 150 that sent the most, largest first
+    /// The 150 whose `sent` is largest, largest first. As that can be mostly change, they needn't be
+    /// the day's largest payments
     pub largest: Vec<DayTx>,
 }
 
@@ -57,7 +59,7 @@ pub struct DayTxKindTotal {
     /// How many
     #[schemars(example = 239_057)]
     pub count: usize,
-    /// Sats they sent
+    /// Sats they sent at most: change to a new address counts too
     #[schemars(example = 62_115_773_745_616u64)]
     pub sent: Sats,
 }
@@ -71,10 +73,11 @@ pub struct DayTxSample {
     /// Its block's header time, in Unix seconds: it can fall in the day before, or be earlier than
     /// the entry before it
     pub time: Vec<Timestamp>,
-    /// Sats it sent
+    /// Sats it sent at most: change to a new address counts too
     pub sent: Vec<Sats>,
-    /// How many different addresses it sent them to. An output without an address (bare multisig, an
-    /// unknown script) counts in `sent` and not here, so this can be 0 beside it
+    /// How many different addresses it sent them to, a new one for its change among them. An output
+    /// without an address (bare multisig, an unknown script) counts in `sent` and not here, so this
+    /// can be 0 beside it
     pub addresses: Vec<usize>,
 }
 
@@ -86,11 +89,12 @@ pub struct DayTx {
     pub kind: DayTxKind,
     /// Its block's header time, in Unix seconds: it can fall in the day before
     pub time: Timestamp,
-    /// Sats it sent
+    /// Sats it sent at most: change to a new address counts too
     #[schemars(example = 3_999_999_993_826u64)]
     pub sent: Sats,
-    /// How many different addresses it sent them to. An output without an address (bare multisig, an
-    /// unknown script) counts in `sent` and not here, so this can be 0 beside it
+    /// How many different addresses it sent them to, a new one for its change among them. An output
+    /// without an address (bare multisig, an unknown script) counts in `sent` and not here, so this
+    /// can be 0 beside it
     #[schemars(example = 9)]
     pub addresses: usize,
     /// Sats in all it spent: the sum of its inputs

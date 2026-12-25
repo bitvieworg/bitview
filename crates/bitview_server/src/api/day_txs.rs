@@ -27,11 +27,13 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             }).await
         },
         |op| op.id("get_day_txs").tag(tags::TRANSACTIONS).summary("A day's transactions")
-            .description("What a UTC day's transactions were for and what they sent: totals of four kinds (tokens, inscriptions, \
-                other `OP_RETURN` data, plain ones), an even sample of up to 4,000, and the 150 that sent the most, each with the \
-                others of them it spends from. What is sent is an upper limit: all that didn't go back to an address \
-                the transaction spent from, so change to a new address counts too, as the chain doesn't tell it from a \
-                payment.\n\n\
+            .description("What a UTC day's transactions were for and what they sent at most: totals of four kinds (tokens, inscriptions, \
+                other `OP_RETURN` data, plain ones), an even sample of up to 4,000, and the 150 whose `sent` is largest, each with the \
+                others of them it spends from. `sent` is an upper limit: all that didn't go back to an address the \
+                transaction spent from, so change to a new address counts too, as the chain doesn't tell it from a \
+                payment. It can be most of the figure, so the 150 needn't be the day's largest payments. \
+                Only where several people spend in one transaction can it be too low: what comes back to any address spent \
+                from is left out, also when another of them paid it.\n\n\
                 Days are on the running maximum of block times, as in the series by day, so a block's own `time` can fall in the \
                 day before, or be earlier than the block before it. A closed day always gives the same rows; while a day isn't \
                 over, `last` is the latest block and the sample changes with each one. Coinbases are left out. Each kind is \

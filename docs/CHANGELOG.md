@@ -107,6 +107,11 @@ In short, since v2026.12.4:
   day few get a time any more (11%), but most of those times are too early (63%). On the evening of 25 December, 323 of
   600 payments weren't mined within the time v2026.12.4 gave them. 122 of these would still get one: 35 had waited less
   than three hours, 75 about five hours and 12 three to nine days. Don't rely on it for a payment at that rate.
+- `sent` in `GET /api/txs/day/{date}` can be far more than was paid to somebody else: change to a new address counts
+  too, as the chain doesn't tell it from a payment. That can be most of the figure, above all in `largest`: of the 150
+  there for 24 December 2026, 117 sent 99% or more of what they spent by this count. Don't read them, or a sum of
+  `sent`, as money paid. How many transactions there are isn't touched. The answer's description says so now at every
+  `sent`.
 
 ### Breaking Changes
 
@@ -233,8 +238,9 @@ In short, since v2026.12.4:
   Four more questions lead to the series whose description gives the one request or formula that answers them: the block
   space it would take to spend every coin, what makes the number of unspent outputs rise or fall, what share of inputs
   spends outputs of the latest blocks, and weekends against weekdays. "Fees
-  per block" finds `fees`, and "largest payment" finds `payment_count`, whose description now says where a day's largest
-  payments are: `/api/txs/day/{date}`.
+  per block" finds `fees`, and "largest payment" finds `payment_count`, whose description now points to
+  `/api/txs/day/{date}`. The 150 listed there needn't be the day's largest payments: see “Known faults in this release”
+  above.
 - `/openapi.json` names the server's public URL, where the server was given one (`--siteurl`), so a client generated from
   a saved copy has a URL to call. The `/api/` page shows how to make a request even without JavaScript.
 - `/llms-full.txt`, the whole API as one text for AI assistants, has the introduction of `/openapi.json`, which it left
