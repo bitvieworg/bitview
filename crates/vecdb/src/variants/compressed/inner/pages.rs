@@ -1,3 +1,5 @@
+use std::hint::black_box;
+
 use parking_lot::{RwLock, RwLockReadGuard};
 use rawdb::{Database, Reader, Region};
 
@@ -614,6 +616,15 @@ impl Pages {
     pub(crate) fn hold(&mut self, rows: &[u8]) {
         debug_assert!(self.last_raw_bytes.is_some());
         self.held.extend_from_slice(rows);
+    }
+
+    /// Brings the last block, which ends the table's region, in from disk: [`Self::place_held`] may
+    /// read all of it, and [`Self::flush`] writes over its last record. It spans two disk pages at
+    /// most.
+    pub(crate) fn load_last_block(&self) {
+        let reader = self.region.create_reader();
+        let block = reader.read_from((self.len - 1) / PAGES_PER_BLOCK * BLOCK_BYTES);
+        black_box((block.first().copied(), block.last().copied()));
     }
 
     /// Grows the last page by the held rows, once they are in its region.

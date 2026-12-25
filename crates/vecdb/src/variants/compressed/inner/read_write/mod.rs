@@ -159,14 +159,20 @@ where
 
     /// Writes the rows held in memory where they belong, at the end of the last page.
     fn write_held_rows(&mut self) -> Result<bool> {
-        // Looked at first under the lock reads share: nothing held, nothing to wait for.
-        if self.pages.read().held().is_empty() {
-            return Ok(false);
+        {
+            // What may come from disk, under the lock reads share: they stop before these rows'
+            // place, and take the rows from memory. Only then are they kept out. (Rows that outgrow
+            // the region's reservation keep them out while it moves, as in any append.)
+            let pages = self.pages.read();
+            if pages.held().is_empty() {
+                return Ok(false);
+            }
+            self.base
+                .region
+                .truncate_write(pages.next_start() as usize, pages.held())?;
+            pages.load_last_block();
         }
         let mut pages = self.pages.write();
-        self.base
-            .region
-            .truncate_write(pages.next_start() as usize, pages.held())?;
         pages.place_held()?;
         pages.flush()?;
         Ok(true)
