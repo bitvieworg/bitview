@@ -41,7 +41,11 @@ fn classify(data: &[u8], prefix: Option<&[u8]>) -> OpReturnKind {
         return OpReturnKind::Empty;
     };
 
-    if prefix.starts_with(b"omni") {
+    // A cross-chain swap's memo, `idk:to:BNB(BSC):0x…`: its first three letters are the order's, and collide with the
+    // short markers below (`id`, `EW`).
+    if prefix.get(3..7) == Some(b":to:".as_slice()) {
+        OpReturnKind::Text
+    } else if prefix.starts_with(b"omni") {
         OpReturnKind::Omni
     } else if prefix.starts_with(b"X2") || prefix.starts_with(b"X1") {
         OpReturnKind::Stacks
@@ -63,7 +67,7 @@ fn classify(data: &[u8], prefix: Option<&[u8]>) -> OpReturnKind {
         OpReturnKind::EternityWall
     } else if is_memo(prefix) {
         OpReturnKind::Memo
-    } else if prefix.starts_with(b"BP") {
+    } else if prefix.starts_with(b"BITPROOF") {
         OpReturnKind::Bitproof
     } else if prefix.starts_with(b"ASCRIBESPOOL") {
         OpReturnKind::Ascribe
@@ -71,14 +75,14 @@ fn classify(data: &[u8], prefix: Option<&[u8]>) -> OpReturnKind {
         OpReturnKind::Stampery
     } else if is_bip47_payment_code(data) {
         OpReturnKind::Bip47
+    } else if is_text(prefix) {
+        OpReturnKind::Text
     } else if data.len() == 82 {
         OpReturnKind::Veriblock
     } else if (36..=38).contains(&data.len()) {
         OpReturnKind::Komodo
     } else if matches!(prefix.len(), 20 | 32) {
         OpReturnKind::BareHash
-    } else if is_text(prefix) {
-        OpReturnKind::Text
     } else {
         OpReturnKind::Unknown
     }
