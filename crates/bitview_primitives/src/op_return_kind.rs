@@ -30,7 +30,7 @@ macro_rules! with_op_return_kinds {
                 "Restricted to OP_RETURN outputs whose first non-empty pushed payload starts with the Omni marker `omni`.",
             Stacks => stacks, "Stacks",
                 "Stacks: another chain, anchoring itself in Bitcoin.",
-                "Restricted to OP_RETURN outputs whose first non-empty pushed payload starts with a Stacks marker, `X2` or `X1`. `X1` is counted though no source names it.",
+                "Restricted to OP_RETURN outputs whose first non-empty pushed payload starts with the Stacks marker `X2`.",
             Blockstack => blockstack, "Blockstack",
                 "Blockstack: names and identities, Stacks' forerunner.",
                 "Restricted to OP_RETURN outputs whose first non-empty pushed payload starts with the Blockstack marker `id`.",
@@ -57,10 +57,7 @@ macro_rules! with_op_return_kinds {
                 "Restricted to OP_RETURN outputs whose first non-empty pushed payload is a Factom anchor: the marker `Fa` followed by a 6-byte directory-block height and a 32-byte Merkle root (40 bytes).",
             EternityWall => eternity_wall, "Eternity Wall",
                 "Eternity Wall: messages written on Bitcoin.",
-                "Restricted to OP_RETURN outputs whose first non-empty pushed payload starts with the Eternity Wall marker `EW`.",
-            Memo => memo, "Memo",
-                "Memo: social posts written on Bitcoin. Most of what is counted is probably chance: the marker is two bytes, and was published for Bitcoin Cash.",
-                "Restricted to OP_RETURN outputs whose first non-empty pushed payload starts with a Memo action prefix (byte 0x6d followed by 0x01 to 0x07 or 0x0c): a two-byte heuristic that can also match unrelated payloads.",
+                "Restricted to OP_RETURN outputs whose first non-empty pushed payload starts with the Eternity Wall marker, `EW` and a space.",
             Bitproof => bitproof, "Bitproof",
                 "Bitproof: proofs that a document existed.",
                 "Restricted to OP_RETURN outputs whose first non-empty pushed payload starts with the Bitproof marker `BITPROOF`.",
@@ -155,7 +152,6 @@ impl OpReturnKind {
             | Self::Docproof
             | Self::Factom
             | Self::EternityWall
-            | Self::Memo
             | Self::Bitproof
             | Self::Ascribe
             | Self::Stampery

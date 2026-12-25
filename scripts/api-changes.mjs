@@ -316,7 +316,7 @@ for (const row of [...rows.values()]) {
     const by = rows.get(row[1]), now = by?.[1] ?? answers.get(row[1]);
     if (hops > 9) stop(`${was} leads to ${row[1]}, round and round`);
     if (!now) stop(`${was} is now ${row[1]}, which no release had and ${server} doesn't serve`);
-    if (now === "-") { drop(was, `renamed to ${row[1]} before, which is gone`, row[4]); break; }
+    if (now === "-") { drop(was, `renamed to ${row[1]} before, which is gone`, row[4], by?.[5]); break; }
     // (What the later one asks of code, the earlier one does too; both at once is a person's to word.)
     if (by && by[2] !== "rename" && by[2] !== "nothing") {
       if (row[2] === "rename") [, , row[2], row[3], row[4], row[5]] = by;

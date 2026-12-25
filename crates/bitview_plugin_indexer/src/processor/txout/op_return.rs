@@ -42,12 +42,12 @@ fn classify(data: &[u8], prefix: Option<&[u8]>) -> OpReturnKind {
     };
 
     // A cross-chain swap's memo, `idk:to:BNB(BSC):0x…`: its first three letters are the order's, and collide with the
-    // short markers below (`id`, `EW`).
+    // short markers below (`id`, `CC`).
     if prefix.get(3..7) == Some(b":to:".as_slice()) {
         OpReturnKind::Text
     } else if prefix.starts_with(b"omni") {
         OpReturnKind::Omni
-    } else if prefix.starts_with(b"X2") || prefix.starts_with(b"X1") {
+    } else if prefix.starts_with(b"X2") {
         OpReturnKind::Stacks
     } else if prefix.starts_with(b"id") {
         OpReturnKind::Blockstack
@@ -63,10 +63,8 @@ fn classify(data: &[u8], prefix: Option<&[u8]>) -> OpReturnKind {
         OpReturnKind::Docproof
     } else if prefix.len() == 40 && prefix.starts_with(b"Fa") {
         OpReturnKind::Factom
-    } else if prefix.starts_with(b"EW") {
+    } else if prefix.starts_with(b"EW ") {
         OpReturnKind::EternityWall
-    } else if is_memo(prefix) {
-        OpReturnKind::Memo
     } else if prefix.starts_with(b"BITPROOF") {
         OpReturnKind::Bitproof
     } else if prefix.starts_with(b"ASCRIBESPOOL") {
@@ -114,12 +112,6 @@ fn is_bip47_payment_code(data: &[u8]) -> bool {
         && payload[3..35].iter().any(|&byte| byte != 0)
         && payload[35..67].iter().any(|&byte| byte != 0)
         && payload[67..].iter().all(|&byte| byte == 0)
-}
-
-fn is_memo(prefix: &[u8]) -> bool {
-    prefix.len() >= 2
-        && prefix[0] == 0x6d
-        && (matches!(prefix[1], 0x01..=0x07) || prefix[1] == 0x0c)
 }
 
 fn is_text(prefix: &[u8]) -> bool {

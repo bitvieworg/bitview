@@ -11,8 +11,8 @@ mod policy;
 
 pub use dependencies::Dependencies;
 
-use bitview_primitives::leads;
-use bitview_plugin::{Plugin, PluginId, PluginStorage, SeriesAlias};
+use bitview_primitives::{Index, leads};
+use bitview_plugin::{Plugin, PluginId, PluginStorage, Retired, SeriesAlias};
 use bitview_plugin_indexer::FlagView;
 use bitview_traversable::Traversable;
 use bitview_error::Result;
@@ -45,8 +45,24 @@ fn aliases(vecs: &impl Traversable) -> Vec<SeriesAlias> {
     .collect()
 }
 
+/// Memo's series, one for each of the unrecognized kind's.
+fn retired(vecs: &impl Traversable) -> Vec<Retired> {
+    let mut retired = Vec::new();
+    vecs.to_tree_node().for_each_leaf(&mut |leaf| {
+        let series = &leaf.leaf.name;
+        let Some(metric) = series.strip_prefix("op_return_unknown_") else { return };
+        let index = if leaf.leaf.indexes.contains(&Index::Day1) { Index::Day1 } else { Index::Height };
+        retired.push(Retired {
+            name: format!("op_return_memo_{metric}"),
+            what: "is gone: Memo's posts are on another chain, Bitcoin Cash, and what was counted here began with the same two bytes by chance",
+            instead: vec![("the same of data of no recognized kind", series.clone(), index)],
+        });
+    });
+    retired
+}
+
 #[derive(Traversable, Plugin)]
-#[plugin(storage = STORAGE, sheet = Transactions, group = ChainData, aliases = aliases(self), also = also::ALSO)]
+#[plugin(storage = STORAGE, sheet = Transactions, group = ChainData, aliases = aliases(self), retired = retired(self), also = also::ALSO)]
 pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     db: Database,
