@@ -6,10 +6,14 @@ import { HILL, PIT } from "/gain-loss/marks.js";
 
 export { APPS };
 /** @typedef {keyof typeof APPS} App */
+/** The first picture's addresses as the server wrote them, a version in each: asked for at another it would come twice. @type {Map<string, string>} */
+const written = new Map([...(globalThis.document?.querySelectorAll(".pic [srcset], .pic [src]") ?? [])].map((it) => { const at = it.getAttribute("srcset") ?? it.getAttribute("src") ?? ""; return [at.replace(/^.*\/home\/|\?.*$/g, ""), at]; }));
 /** One of Home's own files: as the page names it, or, from a script, at this release's own address. @param {string} name */
-export const file = (name) => (globalThis.document ? import.meta.resolve(`/assets/home/${name}`) : `/assets/home/${name}`);
-/** An app's own ground, where its picture ends: one for day and one for night when it has a picture for each; else one, dark or pale, and so are the words on it. */
-const grounds = (/** @type {App} */ app) => /** @type {string[]} */ ([APPS[app].foot].flat());
+export const file = (name) => written.get(name) ?? (globalThis.document ? import.meta.resolve(`/assets/home/${name}`) : `/assets/home/${name}`);
+/** An app's own ground, where its picture ends (`foot`), or what its picture begins with at its top (`sky`, where that is another colour): one for day and one for night when it has a picture for each; else one, dark or pale, and so are the words on it. */
+const grounds = (/** @type {App} */ app, where = "foot") => /** @type {string[]} */ ([/** @type {any} */ (APPS[app])[where] ?? APPS[app].foot].flat());
+/** The top of its picture by day and by night: what a phone shows behind its clock. @param {App} app */
+export const sky = (app, as = (/** @type {string} */ hex) => hex) => { const [day, night = day] = grounds(app, "sky").map(as); return `light-dark(${day}, ${night})`; };
 const dark = (/** @type {string} */ hex) => [1, 3, 5].reduce((sum, i, k) => sum + parseInt(hex.slice(i, i + 2), 16) * [0.21, 0.72, 0.07][k], 0) < 128;
 /** What dresses an app's place: a class for words on a ground of its own, and the ground. @param {App} app */
 export const dressed = (app) => { const [day, night] = grounds(app); return { own: night ? "" : dark(day) ? " own" : " own pale", ground: `--foot: ${night ? `light-dark(${day}, ${night})` : day}` }; };
@@ -34,6 +38,8 @@ export const related = (app) => /** @type {App[]} */ (Object.keys(APPS)).filter(
 const ROWS = Object.entries(SUBJECTS).map(([subject, row]) => ({ ...row, subject, apps: /** @type {App[]} */ (Object.keys(APPS)).filter((app) => APPS[app].subjects[0] === subject) })).filter(({ size, apps }) => apps.length >= FILLS[size]);
 /** @typedef {"small" | "wide" | "large"} Size */
 
+/** The logo and its line, in the ink its place gives it. @param {string} [tag] */
+export const logo = (tag = "span") => `<${tag} class="brand"${tag === "a" ? ' href="/" aria-label="Bitview"' : ""}><img src="/assets/logo/logo.svg" alt="">Bitview</${tag}><p>Bitcoin’s numbers, drawn</p>`;
 export const CHEVRON = '<svg viewBox="0 0 10 18" aria-hidden="true"><path d="M1.5 1.5 8.5 9l-7 7.5"/></svg>';
 export const OPENS = `<span class="opens">${CHEVRON}</span>`;
 export const named = (/** @type {App} */ app) => APPS[app].name.replace("The Satoshi ", "");
@@ -85,8 +91,9 @@ export function turned(pic, app) {
   return true;
 }
 
+// (Each has the logo on it, black or white, whichever its sky asks for: all in one place, so a swipe turns its ink with the picture under it.)
 // (The first one's picture is here; hero.js brings the others, each a turn ahead.)
-const scene = (/** @type {App} */ app, /** @type {number} */ i) => `<div class="scene${i ? "" : " front drawn"}${dressed(app).own}" data-app="${app}" style="--i: ${i}; --glow: light-dark(${/** @type {{ glow?: string[] }} */ (APPS[app]).glow}); ${dressed(app).ground}"><div class="pic">${i ? "" : still(app, true)}</div></div>`;
+const scene = (/** @type {App} */ app, /** @type {number} */ i) => `<div class="scene${i ? "" : " front drawn"}${dressed(app).own}" data-app="${app}" style="--i: ${i}; --glow: light-dark(${/** @type {{ glow?: string[] }} */ (APPS[app]).glow}); ${dressed(app).ground}; --on: ${sky(app, (top) => (dark(top) ? "#fff" : "#0c0d10"))}"><div class="pic">${i ? "" : still(app, true)}</div><div class="top">${logo()}</div></div>`;
 /** How many times as wide as it is high a drawing is. */
 export const shape = (/** @type {string} */ svg) => { const [, w, h] = /** @type {RegExpMatchArray} */ (svg.match(/viewBox="\S+ \S+ (\S+) (\S+)"/)); return (Number(w) / Number(h)).toFixed(2); };
 /** What an app is, in a line with today's figure; pressed, it opens the app's card, and the sign at its end says there is more. @param {App} app @param {"long" | "short"} length */
@@ -102,7 +109,7 @@ export const row = ({ subject = "", name, line, size, apps }) => `<section class
 export const PAUSE = '<button class="runs" aria-label="Pause"><svg viewBox="0 0 18 18" aria-hidden="true"><path class="pause" d="M5.5 2.5v13M12.5 2.5v13"/><path class="play" d="M4.5 2.2 15.5 9 4.5 15.8Z"/></svg></button>';
 /** @param {Record<string, string>} art each big picture's name as a drawing, in its app's own style */
 export const main = (art) => `
-  <div class="big"><div class="stage" style="--last: ${BIG.length - 1}" aria-hidden="true">${BIG.map(scene).join("")}</div><section class="shows" aria-label="Apps">${BIG.map((app) => show(app, art[app])).join("")}</section></div>
+  <div class="big"><div class="top" aria-hidden="true">${logo()}</div><div class="stage" style="--last: ${BIG.length - 1}" aria-hidden="true">${BIG.map(scene).join("")}</div><section class="shows" aria-label="Apps">${BIG.map((app) => show(app, art[app])).join("")}</section></div>
   <div class="under"><p class="strip" aria-hidden="true">${BIG.map(() => "<i><b></b></i>").join("")}</p>${PAUSE}</div>
   <div id="again"></div>
 ${ROWS.map((r) => "  " + row(r)).join("\n")}
