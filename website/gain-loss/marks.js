@@ -1,13 +1,14 @@
 // @ts-check
 // The one mark of the page: a hill, what was gained, and beside it a pit in the same ground, what was lost. Their area is the amount.
-import { share } from "./data.js";
 
 /** @typedef {{ gain: number, loss: number, worth: number }} Amounts */
 /** A place on the ground. `attr` makes it a button; `least`: its own least width; `more`: HTML under its name; `outline`: drawn as a line only. @typedef {{ amounts: Amounts, outline?: boolean, name: string, more?: string, attr?: string, least?: number }} Plot */
 
+/** What a day, or days taken together, gained or lost, in percent of what all bitcoin was worth. @param {{ gain: number, loss: number, worth: number }} day @param {"gain" | "loss"} side */
+export const share = (day, side) => (day[side] / day.worth) * 100;
 /** Both are 2 wide and open along the ground, for their outlines; `area` is what the outline holds, `tall` how far it reaches from the ground. */
-const HILL = { d: "M-1 0C-.84 0-.75-.1-.64-.3C-.46-.64-.3-.92 0-.92C.3-.92.46-.64.64-.3C.75-.1.84 0 1 0", area: 0.9908, tall: 0.92 };
-const PIT = { d: "M-1 0C-.93 .03-.9 .13-.85 .27C-.7 .7-.42 .9 0 .9C.42 .9 .7 .7 .85 .27C.9 .13 .93 .03 1 0", area: 1.2915, tall: 0.9 };
+export const HILL = { d: "M-1 0C-.84 0-.75-.1-.64-.3C-.46-.64-.3-.92 0-.92C.3-.92.46-.64.64-.3C.75-.1.84 0 1 0", area: 0.9908, tall: 0.92 };
+export const PIT = { d: "M-1 0C-.93 .03-.9 .13-.85 .27C-.7 .7-.42 .9 0 .9C.42 .9 .7 .7 .85 .27C.9 .13 .93 .03 1 0", area: 1.2915, tall: 0.9 };
 
 /** Half the width of a hill and of its pit; `unit` is the side, in pixels, of the square that 1% fills. @param {Amounts} of @param {number} unit @returns {[number, number]} */
 export const reach = (of, unit) => [Math.sqrt(share(of, "gain") / HILL.area) * unit, Math.sqrt(share(of, "loss") / PIT.area) * unit];

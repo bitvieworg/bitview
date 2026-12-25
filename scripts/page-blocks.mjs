@@ -484,6 +484,7 @@ const loaded = (roots) => {
   const found = new Set(roots);
   // (A Set iterated while it grows: each module's imports after every module found before it.)
   for (const at of found) {
+    if (at.endsWith(".json")) continue;
     let text;
     try { text = readFileSync(at, "utf8"); }
     catch (error) { throw new Error(`loads ${relative(SITE, at)}: ${/** @type {Error} */ (error).message}`); }
@@ -491,7 +492,8 @@ const loaded = (roots) => {
   }
   const outside = [...found].find((at) => !at.startsWith(SITE + "/"));
   if (outside) throw new Error(`loads ${outside}: not a site file`);
-  return [...found].map((at) => `/${relative(SITE, at)}`);
+  // (Data a module imports is no module: preloaded as one, the browser refuses it.)
+  return [...found].filter((at) => !at.endsWith(".json")).map((at) => `/${relative(SITE, at)}`);
 };
 /** The modules the page's module scripts name: each script tag's own (`src`), and what an inline one imports. */
 const scriptRoots = (/** @type {string} */ page, /** @type {string} */ file) => {

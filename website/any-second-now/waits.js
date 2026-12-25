@@ -68,11 +68,16 @@ export const lastAs = (minutes) => years.findLast((year) => year.minutes >= minu
 
 /** When the last block came, ms. */
 export const last = () => newest;
-/** The year's waits, and after them the longer ones of earlier years: without these nothing would stand ahead of a very long wait. */
-export const all = () => Float64Array.from([...sorted, ...older().map((minutes) => minutes * 60)]);
 /** The longest wait of each year since 2011, where the past year had none so long: minutes, shortest first. */
 export const older = () => since2011().filter((minutes) => minutes * 60 > sorted[sorted.length - 1]).sort((a, b) => a - b);
+/** How many minutes more the waits lasted that got this far: one from the middle of every hundredth part of them, so few lines have the true shape of all. @param {number} minutes */
+export function ahead(minutes) {
+  const long = [...sorted, ...older().map((wait) => wait * 60)], from = first(long, (wait) => wait > minutes * 60), left = long.length - from, n = Math.min(100, left);
+  return Array.from({ length: n }, (_, i) => long[from + Math.floor(((i + 0.5) / n) * left)] / 60 - minutes);
+}
 export const count = () => sorted.length;
+/** The highest block seen. */
+export const tip = () => height;
 export const mean = () => (stamps[stamps.length - 1] - stamps[0]) / sorted.length / 60;
 export const blocks = () => stamps;
 /** How many waits lasted at least so many minutes. */
@@ -84,6 +89,3 @@ export function met() {
   for (const wait of sorted) { all += wait; squares += wait * wait; }
   return squares / all / 60;
 }
-
-/** The waits of an hour and more, latest first, their minutes exact. */
-export const hours = () => stamps.slice(1).map((at, i) => ({ at, minutes: (at - stamps[i]) / 60 })).filter((wait) => wait.minutes >= 60).reverse();
