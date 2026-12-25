@@ -1,0 +1,2 @@
+/terrain/	/reading-it/
+/through-time/	/reading-it/
