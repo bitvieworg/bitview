@@ -68,6 +68,8 @@ impl ComputePlugin for Vecs {
 
         let coinbases = match self.coinbases.take() {
             Some(coinbases) => coinbases,
+            // Decided once: the rows kept hold every mark.
+            None if self.is_decided() => Coinbases::new(indexer, &self.marked_heights()),
             None => Coinbases::new(indexer, &detect::patoshi_heights(indexer)?),
         };
         let (mined, moved) = coinbases.events(spend_heights, &range);

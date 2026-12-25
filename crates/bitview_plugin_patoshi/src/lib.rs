@@ -19,7 +19,7 @@ use bitview_primitives::Boolean;
 use bitview_traversable::{State, Traversable};
 use bitview_vecs::LazyPerBlock;
 use bitview_primitives::{Height, Version};
-use vecdb::{AnyVec, Database, PcoVec, ReadableVec, Ro, Rw, StorageMode, UnaryTransform};
+use vecdb::{AnyVec, Database, PcoVec, ReadableVec, Rw, StorageMode, UnaryTransform};
 
 /// Mainnet only, as the pattern is a mainnet miner's: on another chain the plugin computes
 /// nothing and its series serve no rows. Its version moves with any change to `detect` or to what
@@ -83,7 +83,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     last_outflow_height: LazyPerBlock<Option<Height>, State, Height>,
 }
 
-impl Vecs<Ro> {
+impl<M: StorageMode> Vecs<M> {
     /// Whether the marks are there: on mainnet, once the chain holds every block below [`END`].
     pub fn is_decided(&self) -> bool {
         self.is_patoshi.len() >= END
