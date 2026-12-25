@@ -32,6 +32,9 @@ Bitview storage uses [sparse files](https://en.wikipedia.org/wiki/Sparse_file).
 Tools like `ls -l` or Finder report the logical file size (>1 TB), not actual
 disk usage. Use `du -sh ~/.bitview` to see allocated space.
 
+After the first sync, keep 50 GB free: some upgrades work a part of the data out again and need it for a few minutes
+(December 2026; it grows with the chain). With less, Bitview says what is missing and waits until it is there.
+
 ## Install
 
 <!-- install -->

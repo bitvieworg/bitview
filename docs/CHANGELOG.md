@@ -178,6 +178,23 @@ Eternity Wall say so in their first line.
   fee over the weight / 4, such as 0.22838871759, where the answer was 0.229. mempool.space gives the same for waiting and
   recent payments, and six digits for older ones. The `rate` of a replaced or replacing payment
   (`GET /api/v1/replacements`, `GET /api/v1/tx/{txid}/rbf`) is still rounded up to a thousandth.
+- The bitcoin spent by addresses of each balance, and the realized profit and loss beside it
+  (`balance_{range}_{transfer_volume,realized_profit,realized_loss}`, and over time
+  `balance_{range}_{transfer_volume,realized_profit,realized_loss}_*`), was wrong whenever an address received and spent
+  in the same block, or one transaction spent several of its coins. Over 14 blocks on 22 December, the 10 to 100 BTC
+  band showed 61% too little and the 1,000 to 10,000 BTC band 31% too much. An address's receipts were all counted
+  before its spends; they are now taken in the chain's order, transaction by transaction, and an input counts by what
+  its address held just before the transaction that spends it. Every past value is corrected.
+- Four counts change with it, and their shares. In all to block 285,000, `input_from_reused_address_*` was 3.8% too high
+  and `output_to_respent_address_*` 2.3% too low. `input_from_exposed_address_*` and `input_from_respent_address_*` were
+  too high too, by 4.5% and 5.0%: a transaction's first inputs counted as earlier spends for its later ones. By address
+  type, `{type}_input_from_{reused,respent}_address_*` and `{type}_output_to_respent_address_*` change for every type,
+  `{p2pkh,p2sh,p2wpkh,p2wsh}_input_from_exposed_address_*` for those four: the others show their key from the start.
+  Every past value is corrected.
+- Direct address reuse, outputs paying back an address being spent (`output_back_to_input_address_count`, and over time
+  `output_back_to_input_address_count_{cumulative,sum_24h,sum_1w,sum_1m,sum_1y}`), counted pay-to-anchor outputs too.
+  They have no address type, anyone can spend them, and every other address count leaves them out. It mattered from July
+  2026 on: 20 December has 422,152, not 577,216. Every past value is corrected.
 
 ### Website
 
@@ -302,6 +319,9 @@ Eternity Wall say so in their first line.
   dollar paid in fees were above the cheapest rate in the same block.
 - `GET /health` says what the server answered since it started: `served.answers`, `served.failed` (a status of 500 or more)
   and `served.median_ms`, the middle answering time of the last minute. All three are kept in memory and start again at a restart.
+- `GET /api/address/breakdown` says how many unspent outputs the addresses hold: `outputs`, beside `count` and `supply`,
+  for all of them, in each group and in each of its `bins`. Times the size of an input of that type, it says how much
+  block space moving their bitcoin takes, such as all that sits at exposed addresses.
 - `/api/urpd/{cohort}/{point}` says what the coins hold in profit and in loss: `in_profit` and `in_loss`, each with
   `supply`, `realized_cap` and `unrealized_pnl`, split at the exact price and the same with any `agg`. They equal the
   series wherever one exists, and with a `weight` they also answer for a single age, which has none. Read the split
@@ -458,6 +478,9 @@ Eternity Wall say so in their first line.
   started earlier lists them from its next start.
 - Series descriptions open with the name people know the number by, and say what it is in one plain sentence. Words
   only: no id, unit or value changes.
+- While an upgrade works out the data of every address again, the start page at `localhost:3110` shows a bar and the
+  minutes left for it, at your machine's own pace. The charts follow. Before, it only said that the charts were being
+  computed.
 - `GET /api/address/balances`, and `/api/address/balances/{point}` at a block or a day: every funded address by balance,
   a row for each power of ten, with the addresses in that band and those holding its lowest balance or more: how many,
   how much bitcoin, and what share of each. At block 981,000, 979,131 addresses held 1 BTC or more, 93.03% of what

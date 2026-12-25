@@ -13,7 +13,8 @@ an existing Bitcoin Core node.
   as that user, and Core lets no other user read them
 - About 260 GiB for the first sync, of which Bitview keeps about 200 (December 2026;
   [today's figure](https://bitview.space/self-host/)), plus Bitcoin Core storage and growth
-  headroom
+  headroom. Keep 50 GB free after that: some upgrades need it for a few minutes. With less, the
+  upgrade says what is missing and waits
 - 16 GB of RAM at least, for the build as much as for a full sync
 
 ## Start

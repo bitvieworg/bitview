@@ -45,13 +45,12 @@ impl MinimalRealizedState {
     }
 
     #[inline]
-    pub(crate) fn realize_spend(&mut self, current: CentsSats, previous: CentsSats) {
+    pub(crate) fn realize(&mut self, current: CentsSats, previous: CentsSats) {
         match current.cmp(&previous) {
             Ordering::Greater => self.profit_raw += (current - previous).inner(),
             Ordering::Less => self.loss_raw += (previous - current).inner(),
             Ordering::Equal => {}
         }
-        self.decrement_cap(previous);
     }
 }
 
@@ -101,6 +100,7 @@ impl RealizedOps for MinimalRealizedState {
         _ath_ps: CentsSats,
         _prev_capitalized_cap: CentsSquaredSats,
     ) {
-        self.realize_spend(current_ps, prev_ps);
+        self.realize(current_ps, prev_ps);
+        self.decrement_cap(prev_ps);
     }
 }

@@ -404,9 +404,9 @@ pub static TOOLS: [Tool; 11] = [
                       last moved at, for an age `cohort`, in price buckets), `utxo_diff` (what a block or day changed \
                       in the UTXO set, by creation height), `balances` (how many addresses hold 1 BTC or more, or any \
                       power of ten, and their share of the supply; an address isn't a person), `address_breakdown` \
-                      (funded addresses and their BTC by type, exposure and year last signed; each group's table by \
-                      balance is `read_api`'s `get_address_breakdown`) or `exposed` (BTC at addresses whose public key \
-                      the chain shows, by balance).",
+                      (funded addresses, their BTC and unspent outputs by type, exposure and year last signed; each \
+                      group's table by balance is `read_api`'s `get_address_breakdown`) or `exposed` (BTC at addresses \
+                      whose public key the chain shows, by balance).",
         arguments: &[&[
             optional("kind", Shape::Choice(&["urpd", "utxo_diff", "balances", "address_breakdown", "exposed"]), "")
                 .required(),

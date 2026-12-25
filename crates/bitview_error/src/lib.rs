@@ -105,6 +105,16 @@ impl Updating {
     }
 }
 
+/// The disk lacks room for what comes next, told before that takes any.
+#[derive(Debug, Error)]
+#[error("{why} {} GB free on the disk", .bytes.div_ceil(1_000_000_000))]
+pub struct NoRoom {
+    /// What needs the room, for whoever runs the server, up to where the number follows.
+    pub why: &'static str,
+    /// The free bytes it can begin with.
+    pub bytes: u64,
+}
+
 #[derive(Debug, Error)]
 pub enum Error {
     #[error(transparent)]
@@ -212,6 +222,9 @@ pub enum Error {
     #[error("data unavailable at {0}")]
     DataUnavailable(&'static Location<'static>),
 
+    #[error(transparent)]
+    NoRoom(#[from] NoRoom),
+
     /// The node is there and doesn't serve yet: it loads, syncs or has too much to answer.
     #[error("{0}")]
     NodeNotReady(String),
@@ -293,6 +306,17 @@ impl Error {
     #[inline]
     pub fn updating() -> Self {
         Self::StateUpdating(Updating::here())
+    }
+
+    /// The room on disk that whatever failed waits for, if that is why.
+    pub fn no_room(&self) -> Option<&NoRoom> {
+        match self {
+            Error::OpeningStorage { source, .. } | Error::Context { source, .. } => {
+                source.no_room()
+            }
+            Error::NoRoom(room) => Some(room),
+            _ => None,
+        }
     }
 
     /// Returns true if this error is due to a file lock (another process has the database open).

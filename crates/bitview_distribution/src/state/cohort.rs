@@ -171,21 +171,11 @@ impl CohortState<MinimalRealizedState, ()> {
         }
     }
 
-    pub fn send_addr(&mut self, supply: &SupplyState, current_price: Cents, prev_ps: CentsSats) {
-        if supply.utxo_count == 0 {
-            return;
-        }
-
-        self.supply -= supply;
-
-        if supply.value == Sats::ZERO {
-            return;
-        }
-
-        self.sent += supply.value;
-
-        let sats = supply.value;
-        let current_ps = CentsSats::from_price_sats(current_price, sats);
-        self.realized.realize_spend(current_ps, prev_ps);
+    /// Coins spent at `price` that had cost `cost`: what the block's spends moved and realized, apart
+    /// from what the cohort holds.
+    pub fn spend_addr(&mut self, value: Sats, price: Cents, cost: CentsSats) {
+        self.sent += value;
+        self.realized
+            .realize(CentsSats::from_price_sats(price, value), cost);
     }
 }

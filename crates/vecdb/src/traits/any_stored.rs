@@ -106,16 +106,21 @@ pub trait AnyStoredVec: AnyVec {
     /// Resets the vector state, clearing all data.
     fn any_reset(&mut self) -> Result<()>;
 
+    /// Whether what is stored was computed from `dependency_version`.
+    fn any_is_computed_from(&self, dependency_version: Version) -> bool {
+        self.header().computed_version() == self.header().vec_version() + dependency_version
+    }
+
     /// Includes this vector's version and clears data when dependencies change.
     /// Returns whether the computed version changed.
     fn any_validate_computed_version_or_reset(
         &mut self,
         dependency_version: Version,
     ) -> Result<bool> {
-        let version = self.header().vec_version() + dependency_version;
-        if version == self.header().computed_version() {
+        if self.any_is_computed_from(dependency_version) {
             return Ok(false);
         }
+        let version = self.header().vec_version() + dependency_version;
         self.mut_header().update_computed_version(version);
         // Even when it looks empty: a pending truncation hides rows still on disk, and only a reset
         // keeps a rollback from bringing them back under the new version.

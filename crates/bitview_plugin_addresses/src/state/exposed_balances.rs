@@ -40,7 +40,7 @@ static BIN_TABLE: LazyLock<BinTable> = LazyLock::new(|| {
 pub const RANKS: [u64; 7] = [1, 10, 100, 1_000, 10_000, 100_000, 1_000_000];
 
 /// Funded exposed addresses holding more than zero, by balance: each bin's address count and the
-/// bitcoin they hold. Updated per address change, read once a block from the top.
+/// bitcoin they hold. Updated per address and block, read once a block from the top.
 #[derive(Clone)]
 pub struct ExposedBalances {
     count: Box<[u64; BINS]>,

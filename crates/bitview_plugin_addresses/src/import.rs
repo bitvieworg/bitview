@@ -52,9 +52,11 @@ impl Vecs {
         open_periods: &OpenPeriods,
     ) -> Result<Self> {
         let db = STORAGE.open_database(context, 20_000_000)?;
+        // (These two have versions of their own: a change to one goes with one to [`STORAGE`]'s, which asks for the room
+        // before anything is replaced.)
         let caps = RealizedCaps::import_caps(&db, SAVED_CHECKPOINTS)?;
         let tables =
-            StampedArray::import(&db, "balance_tables", Version::ONE, SAVED_CHECKPOINTS)?;
+            StampedArray::import(&db, "balance_tables", Version::TWO, SAVED_CHECKPOINTS)?;
         let version = STORAGE.schema_version();
         let spot = prices.spot.cents.height.read_only_boxed_clone();
         let ctx = ImportContext {

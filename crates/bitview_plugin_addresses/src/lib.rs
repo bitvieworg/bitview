@@ -12,11 +12,13 @@ mod exposure;
 mod has;
 mod holding;
 mod import;
+mod room;
 mod state;
 
 pub use addr::{AddrStateRead, FundedAddressData};
 pub use dependencies::Dependencies;
 pub use has::HasAddresses;
+pub use room::check_room;
 pub use state::{BalanceTables, Breakdown};
 
 use std::{hint::black_box, iter};
@@ -40,7 +42,7 @@ use exposure::Exposure;
 use holding::AddressesHolding;
 use state::AddrStates;
 
-const STORAGE: PluginStorage = PluginStorage::new(PluginId::new("addresses"), Version::new(54));
+const STORAGE: PluginStorage = PluginStorage::new(PluginId::new("addresses"), Version::new(55));
 pub const ID: PluginId = STORAGE.id();
 const SAVED_CHECKPOINTS: u16 = UNDO_DEPTH as u16;
 const CAP_COUNT: usize = AmountRangeId::ALL.len();
@@ -81,7 +83,8 @@ pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(group = First)]
     holding: Box<AddressesHolding>,
     /// Outputs paying an address that an input of the same transaction spends from, every address
-    /// type's together.
+    /// type's together. Pay-to-anchor, which has no address type and which anyone can spend, is left
+    /// out.
     #[traversable(
         wrap = "reused/direct",
         rename = "output_count",

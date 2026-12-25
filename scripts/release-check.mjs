@@ -28,9 +28,7 @@ import { releases } from "../website/changes/changelog.js";
  * number of times, something new is wrong; never seen, the fault is gone and its row must go.
  * @type {{ times: number, line: RegExp, why: string }[]}
  */
-const KNOWN = [
-  { times: 7, line: /^balance_\w+_transfer_volume_cumulative is/, why: "spending counted in the wrong balance band: deepdive/address-order" },
-];
+const KNOWN = [];
 
 const { values: flags, positionals: [SERVER] } = parseArgs({
   allowPositionals: true,

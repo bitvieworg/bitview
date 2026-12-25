@@ -1,5 +1,6 @@
 //! How long a walk over the whole chain still takes: what this release's own recorded one still had to do at the same
-//! block, as much slower or faster as this machine has been since the block it began with.
+//! block, as much slower or faster as this machine has been since the block it began with. And how long the addresses'
+//! data does where a start works it out again: what is left, at the pace since it began.
 
 use std::{
     sync::mpsc::{Receiver, RecvTimeoutError},
@@ -40,8 +41,26 @@ pub fn tell(progress: &Progress, is_mainnet: bool, over: &Receiver<()>, exit: &E
     };
 
     let (mut from, mut since) = (0.0, Instant::now());
-    let mut read = None;
+    let (mut read, mut replaying) = (None, None);
     while over.recv_timeout(SAY_EVERY) == Err(RecvTimeoutError::Timeout) && !exit.is_shutting_down() {
+        let first = progress.first();
+        // (A first sync's walk holds it, and its minutes too.)
+        let replayed = progress.replayed().filter(|_| first != Some(0)).map(f64::from);
+        if replayed.is_none() {
+            replaying = None;
+        }
+        if let Some(share) = replayed {
+            let (from, began) = *replaying.get_or_insert((share, Instant::now()));
+            let done = share - from;
+            // (A tenth, before it tells anything of the pace.)
+            let about = if done < 0.1 {
+                WORKING_OUT.to_owned()
+            } else {
+                left(began.elapsed().as_secs_f64() * (1.0 - share) / done)
+            };
+            info!(target: NOW, { internal.share = share }, "Working out the data of every address{about}, then the charts");
+            continue;
+        }
         let Some((height, end)) = progress.get() else {
             continue;
         };
@@ -57,15 +76,12 @@ pub fn tell(progress: &Progress, is_mainnet: bool, over: &Receiver<()>, exit: &E
         });
         // After the last block the recorded walk goes on with the clock, at this machine's pace.
         now += then.elapsed().as_secs_f64() / pace;
-        let first = progress.first();
-        let about = match ((total - now) * pace / 60.0).ceil() {
-            _ if !is_mainnet || first != Some(0) => String::new(),
-            _ if !settled => ", working out how long it takes".to_owned(),
-            1.0 => ", about a minute left".to_owned(),
-            minutes @ 1.0..100.0 => format!(", about {minutes} minutes left"),
-            minutes @ 100.0.. => format!(", about {:.1} hours left", minutes / 60.0),
-            // It has run out.
-            _ => String::new(),
+        let about = if !is_mainnet || first != Some(0) {
+            String::new()
+        } else if !settled {
+            WORKING_OUT.to_owned()
+        } else {
+            left((total - now) * pace)
         };
         // From where a first sync has its first estimate on. Without the pace, so no new estimate moves it back; full is the
         // site itself.
@@ -84,6 +100,18 @@ pub fn tell(progress: &Progress, is_mainnet: bool, over: &Receiver<()>, exit: &E
             // Without a bar, the blocks are all that shows it moves.
             info!(target: NOW, "Reading every transaction: at block {block}");
         }
+    }
+}
+
+const WORKING_OUT: &str = ", working out how long it takes";
+
+fn left(seconds: f64) -> String {
+    match (seconds / 60.0).ceil() {
+        1.0 => ", about a minute left".to_owned(),
+        minutes @ 1.0..100.0 => format!(", about {minutes} minutes left"),
+        minutes @ 100.0.. => format!(", about {:.1} hours left", minutes / 60.0),
+        // It has run out.
+        _ => String::new(),
     }
 }
 
