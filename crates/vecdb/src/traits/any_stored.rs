@@ -27,20 +27,22 @@ pub trait AnyStoredVec: AnyVec {
     /// [`write`](Self::write) for the newest rows, which may wait in memory for
     /// [`write_held`](Self::write_held): their pages may have to be read back from disk, and an
     /// update is published without waiting for that. Readers see them as written ones. Few rows
-    /// wait, and only when nothing else is to be written; a process that ends before
-    /// `write_held` loses them, so what it saves elsewhere must not need them. Any later write
-    /// writes them first. Returns false if it wrote instead.
+    /// wait, and only when nothing else is to be written. Any later write writes them first.
+    /// Returns false if it wrote instead.
+    ///
+    /// A process that ends before `write_held` loses them, and not every vector can hold: outputs
+    /// computed together may be left at different lengths. So they resume at the shortest, nothing
+    /// saved elsewhere may need the lost rows, and vectors that must reach the disk together use
+    /// [`write`](Self::write).
+    ///
+    /// A vector made of others passes this and `write_held` on: without a default, forgetting it
+    /// doesn't compile.
     #[doc(hidden)]
-    fn hold(&mut self) -> Result<bool> {
-        self.write()?;
-        Ok(false)
-    }
+    fn hold(&mut self) -> Result<bool>;
 
     /// Writes what [`hold`](Self::hold) or the last [`write`](Self::write) held back for after
     /// the update is published. Returns whether it wrote anything.
-    fn write_held(&mut self) -> Result<bool> {
-        Ok(false)
-    }
+    fn write_held(&mut self) -> Result<bool>;
 
     #[doc(hidden)]
     fn db(&self) -> Database;

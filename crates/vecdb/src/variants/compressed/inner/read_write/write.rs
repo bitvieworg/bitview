@@ -11,8 +11,9 @@ use crate::{
     cache::CachePolicy,
 };
 
-/// The most a column holds: a few blocks' rows.
-const HELD_BYTES: usize = 64;
+/// The most a column holds. A block adds a row of 1 to 16 bytes; a midnight adds the most, the blocks
+/// of its last 90 minutes to the rows kept around midnights: about 10, and under 64 of 8 bytes.
+const HELD_BYTES: usize = 512;
 
 impl<I, T, S, C: CachePolicy> ReadWriteCompressedVec<I, T, S, C>
 where
@@ -108,7 +109,9 @@ where
     }
 
     /// Stores `rows` in memory, after the last page's own, unless that fills the page, more than
-    /// `max` bytes would wait or a truncation is pending. Returns whether it did.
+    /// `max` bytes would wait or a truncation is pending. Returns whether it did. (Columns of
+    /// one row size fill a page at the same block, those of 8 bytes at one in 1,024, about once a
+    /// week: that block waits for their disk pages, as every block did.)
     fn hold_rows(&mut self, rows: &[T], max: usize) -> Result<bool> {
         let stored_len = self.stored_len();
         {
