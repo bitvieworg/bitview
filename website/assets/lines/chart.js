@@ -127,10 +127,11 @@ export function priceSeries(closes, shown, candles, tone, line = {}) {
  * end in one, in colours read with `tone` (the
  * page's `--name`, as its scheme resolves it): whenever `drawn()` is called on what this returns, and again in place,
  * the view kept, when the scheme changes or `font` is in. `tell` says the day read, as the pointer and the view move.
+ * `axisLeast` is the right axis's least width, for tags that come after the first draw and would widen it.
  * @param {HTMLElement} box
- * @param {{ close: Float64Array, shown: number, font: string, look: { top: number, bottom: number }, crowd: () => Crowd | null, spans: HTMLElement, span: (view: string) => { from: number, to: number }, drawn: (on: { pane: any, tone: (name: string) => string }) => void, tell: (reading: Reading) => void }} options
+ * @param {{ close: Float64Array, shown: number, font: string, look: { top: number, bottom: number }, crowd: () => Crowd | null, spans: HTMLElement, span: (view: string) => { from: number, to: number }, drawn: (on: { pane: any, tone: (name: string) => string }) => void, tell: (reading: Reading) => void, axisLeast?: number }} options
  */
-export function heroChart(box, { close, shown, font, look, crowd, spans, span, drawn, tell }) {
+export function heroChart(box, { close, shown, font, look, crowd, spans, span, drawn, tell, axisLeast }) {
   const last = close.length - 1, t0 = dateOf(0).getTime() / 1000;
   // (Each colour read once a scheme, from a probe's computed style.)
   const probe = document.body.appendChild(document.createElement("i")), tones = /** @type {Map<string, string>} */ (new Map());
@@ -141,7 +142,7 @@ export function heroChart(box, { close, shown, font, look, crowd, spans, span, d
     return read;
   };
   const theme = () => ({ background: tone("paper"), text: tone("soft"), grid: "transparent", font, crosshair: tone("ink"), across: "transparent", badge: tone("ink"), separator: "transparent", active: "transparent" });
-  const chart = createChart(box, { theme: theme(), axis: 48, leftAxis: 0, timeHeight: 28, embedded: true });
+  const chart = createChart(box, { theme: theme(), axis: 48, axisLeast, leftAxis: 0, timeHeight: 28, embedded: true });
   // (No words for the pointer's height: the page's key reads the day.)
   const pane = chart.addPane({ scale: { mode: "log", inside: true, ...look }, format: () => "" });
   pane.setFormat(() => "", (/** @type {number[]} */ values) => { const tens = values.filter(ten).length; return values.map((v) => (tens > 1 && !ten(v) ? "" : short(v))); });

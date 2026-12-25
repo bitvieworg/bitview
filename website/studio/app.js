@@ -581,6 +581,8 @@ const windowFamily = (/** @type {string} */ name) => ((at) => (at.steps && at.i 
  */
 /** @type {Map<string, ChartWindow | null>} */
 const windowsFound = new Map();
+/** A part of a series' name that says a window: a key, or the running total. */
+const isWindowPart = (/** @type {string} */ part) => isWindowKey(`_${part}`) || part === ALL_TIME;
 /**
  * One window every windowed series is over, else null; none where one is read for its change (READS_CHANGE). The
  * catalog is indexed first so a chart opens over the right series, except for a chart whose names hold no window key
@@ -594,7 +596,7 @@ function chartWindow(doc) {
   if (found !== undefined) return found;
   found = null;
   const names = seriesOf(doc);
-  if (names.some((name) => name.split("_").some((part) => isWindowKey(`_${part}`) || part === ALL_TIME))) {
+  if (names.some((name) => name.split("_").some(isWindowPart))) {
     if (!tree) return null;
     indexCatalog();
     let window = "", offered = /** @type {string[] | null} */ (null);
@@ -615,6 +617,12 @@ function chartWindow(doc) {
   windowsFound.set(key, found);
   return found;
 }
+/**
+ * Whether chartWindow may yet say one: the typed client, which it reads, isn't in, and a name ends in a window, as most
+ * with one do (any part would take in most age bands).
+ * @param {Chart} doc
+ */
+const windowComing = (doc) => !tree && seriesOf(doc).some((name) => isWindowPart(/** @type {string} */ (name.split("_").at(-1))));
 /** @param {Chart} doc @param {string} to */
 function atWindow(doc, to) {
   const now = chartWindow(doc);
@@ -9251,7 +9259,7 @@ export {
   acrossUnfit, afterHands, answers, applyPanel, applyTheme, asThen, atWindow, averageFor, bandLit, beltStop, BOLD, boxing,
   bubbleRing, buildAsked, carded, buildChart, byBlock, byKeys, byTouch, canLook, canTravel, capturing,
   cardsSeen, catalogIndex, catalogIntervals, changesOf, chart, chartAgain, chartById, chartHeight, chartImage, chartNow, chartSans,
-  chartShot, chartShown, chartSize, CHART_TEXT, chartWindow, windowFamilies, chooseDrawings, chosen, clearLayerPicks, clearLook, client, closePreview, CLOUD,
+  chartShot, chartShown, chartSize, CHART_TEXT, chartWindow, windowComing, windowFamilies, chooseDrawings, chosen, clearLayerPicks, clearLook, client, closePreview, CLOUD,
   cohortColor, cohortName, cohortShort, cohortWho, colorName, colorPane, commit, comparePeriods, crossMoved, css,
   dataRevision, dateGoes, DEFAULTS, deleteChart, deleteFolder, dialogsShown, discard, dismissPalette, displayed, draft,
   drafts, drawCards, drawGallery, drawingsHidden, drawPresetMarks, drawTrail, drawVersion, drawYours, editChart, edits,

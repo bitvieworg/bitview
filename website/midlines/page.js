@@ -70,7 +70,9 @@ export function start(worker, early) {
     /** On the side of the line the gap's words stand, the room they take and no more, whatever the height. */
     const room = () => { const { scale, height } = gaps.pane, words = Math.min(0.4, (2 * SIZE + 22) / height), under = gap?.gap.under ?? true; (scale.top = under ? 0.06 : words), (scale.bottom = under ? words : 0.06); };
     hero = heroChart(box, {
-      close, shown: FROM, font: CARD ? FONT.replace(`${SIZE}px`, "32px") : FONT, look: { top: 0.06, bottom: 0.05 }, crowd: () => null, spans: $("spans"), span: (v) => ({ from: last - Number(v), to: last }), tell: (r) => (view = r.view),
+      // (Room from the start for the widest tag to come, "Middle $88.8k": about 7 of its font's sizes and the tag's 16 px,
+      // in the axis's steps of 4. The plot would narrow as the line comes after the price. The card has no such tags.)
+      close, shown: FROM, font: CARD ? FONT.replace(`${SIZE}px`, "32px") : FONT, axisLeast: CARD ? undefined : 4 * Math.ceil((7 * SIZE + 16) / 4), look: { top: 0.06, bottom: 0.05 }, crowd: () => null, spans: $("spans"), span: (v) => ({ from: last - Number(v), to: last }), tell: (r) => (view = r.view),
       drawn({ pane, tone }) {
         for (const [p, s] of own.splice(0)) p.remove(s);
         const add = (/** @type {any} */ p, /** @type {any} */ s) => (own.push([p, s]), p.add(s));

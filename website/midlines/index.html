@@ -408,8 +408,8 @@
       .answer { grid-area: answer; padding: 0 var(--right) 0 var(--left); }
       .lead { display: block; color: var(--text); font: 500 clamp(17px, 1.3vw, 24px) / 1.42 var(--sans); }
       .big { display: block; color: var(--ink); font: 560 clamp(38px, 11.4vw, 64px) / 1.12 var(--mono); letter-spacing: -0.07em; word-spacing: -0.22em; white-space: nowrap; }
-      /* (Its room is kept for the longest it can say, so a held day never moves the chart.) */
-      .what { min-height: 48px; margin-top: 4px; color: var(--ink); font: 500 17px/24px var(--sans); text-wrap: balance; }
+      /* (Its room is kept for the longest it can say, so neither the line's coming nor a held day moves the chart.) */
+      .what { min-height: 48px; margin-top: 4px; color: var(--ink); font: 500 17px/24px var(--sans); text-wrap: balance; @media (width < 450px) { min-height: 3lh; } }
       .what b { color: var(--line-ink); font: 560 16px/24px var(--mono); letter-spacing: -0.03em; }
       [hidden] { display: none !important; }
       .again { min-height: 44px; margin: -11px 0; padding: 0 2px; color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
@@ -420,7 +420,7 @@
       /* The grip: the same handle under the chart and under the strings. */
       .grip {
         position: absolute; left: 0; bottom: 0; z-index: 3; height: 2.31em; padding: 0 9px; display: flex; align-items: center; gap: 8px;
-        border-radius: 8px; color: var(--paper); background: var(--ink); font: 600 clamp(13px, 0.75vw, 19px)/1 var(--sans); white-space: nowrap; min-width: 8.93em; justify-content: space-between; box-shadow: 0 0 0 7px var(--paper); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; will-change: transform;
+        border-radius: 8px; color: var(--paper); background: var(--ink); font: 600 clamp(13px, 0.75vw, 19px)/1 var(--sans); white-space: nowrap; min-width: 10.65em; font-variant-numeric: tabular-nums; justify-content: space-between; box-shadow: 0 0 0 7px var(--paper); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; will-change: transform;
       }
       .grip:active { cursor: grabbing; }
       .grip::before, .grip::after { content: ""; width: 6px; height: 6px; border: solid currentColor; border-width: 1.75px 0 0 1.75px; transform: rotate(-45deg); margin-left: 2px; }
@@ -533,6 +533,8 @@
         .big { min-width: 7.42em; font-size: clamp(48px, 5.2vw, 96px); }
         .what { max-width: 26em; min-height: 56px; margin: 0 0 clamp(6px, 0.7vw, 16px); font-size: clamp(18px, 1.35vw, 26px); line-height: 1.45; }
         .what b { font-size: 0.95em; line-height: inherit; }
+        /* (Beside a narrower column, its longest takes three lines.) */
+        @media (width < 870px) { .what { min-height: 3lh; } }
       }
       /* Lying flat: the words beside a chart as tall as the screen. */
       @media (max-height: 460px) and (min-width: 540px) {
