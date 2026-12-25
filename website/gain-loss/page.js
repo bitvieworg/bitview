@@ -5,7 +5,7 @@ import { calendar } from "/gain-loss/calendar.js";
 import { DAY, FIRST, iso, larger, latest, newest, read, together, usual, yearOf } from "/gain-loss/data.js";
 import { theDay } from "/gain-loss/day.js";
 import { drawAfter } from "/gain-loss/long.js";
-import { around, compared, reach, rise, terraces } from "/gain-loss/marks.js";
+import { around, compared, reach, rise, share, terraces } from "/gain-loss/marks.js";
 import { PAST, SIDES, billions, date, dollars, fresh, list, near, percent, title } from "/gain-loss/words.js";
 import { theLand } from "/gain-loss/year.js";
 import { example, sentNow, yours } from "/gain-loss/yours.js";
