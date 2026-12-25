@@ -1106,7 +1106,7 @@
         }
       }
 
-      @media (max-width: 1279px) {
+      @media (max-width: 1279px), (max-height: 500px) {
         .console {
           grid-template-columns: 260px minmax(0, 1fr);
         }
@@ -1177,7 +1177,9 @@
         }
       }
 
-      @media (max-width: 760px) {
+      /* A phone, upright or on its side: the page scrolls. (A screen as low as a phone on its side has no room for a list that
+         scrolls on its own, and a turn keeps the page's design, so its place.) */
+      @media (max-width: 760px), (max-height: 500px) {
         html,
         body {
           height: auto;
@@ -1192,41 +1194,44 @@
           box-shadow: 0 calc(-1 * env(safe-area-inset-top)) var(--app);
         }
 
-        .tiles {
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-        }
-
-        .tile {
-          padding: 10px var(--gutter) 8px;
-          border-bottom: 1px solid var(--line);
-
-          &:nth-child(2n) {
-            border-right: 0;
+        /* (On its side it is as wide as a small computer's window: the tiles stay in their row.) */
+        @media (max-width: 760px) {
+          .tiles {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
           }
 
-          dd {
-            font-size: 19px;
-          }
+          .tile {
+            padding: 10px var(--gutter) 8px;
+            border-bottom: 1px solid var(--line);
 
-          &:last-child {
-            display: flex;
-            grid-column: 1 / -1;
-            align-items: baseline;
-            gap: 10px;
-            border-bottom: 0;
+            &:nth-child(2n) {
+              border-right: 0;
+            }
 
             dd {
-              margin: 0;
+              font-size: 19px;
             }
 
-            .note {
-              margin-left: auto;
+            &:last-child {
+              display: flex;
+              grid-column: 1 / -1;
+              align-items: baseline;
+              gap: 10px;
+              border-bottom: 0;
+
+              dd {
+                margin: 0;
+              }
+
+              .note {
+                margin-left: auto;
+              }
             }
           }
-        }
 
-        .spark {
-          height: 14px;
+          .spark {
+            height: 14px;
+          }
         }
 
         .console {
@@ -1272,6 +1277,14 @@
 
           .body {
             padding: 0 calc(var(--gutter) - 8px) 14px;
+
+            @media (min-width: 761px) {
+              columns: 3;
+
+              .group {
+                break-inside: avoid;
+              }
+            }
           }
         }
 
@@ -1400,7 +1413,7 @@
         }
       }
 
-      @media (pointer: coarse) and (min-width: 761px) {
+      @media (pointer: coarse) and (min-width: 761px) and (min-height: 501px) {
         .search {
           position: relative;
           z-index: 0;
@@ -1936,7 +1949,7 @@
         queue(rowFor(l));
       }
 
-      const narrow = () => matchMedia("(max-width: 1279px)").matches;
+      const narrow = () => matchMedia("(max-width: 1279px), (max-height: 500px)").matches;
 
       function select(l, button) {
         selected = l;
@@ -2123,7 +2136,7 @@
         if (!document.hidden) next = setTimeout(loop, EVERY);
       }
       document.addEventListener("visibilitychange", () => (document.hidden ? clearTimeout(next) : loop()));
-      const phone = matchMedia("(max-width: 760px)");
+      const phone = matchMedia("(max-width: 760px), (max-height: 500px)");
       if (phone.matches) $("filters").open = false;
       phone.addEventListener("change", (e) => e.matches || ($("filters").open = true));
       detail();
