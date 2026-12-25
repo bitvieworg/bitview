@@ -214,7 +214,7 @@ impl<'a> TxScan<'a> {
 }
 
 /// Whether an input locks a transaction, not a coinbase, for some blocks, and whether one does for some time. BIP 68
-/// applies from version 2, read as an unsigned number.
+/// applies from version 2, read as an unsigned number. A lock of 0 holds nothing: wallets write it to signal replacement.
 pub fn relative_locks(tx: &Transaction) -> [bool; 2] {
     if (tx.version.0 as u32) < 2 {
         return [false; 2];
@@ -222,6 +222,7 @@ pub fn relative_locks(tx: &Transaction) -> [bool; 2] {
     tx.input
         .iter()
         .map(|input| input.sequence)
+        .filter(|sequence| sequence.0 as u16 != 0)
         .fold([false; 2], |[height, time], sequence| {
             [height | sequence.is_height_locked(), time | sequence.is_time_locked()]
         })
