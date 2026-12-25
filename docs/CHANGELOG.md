@@ -8,6 +8,47 @@ All notable changes to Bitview will be documented in this file.
 
 ## v2026.12.5 - TO DATE
 
+### Wrong numbers put right
+
+The first start after the upgrade reads every block again to count these right, before the site opens. **Bitview is shut
+meanwhile:** @FILL_M6@ on an Apple M6 (measured), about @FILL_SSD@ on a SATA SSD and about @FILL_HDD@ on a hard drive (worked
+out from how much there is to read, not measured), and then for the rest of the start, as below. The page at Bitview's
+address and the log say how far it is and how long it still takes. If you stop it, the next start goes on where it was.
+
+**Bitcoin Core must still be able to read every block.** An earlier version of Bitview also starts when an old block in Core's
+files is damaged; this one can't count without it. The start then ends, and the log names the block, its file and what to
+do. Once Core can read the block again, the next start goes on from there.
+
+**Copy Bitview's folder before you upgrade if you may want to go back:** an earlier version can't use it once this one has
+opened it, and reads the whole chain again with the site shut (27 to 34 minutes on an Apple M6, over an hour on a SATA
+SSD, close to four on a hard drive). With Bitview stopped:
+
+- on a Mac: `cp -Rc ~/.bitview ~/.bitview-before`
+- on Linux: `cp -a --reflink=auto ~/.bitview ~/.bitview-before`
+
+That is instant and takes no room at first on APFS, Btrfs and XFS. On ext4 it takes as much room again, and about 15
+minutes on a SATA SSD or 45 on a hard drive. To go back, put the copy in the folder's place.
+
+What was wrong, in every version until now:
+
+- `relative_height_locktime_tx_count`, its running total and its sums also counted locks of zero blocks, which hold nothing
+  (BIP 68). Up to block 981,000 there are 3.28 million such transactions, not 16.13 million; block 980,000 has 31, not
+  239. The time-based locks take the same rule: 23,247, not 23,268. Studio's “Relative, share” chart is right with them.
+- `OP_RETURN` outputs by protocol (`op_return_*`: outputs, transactions, bytes, sizes and fees), and each output's
+  `op_return_protocol`:
+  - Bitproof counted 369 outputs up to block 981,000, none of them its own. It has 770, which counted as unknown.
+  - Cross-chain swaps' memos (`idk:to:BNB(BSC):0x…`), written since April 2025, counted as Blockstack or Eternity Wall
+    when their first letters matched. They are text. Since block 890,000 that was 149 of Blockstack's 171 outputs and
+    164 of Eternity Wall's 189.
+  - Readable text of 20, 32, 34 to 37 or 80 bytes counted as a bare hash, Komodo or VeriBlock, which are told by their
+    length. It is text: some 94,000 outputs up to block 981,000 (39,600, 32,400 and 22,100).
+  - Eternity Wall is `EW` and a space, as it wrote it. Up to block 453,200 it has 3,715 outputs, the number published in
+    2017, not 4,339.
+  - Stacks is `X2` alone. No use of `X1`, which counted too (460 outputs of 1.6 million), is known.
+  - Memo is gone (`op_return_memo_*`). It is a network on Bitcoin Cash, and the 540 outputs counted here up to block
+    981,000 began with the same two bytes by chance. They count as what the other rules make of them. An old name's error
+    says what to ask for.
+
 In short, since v2026.12.4:
 
 - **If you only visit the site:** the pages look the same. Studio can chart the new series, and the Changes page
@@ -36,7 +77,7 @@ In short, since v2026.12.4:
   TO MEASURE more disk. It takes less memory, it no longer waits for Bitcoin Core to catch up before it answers ("Fixes"
   below), and it says when Core has lost its connections (if you set `rpcwhitelist` in Core, add `getconnectioncount` to
   it, or it can't tell).
-- **If you want to go back:** to v2026.12.4: TO CHECK. To v2026.12.3: TO CHECK.
+- **If you want to go back:** to v2026.12.4: it reads the whole chain again, unless you copied the folder first (above). To v2026.12.3: TO CHECK.
 - **If you build on the Rust crates or the Rust client:** some signatures change ("Crates" below), and a bulk answer's item
   is a `SeriesDataItem`.
 
@@ -53,6 +94,8 @@ In short, since v2026.12.4:
 
 #### Crates
 
+- `bitview_primitives`: `OpReturnKind::Memo` is gone, and so are Memo's series in the Rust, JavaScript and Python clients.
+- `bitview_plugin`: `Progress::set_step`, `step` and `end_step`, with a `Step`, are what `set_replayed` and `replayed` were.
 - `bitview_query`: `FormerSeries` has `is`, a `FormerIs`, in place of `now` and `change`. `AddrHistoryRange` gains
   `order`, and `AddrHistory::height` is an `Option`, `None` when the answer covers no block.
 - `vecdb`: `ReadableVec::for_each_range_dyn`, `for_each_range_dyn_at` (`read_into_at` and `for_each_chunk_at` do their
@@ -192,8 +235,6 @@ In short, since v2026.12.4:
     mempool.space does.
   - `/api/v1/fees/mempool-blocks` says where its blocks differ from Core's: a large transaction, or group of linked
     ones, that just misses takes the place of the last smaller ones when it pays more than they do together.
-  - The descriptions of the `OP_RETURN` series for Memo, Stacks and text say what the counts take in or leave out: most
-    of what counts as Memo's is probably there by chance.
 
 ### MCP
 
