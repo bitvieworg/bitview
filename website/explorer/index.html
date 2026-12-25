@@ -2941,7 +2941,7 @@
                   ? "The coinbase alone: no transaction paid to get in."
                   : !x.feeRange.at(-1)
                     ? `${plural(b.tx_count - 1, "transaction")} besides the coinbase, none of them paying a fee.`
-                    : `${plural(b.tx_count - 1, "transaction")} besides the coinbase paid from ${rateNum(x.feeRange[0])} to ${rate(x.feeRange.at(-1))}, half of them more than ${rate(x.medianFee)}.`
+                    : `${plural(b.tx_count - 1, "transaction")} besides the coinbase paid from ${rateNum(x.feeRange[0])} to ${rate(x.feeRange.at(-1))}. Those paying ${rate(x.medianFee)} or more take at least half of the space they all fill.`
               }</p>
               <dl class="lead-figs">
                 ${fig("Fees", btcU(x.totalFees), `${price ? `${usd((x.totalFees / 1e8) * price)} · ` : ""}reward ${btc(x.reward)}\u00a0BTC`)}
