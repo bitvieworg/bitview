@@ -4,9 +4,9 @@
 //
 //   bun scripts/api-changes.mjs SERVER COMMIT     writes website/changes/names.txt, and the list in the page from it
 //
-// It can be run again, on another build too: it starts each time from the record git holds, the last release's, and never
-// from what a run wrote. It stops, and writes nothing, when SERVER can't be read, runs another commit than COMMIT, or
-// lacks a series that commit's own client has.
+// It can be run again, on another build too: it starts each time from the record git holds, the last release's, and takes one
+// thing from COMMIT's own: the row of a name it says stopped that leads to a series again, put right by hand. It stops, and
+// writes nothing, when SERVER can't be read, runs another commit than COMMIT, or lacks a series that commit's own client has.
 //
 // names.txt holds every series, address, option and spelling a release since 0.12.2 had and today's server doesn't list as
 // it was, one a line: was, now ("-": gone), do, multiply (old number times this is the new one), since, note, answers. `do`
@@ -156,11 +156,12 @@ if (!out.includes(BY_HAND.after)) stop(`BY_HAND is of the release after ${BY_HAN
 /** @typedef {[was: string, now: string, todo: string, multiply: string, since: string, note: string, answers?: string]} Row */
 // (v2026.12.2 is older than names.txt: its record is the file as it was first committed.)
 const held = await git("ls-tree", "--name-only", `v${last}`, NAMES) ? `v${last}` : await git("log", "-1", "--diff-filter=A", "--format=%H", "--", NAMES);
-const [head, ...lines] = (await git("show", `${held}:${NAMES}`)).split("\n");
-/** @type {Map<string, Row>} */
-const rows = new Map(lines.map((line) => [line.slice(0, line.indexOf("\t")), /** @type {Row} */ (line.split("\t"))]));
+const record = async (/** @type {string} */ at) => (await git("show", `${at}:${NAMES}`)).split("\n").map((line) => /** @type {Row} */ (line.split("\t")));
+const [head, ...lines] = await record(held), rows = new Map(lines.map((row) => [row[0], row]));
+// (Asked of the list, not of the old name: one in another unit is refused, and leads there all the same.)
+for (const row of await record(build)) if (rows.get(row[0])?.[2] === "stopped" && today.has(row[1])) rows.set(row[0], row);
 const isSeries = (/** @type {string} */ name) => /^[a-z\d_]+$/.test(name);
-for (const row of rows.values()) if (row[4] === "next") row[4] = next;
+for (const row of rows.values()) for (const at of [4, 6]) if (row[at] === "next") row[at] = next;
 for (const [was, now, todo, multiply, note] of BY_HAND.rows) {
   if (BY_HAND.after === last) rows.set(was, [was, now, todo, multiply, next, note]);
   else if (!rows.has(was)) stop(`${was}: BY_HAND is of the release after ${BY_HAND.after}, and the last one is ${last}`);
@@ -299,11 +300,12 @@ if (unsettled.length) stop(...unsettled, `To settle in BY_HAND, in scripts/api-c
 
 // ── Written ──
 
-const table = [head, ...[...rows.values()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map((row) => row.join("\t"))].join("\n") + "\n";
+// (In the names' order, on the page too: the server's answers come in another one each time.)
+const sorted = [...rows.values()].sort((a, b) => (a[0] < b[0] ? -1 : 1)), table = [head, ...sorted].map((row) => row.join("\t")).join("\n") + "\n";
 const recent = (/** @type {string} */ release) => release === "next" || since.indexOf(release) > since.indexOf(LISTED_AFTER);
 /** What each release after LISTED_AFTER did to the series, as the page lists it. `answers`: 1 where the old id still does. @type {Record<string, [was: string, now: string, multiply: number, note: string, answers: 0 | 1][]>} */
 const listed = {};
-for (const [was, now, , multiply, release, note, answers] of rows.values()) {
+for (const [was, now, , multiply, release, note, answers] of sorted) {
   if (recent(release) && /^[a-z\d_]+(\/[a-z\d_]+)?$/.test(was)) (listed[release] ??= []).push([was, now, Number(multiply || 1), note, answers ? 1 : 0]);
 }
 const html = readFileSync(join(REPO, PAGE), "utf8"), list = html.match(/const NAMES = .*;/)?.[0] ?? stop(`${PAGE} has no NAMES list`);
