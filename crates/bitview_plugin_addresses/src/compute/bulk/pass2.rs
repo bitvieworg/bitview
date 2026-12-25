@@ -4,22 +4,19 @@ use std::{
 };
 
 use bitview_cohort::{AddressTypeId, AmountRange, AmountRangeId};
-use bitview_plugin_indexer::genesis_output;
 use bitview_primitives::{AddrTypeId, ExtendedEmptyAddressIndex, FundedAddressIndex};
-use bitview_primitives::{Cents, Height, OutputType, Sats};
+use bitview_primitives::{Cents, CentsSats, Height, OutputType, Sats};
 use parking_lot::Mutex;
 use vecdb::{OverflowVecValue, set_page_cache};
 
 use crate::{
     addr::{
-        AddrReceiveStatus, AddressState, BulkPartitionState, Calendar, DecodedAddrState,
+        AddressState, BulkPartitionState, Calendar, DecodedAddrState,
         EmptyAddressData, FundedAddressData, FundedAddressDataCompact, MemberState, YearSats,
     },
-    block::{OutflowKind, ReceivedSummary, apply_outflow, apply_receive},
-    compute::block_loop::Lost,
+    block::{AddrEvent, EventContext, apply_events},
     state::{
-        AddrCohortState, AddrMove, AddrPlace, Breakdown, Change, CohortSink, ExposedBalances,
-        RealizedOps,
+        AddrCohortState, AddrMove, AddrPlace, Breakdown, CohortSink, ExposedBalances, RealizedOps,
     },
 };
 
@@ -29,7 +26,7 @@ use super::{
         MemberStock, SLICE_BITS, SLICE_MASK, SharedSliceDeltas, TimeSliceSpools, YEARS,
         check_read_whole,
     },
-    spool::{self, LOCAL_MASK, PART_BITS, SpoolEvent},
+    spool::{self, PART_BITS, SpoolRecord},
 };
 
 const READ_CHUNK_BYTES: usize = 1024 * 1024;
@@ -124,7 +121,8 @@ impl PartitionStore {
         }
     }
 
-    fn load_for_receive(&mut self, local_idx: u32) -> (Option<usize>, FundedAddressData) {
+    /// The address, and its slot when it is funded. `store` follows.
+    fn load(&mut self, local_idx: u32) -> (Option<usize>, FundedAddressData) {
         let prev = self.primary[local_idx as usize];
         if prev.raw() == 0 {
             return (None, FundedAddressData::default());
@@ -147,20 +145,7 @@ impl PartitionStore {
         }
     }
 
-    fn load_for_spend(&self, local_idx: u32) -> (usize, FundedAddressData) {
-        match self.primary[local_idx as usize].decode() {
-            DecodedAddrState::Funded(slot) => {
-                let slot = usize::from(slot);
-                (
-                    slot,
-                    Self::decode_slot(&self.funded_slab, &self.funded_overflow, slot),
-                )
-            }
-            _ => unreachable!("spent address must be funded"),
-        }
-    }
-
-    fn store_active(&mut self, local_idx: u32, slot: Option<usize>, data: &FundedAddressData) {
+    fn store(&mut self, local_idx: u32, slot: Option<usize>, data: &FundedAddressData) {
         let idx = local_idx as usize;
         if data.is_funded() {
             if let Some(slot) = slot {
@@ -256,14 +241,6 @@ impl PartitionStore {
     }
 }
 
-struct ActiveAddr {
-    local_idx: u32,
-    slot: Option<usize>,
-    data: FundedAddressData,
-    has_recv: bool,
-    has_spent_in_block: bool,
-}
-
 struct PartitionSink<'a> {
     amount_range: &'a mut AmountRange<AddrCohortState>,
     prev_bands: &'a mut [BandStock; BANDS],
@@ -285,14 +262,20 @@ impl PartitionSink<'_> {
 }
 
 impl CohortSink for PartitionSink<'_> {
-    fn moved(&mut self, from: Option<AddrPlace>, to: Option<AddrPlace>) {
-        ExposedBalances::bin_deltas(AddrMove { from, to }, |bin, d_count, d_sum| {
-            self.exposed.add(bin, d_count, d_sum);
-        });
+    fn spent(&mut self, band: AmountRangeId, value: Sats, price: Cents, cost: CentsSats) {
+        self.touch_band(band).inner.spend_addr(value, price, cost);
     }
 
-    fn change(&mut self, bucket: AmountRangeId, change: Change) {
-        self.touch_band(bucket).apply(change);
+    fn moved(&mut self, address_move: AddrMove) {
+        if let Some(from) = address_move.from {
+            self.touch_band(from.band()).remove(&from);
+        }
+        if let Some(to) = address_move.to {
+            self.touch_band(to.band()).add(&to);
+        }
+        ExposedBalances::bin_deltas(address_move, |bin, d_count, d_sum| {
+            self.exposed.add(bin, d_count, d_sum);
+        });
     }
 }
 
@@ -439,52 +422,32 @@ pub(super) struct Pass2Context<'a> {
     pub slice_type_deltas: &'a [Mutex<Vec<MemberBlockDelta>>],
     pub slice_shared_deltas: &'a [Mutex<SharedSliceDeltas>],
     pub time_slices: &'a TimeSliceSpools,
-    pub lost: &'a [Lost],
 }
 
 struct PartitionReplay<'a> {
     output_type: OutputType,
     store: PartitionStore,
     analytics: Option<PartitionAnalytics>,
-    active: Option<ActiveAddr>,
     ctx: &'a Pass2Context<'a>,
-    part_lost: Vec<Lost>,
-    lost_cursor: usize,
+    /// The address being read, with its transactions and events of the block so far.
+    local_idx: Option<u32>,
+    tx_count: u32,
+    events: Vec<AddrEvent>,
     cur_height: Option<usize>,
     cur_slice: usize,
 }
 
 impl<'a> PartitionReplay<'a> {
-    fn new(
-        storage_id: AddrTypeId,
-        local_part: usize,
-        part_len: usize,
-        ctx: &'a Pass2Context<'a>,
-    ) -> Self {
+    fn new(storage_id: AddrTypeId, part_len: usize, ctx: &'a Pass2Context<'a>) -> Self {
         let output_type = storage_id.output_type();
-        let address_type = AddressTypeId::from_output_type(output_type);
-        let part_start = local_part << PART_BITS;
-        let part_end = part_start + part_len;
-        let part_lost = if output_type == OutputType::P2PK65 {
-            ctx.lost
-                .iter()
-                .copied()
-                .filter(|l| {
-                    let idx = usize::from(l.type_index);
-                    idx >= part_start && idx < part_end
-                })
-                .collect()
-        } else {
-            Vec::new()
-        };
         Self {
             output_type,
             store: PartitionStore::new(part_len),
-            analytics: address_type.map(PartitionAnalytics::new),
-            active: None,
+            analytics: AddressTypeId::from_output_type(output_type).map(PartitionAnalytics::new),
             ctx,
-            part_lost,
-            lost_cursor: 0,
+            local_idx: None,
+            tx_count: 0,
+            events: Vec::new(),
             cur_height: None,
             cur_slice: 0,
         }
@@ -498,52 +461,41 @@ impl<'a> PartitionReplay<'a> {
         }
     }
 
-    fn finish_active(&mut self) {
-        if let Some(a) = self.active.take() {
-            self.store.store_active(a.local_idx, a.slot, &a.data);
-        }
-    }
-
-    fn apply_block_lost(&mut self, height: usize) {
-        if self.lost_cursor >= self.part_lost.len()
-            || self.part_lost[self.lost_cursor].height != height
-        {
+    /// Applies the events of the address just read.
+    fn finish_addr(&mut self) {
+        let Some(local_idx) = self.local_idx.take() else {
             return;
-        }
-        let calendar = self.calendar(height);
-        while self.lost_cursor < self.part_lost.len()
-            && self.part_lost[self.lost_cursor].height == height
-        {
-            let lost = self.part_lost[self.lost_cursor];
-            let local_idx = u32::from(lost.type_index) & LOCAL_MASK;
-            let (slot, mut data) = self.store.load_for_spend(local_idx);
-            let (mut sink, member) = self
-                .analytics
-                .as_mut()
-                .map(PartitionAnalytics::sink)
-                .unzip();
-            apply_outflow(
-                &mut data,
-                lost.value,
-                &mut sink,
-                self.output_type,
-                member,
-                &calendar,
-                OutflowKind::Lost {
-                    creation_price: lost.creation_price,
-                },
-            );
-            self.store.store_active(local_idx, Some(slot), &data);
-            self.lost_cursor += 1;
-        }
+        };
+        let height = self.cur_height.expect("block header precedes events");
+        let context = EventContext {
+            output_type: self.output_type,
+            calendar: self.calendar(height),
+            prices: self.ctx.prices,
+        };
+        let (mut sink, member) = self
+            .analytics
+            .as_mut()
+            .map(PartitionAnalytics::sink)
+            .unzip();
+        let (slot, mut addr) = self.store.load(local_idx);
+        apply_events(
+            &mut addr,
+            self.tx_count,
+            &self.events,
+            &context,
+            member,
+            &mut sink,
+        );
+        self.store.store(local_idx, slot, &addr);
+        self.tx_count = 0;
+        self.events.clear();
     }
 
     fn finish_current_block(&mut self, next_slice: Option<usize>) -> io::Result<()> {
         let Some(h) = self.cur_height else {
             return Ok(());
         };
-        self.finish_active();
-        self.apply_block_lost(h);
+        self.finish_addr();
         if let Some(a) = self.analytics.as_mut() {
             a.finish_block(h);
             if next_slice != Some(self.cur_slice) {
@@ -564,98 +516,13 @@ impl<'a> PartitionReplay<'a> {
         Ok(())
     }
 
-    fn on_receive(&mut self, local_idx: u32, tx_count: u32, summary: &ReceivedSummary) {
-        self.finish_active();
-        let height = self.cur_height.expect("block header precedes events");
-        let (slot, mut data) = self.store.load_for_receive(local_idx);
-        data.tx_count += tx_count;
-        let block_height = Height::from(height);
-        if genesis_output(block_height).is_some() {
-            self.active = Some(ActiveAddr {
-                local_idx,
-                slot,
-                data,
-                has_recv: false,
-                has_spent_in_block: false,
-            });
-            return;
+    fn on_event(&mut self, local_idx: u32, tx_count: u32, event: AddrEvent) {
+        if self.local_idx != Some(local_idx) {
+            self.finish_addr();
+            self.local_idx = Some(local_idx);
         }
-        let status = AddrReceiveStatus::of(&data);
-        let calendar = self.calendar(height);
-        let price = self.ctx.prices[height];
-        let (mut sink, member) = self
-            .analytics
-            .as_mut()
-            .map(PartitionAnalytics::sink)
-            .unzip();
-        apply_receive(
-            &mut data,
-            status,
-            summary,
-            &mut sink,
-            price,
-            self.output_type,
-            member,
-            &calendar,
-        );
-        self.active = Some(ActiveAddr {
-            local_idx,
-            slot,
-            data,
-            has_recv: true,
-            has_spent_in_block: false,
-        });
-    }
-
-    fn on_spend(&mut self, local_idx: u32, tx_count: u32, value: Sats, creation_height: usize) {
-        let height = self.cur_height.expect("block header precedes events");
-        let same = self
-            .active
-            .as_ref()
-            .is_some_and(|a| a.local_idx == local_idx);
-        if !same {
-            self.finish_active();
-            let (slot, mut data) = self.store.load_for_spend(local_idx);
-            data.tx_count += tx_count;
-            self.active = Some(ActiveAddr {
-                local_idx,
-                slot: Some(slot),
-                data,
-                has_recv: false,
-                has_spent_in_block: false,
-            });
-        }
-        let a_addr = self.active.as_mut().unwrap();
-        let is_first_encounter = !a_addr.has_spent_in_block;
-        let also_received = a_addr.has_recv;
-        a_addr.has_spent_in_block = true;
-
-        let calendar = Calendar {
-            height: Height::from(height),
-            year: self.ctx.years[height],
-            starts: self.ctx.year_starts,
-        };
-        let prev_price = self.ctx.prices[creation_height];
-        let current_price = self.ctx.prices[height];
-        let (mut sink, member) = self
-            .analytics
-            .as_mut()
-            .map(PartitionAnalytics::sink)
-            .unzip();
-        apply_outflow(
-            &mut a_addr.data,
-            value,
-            &mut sink,
-            self.output_type,
-            member,
-            &calendar,
-            OutflowKind::Send {
-                prev_price,
-                current_price,
-                is_first_encounter,
-                also_received,
-            },
-        );
+        self.tx_count += tx_count;
+        self.events.push(event);
     }
 }
 
@@ -669,11 +536,10 @@ pub(super) fn replay_partition(
     mut file: File,
     ctx: &Pass2Context<'_>,
 ) -> io::Result<(BulkPartitionState, Option<Breakdown>)> {
-    let mut replay = PartitionReplay::new(storage_id, local_part, part_len, ctx);
+    let mut replay = PartitionReplay::new(storage_id, part_len, ctx);
 
     let len = file.stream_position()?;
     if len == 0 {
-        debug_assert!(replay.part_lost.is_empty());
         return Ok((replay.store.into_final(), None));
     }
     set_page_cache(&file, true);
@@ -692,20 +558,14 @@ pub(super) fn replay_partition(
         let bytes = &read_buf[..filled];
         let mut pos = 0usize;
 
-        while let Some((event, consumed)) = spool::decode(&bytes[pos..]) {
-            match event {
-                SpoolEvent::Block(next_height) => replay.on_block(next_height)?,
-                SpoolEvent::Receive {
+        while let Some((record, consumed)) = spool::decode(&bytes[pos..]) {
+            match record {
+                SpoolRecord::Block(next_height) => replay.on_block(next_height)?,
+                SpoolRecord::Event {
                     local_idx,
                     tx_count,
-                    summary,
-                } => replay.on_receive(local_idx, tx_count, &summary),
-                SpoolEvent::Spend {
-                    local_idx,
-                    tx_count,
-                    value,
-                    creation_height,
-                } => replay.on_spend(local_idx, tx_count, value, creation_height),
+                    event,
+                } => replay.on_event(local_idx, tx_count, event),
             }
             pos += consumed;
         }
@@ -719,11 +579,6 @@ pub(super) fn replay_partition(
     // Flush the final block and slice, and drop the unlinked tempfile before returning.
     drop(file);
     replay.finish_current_block(None)?;
-    debug_assert_eq!(
-        replay.lost_cursor,
-        replay.part_lost.len(),
-        "every BIP30 lost output in partition must be applied"
-    );
 
     let tip = replay.calendar(ctx.years.len() - 1);
     let output_type = replay.output_type;
@@ -742,7 +597,7 @@ pub(super) fn replay_partition(
             bd.add(a.address_type, AddrPlace::of(data, output_type), &tip);
         }
         debug_assert_eq!(
-            bd.totals(),
+            (bd.total().count, bd.total().supply),
             (a.member.funded, u64::from(a.member.supply)),
             "partition {output_type:?}:{local_part} breakdown matches member totals"
         );

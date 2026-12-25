@@ -13,7 +13,6 @@ use smallvec::SmallVec;
 
 use crate::{
     MempoolBlockSource, Mined, Pooled, ReadOnlyState, State,
-    minutes::Minutes,
     snapshot::Rebuilder,
     snapshot::{
         SnapTx, Snapshot, TxIndex,
@@ -324,7 +323,6 @@ fn pending_views_settle_what_newer_blocks_mined_or_conflicted() {
         diff,
         &Confirmed::default(),
         &HashSet::new(),
-        &mut Minutes::default(),
     );
     let funding = TxOut::from((script.clone(), Sats::from(5_000u64)));
     let addr = funding.addr_bytes().unwrap();
@@ -524,7 +522,7 @@ fn graveyard_outlives_a_restart() {
             sequence: 0xffff_fffd,
         }];
         tx.output = vec![TxOut::from((script.clone(), Sats::from(4_000u64)))];
-        let raw = bitcoin::Transaction::from(&tx);
+        let raw: bitcoin::Transaction = bitcoin::consensus::deserialize(&tx.encode_bytes()).unwrap();
         tx.txid = Txid::from(raw.compute_txid());
         tx.total_size = raw.total_size();
         tx.weight = Weight::from(raw.weight());

@@ -52,9 +52,8 @@ export async function timed(path, init) {
   const response = await fetch(path, { ...init, signal: AbortSignal.timeout(30000) });
   const text = await response.text();
   if (!response.ok) {
-    const { code, message } = (() => { try { return JSON.parse(text).error; } catch { return { code: null, message: text.slice(0, 120) }; } })();
-    // What isn't there yet is no failure: the server's own sentence says it whole.
-    throw Object.assign(new Error(code === "state_updating" ? message : `${path}: ${response.status} ${message}`), { code });
+    const said = (() => { try { return JSON.parse(text).error.message; } catch { return text.slice(0, 120); } })();
+    throw new Error(`${path}: ${response.status} ${said}`);
   }
   const body = JSON.parse(text);
   const entry = /** @type {PerformanceResourceTiming | undefined} */ (performance.getEntriesByName(new URL(path, location.href).href).at(-1));

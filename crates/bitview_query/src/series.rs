@@ -18,19 +18,29 @@ use crate::{
     Error, Output, Query, Result, SeriesNotFound, check_bound,
     error::{Instead, truncate_series_name},
 };
+use bitview_plugin_indexer::SafeLengths;
 
 mod compute;
+mod latest;
 mod read;
 mod registry;
 #[cfg(feature = "full-api")]
+mod last_time;
+#[cfg(feature = "full-api")]
 mod sentence;
+mod table;
 
 pub use compute::Formula;
 pub use read::SeriesRead;
-pub use registry::{FormerSeries, ResolvedSeriesInfo, SeriesEntry, SeriesRegistry, SharedSeries};
+pub use registry::{Answer, FormerSeries, ResolvedSeriesInfo, SeriesEntry, SeriesRegistry, SharedSeries};
 #[cfg(feature = "full-api")]
 pub use sentence::{Figure, grouped, is_plain};
+#[cfg(feature = "full-api")]
+pub(crate) use sentence::price_words;
 pub(crate) use registry::SeriesEntryLookup;
+pub use table::{row_key, row_key_name, row_key_weight};
+#[cfg(feature = "full-api")]
+pub(crate) use table::write_cell;
 
 // Buffer-capacity estimates, in bytes.
 const CSV_HEADER_BYTES_PER_COL: usize = 10;
@@ -41,6 +51,21 @@ enum JsonShape {
     Single,
     Bulk,
     Raw,
+}
+
+/// How much a range may weigh, in bytes.
+#[derive(Clone, Copy)]
+pub struct WeightLimit {
+    pub max: usize,
+    /// What a row weighs beside its series' values.
+    pub beside_values: usize,
+}
+
+impl From<usize> for WeightLimit {
+    /// `max` for the values alone.
+    fn from(max: usize) -> Self {
+        Self { max, beside_values: 0 }
+    }
 }
 
 impl Query {
@@ -73,12 +98,14 @@ impl Query {
         Ok(())
     }
 
+    /// The series that are what was asked, or the closest when none is: only `/search/latest` can say which.
     pub fn search_series(&self, query: &SearchQuery) -> Vec<&'static str> {
-        self.registry().matches(&query.q, *query.limit)
+        let found = self.registry().search_fitting(&query.q, *query.limit);
+        found.series.into_iter().map(|answer| answer.id).collect()
     }
 
     /// The error for a name no series has: what became of it, else today's id of a former one, or
-    /// else the nearest names. Read from the names alone, so it needs no pin and waits behind no read.
+    /// else the three its words find. Read from the registry alone, so it needs no pin and waits behind no read.
     pub fn missing_series_error(&self, series: &SeriesName) -> Error {
         let registry = self.registry();
         let series = series.to_string();
@@ -87,7 +114,10 @@ impl Query {
         }
         let instead = match registry.changed(&series) {
             Some((now, change)) => Instead::Changed { now, change: change.clone() },
-            None => Instead::Nearest(registry.nearest_names(&series)),
+            None => {
+                let found = registry.search(&series.replace('_', " "), 3).series;
+                Instead::Nearest(found.into_iter().map(|answer| answer.id).collect())
+            }
         };
         Error::SeriesNotFound(SeriesNotFound::new(series, instead))
     }
@@ -233,7 +263,7 @@ impl Query {
 
     /// Resolve query metadata without formatting (cheap), so callers can
     /// decide whether the representation body is needed before formatting.
-    pub fn resolve(&self, params: SeriesSelection, max_weight: usize) -> Result<ResolvedQuery> {
+    pub fn resolve(&self, params: SeriesSelection, limit: WeightLimit) -> Result<ResolvedQuery> {
         let read = SeriesRead::new(self, self.search_entries(&params)?)?;
         let index = params.index;
 
@@ -241,7 +271,7 @@ impl Query {
         let version = read.columns().map(|vec| vec.version()).sum::<Version>();
 
         let resolve_bound =
-            |ri: RangeIndex| -> Result<(i64, bool)> { self.range_index_to_i64(ri, index, &read) };
+            |ri: RangeIndex| -> Result<(i64, bool)> { self.range_index_to_i64(ri, index, read.pin()) };
         // A bound the URL pins whatever the chain's length: not counted from the end, nor past
         // the rows (a date after the last block included), nor decided by a block a reorg can
         // replace.
@@ -290,13 +320,14 @@ impl Query {
         };
 
         let end = end.max(start);
-        let weight = Self::weight(&read, Some(start as i64), Some(end as i64));
-        if weight > max_weight {
+        let weight = Self::weight(&read, Some(start as i64), Some(end as i64))
+            .saturating_add((end - start) * limit.beside_values);
+        if weight > limit.max {
             // A row weighs the same wherever it is, so the rows that fit are a share of those asked.
             return Err(Error::WeightExceeded {
                 requested: weight,
-                max: max_weight,
-                max_rows: max_weight / (weight / (end - start)),
+                max: limit.max,
+                max_rows: limit.max / (weight / (end - start)),
             });
         }
 
@@ -564,17 +595,44 @@ impl Query {
         self.registry().resolve_series_info(series)
     }
 
+    /// The blocks from `start` up to, not including, `end`, by the rules of a series at `height`, each with whether no
+    /// later block moves it.
+    #[cfg(feature = "full-api")]
+    pub(crate) fn height_range(
+        &self,
+        start: Option<RangeIndex>,
+        end: Option<RangeIndex>,
+        pin: &SafeLengths,
+    ) -> Result<[(usize, bool); 2]> {
+        let total = usize::from(pin.lengths().height);
+        if let Some(RangeIndex::Int(start)) = start {
+            check_start(Index::Height, start, total)?;
+        }
+        if let Some(RangeIndex::Int(end)) = end {
+            check_end(Index::Height, end)?;
+        }
+        let block = |bound: Option<RangeIndex>, unset: (usize, bool)| match bound {
+            None => Ok(unset),
+            Some(bound) => {
+                let (height, settled) = self.range_index_to_i64(bound, Index::Height, pin)?;
+                let is_pinned = settled && usize::try_from(height).is_ok_and(|height| height <= total);
+                Ok::<_, Error>((i64_to_usize(height, total), is_pinned))
+            }
+        };
+        Ok([block(start, (0, true))?, block(end, (total, false))?])
+    }
+
     /// A bound as a row, and whether it is settled: a date or timestamp a block decides only once
     /// that block lies below the reorg window.
     fn range_index_to_i64(
         &self,
         ri: RangeIndex,
         index: Index,
-        read: &SeriesRead,
+        pin: &SafeLengths,
     ) -> Result<(i64, bool)> {
         match ri {
             RangeIndex::Int(i) => Ok((i, true)),
-            RangeIndex::Date(date) => self.date_to_i64(date, index, read),
+            RangeIndex::Date(date) => self.date_to_i64(date, index, pin),
             RangeIndex::Timestamp(instant) => {
                 // A calendar bucket holds the instant's second; a block stamped in whole seconds is
                 // before it only if stamped before its next whole second.
@@ -584,12 +642,12 @@ impl Query {
                 } else {
                     Timestamp::new(second.saturating_add(1))
                 };
-                self.timestamp_to_i64(second, block_bound, index, read)
+                self.timestamp_to_i64(second, block_bound, index, pin)
             }
         }
     }
 
-    fn date_to_i64(&self, date: Date, index: Index, read: &SeriesRead) -> Result<(i64, bool)> {
+    fn date_to_i64(&self, date: Date, index: Index, pin: &SafeLengths) -> Result<(i64, bool)> {
         let calendar = date.try_into_jiff()?;
         if let Some(idx) = index.date_to_index(date) {
             return Ok((idx as i64, true));
@@ -599,7 +657,7 @@ impl Query {
         let seconds = u32::try_from((i64::from(days) * 86_400).max(0))
             .map_err(|_| Error::InvalidParam(format!("date out of timestamp range: {date}")))?;
         let ts = Timestamp::new(seconds);
-        self.timestamp_to_i64(ts, ts, index, read)
+        self.timestamp_to_i64(ts, ts, index, pin)
     }
 
     /// `ts` in a calendar index; `block_bound` (`ts` rounded up to a whole second) for a block's.
@@ -608,7 +666,7 @@ impl Query {
         ts: Timestamp,
         block_bound: Timestamp,
         index: Index,
-        read: &SeriesRead,
+        pin: &SafeLengths,
     ) -> Result<(i64, bool)> {
         if let Some(idx) = index.timestamp_to_index(ts) {
             return Ok((idx as i64, true));
@@ -635,12 +693,12 @@ impl Query {
             }
         };
         // Past the last block: the selected series' exclusive end.
-        Ok(match self.height_for_timestamp(block_bound, read)? {
+        Ok(match self.height_for_timestamp(block_bound, pin)? {
             Some(height) => {
                 let height = Height::from(height);
                 (
                     to_index(height) as i64,
-                    read.pin().lengths().is_settled(height),
+                    pin.lengths().is_settled(height),
                 )
             }
             None => (i64::MAX, false),
@@ -649,7 +707,7 @@ impl Query {
 
     /// The first block height at or after a given timestamp, `None` past the last block.
     /// Search the guarded published vector; no copied cross-query timestamp map.
-    fn height_for_timestamp(&self, ts: Timestamp, read: &SeriesRead) -> Result<Option<usize>> {
+    fn height_for_timestamp(&self, ts: Timestamp, pin: &SafeLengths) -> Result<Option<usize>> {
         // The indexer's own block timestamps aren't monotonic, so only mappings' can be searched.
         let Some(mappings) = self.plugins().series_mappings else {
             return Err(Error::InvalidParam(
@@ -657,7 +715,7 @@ impl Query {
             ));
         };
         let timestamps = &mappings.timestamp.monotonic;
-        let len = read.bind(timestamps)?.visible_len();
+        let len = usize::from(pin.lengths().height);
         let mut position = 0;
         let mut end = len;
         while position < end {

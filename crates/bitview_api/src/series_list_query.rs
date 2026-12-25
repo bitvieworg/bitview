@@ -25,7 +25,7 @@ pub struct SeriesListQuery {
 }
 
 impl SeriesListQuery {
-    pub const DEFAULT_PER_PAGE: PageSize = PageSize::new(PageSize::MAX);
+    pub const DEFAULT_PER_PAGE: PageSize = PageSize::new(<PageSize>::MAX);
 
     fn default_per_page() -> PageSize {
         Self::DEFAULT_PER_PAGE

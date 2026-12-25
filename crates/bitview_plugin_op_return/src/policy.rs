@@ -1,24 +1,25 @@
 use bitview_traversable::Traversable;
 
 #[derive(Clone, Copy, Default, Traversable)]
+#[traversable(choice = "Against the old relay limits")]
 pub struct Policy<T> {
     /// Restricted to transactions with exactly one OP_RETURN output containing
     /// at most 82 post-OP_RETURN bytes: within the pre-v30 relay policy's size and
     /// count limits.
-    #[traversable(lead = "Within the old relay limits: transactions with one OP_RETURN output, of no more than the size Bitcoin Core allowed before version 30.")]
+    #[traversable(choice, lead = "Within the old relay limits: transactions with one OP_RETURN output, of no more than the size Bitcoin Core allowed before version 30.")]
     pub within_pre_v30_relay_limits: T,
     /// Restricted to transactions with an oversized OP_RETURN output or more
     /// than one OP_RETURN output: beyond the pre-v30 relay policy's size or count
     /// limits.
-    #[traversable(lead = "Beyond the old relay limits: transactions with a larger OP_RETURN output than Bitcoin Core allowed before version 30, or several.")]
+    #[traversable(choice, lead = "Beyond the old relay limits: transactions with a larger OP_RETURN output than Bitcoin Core allowed before version 30, or several.")]
     pub beyond_pre_v30_relay_limits: T,
     /// Restricted to transactions with at least one OP_RETURN output containing
     /// more than 82 post-OP_RETURN bytes. Output counts and data bytes count only
     /// those oversized outputs.
-    #[traversable(lead = "Large OP_RETURN outputs: over the old relay limit's size.")]
+    #[traversable(choice, lead = "Large OP_RETURN outputs: over the old relay limit's size.")]
     pub oversized: T,
     /// Restricted to transactions containing more than one OP_RETURN output.
-    #[traversable(lead = "Transactions with more than one OP_RETURN output.")]
+    #[traversable(choice, lead = "Several OP_RETURN outputs: transactions with more than one of them.")]
     pub multiple: T,
 }
 

@@ -36,15 +36,17 @@ pub struct RangeVecs<M: StorageMode = Rw> {
     /// represented block interval.
     #[traversable(wrap = "supply", rename = "aged_out")]
     #[traversable(lead = "Aged out: bitcoin that left an age range by growing older, unspent.")]
+    #[traversable(group = Supply)]
     aged_out: LazyValuePerBlockCumulativeRolling,
     #[traversable(hidden)]
-    aged_out_sources:
+    pub(crate) aged_out_sources:
         SatsCents<PerBlockCumulativeRolling<Sats, M>, PerBlockCumulativeRolling<Cents, M>>,
     /// Coin days created in the range: its supply held for the block's
     /// duration, supply crossing into an older range counted in each range for its time there,
     /// one coin day per BTC per day.
     #[traversable(wrap = "activity", rename = "coindays_created")]
     #[traversable(lead = leads::COIN_DAYS_CREATED)]
+    #[traversable(group = Readiness)]
     pub coindays_created: PerBlockCumulativeRolling<CoinDays, M>,
     /// Value of the outputs spent in each block whose spending price is greater than or equal to
     /// their creation price; USD at the spending block's spot price. Counted from the first price
@@ -52,11 +54,13 @@ pub struct RangeVecs<M: StorageMode = Rw> {
     /// moved before.
     #[traversable(wrap = "activity/transfer_volume", rename = "in_profit", priced)]
     #[traversable(lead = leads::TRANSFER_VOLUME_IN_PROFIT)]
+    #[traversable(group = Activity)]
     pub transfer_volume_in_profit: CumulativeValue<M>,
     /// Value of the outputs spent in each block whose spending price is below their creation
     /// price; USD at the spending block's spot price.
     #[traversable(wrap = "activity/transfer_volume", rename = "in_loss", priced)]
     #[traversable(lead = leads::TRANSFER_VOLUME_IN_LOSS)]
+    #[traversable(group = Activity)]
     pub transfer_volume_in_loss: CumulativeValueCents<M>,
     #[traversable(hidden)]
     pub raw: RawSources<M>,

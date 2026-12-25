@@ -1,4 +1,4 @@
-use bitview_primitives::{Boolean, TxOutIndex, TypeIndex};
+use bitview_primitives::{leads, Boolean, TxOutIndex, TypeIndex};
 use bitview_traversable::Traversable;
 use bitview_error::Result;
 use bitview_primitives::{Height, OutputType, Sats, Version};
@@ -12,21 +12,25 @@ pub struct OutputsVecs<M: StorageMode = Rw> {
     /// order. At `height`, this is where the block begins and equals the number
     /// of outputs in preceding blocks; at `tx_index`, it identifies the
     /// transaction's first output.
+    #[traversable(lead = leads::FIRST_OUTPUT)]
     pub first_txout_index: M::Stored<PcoVec<Height, TxOutIndex, Budgeted>>,
     /// Value of the output, in satoshis.
     #[traversable(accumulation = Flow)]
+    #[traversable(lead = "Value of an output: the bitcoin paid into it.")]
     pub value: M::Stored<OverflowVec<TxOutIndex, Sats>>,
     /// Bitview's locking-script classification of an output. At `txout_index`, this
     /// classifies the indexed output; at `txin_index`, it classifies the
     /// previous output spent by the input. Coinbase inputs use `unknown_script`.
     // Kept raw for now: the in-order walks in outputs and price pay ~20-28 instructions a row to
     // decode pco.
+    #[traversable(lead = leads::OUTPUT_KIND)]
     pub output_type: M::Stored<BytesVec<TxOutIndex, OutputType>>,
     /// Zero-based index within Bitview's collection of the output's type. At
     /// `txout_index`, this identifies the indexed output; at `txin_index`, it
     /// identifies the previous output spent by the input, null for a coinbase
     /// input. Address types index distinct addresses, while other types index
     /// outputs in canonical order.
+    #[traversable(lead = leads::OUTPUT_NUMBER_IN_ITS_KIND)]
     pub type_index: M::Stored<PcoVec<TxOutIndex, TypeIndex>>,
     /// Whether the output meets Core's coin-pruning rule (`CScript::IsUnspendable`: OP_RETURN, or a
     /// locking script over 10,000 bytes), so it never enters the UTXO set. The script's length is

@@ -386,15 +386,11 @@ impl TryFrom<OutputType> for AddressType {
 
 #[cfg(feature = "storage")]
 impl Formattable for OutputType {
+    const TEXT: bool = true;
+
     fn write_to(&self, buf: &mut Vec<u8>) {
         use std::io::Write;
         write!(buf, "{self}").unwrap();
-    }
-
-    fn fmt_json(&self, buf: &mut Vec<u8>) {
-        buf.push(b'"');
-        self.write_to(buf);
-        buf.push(b'"');
     }
 }
 
@@ -411,12 +407,7 @@ unsafe impl Bytes for OutputType {
 
     #[inline]
     fn from_bytes(bytes: &[u8]) -> VecdbResult<Self> {
-        if bytes.len() != size_of::<Self>() {
-            return Err(VecdbError::WrongLength {
-                expected: size_of::<Self>(),
-                received: bytes.len(),
-            });
-        };
+        Self::validate_length(bytes)?;
         let value = bytes[0];
         if !Self::is_valid(value) {
             return Err(VecdbError::InvalidArgument("invalid OutputType"));

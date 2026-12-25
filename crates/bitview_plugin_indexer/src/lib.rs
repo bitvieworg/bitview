@@ -13,7 +13,7 @@ use std::{
 
 use bitcoin::{block::Header, consensus};
 use bitview_plugin::{
-    ComputePlugin, ImportContext, Plugin, PluginId, PluginStorage, UpdateContext,
+    ComputePlugin, Group, ImportContext, MetadataFragment, Plugin, PluginId, PluginStorage, Sheet, UpdateContext,
 };
 use bitview_primitives::{HalvingEpoch, Lengths};
 use bitview_traversable::{AnyStoredVec, Traversable, TreeNode};
@@ -36,6 +36,7 @@ use readers::Readers;
 use rollback_floor::RollbackFloor;
 use state::State;
 use stores::{PARTITIONS, Stores, coins::Coins};
+pub use constants::overwritten_tx_index;
 pub use vecs::{InputRow, TxRow};
 use vecs::{
     AddrsVecs, BlockCounters, TransactionCounts, TxFeatureFlags, Vecs,
@@ -43,6 +44,7 @@ use vecs::{
 
 #[macro_use]
 mod macros;
+mod also;
 mod block_freer;
 mod confirmed;
 mod constants;
@@ -66,7 +68,7 @@ pub use confirmed::{
 };
 pub use constants::{genesis_output, overwritten_output};
 pub use has::HasIndexer;
-pub use processor::transaction::analysis::policy::FIRST_V29_POLICY_HEIGHT;
+pub use processor::{transaction::analysis::policy::FIRST_V29_POLICY_HEIGHT, txout::is_unspendable};
 
 pub use safe_lengths::SafeLengths;
 pub use stores::UtxoKey;
@@ -867,6 +869,14 @@ where
 {
     fn storage(&self) -> PluginStorage {
         STORAGE
+    }
+
+    fn place(&self) -> Vec<MetadataFragment> {
+        vec![MetadataFragment::Sheet(Sheet::Transactions), MetadataFragment::Group(Group::OneByOne)]
+    }
+
+    fn also(&self) -> &'static [(&'static str, &'static str)] {
+        also::ALSO
     }
 }
 

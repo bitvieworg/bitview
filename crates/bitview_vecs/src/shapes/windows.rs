@@ -2,16 +2,16 @@ use bitview_traversable::Traversable;
 
 #[derive(Clone, Copy, Traversable)]
 pub struct Windows<A> {
-    /// Uses a trailing 24-hour window: by month, the 24 hours up to the month's end.
+    /// Over the last 24 hours: by month, the 24 hours up to the month's end.
     #[traversable(window = Days(1))]
     pub _24h: A,
-    /// Uses a trailing 7-day window: by month, the 7 days up to the month's end.
+    /// Over the last 7 days: by month, the 7 days up to the month's end.
     #[traversable(window = Days(7))]
     pub _1w: A,
-    /// Uses a trailing 30-day window: by month, the 30 days up to the month's end.
+    /// Over the last 30 days: by month, the 30 days up to the month's end.
     #[traversable(window = Days(30))]
     pub _1m: A,
-    /// Uses a trailing 365-day window: by month, the 365 days up to the month's end.
+    /// Over the last 365 days: by month, the 365 days up to the month's end.
     #[traversable(window = Days(365))]
     pub _1y: A,
 }

@@ -54,11 +54,6 @@ pub trait ComputePluginSet: PluginSet {
     /// unpublished: return it only when nothing readers see has changed.
     fn compute(&mut self, context: UpdateContext<'_>) -> Result<bool>;
 
-    /// Does the next part, a second or so, of what the computations left for after the publication, and returns whether
-    /// there may be more: called between updates. Whoever reads what is left is told that it isn't there yet.
-    /// Compositions delegate it to the default composition.
-    fn catch_up(&mut self, context: UpdateContext<'_>) -> Result<bool>;
-
     /// Commits the pipeline-wide publication cursor after a computation. `complete` is false
     /// after a bootstrap pass that computed only part of the composition
     /// ([`BootstrapAction::Reimport`]). Compositions delegate it to the default composition: it

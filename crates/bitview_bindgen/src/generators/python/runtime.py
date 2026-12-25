@@ -280,7 +280,7 @@ _EPOCH_DATE = _EPOCH.date()
 def _calendar(index: str) -> Tuple[str, int, int]:
     calendar = _CALENDARS.get(index)
     if calendar is None:
-        raise ValueError(f"{index} is not a date-based index")
+        raise ValueError(f"{index} is not a date-based index; for its rows between two dates, use [start:end]")
     return calendar
 
 
@@ -320,6 +320,15 @@ def _date_to_index(index: str, d: Union[date, datetime]) -> int:
     return ((d.year - 2009) * 12 + d.month - 1 + phase) // size
 
 
+def _frame(library: str, **columns: List[Any]) -> Any:
+    """The columns as a DataFrame of Pandas or Polars, imported only here: the client needs neither."""
+    try:
+        module = import_module(library)
+    except ImportError:
+        raise ImportError(f"{library} is required: pip install {library}")
+    return module.DataFrame(columns)
+
+
 @dataclass
 class SeriesData(Generic[T]):
     """Always int-indexed; a value is None where it is missing or undefined."""
@@ -355,19 +364,11 @@ class SeriesData(Generic[T]):
 
     def to_polars(self) -> pl.DataFrame:
         """Convert to Polars DataFrame with 'index' and 'value' columns."""
-        try:
-            import polars as pl  # type: ignore[import-not-found]
-        except ImportError:
-            raise ImportError("polars is required: pip install polars")
-        return pl.DataFrame({"index": self.indexes(), "value": self.data})
+        return _frame("polars", index=self.indexes(), value=self.data)
 
     def to_pandas(self) -> pd.DataFrame:
         """Convert to Pandas DataFrame with 'index' and 'value' columns."""
-        try:
-            import pandas as pd  # type: ignore[import-not-found]
-        except ImportError:
-            raise ImportError("pandas is required: pip install pandas")
-        return pd.DataFrame({"index": self.indexes(), "value": self.data})
+        return _frame("pandas", index=self.indexes(), value=self.data)
 
 
 @dataclass
@@ -384,56 +385,50 @@ class DateSeriesData(SeriesData[T]):
 
     def to_polars(self, with_dates: bool = True) -> pl.DataFrame:
         """Columns 'date' and 'value', or 'index' and 'value' with with_dates=False."""
-        try:
-            import polars as pl  # type: ignore[import-not-found]
-        except ImportError:
-            raise ImportError("polars is required: pip install polars")
         if with_dates:
-            return pl.DataFrame({"date": self.dates(), "value": self.data})
-        return pl.DataFrame({"index": self.indexes(), "value": self.data})
+            return _frame("polars", date=self.dates(), value=self.data)
+        return super().to_polars()
 
     def to_pandas(self, with_dates: bool = True) -> pd.DataFrame:
         """Columns 'date' and 'value', or 'index' and 'value' with with_dates=False."""
-        try:
-            import pandas as pd  # type: ignore[import-not-found]
-        except ImportError:
-            raise ImportError("pandas is required: pip install pandas")
         if with_dates:
-            return pd.DataFrame({"date": self.dates(), "value": self.data})
-        return pd.DataFrame({"index": self.indexes(), "value": self.data})
+            return _frame("pandas", date=self.dates(), value=self.data)
+        return super().to_pandas()
 
 
 AnySeriesData = SeriesData[Any]
 AnyDateSeriesData = DateSeriesData[Any]
 
 
-def _read_series(cls: type, raw: Dict[str, Any]) -> Any:
-    """`cls` from an answer's own fields: one the server adds is left out, one it drops is None."""
+def _series_data(raw: Dict[str, Any]) -> AnySeriesData:
+    """Series data with its helpers (and dates, for a date-based index), from the answer's own fields:
+    one the server adds is left out, one it drops is None."""
+    cls = DateSeriesData if raw['index'] in _CALENDARS else SeriesData
     return cls(**{field.name: raw.get(field.name) for field in fields(cls)})
 
 
-def _series_data(raw: Dict[str, Any]) -> AnySeriesData:
-    """Series data with its helpers (and dates, for a date-based index)."""
-    return _read_series(DateSeriesData if raw['index'] in _CALENDARS else SeriesData, raw)
+_Bound = Union[int, date, datetime]
 
 
-def _contiguous(key: slice) -> slice:
-    """Series slices select a contiguous range: a step is rejected, not ignored."""
-    if key.step not in (None, 1):
-        raise ValueError("series slices do not support a step")
-    return key
+def _bound(bound: _Bound) -> str:
+    """A range's start or end as the server reads it; a datetime without a time zone is UTC."""
+    if isinstance(bound, datetime):
+        if bound.tzinfo:
+            bound = bound.astimezone(timezone.utc).replace(tzinfo=None)
+        return f"{bound.isoformat()}Z"
+    return str(bound)
 
 
 class _EndpointConfig:
     client: BitviewClient
     name: str
     index: Index
-    start: Optional[int]
-    end: Optional[int]
+    start: Optional[_Bound]
+    end: Optional[_Bound]
     limit: Optional[int]
 
     def __init__(self, client: BitviewClient, name: str, index: Index,
-                 start: Optional[int] = None, end: Optional[int] = None,
+                 start: Optional[_Bound] = None, end: Optional[_Bound] = None,
                  limit: Optional[int] = None):
         self.client = client
         self.name = name
@@ -448,9 +443,9 @@ class _EndpointConfig:
     def _build_path(self, format: Optional[str] = None) -> str:
         params: List[Tuple[str, Any]] = []
         if self.start is not None:
-            params.append(("start", self.start))
+            params.append(("start", _bound(self.start)))
         if self.end is not None:
-            params.append(("end", self.end))
+            params.append(("end", _bound(self.end)))
         if self.limit is not None:
             params.append(("limit", self.limit))
         if format is not None:
@@ -459,16 +454,29 @@ class _EndpointConfig:
         path = self.path()
         return f"{path}?{query}" if query else path
 
-    def _new(self, start: Optional[int] = None, end: Optional[int] = None,
+    def _new(self, start: Optional[_Bound] = None, end: Optional[_Bound] = None,
              limit: Optional[int] = None) -> _EndpointConfig:
         """Counted selections pass `limit`: the server ends them after resolving a negative start."""
         return _EndpointConfig(self.client, self.name, self.index, start, end, limit)
 
-    def get_series(self) -> SeriesData[Any]:
-        return _read_series(SeriesData, self.client.get_json(self._build_path()))
+    def _at(self, key: Union[int, slice, date, datetime]) -> _EndpointConfig:
+        """One row, or a contiguous range: a step is rejected, not ignored."""
+        if isinstance(key, date):
+            key = _date_to_index(self.index, key)
+        if isinstance(key, int):
+            return self._new(key, limit=1)
+        if key.step not in (None, 1):
+            raise ValueError("series slices do not support a step")
+        return self._new(self._row(key.start), self._row(key.stop))
 
-    def get_date_series(self) -> DateSeriesData[Any]:
-        return _read_series(DateSeriesData, self.client.get_json(self._build_path()))
+    def _row(self, bound: Optional[_Bound]) -> Optional[_Bound]:
+        """A date as its row. `height` and the epochs have no calendar to work it out from: there the server finds it."""
+        if isinstance(bound, date) and self.index in _CALENDARS:
+            return _date_to_index(self.index, bound)
+        return bound
+
+    def get_series(self) -> Any:
+        return _series_data(self.client.get_json(self._build_path()))
 
     def get_csv(self) -> str:
         return self.client.get_text(self._build_path(format='csv'))
@@ -502,23 +510,24 @@ class SkippedBuilder(RangeBuilder[T]):
 
 class DateRangeBuilder(RangeBuilder[T]):
     def fetch(self) -> DateSeriesData[T]:
-        return self._config.get_date_series()
+        return self._config.get_series()
 
 
 class DateSkippedBuilder(SkippedBuilder[T]):
     def take(self, n: int) -> DateRangeBuilder[T]:
         return DateRangeBuilder(self._config._new(self._config.start, limit=n))
     def fetch(self) -> DateSeriesData[T]:
-        return self._config.get_date_series()
+        return self._config.get_series()
 
 
 class SeriesEndpoint(Generic[T]):
-    """Builder for series endpoint queries with int-based indexing.
+    """Builder for series endpoint queries by position; a range's ends can be dates on `height` and the epochs.
 
     Examples:
         data = endpoint.fetch()
         data = endpoint[5].fetch()
         data = endpoint[:10].fetch()
+        data = endpoint[date(2024, 1, 1):date(2024, 1, 2)].fetch()
         data = endpoint.head(20).fetch()
         data = endpoint.skip(100).take(10).fetch()
     """
@@ -527,10 +536,7 @@ class SeriesEndpoint(Generic[T]):
         self._config = _EndpointConfig(client, name, index)
 
     def __getitem__(self, key: Union[int, slice]) -> RangeBuilder[T]:
-        if isinstance(key, int):
-            return RangeBuilder(self._config._new(key, limit=1))
-        key = _contiguous(key)
-        return RangeBuilder(self._config._new(key.start, key.stop))
+        return RangeBuilder(self._config._at(key))
 
     def head(self, n: int = 10) -> RangeBuilder[T]:
         return RangeBuilder(self._config._new(end=n))
@@ -571,18 +577,7 @@ class DateSeriesEndpoint(SeriesEndpoint[T]):
     """
 
     def __getitem__(self, key: Union[int, slice, date, datetime]) -> DateRangeBuilder[T]:
-        if isinstance(key, (date, datetime)):
-            idx = _date_to_index(self._config.index, key)
-            return DateRangeBuilder(self._config._new(idx, limit=1))
-        if isinstance(key, int):
-            return DateRangeBuilder(self._config._new(key, limit=1))
-        key = _contiguous(key)
-        start, stop = key.start, key.stop
-        if isinstance(start, (date, datetime)):
-            start = _date_to_index(self._config.index, start)
-        if isinstance(stop, (date, datetime)):
-            stop = _date_to_index(self._config.index, stop)
-        return DateRangeBuilder(self._config._new(start, stop))
+        return DateRangeBuilder(self._config._at(key))
 
     def head(self, n: int = 10) -> DateRangeBuilder[T]:
         return DateRangeBuilder(self._config._new(end=n))
@@ -595,7 +590,7 @@ class DateSeriesEndpoint(SeriesEndpoint[T]):
 
     def fetch(self) -> DateSeriesData[T]:
         """Fetch all data."""
-        return self._config.get_date_series()
+        return self._config.get_series()
 
 
 AnySeriesEndpoint = SeriesEndpoint[Any]

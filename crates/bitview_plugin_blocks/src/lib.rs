@@ -1,3 +1,4 @@
+mod also;
 mod block_rolling;
 mod compute;
 mod count;
@@ -46,7 +47,7 @@ type ExtraNonce = LazyIndexedVec<
 >;
 
 #[derive(Traversable, Plugin)]
-#[plugin(storage = STORAGE, retired = interval::retired())]
+#[plugin(storage = STORAGE, sheet = Mining, group = Blocks, retired = interval::retired(), also = also::ALSO)]
 pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     db: Database,
@@ -54,15 +55,12 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// Number of indexed blocks: the cumulative count is height plus one because
     /// genesis is included, and rolling sums count the blocks in each supported
     /// trailing window.
-    #[traversable(lead = "Blocks: how many were mined.")]
+    #[traversable(sheet = Mining, group = First, lead = "Blocks: how many were mined.", unit = "Blocks.")]
     count: LazyCumulativeRolling<Count>,
     interval: IntervalVecs<M>,
     /// Serialized block size in bytes, including witness data: its 80-byte header,
     /// transaction-count CompactSize, and every serialized transaction.
-    #[traversable(
-        lead = leads::BLOCK_SIZE,
-        also("block_size_cumulative", "This running total is the blockchain size: the bytes of every block so far.")
-    )]
+    #[traversable(lead = leads::BLOCK_SIZE)]
     pub size: BlockRolling<Bytes32, M>,
     /// BIP-141 block weight in weight units: non-witness bytes count as four
     /// weight units and witness bytes count as one.
@@ -74,10 +72,13 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// number of signatures executed. Tapscript sigops are excluded because
     /// BIP-342 uses a separate per-input budget. The post-SegWit block limit is
     /// 80,000 cost units.
-    #[traversable(lead = "Signature operations: how much signature checking blocks ask of nodes.")]
+    #[traversable(lead = "Signature checks: how much signature checking blocks ask of nodes.")]
     sigop_cost: PerBlockCumulativeRolling<SigOps, M>,
+    #[traversable(lead = "How full blocks are: each block measured against the weight limit.")]
     fullness: Fullness,
+    #[traversable(sheet = Mining, group = First)]
     pub difficulty: DifficultyVecs,
+    #[traversable(group = Countdowns)]
     halving: HalvingVecs,
     /// Blocks holding only their coinbase transaction.
     #[traversable(lead = "Empty blocks: ones with nothing but the coinbase.")]
@@ -85,10 +86,12 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// Proof of work: each block's difficulty times 2^48 / 0xFFFF, the hashes expected to find
     /// it. Its running total is the chain work, a floating-point sum rather than Bitcoin Core's
     /// exact integer one.
-    #[traversable(lead = "Proof of work: the hashes expected to find the blocks.")]
+    #[traversable(lead = "Work: all the computing spent on blocks, as the number of hashes expected to find them.")]
     pub work: PerBlockCumulativeRolling<Work, M>,
     #[traversable(flatten)]
+    #[traversable(group = Signals)]
     version_signals: VersionSignals<M>,
+    #[traversable(group = Signals)]
     pub coinbase_locktime: CoinbaseLocktime<M>,
     /// The extra nonce in the coinbase `scriptSig`, where the original client put it: after a
     /// 4-byte push of the block's own `nBits`, one push of 1 to 8 bytes read as a little-endian
@@ -100,6 +103,6 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// unread; and null from 227,066 on, as miners came to push the height first. It matches
     /// four published extractions on every block they cover (Lerner's of 2013 and three since,
     /// up to block 70,000).
-    #[traversable(lead = "Coinbase extra nonce: the counter the original client raised in the coinbase after the block's nBits; null in other layouts.")]
+    #[traversable(lead = "Extra nonce: a counter that early mining software left in each block's first transaction, or nothing where a block is written another way.")]
     coinbase_extra_nonce: ExtraNonce,
 }

@@ -12,7 +12,7 @@ use super::{
     Payments, STORAGE, Spending, Timelocks, Vecs, features, fees, inscription, patterns, versions,
     vsize,
 };
-use crate::flagged::{Classified, Totals};
+use crate::flagged::{Classified, Totals, TxCount};
 
 impl Vecs {
     pub fn import(
@@ -44,6 +44,7 @@ impl Vecs {
             txs: &mappings.transaction_count_source(),
             volume: transfer_volume.cumulative.sats.resolutions.height_source(),
         };
+        let plain = TxCount::import(&db, "plain_tx", version, mappings, window_starts, totals)?;
         let features =
             features::Vecs::import(&db, version, indexer, mappings, window_starts, totals)?;
         let vsize = vsize::Vecs::import(&db, version, indexer, mappings, window_starts, open_periods)?;
@@ -105,6 +106,7 @@ impl Vecs {
             ephemeral_dust,
             same_block_spending,
             count,
+            plain,
             features,
             vsize,
             fees,

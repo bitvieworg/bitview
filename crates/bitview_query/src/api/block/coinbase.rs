@@ -1,4 +1,7 @@
-use bitcoin::Script;
+use bitcoin::{
+    Script,
+    opcodes::all::{OP_PUSHNUM_1, OP_PUSHNUM_16},
+};
 use bitview_primitives::{Address, Height, Hex, OutputType, RawTx, Timestamp, Weight};
 
 /// The coinbase fields of the extended (`v1`) block rows.
@@ -126,6 +129,33 @@ impl Coinbase {
             .collect();
 
         if names.is_empty() { None } else { Some(names) }
+    }
+
+    /// Whether the scriptsig's tag after the height reads `Sv2/pool/miner/` (either name may be
+    /// empty), as mempool's `isSv2Coinbase` reads it: a direct push, a `PUSHDATA1`, or DMND's
+    /// bytes between two 0x00.
+    pub(super) fn sv2(scriptsig: &[u8]) -> bool {
+        Self::tag(scriptsig)
+            .and_then(|tag| tag.strip_prefix(b"Sv2/"))
+            .is_some_and(|names| names.iter().filter(|&&byte| byte == b'/').nth(1).is_some())
+    }
+
+    /// The bytes of the push after the height alone: a later push can't supply its separators.
+    fn tag(scriptsig: &[u8]) -> Option<&[u8]> {
+        // BIP34's minimal push writes a height up to 16 as its opcode alone, with no data byte.
+        let small_height = OP_PUSHNUM_1.to_u8()..=OP_PUSHNUM_16.to_u8();
+        let (&first, rest) = scriptsig.split_first()?;
+        let height_len = if small_height.contains(&first) { 0 } else { first as usize };
+        let (&lead, rest) = rest.get(height_len..)?.split_first()?;
+        match lead {
+            0x00 => rest.split(|&byte| byte == 0x00).next().filter(|tag| tag.len() < rest.len()),
+            0x01..=0x4b => rest.get(..lead as usize),
+            0x4c => {
+                let (&len, rest) = rest.split_first()?;
+                rest.get(..len as usize)
+            }
+            _ => None,
+        }
     }
 
     /// Whether the coinbase follows BIP54: its lock time is the height minus one and its input's

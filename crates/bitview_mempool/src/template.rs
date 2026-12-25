@@ -103,12 +103,15 @@ impl Template {
             tip.header.block_hash()
         )
         .expect("writes to memory");
+        let mut raw = Vec::new();
         for (i, record) in block0.iter().enumerate() {
             if i > 0 {
                 w.push(b',');
             }
             w.extend_from_slice(br#"{"data":""#);
-            push_hex(&record.tx.encode_bytes(), w);
+            raw.clear();
+            record.tx.encode_into(&mut raw);
+            push_hex(&raw, w);
             write!(w, r#"","txid":"{}","hash":""#, record.entry.txid).expect("writes to memory");
             w.extend_from_slice(&reversed_hex(&record.entry.wtxid.to_byte_array()));
             w.extend_from_slice(br#"","depends":["#);

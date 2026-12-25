@@ -44,20 +44,6 @@ impl From<usize> for SatsSigned {
     }
 }
 
-impl From<f32> for SatsSigned {
-    #[inline]
-    fn from(value: f32) -> Self {
-        Self(value.round() as i64)
-    }
-}
-
-impl From<SatsSigned> for f32 {
-    #[inline]
-    fn from(value: SatsSigned) -> Self {
-        value.0 as f32
-    }
-}
-
 impl From<f64> for SatsSigned {
     #[inline]
     fn from(value: f64) -> Self {
@@ -76,13 +62,6 @@ impl From<Sats> for SatsSigned {
     #[inline]
     fn from(value: Sats) -> Self {
         Self(*value as i64)
-    }
-}
-
-impl From<Bitcoin> for SatsSigned {
-    #[inline]
-    fn from(value: Bitcoin) -> Self {
-        Self((f64::from(value) * Sats::ONE_BTC_U64 as f64).round() as i64)
     }
 }
 

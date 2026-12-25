@@ -1,7 +1,7 @@
 #[cfg(feature = "schemars")]
 use std::borrow::Cow;
 
-use bitcoin::{ScriptBuf, Sequence, TxIn as BitcoinTxIn, Witness, transaction::OutPoint};
+use bitcoin::{ScriptBuf, Witness};
 #[cfg(feature = "schemars")]
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 use serde::Deserialize;
@@ -74,20 +74,5 @@ impl JsonSchema for TxIn {
             ]),
         );
         schema
-    }
-}
-
-impl From<&TxIn> for BitcoinTxIn {
-    #[inline]
-    fn from(txin: &TxIn) -> Self {
-        Self {
-            previous_output: OutPoint {
-                txid: (&txin.txid).into(),
-                vout: u32::from(txin.vout),
-            },
-            script_sig: txin.script_sig.clone(),
-            sequence: Sequence(txin.sequence),
-            witness: txin.witness.clone(),
-        }
     }
 }

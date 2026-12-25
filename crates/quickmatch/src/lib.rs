@@ -15,7 +15,7 @@ fn ranked_item_order(a: &RankedItem, b: &RankedItem) -> Ordering {
     b.1.cmp(&a.1) // fuzzy score, desc
         .then(b.2.cmp(&a.2)) // query words matched whole, desc ("1" holds "1" before "13")
         .then(a.3.cmp(&b.3)) // match position, asc
-        .then(a.4.cmp(&b.4)) // item length then text, asc
+        .then(a.4.cmp(&b.4)) // item length then text (or the items' own order), asc
 }
 
 fn select_and_sort(bucket: &mut [RankedItem], take: usize) {
@@ -53,6 +53,12 @@ impl<'a> QuickMatch<'a> {
     /// them. Both preconditions are only checked in debug builds.
     pub fn new(items: &[&'a str]) -> Self {
         Self::build(items.iter().copied().map(Cow::Borrowed).collect(), true)
+    }
+
+    /// Lists equal matches in the items' own order, not by length and text.
+    pub fn in_item_order(mut self) -> Self {
+        self.item_rank = (0..self.items.len()).map(|id| ItemId(id as u32)).collect();
+        self
     }
 
     /// `prefixes`: whether to index what a search by prefix or typo reads.

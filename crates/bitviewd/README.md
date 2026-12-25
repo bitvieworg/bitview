@@ -32,6 +32,9 @@ Bitview storage uses [sparse files](https://en.wikipedia.org/wiki/Sparse_file).
 Tools like `ls -l` or Finder report the logical file size (>1 TB), not actual
 disk usage. Use `du -sh ~/.bitview` to see allocated space.
 
+After the first sync, keep 50 GB free: some upgrades work a part of the data out again and need it for a few minutes
+(December 2026; it grows with the chain). With less, Bitview says what is missing and waits until it is there.
+
 ## Install
 
 <!-- install -->
@@ -183,6 +186,7 @@ RUST_LOG=... bitviewd # Control log filtering directly
 ~/.bitview/config.toml   Daemon configuration, always read from here
 
 <bitviewdir>/
+├── files/       Files of your own to serve, if you make it
 ├── logs/        Runtime logs
 ├── mempool/     Block audits and the RBF graveyard
 └── plugins/     One directory per active plugin ID
@@ -191,6 +195,11 @@ RUST_LOG=... bitviewd # Control log filtering directly
 `<bitviewdir>` is `~/.bitview` by default, with a chain subfolder (for
 example `testnet4/`) on any network but mainnet, and can be changed with
 `--bitviewdir`; `config.toml` does not move with it.
+
+A file you put in `files/` is served to everyone who reaches the server, at `/api/files/<its name>`, and read again at
+each request: names of small letters, digits, `-`, `_` and `.`, up to 8 MiB, no folders or links. To replace one, write
+the new one beside it under a name with a leading dot, which isn't served, then rename it: written over in place, it can
+be sent half done.
 
 The active composition owns the entire `plugins/` directory. At startup,
 Bitview removes every entry whose name is not claimed by an active plugin ID.

@@ -1,3 +1,4 @@
+use bitview_primitives::choices;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_primitives::{Bytes, PartsPerMillion32};
 use bitview_traversable::Traversable;
@@ -10,14 +11,17 @@ use derive_more::{Deref, DerefMut};
 use vecdb::{ReadableCloneableVec, Rw, StorageMode};
 
 #[derive(Deref, DerefMut, Traversable)]
+#[traversable(choice = choices::SHOWN, opens = data_bytes)]
 pub struct DataBytesSeries<M: StorageMode = Rw> {
     #[deref]
     #[deref_mut]
     #[traversable(flatten)]
+    #[traversable(choice = "amount")]
     pub data_bytes: PerBlockCumulativeRolling<Bytes, M>,
     /// These data bytes divided by all serialized block bytes in the chain over the same
     /// cumulative or trailing window.
-    #[traversable(lead = "OP_RETURN data as a share of all the bytes in blocks.")]
+    #[traversable(lead = "Their share of all the bytes in blocks, in percent.")]
+    #[traversable(choice = "share of the chain")]
     pub chain_share: LazyPercentCumulativeRolling<PartsPerMillion32>,
 }
 

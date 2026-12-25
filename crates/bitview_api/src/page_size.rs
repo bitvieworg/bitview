@@ -6,15 +6,15 @@ use serde::{Deserialize, Deserializer, Serialize, de::Error as _};
 
 use crate::de_plain;
 
-/// How many results one response holds: 1 to 1,000. Parsing anything else fails, naming the
-/// range.
+/// How many results one response holds: 1 to `TOP`, 1,000 unless its route says less. Parsing anything else fails,
+/// naming the range.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deref, Into, Serialize, Deserialize)]
 #[serde(try_from = "usize", into = "usize")]
-pub struct PageSize(usize);
+pub struct PageSize<const TOP: usize = 1_000>(usize);
 
-impl PageSize {
+impl<const TOP: usize> PageSize<TOP> {
     pub const MIN: usize = 1;
-    pub const MAX: usize = 1_000;
+    pub const MAX: usize = TOP;
 
     /// For defaults; panics outside the range.
     pub const fn new(size: usize) -> Self {
@@ -29,7 +29,7 @@ impl PageSize {
     }
 }
 
-impl TryFrom<usize> for PageSize {
+impl<const TOP: usize> TryFrom<usize> for PageSize<TOP> {
     type Error = String;
 
     fn try_from(size: usize) -> Result<Self, Self::Error> {
@@ -45,7 +45,7 @@ impl TryFrom<usize> for PageSize {
     }
 }
 
-impl JsonSchema for PageSize {
+impl<const TOP: usize> JsonSchema for PageSize<TOP> {
     fn schema_name() -> Cow<'static, str> {
         "PageSize".into()
     }

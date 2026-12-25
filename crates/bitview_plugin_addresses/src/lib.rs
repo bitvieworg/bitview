@@ -1,6 +1,7 @@
 #![doc = include_str!("../README.md")]
 
 mod addr;
+mod also;
 mod balance;
 mod block;
 mod checkpoint;
@@ -9,12 +10,15 @@ mod days;
 mod dependencies;
 mod exposure;
 mod has;
+mod holding;
 mod import;
+mod room;
 mod state;
 
 pub use addr::{AddrStateRead, FundedAddressData};
 pub use dependencies::Dependencies;
 pub use has::HasAddresses;
+pub use room::check_room;
 pub use state::{BalanceTables, Breakdown};
 
 use std::{hint::black_box, iter};
@@ -35,16 +39,17 @@ use balance::Balances;
 use compute::UnpublishedState;
 use days::Seen;
 use exposure::Exposure;
+use holding::AddressesHolding;
 use state::AddrStates;
 
-const STORAGE: PluginStorage = PluginStorage::new(PluginId::new("addresses"), Version::new(54));
+const STORAGE: PluginStorage = PluginStorage::new(PluginId::new("addresses"), Version::new(55));
 pub const ID: PluginId = STORAGE.id();
 const SAVED_CHECKPOINTS: u16 = UNDO_DEPTH as u16;
 const CAP_COUNT: usize = AmountRangeId::ALL.len();
 
 /// P2A has address-state lookups through [`Self::read_state`] but no metrics cohort.
 #[derive(Traversable, Plugin)]
-#[plugin(storage = STORAGE, aliases = exposure::aliases(), retired = addr::retired())]
+#[plugin(storage = STORAGE, sheet = Addresses, aliases = exposure::aliases(), retired = addr::retired(), also = also::ALSO)]
 pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     db: Database,
@@ -61,22 +66,32 @@ pub struct Vecs<M: StorageMode = Rw> {
     all: Box<AddressVecs<M>>,
     /// All addresses together. P2A outputs, which anyone can spend, aren't counted as addresses
     /// here. The genesis output, which Bitcoin Core leaves out of the UTXO set, is in no address.
+    #[traversable(group = Held)]
     supply: SupplyViews,
     /// All addresses together. P2A outputs, which anyone can spend, aren't counted as addresses
     /// here, and the genesis output is in no address.
+    #[traversable(group = Held)]
     capital: CapitalViews,
     types: Box<AddressType<AddressVecs<M>>>,
     #[traversable(flatten)]
+    #[traversable(group = Exposed)]
     exposure: Box<Exposure<M>>,
     balances: Box<Balances<M>>,
+    /// Counted by address, not by person: one person can have many addresses, and one address of an
+    /// exchange can hold the bitcoin of many people.
+    #[traversable(lead = "Addresses from an amount up: how many hold at least that much. Here,", unit = "Addresses.")]
+    #[traversable(group = First)]
+    holding: Box<AddressesHolding>,
     /// Outputs paying an address that an input of the same transaction spends from, every address
-    /// type's together.
+    /// type's together. Pay-to-anchor, which has no address type and which anyone can spend, is left
+    /// out.
     #[traversable(
         wrap = "reused/direct",
         rename = "output_count",
         client = "OutputCount",
-        lead = "Direct address reuse: outputs paying back an address being spent."
+        lead = "Paid back where it came from: outputs paying back an address being spent."
     )]
+    #[traversable(group = Reused)]
     direct_reuse: PerBlockCumulativeRolling<Count, M>,
     /// Persistent per-address state: internal slots, read through [`Vecs::read_state`].
     #[traversable(hidden)]

@@ -1,4 +1,5 @@
 mod accounting_sources;
+mod also;
 mod compute;
 mod has;
 mod import;
@@ -6,6 +7,8 @@ mod live;
 mod metrics;
 mod rhodl;
 mod state;
+mod unmoved;
+mod unspent;
 
 pub use accounting_sources::AccountingSources;
 pub use compute::AgeConsumer;
@@ -22,6 +25,8 @@ use bitview_primitives::{Cents, Height, Sats, Version};
 use vecdb::{Database, ReadableBoxedVec, ReadableVec, Rw, StorageMode};
 
 use live::LiveState;
+use unmoved::Unmoved;
+use unspent::Unspent;
 
 const STORAGE: PluginStorage = PluginStorage::new(PluginId::new("age"), Version::new(52));
 pub const ID: PluginId = STORAGE.id();
@@ -29,7 +34,7 @@ pub const ID: PluginId = STORAGE.id();
 /// Age-derived metrics and resident state, independent of address state. Members first:
 /// each UTXO age range, halving epoch and creation year holds its own series.
 #[derive(Traversable, Plugin)]
-#[plugin(storage = STORAGE)]
+#[plugin(storage = STORAGE, sheet = Holders, also = also::ALSO)]
 pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     db: Database,
@@ -40,22 +45,22 @@ pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(hidden)]
     all_capital: CachedSeries<Cents, M>,
     /// Ages run on monotonic block time, the running maximum of block-header times.
-    #[traversable(
-        also("_supply_share", "The supply shares of all the age ranges together are the HODL waves."),
-        also(
-            "_capital_share",
-            "The capital shares of all the age ranges together are the realized cap HODL waves, also called RHODL waves."
-        ),
-        also(
-            "_transfer_volume",
-            "Other sites' spent volume age bands (SVAB) split volume by age too, as shares of the total and often leaving out change, the bitcoin that comes back to its sender."
-        ),
-        also(
-            "_spent_utxo_count",
-            "Other sites' spent output age bands (SOAB) show these counts as shares of all spent outputs, or show the bitcoin in those outputs instead."
-        )
-    )]
     pub ranges: Box<AgeRange<RangeVecs<M>>>,
+    /// Ages run on monotonic block time, the running maximum of block-header times, and a year is
+    /// 365 days.
+    unmoved: Box<Unmoved>,
+    /// A life table, not a count of the bitcoin that did stay that long: at old ages the two are far
+    /// apart, as little bitcoin is old enough yet. Every output counts by its bitcoin, miners'
+    /// rewards included, and again each time it moves. Over all blocks so far, one age range after
+    /// the other: of the bitcoin that entered a range, the part that got through it unspent. What is
+    /// still in a range counts there as half, the usual rule, as it is on average about halfway
+    /// through. Null until some bitcoin has stayed unspent that long. The part of today's bitcoin
+    /// unmoved for that long is another figure, such as `age_over_1y_supply_share`. Ages run on
+    /// monotonic block time, the running maximum of block-header times; a month is 30 days and a
+    /// year 365.
+    #[traversable(lead = "Still unspent after a given time: of 100 bitcoin received, change included, how many would stay unspent that long if each age were spent as often as it has been since 2009. Here, after")]
+    #[traversable(group = Readiness)]
+    unspent: Box<Unspent>,
     /// Realized HODL (RHODL) ratio: realized cap of the 1d–1w band divided by
     /// realized cap of the 1y–2y band (1y–18m plus 18m–2y), weighted by market
     /// age in fractional days since 2009-01-03 UTC. The young band's weight is elapsed
@@ -64,6 +69,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// Null when the older band's realized cap is zero.
     #[traversable(priced)]
     #[traversable(lead = "RHODL ratio: young coins' realized value against older coins', weighted by the market's age.")]
+    #[traversable(group = EveryCoin)]
     rhodl_ratio: LazyPerBlock<Ratio, State>,
     halving_epochs: Box<ByHalvingEpoch<CreationCohort<M>>>,
     /// Years are UTC calendar years of the creation block's monotonic time, the running maximum of

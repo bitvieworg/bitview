@@ -4,9 +4,7 @@ use bitview_compute::write_locked;
 use bitview_plugin::{ComputePlugin, UpdateContext, compute_items};
 use bitview_error::{Error, Result};
 use bitview_exit::Exit;
-use bitview_plugin_indexer::Indexer;
 use bitview_primitives::{Height, TweakX, Version};
-use tracing::info;
 use vecdb::{AnyVec, PcoVec, PcoVecValue, ReadableVec, VecIndex, WritableVec};
 
 use crate::{
@@ -17,9 +15,6 @@ use crate::{
 
 /// Blocks scanned between writes: a few hundred megabytes of rows at most.
 const BATCH_HEIGHTS: usize = 1_000;
-/// More blocks than this (some ten seconds on an M6) are left for [`Vecs::catch_up`]: a first sync's, or those of a change
-/// of format. Nothing else reads the plugin, so the rest is served meanwhile.
-const LEFT_FOR_LATER: usize = 10_000;
 
 impl ComputePlugin for Vecs {
     compute_items!(Dependencies, db);
@@ -44,39 +39,13 @@ impl ComputePlugin for Vecs {
             + addrs.p2tr.bytes.version();
 
         let start = self.prepare(version, indexer.compute_start().height.to_usize(), exit)?;
-        let heights = start..txs.first_tx_index.len().max(start);
-        // An update may give the outputs a run counted on to other transactions: the next batch begins another.
-        self.run = None;
-        if !self.left && heights.len() > LEFT_FOR_LATER {
-            info!("Silent payments: {} blocks to prepare once the site is open", heights.len());
-            self.left = true;
-        }
-        if self.left {
+        let end = txs.first_tx_index.len();
+        if start >= end {
             return Ok(());
         }
-        if heights.is_empty() {
-            return Ok(());
-        }
-        let run = Run::new(indexer, heights.clone())?;
-        for batch in batches(heights) {
-            self.scan(indexer, &run, batch, exit)?;
-        }
-        Ok(())
-    }
-}
-
-/// What the batches of one run share.
-pub struct Run {
-    spent: SpentOutputs,
-    caches: PointsCaches,
-    tweaker: Tweaker,
-}
-
-impl Run {
-    fn new(indexer: &Indexer, heights: Range<usize>) -> Result<Self> {
-        let inputs = &indexer.vecs().inputs;
-        let scan_start = heights.start.max(TAPROOT_ACTIVATION);
-        let (txin_start, key_hint) = if scan_start < heights.end {
+        let scan_start = start.max(TAPROOT_ACTIVATION);
+        context.announce("Silent payments", scan_start..end);
+        let (txin_start, key_hint) = if scan_start < end {
             let txin_start = inputs
                 .first_txin_index
                 .collect_one_at(scan_start)
@@ -86,71 +55,39 @@ impl Run {
         } else {
             (0, 0)
         };
-        Ok(Self {
-            spent: SpentOutputs::build(indexer, scan_start, heights.end, txin_start)?,
-            caches: PointsCaches::new(key_hint),
-            tweaker: Tweaker::default(),
-        })
+        let spent = SpentOutputs::build(indexer, scan_start, end, txin_start)?;
+        let caches = PointsCaches::new(key_hint);
+        let tweaker = Tweaker::default();
+        for heights in batches(start..end) {
+            for block in scan(indexer, &tweaker, &caches, &spent, heights)? {
+                for eligible in block.eligible {
+                    let [parity, x @ ..] = *eligible.tweak;
+                    self.tx_index.push(eligible.tx_index);
+                    self.tweak_parity.push(parity);
+                    self.tweak_x.push(TweakX::from(x));
+                }
+                for byte in block.new_outputs_filter {
+                    self.new_outputs_filter.push(byte);
+                }
+                for byte in block.spent_outputs_filter {
+                    self.spent_outputs_filter.push(byte);
+                }
+                self.has_off_curve_key
+                    .push(u8::from(block.has_off_curve_key));
+                self.end_tweak_index
+                    .push(TweakIndex::from(self.tx_index.len()));
+                self.end_new_outputs_filter_index
+                    .push(FilterByteIndex::from(self.new_outputs_filter.len()));
+                self.end_spent_outputs_filter_index
+                    .push(FilterByteIndex::from(self.spent_outputs_filter.len()));
+            }
+            write_locked(self.stored_mut(), exit)?;
+        }
+        Ok(())
     }
 }
 
 impl Vecs {
-    /// Prepares the next batch of the blocks a computation left, and returns whether any were left.
-    pub fn catch_up(
-        &mut self,
-        Dependencies { indexer }: Dependencies<'_>,
-        context: UpdateContext<'_>,
-    ) -> Result<bool> {
-        if !self.left {
-            return Ok(false);
-        }
-        let exit = context.exit();
-        exit.check()?;
-        self.db.sync_bg_tasks()?;
-        let heights = self.prepared()..indexer.vecs().transactions.first_tx_index.len();
-        let end = heights.end;
-        if let Some(batch) = batches(heights.clone()).next() {
-            let run = match self.run.take() {
-                Some(run) => run,
-                None => Run::new(indexer, heights)?,
-            };
-            self.scan(indexer, &run, batch, exit)?;
-            if self.prepared() < end {
-                self.run = Some(run);
-                return Ok(true);
-            }
-        }
-        self.left = false;
-        Ok(true)
-    }
-
-    /// Scans one batch and writes its rows.
-    fn scan(&mut self, indexer: &Indexer, run: &Run, heights: Range<usize>, exit: &Exit) -> Result<()> {
-        for block in scan(indexer, &run.tweaker, &run.caches, &run.spent, heights)? {
-            for eligible in block.eligible {
-                let [parity, x @ ..] = *eligible.tweak;
-                self.tx_index.push(eligible.tx_index);
-                self.tweak_parity.push(parity);
-                self.tweak_x.push(TweakX::from(x));
-            }
-            for byte in block.new_outputs_filter {
-                self.new_outputs_filter.push(byte);
-            }
-            for byte in block.spent_outputs_filter {
-                self.spent_outputs_filter.push(byte);
-            }
-            self.has_off_curve_key
-                .push(u8::from(block.has_off_curve_key));
-            self.end_tweak_index
-                .push(TweakIndex::from(self.tx_index.len()));
-            self.end_new_outputs_filter_index
-                .push(FilterByteIndex::from(self.new_outputs_filter.len()));
-            self.end_spent_outputs_filter_index
-                .push(FilterByteIndex::from(self.spent_outputs_filter.len()));
-        }
-        write_locked(self.stored_mut(), exit)
-    }
-
     /// Validates every column against `version`, then keeps the blocks below `max_from` that every
     /// per-block column holds (a hard stop can land between their writes), their rows and their
     /// filters' bytes. Returns the first block to scan.

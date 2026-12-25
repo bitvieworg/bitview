@@ -8,6 +8,10 @@ pub trait Formattable {
     /// Whether a value can be missing (`Option`), written as JSON `null`.
     const MISSING: bool = false;
 
+    /// Whether values are text, written in JSON between quotes: [`Self::write_to`] must need no
+    /// escape there.
+    const TEXT: bool = false;
+
     /// Whether values are numbers, read by [`Self::to_f64`].
     const NUMBER: bool = false;
 
@@ -42,12 +46,16 @@ pub trait Formattable {
         }
     }
 
-    /// Write in JSON format, `null` for an undefined value. Override for types needing JSON
-    /// wrapping (e.g., string quotes).
+    /// Write in JSON format, `null` for an undefined value, quoted for [`Self::TEXT`]. Override for
+    /// types needing more, such as escapes.
     #[inline(always)]
     fn fmt_json(&self, buf: &mut Vec<u8>) {
         if crate::unlikely(self.is_undefined()) {
             buf.extend_from_slice(b"null");
+        } else if Self::TEXT {
+            buf.push(b'"');
+            self.write_to(buf);
+            buf.push(b'"');
         } else {
             self.write_to(buf);
         }

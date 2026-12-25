@@ -1,3 +1,4 @@
+use bitview_primitives::choices;
 use bitview_primitives::leads;
 use bitview_primitives::{Multiple, PriceRatio};
 use bitview_traversable::{State, Traversable};
@@ -34,7 +35,7 @@ pub struct CostBasisByCoin {
     /// (exact cents under $100, then steps of at most 0.1% up to $42,949,672.94, where higher
     /// prices cap). Undefined (null) without supply.
     #[traversable(flatten)]
-    #[traversable(lead = "Cost basis percentile, by coin: the price that part of the bitcoin held was bought below, about")]
+    #[traversable(lead = "Cost basis percentile: the price that part of the bitcoin held was bought below. Here, that part is about")]
     pub percentiles: ByPercentile<Price<LazyPerBlock<Cents, State>>>,
     /// Median realized price: the weighted median, on the price grid: creation prices rounded to
     /// four significant digits of the price in cents (exact cents under $100, then steps of at
@@ -47,20 +48,23 @@ pub struct CostBasisByCoin {
 /// the cent-rounded price. It exists for those descriptions; clients see a `PriceWithMvrv`.
 #[derive(Clone, Deref, Traversable)]
 #[traversable(client = "PriceWithMvrv")]
+#[traversable(choice = choices::SHOWN, opens = price)]
 pub struct RealizedPriceWithMvrv {
     #[deref]
-    #[traversable(flatten, rename = "value")]
+    #[traversable(flatten, rename = "value", twin)]
+    #[traversable(choice = "the price")]
     price: Price<LazyPerBlock<Cents, State>>,
     /// Spot price divided by the price described above, taken before that price is rounded to the
     /// cent: the cohort's market cap divided by its realized cap, the same values as its MVRV.
     /// Undefined (null) while realized cap is zero.
-    #[traversable(priced)]
+    #[traversable(priced, twin)]
     #[traversable(lead = leads::PRICE_RATIO)]
+    #[traversable(choice = "price divided by it")]
     ratio: LazyPerBlock<Multiple, State>,
     /// MVRV (market value to realized value) divides the cohort's market cap by its realized cap.
     /// It is undefined (null) while realized cap is zero.
     #[traversable(priced)]
-    #[traversable(lead = "MVRV (market value to realized value): the price divided by what holders paid on average. Above 1, holders are ahead overall; below 1, behind.")]
+    #[traversable(lead = "MVRV: the price divided by what holders paid on average (the ratio of market value to realized value). Above 1, holders are ahead overall; below 1, behind.")]
     mvrv: LazyPerBlock<Multiple, State>,
     /// The ratio as the Rarity Meter ranks it, which caps early blocks (see [`PriceRatio`]).
     #[traversable(skip)]
@@ -71,15 +75,18 @@ pub struct RealizedPriceWithMvrv {
 /// [`crate::PriceWithRatio`], under a description of its own.
 #[derive(Clone, Deref, Traversable)]
 #[traversable(client = "PriceWithRatio")]
+#[traversable(choice = choices::SHOWN, opens = price)]
 pub struct CapitalizedPriceWithRatio {
     #[deref]
-    #[traversable(flatten, rename = "value")]
+    #[traversable(flatten, rename = "value", twin)]
+    #[traversable(choice = "the price")]
     price: Price<LazyPerBlock<Cents, State>>,
     /// Spot price divided by the price described above, taken before that price is rounded to the
     /// cent; undefined (null) while the coins' creation value is zero.
     #[traversable(priced)]
     #[traversable(flatten, rename = "ratio")]
     #[traversable(lead = leads::PRICE_RATIO)]
+    #[traversable(choice = "price divided by it")]
     pub relative: LazyRatioPerBlock<PriceRatio, State, Multiple>,
 }
 
@@ -96,7 +103,7 @@ pub struct CostBasisByDollar {
     /// (exact cents under $100, then steps of at most 0.1% up to $42,949,672.94, where higher
     /// prices cap). Undefined (null) while the cohort's capital is zero.
     #[traversable(flatten)]
-    #[traversable(lead = "Cost basis percentile, by dollar: the price that part of the money paid for the bitcoin held was paid below, about")]
+    #[traversable(lead = "Cost basis percentile, by dollars: the price that part of the money paid for the bitcoin held was paid below. Here, that part is about")]
     pub percentiles: ByPercentile<Price<LazyPerBlock<Cents, State>>>,
     /// Median capitalized price: the weighted median, on the price grid: creation prices rounded to
     /// four significant digits of the price in cents (exact cents under $100, then steps of at most

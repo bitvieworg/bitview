@@ -18,7 +18,7 @@ use vecdb::{Formattable, Pco};
 
 const MILLIS_PER_SAT_VBYTE: u64 = 1_000;
 
-/// Fee rate stored in milli-sat/vB and exposed as sat/vB.
+/// A fee rate in satoshis per virtual byte (sat/vB).
 #[derive(Debug, Default, Clone, Copy)]
 #[cfg_attr(feature = "schemars", derive(JsonSchema))]
 #[cfg_attr(feature = "storage", derive(Pco))]

@@ -60,10 +60,6 @@ minutes: the pace of arrivals counts those already mined. A clean restart shorte
 gap; a crash starts the hour again. So does a node that comes back without its pool, and none is
 given once it hasn't answered for 5 minutes.
 
-`keep_minutes(dir, observer, bitview, &exit)`, optional too, writes a record of the queue as it goes: one
-row a minute, totals by fee level and hour of arrival, naming no payment. The format, in words
-(`src/minutes/format.txt`), opens each of its files.
-
 `tick` drives one cycle manually, published at the node's tip; it resolves confirmed prevouts
 from the node's UTXO set (`gettxout`, the mempool's spends not counted), so no `txindex` is
 needed. When Core refuses a block template (in initial sync, or with no peers), the tip is
@@ -127,8 +123,8 @@ On a loaded `ReadOnlyState`:
 
 Every projected block, block 0 included, comes from one packer. Every dependency component (edges
 from each body's inputs as the pool stands at each rebuild) is linearized once, whole, in one order
-whichever member a walk starts from (`bitview_cpfp`: optimal up to 64 members); its chunk feerates
-are the members' CPFP rates. Blocks are packed ranked by the node's signed modified fees
+whichever member a walk starts from (`bitview_cpfp`: optimal up to 64 members); its chunks are the
+members' CPFP chunks, whose feerates CPFP serves unrounded and the packer keeps in milli-sat/vB. Blocks are packed ranked by the node's signed modified fees
 (`getprioritisedtransactions`): whole chunks by descending feerate, in dependency order, within
 Core's default weight and sigop budgets (3,992,000 WU and 79,600 sigops of transactions; a
 candidate tested at its actual weight, the block counting actual weight); after every virtual

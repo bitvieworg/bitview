@@ -47,6 +47,7 @@ impl<'a> PageDecompressorState<'a> {
                   reader,
                   &cld.delta_encoding,
                   chunk_latent_var_meta.ans_size_log,
+                  n,
                 );
 
                 // Bitview: each stream's body length follows its own delta encoding; delta

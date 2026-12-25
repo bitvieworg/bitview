@@ -18,23 +18,20 @@ its shares' and average balance's denominators. Computation reads the indexer, m
 input values and prices; the root's lazy shares also read UTXO Set's supply and Age's capital.
 `ComputePlugin::compute_state()` resumes or rolls back the plugin's database and state.
 
-Within a block, an address's receipts land before its spends, whatever their transactions'
-order, and its spends follow input order: end-of-block balances, supplies and realized caps do
-not depend on it, while a spend counts in the band of its address's balance just before it
-(after all the block's receipts and its spends at earlier inputs), and an address that spends
-everything and receives again in one block is never empty. Strict transaction order would make
-a transaction that spends all of an address's outputs and sends change back to it an emptying
-and a reactivation. Exposure on arrival is read in transaction order: what a hashed address's
-first spending transaction and later ones in its block pay it arrives exposed, the change back
-from that spend included. Reuse, respending and emptying are states at the block's
-end, which transaction order would change only by that false emptying; the exposed flows split
-each coin between inflow (paid to a shown key) and revealed (shown by a spend), and block order
-would count a first spend's change, paid to the key that spend just showed, as revealed.
+A block is applied in the chain's order: transaction by transaction, each one's inputs before its
+outputs. An input counts by what its address held, and had done, just before the transaction that
+spends it, whichever of the transaction's inputs it is: that gives its band, and whether it comes
+from a reused, respent or exposed address. An output counts as reused, respent or exposed by what
+its address had done just before it: what a hashed address's first spending transaction and later
+ones pay it arrives exposed, the change back from that spend included. New, reactivated and empty
+addresses, and those meeting a condition, compare where an address stood when the block began with
+where it ends: one that spends everything and is paid again in the block, its own change included,
+was never empty.
 
 The genesis output, which Bitcoin Core never adds to the UTXO set, is in no supply or count here;
 only the address API (`Query::addr`) adds it back to its address, as explorers do.
 
-Where the exposed coins go is read in transaction order too, over each batch of blocks once its
+Where the exposed coins go is read in the same order, over each batch of blocks once its
 receipts and spends are applied. A spend leaves an exposed address when the address was exposed
 before the spending transaction, and it lands on a hidden one when the paid address is hashed and
 had not spent, in that transaction included: a chain of payments within a block counts at its

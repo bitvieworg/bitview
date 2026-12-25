@@ -2,7 +2,7 @@ use std::{thread, time::Instant};
 
 use bitview_distribution::metrics::ShareTotals;
 use bitview_plugin::{ImportContext, Plugin};
-use bitview_plugin_addresses::{ID as ADDRESSES_ID, Vecs as Addresses};
+use bitview_plugin_addresses::{ID as ADDRESSES_ID, Vecs as Addresses, check_room};
 use bitview_plugin_age::{ID as AGE_ID, Vecs as Age};
 use bitview_plugin_bedrock::{ID as BEDROCK_ID, Vecs as Bedrock};
 use bitview_plugin_blocks::{ID as BLOCKS_ID, Vecs as Blocks};
@@ -41,6 +41,8 @@ impl DefaultPlugins {
     pub fn import(context: ImportContext<'_>, reader: &Reader) -> Result<Self> {
         let import_start = Instant::now();
         let indexer = timed_import(INDEXER_ID, || Indexer::import(context, reader))?;
+        // Before any other plugin replaces its own data.
+        check_room(context, &indexer)?;
         let open_periods = OpenPeriods::default();
 
         let large_stack_thread = || thread::Builder::new().stack_size(STACK_SIZE);
@@ -206,7 +208,7 @@ impl DefaultPlugins {
             )
         })?;
         let all_chain = holders.all_chain_sources();
-        let group_caps = holders.realized_caps();
+        let groups = holders.group_totals();
 
         let (cointime, coinflow, bedrock, entry) =
             thread::scope(|scope| -> Result<_> {
@@ -219,7 +221,7 @@ impl DefaultPlugins {
                             &price,
                             &mining.rewards.subsidy.cumulative.cents,
                             &all_chain,
-                            &group_caps,
+                            &groups,
                             &age,
                         )
                     })
@@ -231,7 +233,7 @@ impl DefaultPlugins {
                             &mappings,
                             &window_starts,
                             &price,
-                            &group_caps,
+                            &groups,
                             &age,
                         )
                     })
@@ -275,6 +277,7 @@ impl DefaultPlugins {
                         &holders,
                         &all_chain,
                         &transactions,
+                        &price,
                     )
                 })
             })?;
@@ -325,7 +328,6 @@ impl DefaultPlugins {
             op_return,
             silent_payments,
             open_periods,
-            caught_up: Default::default(),
             urpd_walk: Default::default(),
         })
     }

@@ -2328,7 +2328,7 @@ addrs_1sat_to_10sats_utxo_count_delta_24h_rate	balance_1_to_10_sats_utxo_count_d
 addrs_1sat_to_10sats_utxo_count_delta_24h_rate_ppm	balance_1_to_10_sats_utxo_count_delta_24h_percent	convert	0.0001	0.13.0	parts per million to percent; counted from the value before the window, so its first block is in it
 addrs_1sat_to_10sats_utxo_count_delta_24h_rate_ratio	balance_1_to_10_sats_utxo_count_delta_24h_percent	convert	100	0.13.0	ratio to percent; counted from the value before the window, so its first block is in it
 addrs_addr_count_by_balance_range	-	stopped		0.13.0	
-addrs_over_100btc_addr_count	-	stopped		0.13.0	
+addrs_over_100btc_addr_count	balance_over_100_btc_address_count	rename		0.13.0	
 addrs_over_100btc_addr_count_delta_1m	-	stopped		0.13.0	
 addrs_over_100btc_addr_count_delta_1m_rate	-	stopped		0.13.0	
 addrs_over_100btc_addr_count_delta_1m_rate_ppm	-	stopped		0.13.0	
@@ -2916,7 +2916,7 @@ addrs_over_100sats_utxo_count_delta_24h	-	stopped		0.13.0
 addrs_over_100sats_utxo_count_delta_24h_rate	-	stopped		0.13.0	
 addrs_over_100sats_utxo_count_delta_24h_rate_ppm	-	stopped		0.13.0	
 addrs_over_100sats_utxo_count_delta_24h_rate_ratio	-	stopped		0.13.0	
-addrs_over_10btc_addr_count	-	stopped		0.13.0	
+addrs_over_10btc_addr_count	balance_over_10_btc_address_count	rename		0.13.0	
 addrs_over_10btc_addr_count_delta_1m	-	stopped		0.13.0	
 addrs_over_10btc_addr_count_delta_1m_rate	-	stopped		0.13.0	
 addrs_over_10btc_addr_count_delta_1m_rate_ppm	-	stopped		0.13.0	
@@ -3063,7 +3063,7 @@ addrs_over_10btc_utxo_count_delta_24h	-	stopped		0.13.0
 addrs_over_10btc_utxo_count_delta_24h_rate	-	stopped		0.13.0	
 addrs_over_10btc_utxo_count_delta_24h_rate_ppm	-	stopped		0.13.0	
 addrs_over_10btc_utxo_count_delta_24h_rate_ratio	-	stopped		0.13.0	
-addrs_over_10k_btc_addr_count	-	stopped		0.13.0	
+addrs_over_10k_btc_addr_count	balance_over_10k_btc_address_count	rename		0.13.0	
 addrs_over_10k_btc_addr_count_delta_1m	-	stopped		0.13.0	
 addrs_over_10k_btc_addr_count_delta_1m_rate	-	stopped		0.13.0	
 addrs_over_10k_btc_addr_count_delta_1m_rate_ppm	-	stopped		0.13.0	
@@ -3357,7 +3357,7 @@ addrs_over_10k_sats_utxo_count_delta_24h	-	stopped		0.13.0
 addrs_over_10k_sats_utxo_count_delta_24h_rate	-	stopped		0.13.0	
 addrs_over_10k_sats_utxo_count_delta_24h_rate_ppm	-	stopped		0.13.0	
 addrs_over_10k_sats_utxo_count_delta_24h_rate_ratio	-	stopped		0.13.0	
-addrs_over_10m_sats_addr_count	-	stopped		0.13.0	
+addrs_over_10m_sats_addr_count	balance_over_10m_sats_address_count	rename		0.13.0	
 addrs_over_10m_sats_addr_count_delta_1m	-	stopped		0.13.0	
 addrs_over_10m_sats_addr_count_delta_1m_rate	-	stopped		0.13.0	
 addrs_over_10m_sats_addr_count_delta_1m_rate_ppm	-	stopped		0.13.0	
@@ -3651,7 +3651,7 @@ addrs_over_10sats_utxo_count_delta_24h	-	stopped		0.13.0
 addrs_over_10sats_utxo_count_delta_24h_rate	-	stopped		0.13.0	
 addrs_over_10sats_utxo_count_delta_24h_rate_ppm	-	stopped		0.13.0	
 addrs_over_10sats_utxo_count_delta_24h_rate_ratio	-	stopped		0.13.0	
-addrs_over_1btc_addr_count	-	stopped		0.13.0	
+addrs_over_1btc_addr_count	balance_over_1_btc_address_count	rename		0.13.0	
 addrs_over_1btc_addr_count_delta_1m	-	stopped		0.13.0	
 addrs_over_1btc_addr_count_delta_1m_rate	-	stopped		0.13.0	
 addrs_over_1btc_addr_count_delta_1m_rate_ppm	-	stopped		0.13.0	
@@ -3798,7 +3798,7 @@ addrs_over_1btc_utxo_count_delta_24h	-	stopped		0.13.0
 addrs_over_1btc_utxo_count_delta_24h_rate	-	stopped		0.13.0	
 addrs_over_1btc_utxo_count_delta_24h_rate_ppm	-	stopped		0.13.0	
 addrs_over_1btc_utxo_count_delta_24h_rate_ratio	-	stopped		0.13.0	
-addrs_over_1k_btc_addr_count	-	stopped		0.13.0	
+addrs_over_1k_btc_addr_count	balance_over_1k_btc_address_count	rename		0.13.0	
 addrs_over_1k_btc_addr_count_delta_1m	-	stopped		0.13.0	
 addrs_over_1k_btc_addr_count_delta_1m_rate	-	stopped		0.13.0	
 addrs_over_1k_btc_addr_count_delta_1m_rate_ppm	-	stopped		0.13.0	
@@ -4092,7 +4092,7 @@ addrs_over_1k_sats_utxo_count_delta_24h	-	stopped		0.13.0
 addrs_over_1k_sats_utxo_count_delta_24h_rate	-	stopped		0.13.0	
 addrs_over_1k_sats_utxo_count_delta_24h_rate_ppm	-	stopped		0.13.0	
 addrs_over_1k_sats_utxo_count_delta_24h_rate_ratio	-	stopped		0.13.0	
-addrs_over_1m_sats_addr_count	-	stopped		0.13.0	
+addrs_over_1m_sats_addr_count	balance_over_1m_sats_address_count	rename		0.13.0	
 addrs_over_1m_sats_addr_count_delta_1m	-	stopped		0.13.0	
 addrs_over_1m_sats_addr_count_delta_1m_rate	-	stopped		0.13.0	
 addrs_over_1m_sats_addr_count_delta_1m_rate_ppm	-	stopped		0.13.0	
@@ -45115,8 +45115,8 @@ utxos_over_10y_old_spent_utxo_count_sum_1m	-	stopped		0.13.0
 utxos_over_10y_old_spent_utxo_count_sum_1w	-	stopped		0.13.0	
 utxos_over_10y_old_spent_utxo_count_sum_1y	-	stopped		0.13.0	
 utxos_over_10y_old_spent_utxo_count_sum_24h	-	stopped		0.13.0	
-utxos_over_10y_old_supply	-	stopped		0.13.0	
-utxos_over_10y_old_supply_cents	-	stopped		0.13.0	
+utxos_over_10y_old_supply	age_over_10y_supply	rename		0.13.0	
+utxos_over_10y_old_supply_cents	age_over_10y_supply_usd	convert	0.01	0.13.0	cents to dollars
 utxos_over_10y_old_supply_delta_1m	-	stopped		0.13.0	
 utxos_over_10y_old_supply_delta_1m_rate	-	stopped		0.13.0	
 utxos_over_10y_old_supply_delta_1m_rate_ppm	-	stopped		0.13.0	
@@ -45137,9 +45137,9 @@ utxos_over_10y_old_supply_delta_24h_rate	-	stopped		0.13.0
 utxos_over_10y_old_supply_delta_24h_rate_ppm	-	stopped		0.13.0	
 utxos_over_10y_old_supply_delta_24h_rate_ratio	-	stopped		0.13.0	
 utxos_over_10y_old_supply_delta_24h_sats	-	stopped		0.13.0	
-utxos_over_10y_old_supply_dominance	-	stopped		0.13.0	
-utxos_over_10y_old_supply_dominance_ppm	-	stopped		0.13.0	
-utxos_over_10y_old_supply_dominance_ratio	-	stopped		0.13.0	
+utxos_over_10y_old_supply_dominance	age_over_10y_supply_share	rename		0.13.0	
+utxos_over_10y_old_supply_dominance_ppm	age_over_10y_supply_share	convert	0.0001	0.13.0	parts per million to percent
+utxos_over_10y_old_supply_dominance_ratio	age_over_10y_supply_share	convert	100	0.13.0	ratio to percent
 utxos_over_10y_old_supply_half	-	stopped		0.13.0	
 utxos_over_10y_old_supply_half_cents	-	stopped		0.13.0	
 utxos_over_10y_old_supply_half_sats	-	stopped		0.13.0	
@@ -45152,9 +45152,9 @@ utxos_over_10y_old_supply_in_profit	-	stopped		0.13.0
 utxos_over_10y_old_supply_in_profit_cents	-	stopped		0.13.0	
 utxos_over_10y_old_supply_in_profit_sats	-	stopped		0.13.0	
 utxos_over_10y_old_supply_in_profit_usd	-	stopped		0.13.0	
-utxos_over_10y_old_supply_sats	-	stopped		0.13.0	
-utxos_over_10y_old_supply_usd	-	stopped		0.13.0	
-utxos_over_10y_old_transfer_volume	-	stopped		0.13.0	
+utxos_over_10y_old_supply_sats	age_over_10y_supply	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_10y_old_supply_usd	age_over_10y_supply_usd	rename		0.13.0	
+utxos_over_10y_old_transfer_volume	age_over_10y_transfer_volume	rename		0.13.0	
 utxos_over_10y_old_transfer_volume_average_1m	-	stopped		0.13.0	
 utxos_over_10y_old_transfer_volume_average_1m_cents	-	stopped		0.13.0	
 utxos_over_10y_old_transfer_volume_average_1m_sats	-	stopped		0.13.0	
@@ -45171,11 +45171,11 @@ utxos_over_10y_old_transfer_volume_average_24h	-	stopped		0.13.0
 utxos_over_10y_old_transfer_volume_average_24h_cents	-	stopped		0.13.0	
 utxos_over_10y_old_transfer_volume_average_24h_sats	-	stopped		0.13.0	
 utxos_over_10y_old_transfer_volume_average_24h_usd	-	stopped		0.13.0	
-utxos_over_10y_old_transfer_volume_cents	-	stopped		0.13.0	
-utxos_over_10y_old_transfer_volume_cumulative	-	stopped		0.13.0	
-utxos_over_10y_old_transfer_volume_cumulative_cents	-	stopped		0.13.0	
-utxos_over_10y_old_transfer_volume_cumulative_sats	-	stopped		0.13.0	
-utxos_over_10y_old_transfer_volume_cumulative_usd	-	stopped		0.13.0	
+utxos_over_10y_old_transfer_volume_cents	age_over_10y_transfer_volume_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_10y_old_transfer_volume_cumulative	age_over_10y_transfer_volume_cumulative	rename		0.13.0	
+utxos_over_10y_old_transfer_volume_cumulative_cents	age_over_10y_transfer_volume_cumulative_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_10y_old_transfer_volume_cumulative_sats	age_over_10y_transfer_volume_cumulative	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_10y_old_transfer_volume_cumulative_usd	age_over_10y_transfer_volume_cumulative_usd	rename		0.13.0	
 utxos_over_10y_old_transfer_volume_in_loss	-	stopped		0.13.0	
 utxos_over_10y_old_transfer_volume_in_loss_average_1m	-	stopped		0.13.0	
 utxos_over_10y_old_transfer_volume_in_loss_average_1m_cents	-	stopped		0.13.0	
@@ -45256,24 +45256,24 @@ utxos_over_10y_old_transfer_volume_in_profit_sum_24h_cents	-	stopped		0.13.0
 utxos_over_10y_old_transfer_volume_in_profit_sum_24h_sats	-	stopped		0.13.0	
 utxos_over_10y_old_transfer_volume_in_profit_sum_24h_usd	-	stopped		0.13.0	
 utxos_over_10y_old_transfer_volume_in_profit_usd	-	stopped		0.13.0	
-utxos_over_10y_old_transfer_volume_sats	-	stopped		0.13.0	
-utxos_over_10y_old_transfer_volume_sum_1m	-	stopped		0.13.0	
-utxos_over_10y_old_transfer_volume_sum_1m_cents	-	stopped		0.13.0	
-utxos_over_10y_old_transfer_volume_sum_1m_sats	-	stopped		0.13.0	
-utxos_over_10y_old_transfer_volume_sum_1m_usd	-	stopped		0.13.0	
-utxos_over_10y_old_transfer_volume_sum_1w	-	stopped		0.13.0	
-utxos_over_10y_old_transfer_volume_sum_1w_cents	-	stopped		0.13.0	
-utxos_over_10y_old_transfer_volume_sum_1w_sats	-	stopped		0.13.0	
-utxos_over_10y_old_transfer_volume_sum_1w_usd	-	stopped		0.13.0	
-utxos_over_10y_old_transfer_volume_sum_1y	-	stopped		0.13.0	
-utxos_over_10y_old_transfer_volume_sum_1y_cents	-	stopped		0.13.0	
-utxos_over_10y_old_transfer_volume_sum_1y_sats	-	stopped		0.13.0	
-utxos_over_10y_old_transfer_volume_sum_1y_usd	-	stopped		0.13.0	
-utxos_over_10y_old_transfer_volume_sum_24h	-	stopped		0.13.0	
-utxos_over_10y_old_transfer_volume_sum_24h_cents	-	stopped		0.13.0	
-utxos_over_10y_old_transfer_volume_sum_24h_sats	-	stopped		0.13.0	
-utxos_over_10y_old_transfer_volume_sum_24h_usd	-	stopped		0.13.0	
-utxos_over_10y_old_transfer_volume_usd	-	stopped		0.13.0	
+utxos_over_10y_old_transfer_volume_sats	age_over_10y_transfer_volume	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_10y_old_transfer_volume_sum_1m	age_over_10y_transfer_volume_sum_1m	rename		0.13.0	
+utxos_over_10y_old_transfer_volume_sum_1m_cents	age_over_10y_transfer_volume_sum_1m_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_10y_old_transfer_volume_sum_1m_sats	age_over_10y_transfer_volume_sum_1m	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_10y_old_transfer_volume_sum_1m_usd	age_over_10y_transfer_volume_sum_1m_usd	rename		0.13.0	
+utxos_over_10y_old_transfer_volume_sum_1w	age_over_10y_transfer_volume_sum_1w	rename		0.13.0	
+utxos_over_10y_old_transfer_volume_sum_1w_cents	age_over_10y_transfer_volume_sum_1w_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_10y_old_transfer_volume_sum_1w_sats	age_over_10y_transfer_volume_sum_1w	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_10y_old_transfer_volume_sum_1w_usd	age_over_10y_transfer_volume_sum_1w_usd	rename		0.13.0	
+utxos_over_10y_old_transfer_volume_sum_1y	age_over_10y_transfer_volume_sum_1y	rename		0.13.0	
+utxos_over_10y_old_transfer_volume_sum_1y_cents	age_over_10y_transfer_volume_sum_1y_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_10y_old_transfer_volume_sum_1y_sats	age_over_10y_transfer_volume_sum_1y	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_10y_old_transfer_volume_sum_1y_usd	age_over_10y_transfer_volume_sum_1y_usd	rename		0.13.0	
+utxos_over_10y_old_transfer_volume_sum_24h	age_over_10y_transfer_volume_sum_24h	rename		0.13.0	
+utxos_over_10y_old_transfer_volume_sum_24h_cents	age_over_10y_transfer_volume_sum_24h_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_10y_old_transfer_volume_sum_24h_sats	age_over_10y_transfer_volume_sum_24h	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_10y_old_transfer_volume_sum_24h_usd	age_over_10y_transfer_volume_sum_24h_usd	rename		0.13.0	
+utxos_over_10y_old_transfer_volume_usd	age_over_10y_transfer_volume_usd	rename		0.13.0	
 utxos_over_10y_old_unrealized_loss	-	stopped		0.13.0	
 utxos_over_10y_old_unrealized_loss_cents	-	stopped		0.13.0	
 utxos_over_10y_old_unrealized_loss_neg	-	stopped		0.13.0	
@@ -45430,8 +45430,8 @@ utxos_over_12y_old_spent_utxo_count_sum_1m	-	stopped		0.13.0
 utxos_over_12y_old_spent_utxo_count_sum_1w	-	stopped		0.13.0	
 utxos_over_12y_old_spent_utxo_count_sum_1y	-	stopped		0.13.0	
 utxos_over_12y_old_spent_utxo_count_sum_24h	-	stopped		0.13.0	
-utxos_over_12y_old_supply	-	stopped		0.13.0	
-utxos_over_12y_old_supply_cents	-	stopped		0.13.0	
+utxos_over_12y_old_supply	age_over_12y_supply	rename		0.13.0	
+utxos_over_12y_old_supply_cents	age_over_12y_supply_usd	convert	0.01	0.13.0	cents to dollars
 utxos_over_12y_old_supply_delta_1m	-	stopped		0.13.0	
 utxos_over_12y_old_supply_delta_1m_rate	-	stopped		0.13.0	
 utxos_over_12y_old_supply_delta_1m_rate_ppm	-	stopped		0.13.0	
@@ -45452,9 +45452,9 @@ utxos_over_12y_old_supply_delta_24h_rate	-	stopped		0.13.0
 utxos_over_12y_old_supply_delta_24h_rate_ppm	-	stopped		0.13.0	
 utxos_over_12y_old_supply_delta_24h_rate_ratio	-	stopped		0.13.0	
 utxos_over_12y_old_supply_delta_24h_sats	-	stopped		0.13.0	
-utxos_over_12y_old_supply_dominance	-	stopped		0.13.0	
-utxos_over_12y_old_supply_dominance_ppm	-	stopped		0.13.0	
-utxos_over_12y_old_supply_dominance_ratio	-	stopped		0.13.0	
+utxos_over_12y_old_supply_dominance	age_over_12y_supply_share	rename		0.13.0	
+utxos_over_12y_old_supply_dominance_ppm	age_over_12y_supply_share	convert	0.0001	0.13.0	parts per million to percent
+utxos_over_12y_old_supply_dominance_ratio	age_over_12y_supply_share	convert	100	0.13.0	ratio to percent
 utxos_over_12y_old_supply_half	-	stopped		0.13.0	
 utxos_over_12y_old_supply_half_cents	-	stopped		0.13.0	
 utxos_over_12y_old_supply_half_sats	-	stopped		0.13.0	
@@ -45467,9 +45467,9 @@ utxos_over_12y_old_supply_in_profit	-	stopped		0.13.0
 utxos_over_12y_old_supply_in_profit_cents	-	stopped		0.13.0	
 utxos_over_12y_old_supply_in_profit_sats	-	stopped		0.13.0	
 utxos_over_12y_old_supply_in_profit_usd	-	stopped		0.13.0	
-utxos_over_12y_old_supply_sats	-	stopped		0.13.0	
-utxos_over_12y_old_supply_usd	-	stopped		0.13.0	
-utxos_over_12y_old_transfer_volume	-	stopped		0.13.0	
+utxos_over_12y_old_supply_sats	age_over_12y_supply	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_12y_old_supply_usd	age_over_12y_supply_usd	rename		0.13.0	
+utxos_over_12y_old_transfer_volume	age_over_12y_transfer_volume	rename		0.13.0	
 utxos_over_12y_old_transfer_volume_average_1m	-	stopped		0.13.0	
 utxos_over_12y_old_transfer_volume_average_1m_cents	-	stopped		0.13.0	
 utxos_over_12y_old_transfer_volume_average_1m_sats	-	stopped		0.13.0	
@@ -45486,11 +45486,11 @@ utxos_over_12y_old_transfer_volume_average_24h	-	stopped		0.13.0
 utxos_over_12y_old_transfer_volume_average_24h_cents	-	stopped		0.13.0	
 utxos_over_12y_old_transfer_volume_average_24h_sats	-	stopped		0.13.0	
 utxos_over_12y_old_transfer_volume_average_24h_usd	-	stopped		0.13.0	
-utxos_over_12y_old_transfer_volume_cents	-	stopped		0.13.0	
-utxos_over_12y_old_transfer_volume_cumulative	-	stopped		0.13.0	
-utxos_over_12y_old_transfer_volume_cumulative_cents	-	stopped		0.13.0	
-utxos_over_12y_old_transfer_volume_cumulative_sats	-	stopped		0.13.0	
-utxos_over_12y_old_transfer_volume_cumulative_usd	-	stopped		0.13.0	
+utxos_over_12y_old_transfer_volume_cents	age_over_12y_transfer_volume_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_12y_old_transfer_volume_cumulative	age_over_12y_transfer_volume_cumulative	rename		0.13.0	
+utxos_over_12y_old_transfer_volume_cumulative_cents	age_over_12y_transfer_volume_cumulative_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_12y_old_transfer_volume_cumulative_sats	age_over_12y_transfer_volume_cumulative	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_12y_old_transfer_volume_cumulative_usd	age_over_12y_transfer_volume_cumulative_usd	rename		0.13.0	
 utxos_over_12y_old_transfer_volume_in_loss	-	stopped		0.13.0	
 utxos_over_12y_old_transfer_volume_in_loss_average_1m	-	stopped		0.13.0	
 utxos_over_12y_old_transfer_volume_in_loss_average_1m_cents	-	stopped		0.13.0	
@@ -45571,24 +45571,24 @@ utxos_over_12y_old_transfer_volume_in_profit_sum_24h_cents	-	stopped		0.13.0
 utxos_over_12y_old_transfer_volume_in_profit_sum_24h_sats	-	stopped		0.13.0	
 utxos_over_12y_old_transfer_volume_in_profit_sum_24h_usd	-	stopped		0.13.0	
 utxos_over_12y_old_transfer_volume_in_profit_usd	-	stopped		0.13.0	
-utxos_over_12y_old_transfer_volume_sats	-	stopped		0.13.0	
-utxos_over_12y_old_transfer_volume_sum_1m	-	stopped		0.13.0	
-utxos_over_12y_old_transfer_volume_sum_1m_cents	-	stopped		0.13.0	
-utxos_over_12y_old_transfer_volume_sum_1m_sats	-	stopped		0.13.0	
-utxos_over_12y_old_transfer_volume_sum_1m_usd	-	stopped		0.13.0	
-utxos_over_12y_old_transfer_volume_sum_1w	-	stopped		0.13.0	
-utxos_over_12y_old_transfer_volume_sum_1w_cents	-	stopped		0.13.0	
-utxos_over_12y_old_transfer_volume_sum_1w_sats	-	stopped		0.13.0	
-utxos_over_12y_old_transfer_volume_sum_1w_usd	-	stopped		0.13.0	
-utxos_over_12y_old_transfer_volume_sum_1y	-	stopped		0.13.0	
-utxos_over_12y_old_transfer_volume_sum_1y_cents	-	stopped		0.13.0	
-utxos_over_12y_old_transfer_volume_sum_1y_sats	-	stopped		0.13.0	
-utxos_over_12y_old_transfer_volume_sum_1y_usd	-	stopped		0.13.0	
-utxos_over_12y_old_transfer_volume_sum_24h	-	stopped		0.13.0	
-utxos_over_12y_old_transfer_volume_sum_24h_cents	-	stopped		0.13.0	
-utxos_over_12y_old_transfer_volume_sum_24h_sats	-	stopped		0.13.0	
-utxos_over_12y_old_transfer_volume_sum_24h_usd	-	stopped		0.13.0	
-utxos_over_12y_old_transfer_volume_usd	-	stopped		0.13.0	
+utxos_over_12y_old_transfer_volume_sats	age_over_12y_transfer_volume	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_12y_old_transfer_volume_sum_1m	age_over_12y_transfer_volume_sum_1m	rename		0.13.0	
+utxos_over_12y_old_transfer_volume_sum_1m_cents	age_over_12y_transfer_volume_sum_1m_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_12y_old_transfer_volume_sum_1m_sats	age_over_12y_transfer_volume_sum_1m	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_12y_old_transfer_volume_sum_1m_usd	age_over_12y_transfer_volume_sum_1m_usd	rename		0.13.0	
+utxos_over_12y_old_transfer_volume_sum_1w	age_over_12y_transfer_volume_sum_1w	rename		0.13.0	
+utxos_over_12y_old_transfer_volume_sum_1w_cents	age_over_12y_transfer_volume_sum_1w_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_12y_old_transfer_volume_sum_1w_sats	age_over_12y_transfer_volume_sum_1w	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_12y_old_transfer_volume_sum_1w_usd	age_over_12y_transfer_volume_sum_1w_usd	rename		0.13.0	
+utxos_over_12y_old_transfer_volume_sum_1y	age_over_12y_transfer_volume_sum_1y	rename		0.13.0	
+utxos_over_12y_old_transfer_volume_sum_1y_cents	age_over_12y_transfer_volume_sum_1y_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_12y_old_transfer_volume_sum_1y_sats	age_over_12y_transfer_volume_sum_1y	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_12y_old_transfer_volume_sum_1y_usd	age_over_12y_transfer_volume_sum_1y_usd	rename		0.13.0	
+utxos_over_12y_old_transfer_volume_sum_24h	age_over_12y_transfer_volume_sum_24h	rename		0.13.0	
+utxos_over_12y_old_transfer_volume_sum_24h_cents	age_over_12y_transfer_volume_sum_24h_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_12y_old_transfer_volume_sum_24h_sats	age_over_12y_transfer_volume_sum_24h	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_12y_old_transfer_volume_sum_24h_usd	age_over_12y_transfer_volume_sum_24h_usd	rename		0.13.0	
+utxos_over_12y_old_transfer_volume_usd	age_over_12y_transfer_volume_usd	rename		0.13.0	
 utxos_over_12y_old_unrealized_loss	-	stopped		0.13.0	
 utxos_over_12y_old_unrealized_loss_cents	-	stopped		0.13.0	
 utxos_over_12y_old_unrealized_loss_neg	-	stopped		0.13.0	
@@ -48152,8 +48152,8 @@ utxos_over_1y_old_spent_utxo_count_sum_1m	-	stopped		0.13.0
 utxos_over_1y_old_spent_utxo_count_sum_1w	-	stopped		0.13.0	
 utxos_over_1y_old_spent_utxo_count_sum_1y	-	stopped		0.13.0	
 utxos_over_1y_old_spent_utxo_count_sum_24h	-	stopped		0.13.0	
-utxos_over_1y_old_supply	-	stopped		0.13.0	
-utxos_over_1y_old_supply_cents	-	stopped		0.13.0	
+utxos_over_1y_old_supply	age_over_1y_supply	rename		0.13.0	
+utxos_over_1y_old_supply_cents	age_over_1y_supply_usd	convert	0.01	0.13.0	cents to dollars
 utxos_over_1y_old_supply_delta_1m	-	stopped		0.13.0	
 utxos_over_1y_old_supply_delta_1m_rate	-	stopped		0.13.0	
 utxos_over_1y_old_supply_delta_1m_rate_ppm	-	stopped		0.13.0	
@@ -48174,9 +48174,9 @@ utxos_over_1y_old_supply_delta_24h_rate	-	stopped		0.13.0
 utxos_over_1y_old_supply_delta_24h_rate_ppm	-	stopped		0.13.0	
 utxos_over_1y_old_supply_delta_24h_rate_ratio	-	stopped		0.13.0	
 utxos_over_1y_old_supply_delta_24h_sats	-	stopped		0.13.0	
-utxos_over_1y_old_supply_dominance	-	stopped		0.13.0	
-utxos_over_1y_old_supply_dominance_ppm	-	stopped		0.13.0	
-utxos_over_1y_old_supply_dominance_ratio	-	stopped		0.13.0	
+utxos_over_1y_old_supply_dominance	age_over_1y_supply_share	rename		0.13.0	
+utxos_over_1y_old_supply_dominance_ppm	age_over_1y_supply_share	convert	0.0001	0.13.0	parts per million to percent
+utxos_over_1y_old_supply_dominance_ratio	age_over_1y_supply_share	convert	100	0.13.0	ratio to percent
 utxos_over_1y_old_supply_half	-	stopped		0.13.0	
 utxos_over_1y_old_supply_half_cents	-	stopped		0.13.0	
 utxos_over_1y_old_supply_half_sats	-	stopped		0.13.0	
@@ -48189,9 +48189,9 @@ utxos_over_1y_old_supply_in_profit	-	stopped		0.13.0
 utxos_over_1y_old_supply_in_profit_cents	-	stopped		0.13.0	
 utxos_over_1y_old_supply_in_profit_sats	-	stopped		0.13.0	
 utxos_over_1y_old_supply_in_profit_usd	-	stopped		0.13.0	
-utxos_over_1y_old_supply_sats	-	stopped		0.13.0	
-utxos_over_1y_old_supply_usd	-	stopped		0.13.0	
-utxos_over_1y_old_transfer_volume	-	stopped		0.13.0	
+utxos_over_1y_old_supply_sats	age_over_1y_supply	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_1y_old_supply_usd	age_over_1y_supply_usd	rename		0.13.0	
+utxos_over_1y_old_transfer_volume	age_over_1y_transfer_volume	rename		0.13.0	
 utxos_over_1y_old_transfer_volume_average_1m	-	stopped		0.13.0	
 utxos_over_1y_old_transfer_volume_average_1m_cents	-	stopped		0.13.0	
 utxos_over_1y_old_transfer_volume_average_1m_sats	-	stopped		0.13.0	
@@ -48208,11 +48208,11 @@ utxos_over_1y_old_transfer_volume_average_24h	-	stopped		0.13.0
 utxos_over_1y_old_transfer_volume_average_24h_cents	-	stopped		0.13.0	
 utxos_over_1y_old_transfer_volume_average_24h_sats	-	stopped		0.13.0	
 utxos_over_1y_old_transfer_volume_average_24h_usd	-	stopped		0.13.0	
-utxos_over_1y_old_transfer_volume_cents	-	stopped		0.13.0	
-utxos_over_1y_old_transfer_volume_cumulative	-	stopped		0.13.0	
-utxos_over_1y_old_transfer_volume_cumulative_cents	-	stopped		0.13.0	
-utxos_over_1y_old_transfer_volume_cumulative_sats	-	stopped		0.13.0	
-utxos_over_1y_old_transfer_volume_cumulative_usd	-	stopped		0.13.0	
+utxos_over_1y_old_transfer_volume_cents	age_over_1y_transfer_volume_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_1y_old_transfer_volume_cumulative	age_over_1y_transfer_volume_cumulative	rename		0.13.0	
+utxos_over_1y_old_transfer_volume_cumulative_cents	age_over_1y_transfer_volume_cumulative_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_1y_old_transfer_volume_cumulative_sats	age_over_1y_transfer_volume_cumulative	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_1y_old_transfer_volume_cumulative_usd	age_over_1y_transfer_volume_cumulative_usd	rename		0.13.0	
 utxos_over_1y_old_transfer_volume_in_loss	-	stopped		0.13.0	
 utxos_over_1y_old_transfer_volume_in_loss_average_1m	-	stopped		0.13.0	
 utxos_over_1y_old_transfer_volume_in_loss_average_1m_cents	-	stopped		0.13.0	
@@ -48293,24 +48293,24 @@ utxos_over_1y_old_transfer_volume_in_profit_sum_24h_cents	-	stopped		0.13.0
 utxos_over_1y_old_transfer_volume_in_profit_sum_24h_sats	-	stopped		0.13.0	
 utxos_over_1y_old_transfer_volume_in_profit_sum_24h_usd	-	stopped		0.13.0	
 utxos_over_1y_old_transfer_volume_in_profit_usd	-	stopped		0.13.0	
-utxos_over_1y_old_transfer_volume_sats	-	stopped		0.13.0	
-utxos_over_1y_old_transfer_volume_sum_1m	-	stopped		0.13.0	
-utxos_over_1y_old_transfer_volume_sum_1m_cents	-	stopped		0.13.0	
-utxos_over_1y_old_transfer_volume_sum_1m_sats	-	stopped		0.13.0	
-utxos_over_1y_old_transfer_volume_sum_1m_usd	-	stopped		0.13.0	
-utxos_over_1y_old_transfer_volume_sum_1w	-	stopped		0.13.0	
-utxos_over_1y_old_transfer_volume_sum_1w_cents	-	stopped		0.13.0	
-utxos_over_1y_old_transfer_volume_sum_1w_sats	-	stopped		0.13.0	
-utxos_over_1y_old_transfer_volume_sum_1w_usd	-	stopped		0.13.0	
-utxos_over_1y_old_transfer_volume_sum_1y	-	stopped		0.13.0	
-utxos_over_1y_old_transfer_volume_sum_1y_cents	-	stopped		0.13.0	
-utxos_over_1y_old_transfer_volume_sum_1y_sats	-	stopped		0.13.0	
-utxos_over_1y_old_transfer_volume_sum_1y_usd	-	stopped		0.13.0	
-utxos_over_1y_old_transfer_volume_sum_24h	-	stopped		0.13.0	
-utxos_over_1y_old_transfer_volume_sum_24h_cents	-	stopped		0.13.0	
-utxos_over_1y_old_transfer_volume_sum_24h_sats	-	stopped		0.13.0	
-utxos_over_1y_old_transfer_volume_sum_24h_usd	-	stopped		0.13.0	
-utxos_over_1y_old_transfer_volume_usd	-	stopped		0.13.0	
+utxos_over_1y_old_transfer_volume_sats	age_over_1y_transfer_volume	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_1y_old_transfer_volume_sum_1m	age_over_1y_transfer_volume_sum_1m	rename		0.13.0	
+utxos_over_1y_old_transfer_volume_sum_1m_cents	age_over_1y_transfer_volume_sum_1m_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_1y_old_transfer_volume_sum_1m_sats	age_over_1y_transfer_volume_sum_1m	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_1y_old_transfer_volume_sum_1m_usd	age_over_1y_transfer_volume_sum_1m_usd	rename		0.13.0	
+utxos_over_1y_old_transfer_volume_sum_1w	age_over_1y_transfer_volume_sum_1w	rename		0.13.0	
+utxos_over_1y_old_transfer_volume_sum_1w_cents	age_over_1y_transfer_volume_sum_1w_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_1y_old_transfer_volume_sum_1w_sats	age_over_1y_transfer_volume_sum_1w	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_1y_old_transfer_volume_sum_1w_usd	age_over_1y_transfer_volume_sum_1w_usd	rename		0.13.0	
+utxos_over_1y_old_transfer_volume_sum_1y	age_over_1y_transfer_volume_sum_1y	rename		0.13.0	
+utxos_over_1y_old_transfer_volume_sum_1y_cents	age_over_1y_transfer_volume_sum_1y_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_1y_old_transfer_volume_sum_1y_sats	age_over_1y_transfer_volume_sum_1y	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_1y_old_transfer_volume_sum_1y_usd	age_over_1y_transfer_volume_sum_1y_usd	rename		0.13.0	
+utxos_over_1y_old_transfer_volume_sum_24h	age_over_1y_transfer_volume_sum_24h	rename		0.13.0	
+utxos_over_1y_old_transfer_volume_sum_24h_cents	age_over_1y_transfer_volume_sum_24h_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_1y_old_transfer_volume_sum_24h_sats	age_over_1y_transfer_volume_sum_24h	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_1y_old_transfer_volume_sum_24h_usd	age_over_1y_transfer_volume_sum_24h_usd	rename		0.13.0	
+utxos_over_1y_old_transfer_volume_usd	age_over_1y_transfer_volume_usd	rename		0.13.0	
 utxos_over_1y_old_unrealized_loss	-	stopped		0.13.0	
 utxos_over_1y_old_unrealized_loss_cents	-	stopped		0.13.0	
 utxos_over_1y_old_unrealized_loss_neg	-	stopped		0.13.0	
@@ -49040,8 +49040,8 @@ utxos_over_2y_old_spent_utxo_count_sum_1m	-	stopped		0.13.0
 utxos_over_2y_old_spent_utxo_count_sum_1w	-	stopped		0.13.0	
 utxos_over_2y_old_spent_utxo_count_sum_1y	-	stopped		0.13.0	
 utxos_over_2y_old_spent_utxo_count_sum_24h	-	stopped		0.13.0	
-utxos_over_2y_old_supply	-	stopped		0.13.0	
-utxos_over_2y_old_supply_cents	-	stopped		0.13.0	
+utxos_over_2y_old_supply	age_over_2y_supply	rename		0.13.0	
+utxos_over_2y_old_supply_cents	age_over_2y_supply_usd	convert	0.01	0.13.0	cents to dollars
 utxos_over_2y_old_supply_delta_1m	-	stopped		0.13.0	
 utxos_over_2y_old_supply_delta_1m_rate	-	stopped		0.13.0	
 utxos_over_2y_old_supply_delta_1m_rate_ppm	-	stopped		0.13.0	
@@ -49062,9 +49062,9 @@ utxos_over_2y_old_supply_delta_24h_rate	-	stopped		0.13.0
 utxos_over_2y_old_supply_delta_24h_rate_ppm	-	stopped		0.13.0	
 utxos_over_2y_old_supply_delta_24h_rate_ratio	-	stopped		0.13.0	
 utxos_over_2y_old_supply_delta_24h_sats	-	stopped		0.13.0	
-utxos_over_2y_old_supply_dominance	-	stopped		0.13.0	
-utxos_over_2y_old_supply_dominance_ppm	-	stopped		0.13.0	
-utxos_over_2y_old_supply_dominance_ratio	-	stopped		0.13.0	
+utxos_over_2y_old_supply_dominance	age_over_2y_supply_share	rename		0.13.0	
+utxos_over_2y_old_supply_dominance_ppm	age_over_2y_supply_share	convert	0.0001	0.13.0	parts per million to percent
+utxos_over_2y_old_supply_dominance_ratio	age_over_2y_supply_share	convert	100	0.13.0	ratio to percent
 utxos_over_2y_old_supply_half	-	stopped		0.13.0	
 utxos_over_2y_old_supply_half_cents	-	stopped		0.13.0	
 utxos_over_2y_old_supply_half_sats	-	stopped		0.13.0	
@@ -49077,9 +49077,9 @@ utxos_over_2y_old_supply_in_profit	-	stopped		0.13.0
 utxos_over_2y_old_supply_in_profit_cents	-	stopped		0.13.0	
 utxos_over_2y_old_supply_in_profit_sats	-	stopped		0.13.0	
 utxos_over_2y_old_supply_in_profit_usd	-	stopped		0.13.0	
-utxos_over_2y_old_supply_sats	-	stopped		0.13.0	
-utxos_over_2y_old_supply_usd	-	stopped		0.13.0	
-utxos_over_2y_old_transfer_volume	-	stopped		0.13.0	
+utxos_over_2y_old_supply_sats	age_over_2y_supply	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_2y_old_supply_usd	age_over_2y_supply_usd	rename		0.13.0	
+utxos_over_2y_old_transfer_volume	age_over_2y_transfer_volume	rename		0.13.0	
 utxos_over_2y_old_transfer_volume_average_1m	-	stopped		0.13.0	
 utxos_over_2y_old_transfer_volume_average_1m_cents	-	stopped		0.13.0	
 utxos_over_2y_old_transfer_volume_average_1m_sats	-	stopped		0.13.0	
@@ -49096,11 +49096,11 @@ utxos_over_2y_old_transfer_volume_average_24h	-	stopped		0.13.0
 utxos_over_2y_old_transfer_volume_average_24h_cents	-	stopped		0.13.0	
 utxos_over_2y_old_transfer_volume_average_24h_sats	-	stopped		0.13.0	
 utxos_over_2y_old_transfer_volume_average_24h_usd	-	stopped		0.13.0	
-utxos_over_2y_old_transfer_volume_cents	-	stopped		0.13.0	
-utxos_over_2y_old_transfer_volume_cumulative	-	stopped		0.13.0	
-utxos_over_2y_old_transfer_volume_cumulative_cents	-	stopped		0.13.0	
-utxos_over_2y_old_transfer_volume_cumulative_sats	-	stopped		0.13.0	
-utxos_over_2y_old_transfer_volume_cumulative_usd	-	stopped		0.13.0	
+utxos_over_2y_old_transfer_volume_cents	age_over_2y_transfer_volume_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_2y_old_transfer_volume_cumulative	age_over_2y_transfer_volume_cumulative	rename		0.13.0	
+utxos_over_2y_old_transfer_volume_cumulative_cents	age_over_2y_transfer_volume_cumulative_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_2y_old_transfer_volume_cumulative_sats	age_over_2y_transfer_volume_cumulative	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_2y_old_transfer_volume_cumulative_usd	age_over_2y_transfer_volume_cumulative_usd	rename		0.13.0	
 utxos_over_2y_old_transfer_volume_in_loss	-	stopped		0.13.0	
 utxos_over_2y_old_transfer_volume_in_loss_average_1m	-	stopped		0.13.0	
 utxos_over_2y_old_transfer_volume_in_loss_average_1m_cents	-	stopped		0.13.0	
@@ -49181,24 +49181,24 @@ utxos_over_2y_old_transfer_volume_in_profit_sum_24h_cents	-	stopped		0.13.0
 utxos_over_2y_old_transfer_volume_in_profit_sum_24h_sats	-	stopped		0.13.0	
 utxos_over_2y_old_transfer_volume_in_profit_sum_24h_usd	-	stopped		0.13.0	
 utxos_over_2y_old_transfer_volume_in_profit_usd	-	stopped		0.13.0	
-utxos_over_2y_old_transfer_volume_sats	-	stopped		0.13.0	
-utxos_over_2y_old_transfer_volume_sum_1m	-	stopped		0.13.0	
-utxos_over_2y_old_transfer_volume_sum_1m_cents	-	stopped		0.13.0	
-utxos_over_2y_old_transfer_volume_sum_1m_sats	-	stopped		0.13.0	
-utxos_over_2y_old_transfer_volume_sum_1m_usd	-	stopped		0.13.0	
-utxos_over_2y_old_transfer_volume_sum_1w	-	stopped		0.13.0	
-utxos_over_2y_old_transfer_volume_sum_1w_cents	-	stopped		0.13.0	
-utxos_over_2y_old_transfer_volume_sum_1w_sats	-	stopped		0.13.0	
-utxos_over_2y_old_transfer_volume_sum_1w_usd	-	stopped		0.13.0	
-utxos_over_2y_old_transfer_volume_sum_1y	-	stopped		0.13.0	
-utxos_over_2y_old_transfer_volume_sum_1y_cents	-	stopped		0.13.0	
-utxos_over_2y_old_transfer_volume_sum_1y_sats	-	stopped		0.13.0	
-utxos_over_2y_old_transfer_volume_sum_1y_usd	-	stopped		0.13.0	
-utxos_over_2y_old_transfer_volume_sum_24h	-	stopped		0.13.0	
-utxos_over_2y_old_transfer_volume_sum_24h_cents	-	stopped		0.13.0	
-utxos_over_2y_old_transfer_volume_sum_24h_sats	-	stopped		0.13.0	
-utxos_over_2y_old_transfer_volume_sum_24h_usd	-	stopped		0.13.0	
-utxos_over_2y_old_transfer_volume_usd	-	stopped		0.13.0	
+utxos_over_2y_old_transfer_volume_sats	age_over_2y_transfer_volume	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_2y_old_transfer_volume_sum_1m	age_over_2y_transfer_volume_sum_1m	rename		0.13.0	
+utxos_over_2y_old_transfer_volume_sum_1m_cents	age_over_2y_transfer_volume_sum_1m_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_2y_old_transfer_volume_sum_1m_sats	age_over_2y_transfer_volume_sum_1m	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_2y_old_transfer_volume_sum_1m_usd	age_over_2y_transfer_volume_sum_1m_usd	rename		0.13.0	
+utxos_over_2y_old_transfer_volume_sum_1w	age_over_2y_transfer_volume_sum_1w	rename		0.13.0	
+utxos_over_2y_old_transfer_volume_sum_1w_cents	age_over_2y_transfer_volume_sum_1w_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_2y_old_transfer_volume_sum_1w_sats	age_over_2y_transfer_volume_sum_1w	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_2y_old_transfer_volume_sum_1w_usd	age_over_2y_transfer_volume_sum_1w_usd	rename		0.13.0	
+utxos_over_2y_old_transfer_volume_sum_1y	age_over_2y_transfer_volume_sum_1y	rename		0.13.0	
+utxos_over_2y_old_transfer_volume_sum_1y_cents	age_over_2y_transfer_volume_sum_1y_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_2y_old_transfer_volume_sum_1y_sats	age_over_2y_transfer_volume_sum_1y	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_2y_old_transfer_volume_sum_1y_usd	age_over_2y_transfer_volume_sum_1y_usd	rename		0.13.0	
+utxos_over_2y_old_transfer_volume_sum_24h	age_over_2y_transfer_volume_sum_24h	rename		0.13.0	
+utxos_over_2y_old_transfer_volume_sum_24h_cents	age_over_2y_transfer_volume_sum_24h_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_2y_old_transfer_volume_sum_24h_sats	age_over_2y_transfer_volume_sum_24h	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_2y_old_transfer_volume_sum_24h_usd	age_over_2y_transfer_volume_sum_24h_usd	rename		0.13.0	
+utxos_over_2y_old_transfer_volume_usd	age_over_2y_transfer_volume_usd	rename		0.13.0	
 utxos_over_2y_old_unrealized_loss	-	stopped		0.13.0	
 utxos_over_2y_old_unrealized_loss_cents	-	stopped		0.13.0	
 utxos_over_2y_old_unrealized_loss_neg	-	stopped		0.13.0	
@@ -49928,8 +49928,8 @@ utxos_over_3y_old_spent_utxo_count_sum_1m	-	stopped		0.13.0
 utxos_over_3y_old_spent_utxo_count_sum_1w	-	stopped		0.13.0	
 utxos_over_3y_old_spent_utxo_count_sum_1y	-	stopped		0.13.0	
 utxos_over_3y_old_spent_utxo_count_sum_24h	-	stopped		0.13.0	
-utxos_over_3y_old_supply	-	stopped		0.13.0	
-utxos_over_3y_old_supply_cents	-	stopped		0.13.0	
+utxos_over_3y_old_supply	age_over_3y_supply	rename		0.13.0	
+utxos_over_3y_old_supply_cents	age_over_3y_supply_usd	convert	0.01	0.13.0	cents to dollars
 utxos_over_3y_old_supply_delta_1m	-	stopped		0.13.0	
 utxos_over_3y_old_supply_delta_1m_rate	-	stopped		0.13.0	
 utxos_over_3y_old_supply_delta_1m_rate_ppm	-	stopped		0.13.0	
@@ -49950,9 +49950,9 @@ utxos_over_3y_old_supply_delta_24h_rate	-	stopped		0.13.0
 utxos_over_3y_old_supply_delta_24h_rate_ppm	-	stopped		0.13.0	
 utxos_over_3y_old_supply_delta_24h_rate_ratio	-	stopped		0.13.0	
 utxos_over_3y_old_supply_delta_24h_sats	-	stopped		0.13.0	
-utxos_over_3y_old_supply_dominance	-	stopped		0.13.0	
-utxos_over_3y_old_supply_dominance_ppm	-	stopped		0.13.0	
-utxos_over_3y_old_supply_dominance_ratio	-	stopped		0.13.0	
+utxos_over_3y_old_supply_dominance	age_over_3y_supply_share	rename		0.13.0	
+utxos_over_3y_old_supply_dominance_ppm	age_over_3y_supply_share	convert	0.0001	0.13.0	parts per million to percent
+utxos_over_3y_old_supply_dominance_ratio	age_over_3y_supply_share	convert	100	0.13.0	ratio to percent
 utxos_over_3y_old_supply_half	-	stopped		0.13.0	
 utxos_over_3y_old_supply_half_cents	-	stopped		0.13.0	
 utxos_over_3y_old_supply_half_sats	-	stopped		0.13.0	
@@ -49965,9 +49965,9 @@ utxos_over_3y_old_supply_in_profit	-	stopped		0.13.0
 utxos_over_3y_old_supply_in_profit_cents	-	stopped		0.13.0	
 utxos_over_3y_old_supply_in_profit_sats	-	stopped		0.13.0	
 utxos_over_3y_old_supply_in_profit_usd	-	stopped		0.13.0	
-utxos_over_3y_old_supply_sats	-	stopped		0.13.0	
-utxos_over_3y_old_supply_usd	-	stopped		0.13.0	
-utxos_over_3y_old_transfer_volume	-	stopped		0.13.0	
+utxos_over_3y_old_supply_sats	age_over_3y_supply	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_3y_old_supply_usd	age_over_3y_supply_usd	rename		0.13.0	
+utxos_over_3y_old_transfer_volume	age_over_3y_transfer_volume	rename		0.13.0	
 utxos_over_3y_old_transfer_volume_average_1m	-	stopped		0.13.0	
 utxos_over_3y_old_transfer_volume_average_1m_cents	-	stopped		0.13.0	
 utxos_over_3y_old_transfer_volume_average_1m_sats	-	stopped		0.13.0	
@@ -49984,11 +49984,11 @@ utxos_over_3y_old_transfer_volume_average_24h	-	stopped		0.13.0
 utxos_over_3y_old_transfer_volume_average_24h_cents	-	stopped		0.13.0	
 utxos_over_3y_old_transfer_volume_average_24h_sats	-	stopped		0.13.0	
 utxos_over_3y_old_transfer_volume_average_24h_usd	-	stopped		0.13.0	
-utxos_over_3y_old_transfer_volume_cents	-	stopped		0.13.0	
-utxos_over_3y_old_transfer_volume_cumulative	-	stopped		0.13.0	
-utxos_over_3y_old_transfer_volume_cumulative_cents	-	stopped		0.13.0	
-utxos_over_3y_old_transfer_volume_cumulative_sats	-	stopped		0.13.0	
-utxos_over_3y_old_transfer_volume_cumulative_usd	-	stopped		0.13.0	
+utxos_over_3y_old_transfer_volume_cents	age_over_3y_transfer_volume_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_3y_old_transfer_volume_cumulative	age_over_3y_transfer_volume_cumulative	rename		0.13.0	
+utxos_over_3y_old_transfer_volume_cumulative_cents	age_over_3y_transfer_volume_cumulative_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_3y_old_transfer_volume_cumulative_sats	age_over_3y_transfer_volume_cumulative	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_3y_old_transfer_volume_cumulative_usd	age_over_3y_transfer_volume_cumulative_usd	rename		0.13.0	
 utxos_over_3y_old_transfer_volume_in_loss	-	stopped		0.13.0	
 utxos_over_3y_old_transfer_volume_in_loss_average_1m	-	stopped		0.13.0	
 utxos_over_3y_old_transfer_volume_in_loss_average_1m_cents	-	stopped		0.13.0	
@@ -50069,24 +50069,24 @@ utxos_over_3y_old_transfer_volume_in_profit_sum_24h_cents	-	stopped		0.13.0
 utxos_over_3y_old_transfer_volume_in_profit_sum_24h_sats	-	stopped		0.13.0	
 utxos_over_3y_old_transfer_volume_in_profit_sum_24h_usd	-	stopped		0.13.0	
 utxos_over_3y_old_transfer_volume_in_profit_usd	-	stopped		0.13.0	
-utxos_over_3y_old_transfer_volume_sats	-	stopped		0.13.0	
-utxos_over_3y_old_transfer_volume_sum_1m	-	stopped		0.13.0	
-utxos_over_3y_old_transfer_volume_sum_1m_cents	-	stopped		0.13.0	
-utxos_over_3y_old_transfer_volume_sum_1m_sats	-	stopped		0.13.0	
-utxos_over_3y_old_transfer_volume_sum_1m_usd	-	stopped		0.13.0	
-utxos_over_3y_old_transfer_volume_sum_1w	-	stopped		0.13.0	
-utxos_over_3y_old_transfer_volume_sum_1w_cents	-	stopped		0.13.0	
-utxos_over_3y_old_transfer_volume_sum_1w_sats	-	stopped		0.13.0	
-utxos_over_3y_old_transfer_volume_sum_1w_usd	-	stopped		0.13.0	
-utxos_over_3y_old_transfer_volume_sum_1y	-	stopped		0.13.0	
-utxos_over_3y_old_transfer_volume_sum_1y_cents	-	stopped		0.13.0	
-utxos_over_3y_old_transfer_volume_sum_1y_sats	-	stopped		0.13.0	
-utxos_over_3y_old_transfer_volume_sum_1y_usd	-	stopped		0.13.0	
-utxos_over_3y_old_transfer_volume_sum_24h	-	stopped		0.13.0	
-utxos_over_3y_old_transfer_volume_sum_24h_cents	-	stopped		0.13.0	
-utxos_over_3y_old_transfer_volume_sum_24h_sats	-	stopped		0.13.0	
-utxos_over_3y_old_transfer_volume_sum_24h_usd	-	stopped		0.13.0	
-utxos_over_3y_old_transfer_volume_usd	-	stopped		0.13.0	
+utxos_over_3y_old_transfer_volume_sats	age_over_3y_transfer_volume	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_3y_old_transfer_volume_sum_1m	age_over_3y_transfer_volume_sum_1m	rename		0.13.0	
+utxos_over_3y_old_transfer_volume_sum_1m_cents	age_over_3y_transfer_volume_sum_1m_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_3y_old_transfer_volume_sum_1m_sats	age_over_3y_transfer_volume_sum_1m	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_3y_old_transfer_volume_sum_1m_usd	age_over_3y_transfer_volume_sum_1m_usd	rename		0.13.0	
+utxos_over_3y_old_transfer_volume_sum_1w	age_over_3y_transfer_volume_sum_1w	rename		0.13.0	
+utxos_over_3y_old_transfer_volume_sum_1w_cents	age_over_3y_transfer_volume_sum_1w_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_3y_old_transfer_volume_sum_1w_sats	age_over_3y_transfer_volume_sum_1w	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_3y_old_transfer_volume_sum_1w_usd	age_over_3y_transfer_volume_sum_1w_usd	rename		0.13.0	
+utxos_over_3y_old_transfer_volume_sum_1y	age_over_3y_transfer_volume_sum_1y	rename		0.13.0	
+utxos_over_3y_old_transfer_volume_sum_1y_cents	age_over_3y_transfer_volume_sum_1y_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_3y_old_transfer_volume_sum_1y_sats	age_over_3y_transfer_volume_sum_1y	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_3y_old_transfer_volume_sum_1y_usd	age_over_3y_transfer_volume_sum_1y_usd	rename		0.13.0	
+utxos_over_3y_old_transfer_volume_sum_24h	age_over_3y_transfer_volume_sum_24h	rename		0.13.0	
+utxos_over_3y_old_transfer_volume_sum_24h_cents	age_over_3y_transfer_volume_sum_24h_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_3y_old_transfer_volume_sum_24h_sats	age_over_3y_transfer_volume_sum_24h	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_3y_old_transfer_volume_sum_24h_usd	age_over_3y_transfer_volume_sum_24h_usd	rename		0.13.0	
+utxos_over_3y_old_transfer_volume_usd	age_over_3y_transfer_volume_usd	rename		0.13.0	
 utxos_over_3y_old_unrealized_loss	-	stopped		0.13.0	
 utxos_over_3y_old_unrealized_loss_cents	-	stopped		0.13.0	
 utxos_over_3y_old_unrealized_loss_neg	-	stopped		0.13.0	
@@ -50730,8 +50730,8 @@ utxos_over_4y_old_spent_utxo_count_sum_1m	-	stopped		0.13.0
 utxos_over_4y_old_spent_utxo_count_sum_1w	-	stopped		0.13.0	
 utxos_over_4y_old_spent_utxo_count_sum_1y	-	stopped		0.13.0	
 utxos_over_4y_old_spent_utxo_count_sum_24h	-	stopped		0.13.0	
-utxos_over_4y_old_supply	-	stopped		0.13.0	
-utxos_over_4y_old_supply_cents	-	stopped		0.13.0	
+utxos_over_4y_old_supply	age_over_4y_supply	rename		0.13.0	
+utxos_over_4y_old_supply_cents	age_over_4y_supply_usd	convert	0.01	0.13.0	cents to dollars
 utxos_over_4y_old_supply_delta_1m	-	stopped		0.13.0	
 utxos_over_4y_old_supply_delta_1m_rate	-	stopped		0.13.0	
 utxos_over_4y_old_supply_delta_1m_rate_ppm	-	stopped		0.13.0	
@@ -50752,9 +50752,9 @@ utxos_over_4y_old_supply_delta_24h_rate	-	stopped		0.13.0
 utxos_over_4y_old_supply_delta_24h_rate_ppm	-	stopped		0.13.0	
 utxos_over_4y_old_supply_delta_24h_rate_ratio	-	stopped		0.13.0	
 utxos_over_4y_old_supply_delta_24h_sats	-	stopped		0.13.0	
-utxos_over_4y_old_supply_dominance	-	stopped		0.13.0	
-utxos_over_4y_old_supply_dominance_ppm	-	stopped		0.13.0	
-utxos_over_4y_old_supply_dominance_ratio	-	stopped		0.13.0	
+utxos_over_4y_old_supply_dominance	age_over_4y_supply_share	rename		0.13.0	
+utxos_over_4y_old_supply_dominance_ppm	age_over_4y_supply_share	convert	0.0001	0.13.0	parts per million to percent
+utxos_over_4y_old_supply_dominance_ratio	age_over_4y_supply_share	convert	100	0.13.0	ratio to percent
 utxos_over_4y_old_supply_half	-	stopped		0.13.0	
 utxos_over_4y_old_supply_half_cents	-	stopped		0.13.0	
 utxos_over_4y_old_supply_half_sats	-	stopped		0.13.0	
@@ -50767,9 +50767,9 @@ utxos_over_4y_old_supply_in_profit	-	stopped		0.13.0
 utxos_over_4y_old_supply_in_profit_cents	-	stopped		0.13.0	
 utxos_over_4y_old_supply_in_profit_sats	-	stopped		0.13.0	
 utxos_over_4y_old_supply_in_profit_usd	-	stopped		0.13.0	
-utxos_over_4y_old_supply_sats	-	stopped		0.13.0	
-utxos_over_4y_old_supply_usd	-	stopped		0.13.0	
-utxos_over_4y_old_transfer_volume	-	stopped		0.13.0	
+utxos_over_4y_old_supply_sats	age_over_4y_supply	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_4y_old_supply_usd	age_over_4y_supply_usd	rename		0.13.0	
+utxos_over_4y_old_transfer_volume	age_over_4y_transfer_volume	rename		0.13.0	
 utxos_over_4y_old_transfer_volume_average_1m	-	stopped		0.13.0	
 utxos_over_4y_old_transfer_volume_average_1m_cents	-	stopped		0.13.0	
 utxos_over_4y_old_transfer_volume_average_1m_sats	-	stopped		0.13.0	
@@ -50786,11 +50786,11 @@ utxos_over_4y_old_transfer_volume_average_24h	-	stopped		0.13.0
 utxos_over_4y_old_transfer_volume_average_24h_cents	-	stopped		0.13.0	
 utxos_over_4y_old_transfer_volume_average_24h_sats	-	stopped		0.13.0	
 utxos_over_4y_old_transfer_volume_average_24h_usd	-	stopped		0.13.0	
-utxos_over_4y_old_transfer_volume_cents	-	stopped		0.13.0	
-utxos_over_4y_old_transfer_volume_cumulative	-	stopped		0.13.0	
-utxos_over_4y_old_transfer_volume_cumulative_cents	-	stopped		0.13.0	
-utxos_over_4y_old_transfer_volume_cumulative_sats	-	stopped		0.13.0	
-utxos_over_4y_old_transfer_volume_cumulative_usd	-	stopped		0.13.0	
+utxos_over_4y_old_transfer_volume_cents	age_over_4y_transfer_volume_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_4y_old_transfer_volume_cumulative	age_over_4y_transfer_volume_cumulative	rename		0.13.0	
+utxos_over_4y_old_transfer_volume_cumulative_cents	age_over_4y_transfer_volume_cumulative_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_4y_old_transfer_volume_cumulative_sats	age_over_4y_transfer_volume_cumulative	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_4y_old_transfer_volume_cumulative_usd	age_over_4y_transfer_volume_cumulative_usd	rename		0.13.0	
 utxos_over_4y_old_transfer_volume_in_loss	-	stopped		0.13.0	
 utxos_over_4y_old_transfer_volume_in_loss_average_1m	-	stopped		0.13.0	
 utxos_over_4y_old_transfer_volume_in_loss_average_1m_cents	-	stopped		0.13.0	
@@ -50871,24 +50871,24 @@ utxos_over_4y_old_transfer_volume_in_profit_sum_24h_cents	-	stopped		0.13.0
 utxos_over_4y_old_transfer_volume_in_profit_sum_24h_sats	-	stopped		0.13.0	
 utxos_over_4y_old_transfer_volume_in_profit_sum_24h_usd	-	stopped		0.13.0	
 utxos_over_4y_old_transfer_volume_in_profit_usd	-	stopped		0.13.0	
-utxos_over_4y_old_transfer_volume_sats	-	stopped		0.13.0	
-utxos_over_4y_old_transfer_volume_sum_1m	-	stopped		0.13.0	
-utxos_over_4y_old_transfer_volume_sum_1m_cents	-	stopped		0.13.0	
-utxos_over_4y_old_transfer_volume_sum_1m_sats	-	stopped		0.13.0	
-utxos_over_4y_old_transfer_volume_sum_1m_usd	-	stopped		0.13.0	
-utxos_over_4y_old_transfer_volume_sum_1w	-	stopped		0.13.0	
-utxos_over_4y_old_transfer_volume_sum_1w_cents	-	stopped		0.13.0	
-utxos_over_4y_old_transfer_volume_sum_1w_sats	-	stopped		0.13.0	
-utxos_over_4y_old_transfer_volume_sum_1w_usd	-	stopped		0.13.0	
-utxos_over_4y_old_transfer_volume_sum_1y	-	stopped		0.13.0	
-utxos_over_4y_old_transfer_volume_sum_1y_cents	-	stopped		0.13.0	
-utxos_over_4y_old_transfer_volume_sum_1y_sats	-	stopped		0.13.0	
-utxos_over_4y_old_transfer_volume_sum_1y_usd	-	stopped		0.13.0	
-utxos_over_4y_old_transfer_volume_sum_24h	-	stopped		0.13.0	
-utxos_over_4y_old_transfer_volume_sum_24h_cents	-	stopped		0.13.0	
-utxos_over_4y_old_transfer_volume_sum_24h_sats	-	stopped		0.13.0	
-utxos_over_4y_old_transfer_volume_sum_24h_usd	-	stopped		0.13.0	
-utxos_over_4y_old_transfer_volume_usd	-	stopped		0.13.0	
+utxos_over_4y_old_transfer_volume_sats	age_over_4y_transfer_volume	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_4y_old_transfer_volume_sum_1m	age_over_4y_transfer_volume_sum_1m	rename		0.13.0	
+utxos_over_4y_old_transfer_volume_sum_1m_cents	age_over_4y_transfer_volume_sum_1m_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_4y_old_transfer_volume_sum_1m_sats	age_over_4y_transfer_volume_sum_1m	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_4y_old_transfer_volume_sum_1m_usd	age_over_4y_transfer_volume_sum_1m_usd	rename		0.13.0	
+utxos_over_4y_old_transfer_volume_sum_1w	age_over_4y_transfer_volume_sum_1w	rename		0.13.0	
+utxos_over_4y_old_transfer_volume_sum_1w_cents	age_over_4y_transfer_volume_sum_1w_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_4y_old_transfer_volume_sum_1w_sats	age_over_4y_transfer_volume_sum_1w	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_4y_old_transfer_volume_sum_1w_usd	age_over_4y_transfer_volume_sum_1w_usd	rename		0.13.0	
+utxos_over_4y_old_transfer_volume_sum_1y	age_over_4y_transfer_volume_sum_1y	rename		0.13.0	
+utxos_over_4y_old_transfer_volume_sum_1y_cents	age_over_4y_transfer_volume_sum_1y_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_4y_old_transfer_volume_sum_1y_sats	age_over_4y_transfer_volume_sum_1y	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_4y_old_transfer_volume_sum_1y_usd	age_over_4y_transfer_volume_sum_1y_usd	rename		0.13.0	
+utxos_over_4y_old_transfer_volume_sum_24h	age_over_4y_transfer_volume_sum_24h	rename		0.13.0	
+utxos_over_4y_old_transfer_volume_sum_24h_cents	age_over_4y_transfer_volume_sum_24h_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_4y_old_transfer_volume_sum_24h_sats	age_over_4y_transfer_volume_sum_24h	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_4y_old_transfer_volume_sum_24h_usd	age_over_4y_transfer_volume_sum_24h_usd	rename		0.13.0	
+utxos_over_4y_old_transfer_volume_usd	age_over_4y_transfer_volume_usd	rename		0.13.0	
 utxos_over_4y_old_unrealized_loss	-	stopped		0.13.0	
 utxos_over_4y_old_unrealized_loss_cents	-	stopped		0.13.0	
 utxos_over_4y_old_unrealized_loss_neg	-	stopped		0.13.0	
@@ -51618,8 +51618,8 @@ utxos_over_5y_old_spent_utxo_count_sum_1m	-	stopped		0.13.0
 utxos_over_5y_old_spent_utxo_count_sum_1w	-	stopped		0.13.0	
 utxos_over_5y_old_spent_utxo_count_sum_1y	-	stopped		0.13.0	
 utxos_over_5y_old_spent_utxo_count_sum_24h	-	stopped		0.13.0	
-utxos_over_5y_old_supply	-	stopped		0.13.0	
-utxos_over_5y_old_supply_cents	-	stopped		0.13.0	
+utxos_over_5y_old_supply	age_over_5y_supply	rename		0.13.0	
+utxos_over_5y_old_supply_cents	age_over_5y_supply_usd	convert	0.01	0.13.0	cents to dollars
 utxos_over_5y_old_supply_delta_1m	-	stopped		0.13.0	
 utxos_over_5y_old_supply_delta_1m_rate	-	stopped		0.13.0	
 utxos_over_5y_old_supply_delta_1m_rate_ppm	-	stopped		0.13.0	
@@ -51640,9 +51640,9 @@ utxos_over_5y_old_supply_delta_24h_rate	-	stopped		0.13.0
 utxos_over_5y_old_supply_delta_24h_rate_ppm	-	stopped		0.13.0	
 utxos_over_5y_old_supply_delta_24h_rate_ratio	-	stopped		0.13.0	
 utxos_over_5y_old_supply_delta_24h_sats	-	stopped		0.13.0	
-utxos_over_5y_old_supply_dominance	-	stopped		0.13.0	
-utxos_over_5y_old_supply_dominance_ppm	-	stopped		0.13.0	
-utxos_over_5y_old_supply_dominance_ratio	-	stopped		0.13.0	
+utxos_over_5y_old_supply_dominance	age_over_5y_supply_share	rename		0.13.0	
+utxos_over_5y_old_supply_dominance_ppm	age_over_5y_supply_share	convert	0.0001	0.13.0	parts per million to percent
+utxos_over_5y_old_supply_dominance_ratio	age_over_5y_supply_share	convert	100	0.13.0	ratio to percent
 utxos_over_5y_old_supply_half	-	stopped		0.13.0	
 utxos_over_5y_old_supply_half_cents	-	stopped		0.13.0	
 utxos_over_5y_old_supply_half_sats	-	stopped		0.13.0	
@@ -51655,9 +51655,9 @@ utxos_over_5y_old_supply_in_profit	-	stopped		0.13.0
 utxos_over_5y_old_supply_in_profit_cents	-	stopped		0.13.0	
 utxos_over_5y_old_supply_in_profit_sats	-	stopped		0.13.0	
 utxos_over_5y_old_supply_in_profit_usd	-	stopped		0.13.0	
-utxos_over_5y_old_supply_sats	-	stopped		0.13.0	
-utxos_over_5y_old_supply_usd	-	stopped		0.13.0	
-utxos_over_5y_old_transfer_volume	-	stopped		0.13.0	
+utxos_over_5y_old_supply_sats	age_over_5y_supply	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_5y_old_supply_usd	age_over_5y_supply_usd	rename		0.13.0	
+utxos_over_5y_old_transfer_volume	age_over_5y_transfer_volume	rename		0.13.0	
 utxos_over_5y_old_transfer_volume_average_1m	-	stopped		0.13.0	
 utxos_over_5y_old_transfer_volume_average_1m_cents	-	stopped		0.13.0	
 utxos_over_5y_old_transfer_volume_average_1m_sats	-	stopped		0.13.0	
@@ -51674,11 +51674,11 @@ utxos_over_5y_old_transfer_volume_average_24h	-	stopped		0.13.0
 utxos_over_5y_old_transfer_volume_average_24h_cents	-	stopped		0.13.0	
 utxos_over_5y_old_transfer_volume_average_24h_sats	-	stopped		0.13.0	
 utxos_over_5y_old_transfer_volume_average_24h_usd	-	stopped		0.13.0	
-utxos_over_5y_old_transfer_volume_cents	-	stopped		0.13.0	
-utxos_over_5y_old_transfer_volume_cumulative	-	stopped		0.13.0	
-utxos_over_5y_old_transfer_volume_cumulative_cents	-	stopped		0.13.0	
-utxos_over_5y_old_transfer_volume_cumulative_sats	-	stopped		0.13.0	
-utxos_over_5y_old_transfer_volume_cumulative_usd	-	stopped		0.13.0	
+utxos_over_5y_old_transfer_volume_cents	age_over_5y_transfer_volume_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_5y_old_transfer_volume_cumulative	age_over_5y_transfer_volume_cumulative	rename		0.13.0	
+utxos_over_5y_old_transfer_volume_cumulative_cents	age_over_5y_transfer_volume_cumulative_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_5y_old_transfer_volume_cumulative_sats	age_over_5y_transfer_volume_cumulative	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_5y_old_transfer_volume_cumulative_usd	age_over_5y_transfer_volume_cumulative_usd	rename		0.13.0	
 utxos_over_5y_old_transfer_volume_in_loss	-	stopped		0.13.0	
 utxos_over_5y_old_transfer_volume_in_loss_average_1m	-	stopped		0.13.0	
 utxos_over_5y_old_transfer_volume_in_loss_average_1m_cents	-	stopped		0.13.0	
@@ -51759,24 +51759,24 @@ utxos_over_5y_old_transfer_volume_in_profit_sum_24h_cents	-	stopped		0.13.0
 utxos_over_5y_old_transfer_volume_in_profit_sum_24h_sats	-	stopped		0.13.0	
 utxos_over_5y_old_transfer_volume_in_profit_sum_24h_usd	-	stopped		0.13.0	
 utxos_over_5y_old_transfer_volume_in_profit_usd	-	stopped		0.13.0	
-utxos_over_5y_old_transfer_volume_sats	-	stopped		0.13.0	
-utxos_over_5y_old_transfer_volume_sum_1m	-	stopped		0.13.0	
-utxos_over_5y_old_transfer_volume_sum_1m_cents	-	stopped		0.13.0	
-utxos_over_5y_old_transfer_volume_sum_1m_sats	-	stopped		0.13.0	
-utxos_over_5y_old_transfer_volume_sum_1m_usd	-	stopped		0.13.0	
-utxos_over_5y_old_transfer_volume_sum_1w	-	stopped		0.13.0	
-utxos_over_5y_old_transfer_volume_sum_1w_cents	-	stopped		0.13.0	
-utxos_over_5y_old_transfer_volume_sum_1w_sats	-	stopped		0.13.0	
-utxos_over_5y_old_transfer_volume_sum_1w_usd	-	stopped		0.13.0	
-utxos_over_5y_old_transfer_volume_sum_1y	-	stopped		0.13.0	
-utxos_over_5y_old_transfer_volume_sum_1y_cents	-	stopped		0.13.0	
-utxos_over_5y_old_transfer_volume_sum_1y_sats	-	stopped		0.13.0	
-utxos_over_5y_old_transfer_volume_sum_1y_usd	-	stopped		0.13.0	
-utxos_over_5y_old_transfer_volume_sum_24h	-	stopped		0.13.0	
-utxos_over_5y_old_transfer_volume_sum_24h_cents	-	stopped		0.13.0	
-utxos_over_5y_old_transfer_volume_sum_24h_sats	-	stopped		0.13.0	
-utxos_over_5y_old_transfer_volume_sum_24h_usd	-	stopped		0.13.0	
-utxos_over_5y_old_transfer_volume_usd	-	stopped		0.13.0	
+utxos_over_5y_old_transfer_volume_sats	age_over_5y_transfer_volume	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_5y_old_transfer_volume_sum_1m	age_over_5y_transfer_volume_sum_1m	rename		0.13.0	
+utxos_over_5y_old_transfer_volume_sum_1m_cents	age_over_5y_transfer_volume_sum_1m_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_5y_old_transfer_volume_sum_1m_sats	age_over_5y_transfer_volume_sum_1m	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_5y_old_transfer_volume_sum_1m_usd	age_over_5y_transfer_volume_sum_1m_usd	rename		0.13.0	
+utxos_over_5y_old_transfer_volume_sum_1w	age_over_5y_transfer_volume_sum_1w	rename		0.13.0	
+utxos_over_5y_old_transfer_volume_sum_1w_cents	age_over_5y_transfer_volume_sum_1w_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_5y_old_transfer_volume_sum_1w_sats	age_over_5y_transfer_volume_sum_1w	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_5y_old_transfer_volume_sum_1w_usd	age_over_5y_transfer_volume_sum_1w_usd	rename		0.13.0	
+utxos_over_5y_old_transfer_volume_sum_1y	age_over_5y_transfer_volume_sum_1y	rename		0.13.0	
+utxos_over_5y_old_transfer_volume_sum_1y_cents	age_over_5y_transfer_volume_sum_1y_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_5y_old_transfer_volume_sum_1y_sats	age_over_5y_transfer_volume_sum_1y	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_5y_old_transfer_volume_sum_1y_usd	age_over_5y_transfer_volume_sum_1y_usd	rename		0.13.0	
+utxos_over_5y_old_transfer_volume_sum_24h	age_over_5y_transfer_volume_sum_24h	rename		0.13.0	
+utxos_over_5y_old_transfer_volume_sum_24h_cents	age_over_5y_transfer_volume_sum_24h_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_5y_old_transfer_volume_sum_24h_sats	age_over_5y_transfer_volume_sum_24h	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_5y_old_transfer_volume_sum_24h_usd	age_over_5y_transfer_volume_sum_24h_usd	rename		0.13.0	
+utxos_over_5y_old_transfer_volume_usd	age_over_5y_transfer_volume_usd	rename		0.13.0	
 utxos_over_5y_old_unrealized_loss	-	stopped		0.13.0	
 utxos_over_5y_old_unrealized_loss_cents	-	stopped		0.13.0	
 utxos_over_5y_old_unrealized_loss_neg	-	stopped		0.13.0	
@@ -52420,8 +52420,8 @@ utxos_over_6y_old_spent_utxo_count_sum_1m	-	stopped		0.13.0
 utxos_over_6y_old_spent_utxo_count_sum_1w	-	stopped		0.13.0	
 utxos_over_6y_old_spent_utxo_count_sum_1y	-	stopped		0.13.0	
 utxos_over_6y_old_spent_utxo_count_sum_24h	-	stopped		0.13.0	
-utxos_over_6y_old_supply	-	stopped		0.13.0	
-utxos_over_6y_old_supply_cents	-	stopped		0.13.0	
+utxos_over_6y_old_supply	age_over_6y_supply	rename		0.13.0	
+utxos_over_6y_old_supply_cents	age_over_6y_supply_usd	convert	0.01	0.13.0	cents to dollars
 utxos_over_6y_old_supply_delta_1m	-	stopped		0.13.0	
 utxos_over_6y_old_supply_delta_1m_rate	-	stopped		0.13.0	
 utxos_over_6y_old_supply_delta_1m_rate_ppm	-	stopped		0.13.0	
@@ -52442,9 +52442,9 @@ utxos_over_6y_old_supply_delta_24h_rate	-	stopped		0.13.0
 utxos_over_6y_old_supply_delta_24h_rate_ppm	-	stopped		0.13.0	
 utxos_over_6y_old_supply_delta_24h_rate_ratio	-	stopped		0.13.0	
 utxos_over_6y_old_supply_delta_24h_sats	-	stopped		0.13.0	
-utxos_over_6y_old_supply_dominance	-	stopped		0.13.0	
-utxos_over_6y_old_supply_dominance_ppm	-	stopped		0.13.0	
-utxos_over_6y_old_supply_dominance_ratio	-	stopped		0.13.0	
+utxos_over_6y_old_supply_dominance	age_over_6y_supply_share	rename		0.13.0	
+utxos_over_6y_old_supply_dominance_ppm	age_over_6y_supply_share	convert	0.0001	0.13.0	parts per million to percent
+utxos_over_6y_old_supply_dominance_ratio	age_over_6y_supply_share	convert	100	0.13.0	ratio to percent
 utxos_over_6y_old_supply_half	-	stopped		0.13.0	
 utxos_over_6y_old_supply_half_cents	-	stopped		0.13.0	
 utxos_over_6y_old_supply_half_sats	-	stopped		0.13.0	
@@ -52457,9 +52457,9 @@ utxos_over_6y_old_supply_in_profit	-	stopped		0.13.0
 utxos_over_6y_old_supply_in_profit_cents	-	stopped		0.13.0	
 utxos_over_6y_old_supply_in_profit_sats	-	stopped		0.13.0	
 utxos_over_6y_old_supply_in_profit_usd	-	stopped		0.13.0	
-utxos_over_6y_old_supply_sats	-	stopped		0.13.0	
-utxos_over_6y_old_supply_usd	-	stopped		0.13.0	
-utxos_over_6y_old_transfer_volume	-	stopped		0.13.0	
+utxos_over_6y_old_supply_sats	age_over_6y_supply	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_6y_old_supply_usd	age_over_6y_supply_usd	rename		0.13.0	
+utxos_over_6y_old_transfer_volume	age_over_6y_transfer_volume	rename		0.13.0	
 utxos_over_6y_old_transfer_volume_average_1m	-	stopped		0.13.0	
 utxos_over_6y_old_transfer_volume_average_1m_cents	-	stopped		0.13.0	
 utxos_over_6y_old_transfer_volume_average_1m_sats	-	stopped		0.13.0	
@@ -52476,11 +52476,11 @@ utxos_over_6y_old_transfer_volume_average_24h	-	stopped		0.13.0
 utxos_over_6y_old_transfer_volume_average_24h_cents	-	stopped		0.13.0	
 utxos_over_6y_old_transfer_volume_average_24h_sats	-	stopped		0.13.0	
 utxos_over_6y_old_transfer_volume_average_24h_usd	-	stopped		0.13.0	
-utxos_over_6y_old_transfer_volume_cents	-	stopped		0.13.0	
-utxos_over_6y_old_transfer_volume_cumulative	-	stopped		0.13.0	
-utxos_over_6y_old_transfer_volume_cumulative_cents	-	stopped		0.13.0	
-utxos_over_6y_old_transfer_volume_cumulative_sats	-	stopped		0.13.0	
-utxos_over_6y_old_transfer_volume_cumulative_usd	-	stopped		0.13.0	
+utxos_over_6y_old_transfer_volume_cents	age_over_6y_transfer_volume_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_6y_old_transfer_volume_cumulative	age_over_6y_transfer_volume_cumulative	rename		0.13.0	
+utxos_over_6y_old_transfer_volume_cumulative_cents	age_over_6y_transfer_volume_cumulative_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_6y_old_transfer_volume_cumulative_sats	age_over_6y_transfer_volume_cumulative	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_6y_old_transfer_volume_cumulative_usd	age_over_6y_transfer_volume_cumulative_usd	rename		0.13.0	
 utxos_over_6y_old_transfer_volume_in_loss	-	stopped		0.13.0	
 utxos_over_6y_old_transfer_volume_in_loss_average_1m	-	stopped		0.13.0	
 utxos_over_6y_old_transfer_volume_in_loss_average_1m_cents	-	stopped		0.13.0	
@@ -52561,24 +52561,24 @@ utxos_over_6y_old_transfer_volume_in_profit_sum_24h_cents	-	stopped		0.13.0
 utxos_over_6y_old_transfer_volume_in_profit_sum_24h_sats	-	stopped		0.13.0	
 utxos_over_6y_old_transfer_volume_in_profit_sum_24h_usd	-	stopped		0.13.0	
 utxos_over_6y_old_transfer_volume_in_profit_usd	-	stopped		0.13.0	
-utxos_over_6y_old_transfer_volume_sats	-	stopped		0.13.0	
-utxos_over_6y_old_transfer_volume_sum_1m	-	stopped		0.13.0	
-utxos_over_6y_old_transfer_volume_sum_1m_cents	-	stopped		0.13.0	
-utxos_over_6y_old_transfer_volume_sum_1m_sats	-	stopped		0.13.0	
-utxos_over_6y_old_transfer_volume_sum_1m_usd	-	stopped		0.13.0	
-utxos_over_6y_old_transfer_volume_sum_1w	-	stopped		0.13.0	
-utxos_over_6y_old_transfer_volume_sum_1w_cents	-	stopped		0.13.0	
-utxos_over_6y_old_transfer_volume_sum_1w_sats	-	stopped		0.13.0	
-utxos_over_6y_old_transfer_volume_sum_1w_usd	-	stopped		0.13.0	
-utxos_over_6y_old_transfer_volume_sum_1y	-	stopped		0.13.0	
-utxos_over_6y_old_transfer_volume_sum_1y_cents	-	stopped		0.13.0	
-utxos_over_6y_old_transfer_volume_sum_1y_sats	-	stopped		0.13.0	
-utxos_over_6y_old_transfer_volume_sum_1y_usd	-	stopped		0.13.0	
-utxos_over_6y_old_transfer_volume_sum_24h	-	stopped		0.13.0	
-utxos_over_6y_old_transfer_volume_sum_24h_cents	-	stopped		0.13.0	
-utxos_over_6y_old_transfer_volume_sum_24h_sats	-	stopped		0.13.0	
-utxos_over_6y_old_transfer_volume_sum_24h_usd	-	stopped		0.13.0	
-utxos_over_6y_old_transfer_volume_usd	-	stopped		0.13.0	
+utxos_over_6y_old_transfer_volume_sats	age_over_6y_transfer_volume	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_6y_old_transfer_volume_sum_1m	age_over_6y_transfer_volume_sum_1m	rename		0.13.0	
+utxos_over_6y_old_transfer_volume_sum_1m_cents	age_over_6y_transfer_volume_sum_1m_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_6y_old_transfer_volume_sum_1m_sats	age_over_6y_transfer_volume_sum_1m	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_6y_old_transfer_volume_sum_1m_usd	age_over_6y_transfer_volume_sum_1m_usd	rename		0.13.0	
+utxos_over_6y_old_transfer_volume_sum_1w	age_over_6y_transfer_volume_sum_1w	rename		0.13.0	
+utxos_over_6y_old_transfer_volume_sum_1w_cents	age_over_6y_transfer_volume_sum_1w_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_6y_old_transfer_volume_sum_1w_sats	age_over_6y_transfer_volume_sum_1w	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_6y_old_transfer_volume_sum_1w_usd	age_over_6y_transfer_volume_sum_1w_usd	rename		0.13.0	
+utxos_over_6y_old_transfer_volume_sum_1y	age_over_6y_transfer_volume_sum_1y	rename		0.13.0	
+utxos_over_6y_old_transfer_volume_sum_1y_cents	age_over_6y_transfer_volume_sum_1y_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_6y_old_transfer_volume_sum_1y_sats	age_over_6y_transfer_volume_sum_1y	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_6y_old_transfer_volume_sum_1y_usd	age_over_6y_transfer_volume_sum_1y_usd	rename		0.13.0	
+utxos_over_6y_old_transfer_volume_sum_24h	age_over_6y_transfer_volume_sum_24h	rename		0.13.0	
+utxos_over_6y_old_transfer_volume_sum_24h_cents	age_over_6y_transfer_volume_sum_24h_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_6y_old_transfer_volume_sum_24h_sats	age_over_6y_transfer_volume_sum_24h	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_6y_old_transfer_volume_sum_24h_usd	age_over_6y_transfer_volume_sum_24h_usd	rename		0.13.0	
+utxos_over_6y_old_transfer_volume_usd	age_over_6y_transfer_volume_usd	rename		0.13.0	
 utxos_over_6y_old_unrealized_loss	-	stopped		0.13.0	
 utxos_over_6y_old_unrealized_loss_cents	-	stopped		0.13.0	
 utxos_over_6y_old_unrealized_loss_neg	-	stopped		0.13.0	
@@ -52907,8 +52907,8 @@ utxos_over_7y_old_spent_utxo_count_sum_1m	-	stopped		0.13.0
 utxos_over_7y_old_spent_utxo_count_sum_1w	-	stopped		0.13.0	
 utxos_over_7y_old_spent_utxo_count_sum_1y	-	stopped		0.13.0	
 utxos_over_7y_old_spent_utxo_count_sum_24h	-	stopped		0.13.0	
-utxos_over_7y_old_supply	-	stopped		0.13.0	
-utxos_over_7y_old_supply_cents	-	stopped		0.13.0	
+utxos_over_7y_old_supply	age_over_7y_supply	rename		0.13.0	
+utxos_over_7y_old_supply_cents	age_over_7y_supply_usd	convert	0.01	0.13.0	cents to dollars
 utxos_over_7y_old_supply_delta_1m	-	stopped		0.13.0	
 utxos_over_7y_old_supply_delta_1m_rate	-	stopped		0.13.0	
 utxos_over_7y_old_supply_delta_1m_rate_ppm	-	stopped		0.13.0	
@@ -52929,9 +52929,9 @@ utxos_over_7y_old_supply_delta_24h_rate	-	stopped		0.13.0
 utxos_over_7y_old_supply_delta_24h_rate_ppm	-	stopped		0.13.0	
 utxos_over_7y_old_supply_delta_24h_rate_ratio	-	stopped		0.13.0	
 utxos_over_7y_old_supply_delta_24h_sats	-	stopped		0.13.0	
-utxos_over_7y_old_supply_dominance	-	stopped		0.13.0	
-utxos_over_7y_old_supply_dominance_ppm	-	stopped		0.13.0	
-utxos_over_7y_old_supply_dominance_ratio	-	stopped		0.13.0	
+utxos_over_7y_old_supply_dominance	age_over_7y_supply_share	rename		0.13.0	
+utxos_over_7y_old_supply_dominance_ppm	age_over_7y_supply_share	convert	0.0001	0.13.0	parts per million to percent
+utxos_over_7y_old_supply_dominance_ratio	age_over_7y_supply_share	convert	100	0.13.0	ratio to percent
 utxos_over_7y_old_supply_half	-	stopped		0.13.0	
 utxos_over_7y_old_supply_half_cents	-	stopped		0.13.0	
 utxos_over_7y_old_supply_half_sats	-	stopped		0.13.0	
@@ -52944,9 +52944,9 @@ utxos_over_7y_old_supply_in_profit	-	stopped		0.13.0
 utxos_over_7y_old_supply_in_profit_cents	-	stopped		0.13.0	
 utxos_over_7y_old_supply_in_profit_sats	-	stopped		0.13.0	
 utxos_over_7y_old_supply_in_profit_usd	-	stopped		0.13.0	
-utxos_over_7y_old_supply_sats	-	stopped		0.13.0	
-utxos_over_7y_old_supply_usd	-	stopped		0.13.0	
-utxos_over_7y_old_transfer_volume	-	stopped		0.13.0	
+utxos_over_7y_old_supply_sats	age_over_7y_supply	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_7y_old_supply_usd	age_over_7y_supply_usd	rename		0.13.0	
+utxos_over_7y_old_transfer_volume	age_over_7y_transfer_volume	rename		0.13.0	
 utxos_over_7y_old_transfer_volume_average_1m	-	stopped		0.13.0	
 utxos_over_7y_old_transfer_volume_average_1m_cents	-	stopped		0.13.0	
 utxos_over_7y_old_transfer_volume_average_1m_sats	-	stopped		0.13.0	
@@ -52963,11 +52963,11 @@ utxos_over_7y_old_transfer_volume_average_24h	-	stopped		0.13.0
 utxos_over_7y_old_transfer_volume_average_24h_cents	-	stopped		0.13.0	
 utxos_over_7y_old_transfer_volume_average_24h_sats	-	stopped		0.13.0	
 utxos_over_7y_old_transfer_volume_average_24h_usd	-	stopped		0.13.0	
-utxos_over_7y_old_transfer_volume_cents	-	stopped		0.13.0	
-utxos_over_7y_old_transfer_volume_cumulative	-	stopped		0.13.0	
-utxos_over_7y_old_transfer_volume_cumulative_cents	-	stopped		0.13.0	
-utxos_over_7y_old_transfer_volume_cumulative_sats	-	stopped		0.13.0	
-utxos_over_7y_old_transfer_volume_cumulative_usd	-	stopped		0.13.0	
+utxos_over_7y_old_transfer_volume_cents	age_over_7y_transfer_volume_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_7y_old_transfer_volume_cumulative	age_over_7y_transfer_volume_cumulative	rename		0.13.0	
+utxos_over_7y_old_transfer_volume_cumulative_cents	age_over_7y_transfer_volume_cumulative_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_7y_old_transfer_volume_cumulative_sats	age_over_7y_transfer_volume_cumulative	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_7y_old_transfer_volume_cumulative_usd	age_over_7y_transfer_volume_cumulative_usd	rename		0.13.0	
 utxos_over_7y_old_transfer_volume_in_loss	-	stopped		0.13.0	
 utxos_over_7y_old_transfer_volume_in_loss_average_1m	-	stopped		0.13.0	
 utxos_over_7y_old_transfer_volume_in_loss_average_1m_cents	-	stopped		0.13.0	
@@ -53048,24 +53048,24 @@ utxos_over_7y_old_transfer_volume_in_profit_sum_24h_cents	-	stopped		0.13.0
 utxos_over_7y_old_transfer_volume_in_profit_sum_24h_sats	-	stopped		0.13.0	
 utxos_over_7y_old_transfer_volume_in_profit_sum_24h_usd	-	stopped		0.13.0	
 utxos_over_7y_old_transfer_volume_in_profit_usd	-	stopped		0.13.0	
-utxos_over_7y_old_transfer_volume_sats	-	stopped		0.13.0	
-utxos_over_7y_old_transfer_volume_sum_1m	-	stopped		0.13.0	
-utxos_over_7y_old_transfer_volume_sum_1m_cents	-	stopped		0.13.0	
-utxos_over_7y_old_transfer_volume_sum_1m_sats	-	stopped		0.13.0	
-utxos_over_7y_old_transfer_volume_sum_1m_usd	-	stopped		0.13.0	
-utxos_over_7y_old_transfer_volume_sum_1w	-	stopped		0.13.0	
-utxos_over_7y_old_transfer_volume_sum_1w_cents	-	stopped		0.13.0	
-utxos_over_7y_old_transfer_volume_sum_1w_sats	-	stopped		0.13.0	
-utxos_over_7y_old_transfer_volume_sum_1w_usd	-	stopped		0.13.0	
-utxos_over_7y_old_transfer_volume_sum_1y	-	stopped		0.13.0	
-utxos_over_7y_old_transfer_volume_sum_1y_cents	-	stopped		0.13.0	
-utxos_over_7y_old_transfer_volume_sum_1y_sats	-	stopped		0.13.0	
-utxos_over_7y_old_transfer_volume_sum_1y_usd	-	stopped		0.13.0	
-utxos_over_7y_old_transfer_volume_sum_24h	-	stopped		0.13.0	
-utxos_over_7y_old_transfer_volume_sum_24h_cents	-	stopped		0.13.0	
-utxos_over_7y_old_transfer_volume_sum_24h_sats	-	stopped		0.13.0	
-utxos_over_7y_old_transfer_volume_sum_24h_usd	-	stopped		0.13.0	
-utxos_over_7y_old_transfer_volume_usd	-	stopped		0.13.0	
+utxos_over_7y_old_transfer_volume_sats	age_over_7y_transfer_volume	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_7y_old_transfer_volume_sum_1m	age_over_7y_transfer_volume_sum_1m	rename		0.13.0	
+utxos_over_7y_old_transfer_volume_sum_1m_cents	age_over_7y_transfer_volume_sum_1m_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_7y_old_transfer_volume_sum_1m_sats	age_over_7y_transfer_volume_sum_1m	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_7y_old_transfer_volume_sum_1m_usd	age_over_7y_transfer_volume_sum_1m_usd	rename		0.13.0	
+utxos_over_7y_old_transfer_volume_sum_1w	age_over_7y_transfer_volume_sum_1w	rename		0.13.0	
+utxos_over_7y_old_transfer_volume_sum_1w_cents	age_over_7y_transfer_volume_sum_1w_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_7y_old_transfer_volume_sum_1w_sats	age_over_7y_transfer_volume_sum_1w	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_7y_old_transfer_volume_sum_1w_usd	age_over_7y_transfer_volume_sum_1w_usd	rename		0.13.0	
+utxos_over_7y_old_transfer_volume_sum_1y	age_over_7y_transfer_volume_sum_1y	rename		0.13.0	
+utxos_over_7y_old_transfer_volume_sum_1y_cents	age_over_7y_transfer_volume_sum_1y_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_7y_old_transfer_volume_sum_1y_sats	age_over_7y_transfer_volume_sum_1y	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_7y_old_transfer_volume_sum_1y_usd	age_over_7y_transfer_volume_sum_1y_usd	rename		0.13.0	
+utxos_over_7y_old_transfer_volume_sum_24h	age_over_7y_transfer_volume_sum_24h	rename		0.13.0	
+utxos_over_7y_old_transfer_volume_sum_24h_cents	age_over_7y_transfer_volume_sum_24h_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_7y_old_transfer_volume_sum_24h_sats	age_over_7y_transfer_volume_sum_24h	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_7y_old_transfer_volume_sum_24h_usd	age_over_7y_transfer_volume_sum_24h_usd	rename		0.13.0	
+utxos_over_7y_old_transfer_volume_usd	age_over_7y_transfer_volume_usd	rename		0.13.0	
 utxos_over_7y_old_unrealized_loss	-	stopped		0.13.0	
 utxos_over_7y_old_unrealized_loss_cents	-	stopped		0.13.0	
 utxos_over_7y_old_unrealized_loss_neg	-	stopped		0.13.0	
@@ -53394,8 +53394,8 @@ utxos_over_8y_old_spent_utxo_count_sum_1m	-	stopped		0.13.0
 utxos_over_8y_old_spent_utxo_count_sum_1w	-	stopped		0.13.0	
 utxos_over_8y_old_spent_utxo_count_sum_1y	-	stopped		0.13.0	
 utxos_over_8y_old_spent_utxo_count_sum_24h	-	stopped		0.13.0	
-utxos_over_8y_old_supply	-	stopped		0.13.0	
-utxos_over_8y_old_supply_cents	-	stopped		0.13.0	
+utxos_over_8y_old_supply	age_over_8y_supply	rename		0.13.0	
+utxos_over_8y_old_supply_cents	age_over_8y_supply_usd	convert	0.01	0.13.0	cents to dollars
 utxos_over_8y_old_supply_delta_1m	-	stopped		0.13.0	
 utxos_over_8y_old_supply_delta_1m_rate	-	stopped		0.13.0	
 utxos_over_8y_old_supply_delta_1m_rate_ppm	-	stopped		0.13.0	
@@ -53416,9 +53416,9 @@ utxos_over_8y_old_supply_delta_24h_rate	-	stopped		0.13.0
 utxos_over_8y_old_supply_delta_24h_rate_ppm	-	stopped		0.13.0	
 utxos_over_8y_old_supply_delta_24h_rate_ratio	-	stopped		0.13.0	
 utxos_over_8y_old_supply_delta_24h_sats	-	stopped		0.13.0	
-utxos_over_8y_old_supply_dominance	-	stopped		0.13.0	
-utxos_over_8y_old_supply_dominance_ppm	-	stopped		0.13.0	
-utxos_over_8y_old_supply_dominance_ratio	-	stopped		0.13.0	
+utxos_over_8y_old_supply_dominance	age_over_8y_supply_share	rename		0.13.0	
+utxos_over_8y_old_supply_dominance_ppm	age_over_8y_supply_share	convert	0.0001	0.13.0	parts per million to percent
+utxos_over_8y_old_supply_dominance_ratio	age_over_8y_supply_share	convert	100	0.13.0	ratio to percent
 utxos_over_8y_old_supply_half	-	stopped		0.13.0	
 utxos_over_8y_old_supply_half_cents	-	stopped		0.13.0	
 utxos_over_8y_old_supply_half_sats	-	stopped		0.13.0	
@@ -53431,9 +53431,9 @@ utxos_over_8y_old_supply_in_profit	-	stopped		0.13.0
 utxos_over_8y_old_supply_in_profit_cents	-	stopped		0.13.0	
 utxos_over_8y_old_supply_in_profit_sats	-	stopped		0.13.0	
 utxos_over_8y_old_supply_in_profit_usd	-	stopped		0.13.0	
-utxos_over_8y_old_supply_sats	-	stopped		0.13.0	
-utxos_over_8y_old_supply_usd	-	stopped		0.13.0	
-utxos_over_8y_old_transfer_volume	-	stopped		0.13.0	
+utxos_over_8y_old_supply_sats	age_over_8y_supply	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_8y_old_supply_usd	age_over_8y_supply_usd	rename		0.13.0	
+utxos_over_8y_old_transfer_volume	age_over_8y_transfer_volume	rename		0.13.0	
 utxos_over_8y_old_transfer_volume_average_1m	-	stopped		0.13.0	
 utxos_over_8y_old_transfer_volume_average_1m_cents	-	stopped		0.13.0	
 utxos_over_8y_old_transfer_volume_average_1m_sats	-	stopped		0.13.0	
@@ -53450,11 +53450,11 @@ utxos_over_8y_old_transfer_volume_average_24h	-	stopped		0.13.0
 utxos_over_8y_old_transfer_volume_average_24h_cents	-	stopped		0.13.0	
 utxos_over_8y_old_transfer_volume_average_24h_sats	-	stopped		0.13.0	
 utxos_over_8y_old_transfer_volume_average_24h_usd	-	stopped		0.13.0	
-utxos_over_8y_old_transfer_volume_cents	-	stopped		0.13.0	
-utxos_over_8y_old_transfer_volume_cumulative	-	stopped		0.13.0	
-utxos_over_8y_old_transfer_volume_cumulative_cents	-	stopped		0.13.0	
-utxos_over_8y_old_transfer_volume_cumulative_sats	-	stopped		0.13.0	
-utxos_over_8y_old_transfer_volume_cumulative_usd	-	stopped		0.13.0	
+utxos_over_8y_old_transfer_volume_cents	age_over_8y_transfer_volume_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_8y_old_transfer_volume_cumulative	age_over_8y_transfer_volume_cumulative	rename		0.13.0	
+utxos_over_8y_old_transfer_volume_cumulative_cents	age_over_8y_transfer_volume_cumulative_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_8y_old_transfer_volume_cumulative_sats	age_over_8y_transfer_volume_cumulative	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_8y_old_transfer_volume_cumulative_usd	age_over_8y_transfer_volume_cumulative_usd	rename		0.13.0	
 utxos_over_8y_old_transfer_volume_in_loss	-	stopped		0.13.0	
 utxos_over_8y_old_transfer_volume_in_loss_average_1m	-	stopped		0.13.0	
 utxos_over_8y_old_transfer_volume_in_loss_average_1m_cents	-	stopped		0.13.0	
@@ -53535,24 +53535,24 @@ utxos_over_8y_old_transfer_volume_in_profit_sum_24h_cents	-	stopped		0.13.0
 utxos_over_8y_old_transfer_volume_in_profit_sum_24h_sats	-	stopped		0.13.0	
 utxos_over_8y_old_transfer_volume_in_profit_sum_24h_usd	-	stopped		0.13.0	
 utxos_over_8y_old_transfer_volume_in_profit_usd	-	stopped		0.13.0	
-utxos_over_8y_old_transfer_volume_sats	-	stopped		0.13.0	
-utxos_over_8y_old_transfer_volume_sum_1m	-	stopped		0.13.0	
-utxos_over_8y_old_transfer_volume_sum_1m_cents	-	stopped		0.13.0	
-utxos_over_8y_old_transfer_volume_sum_1m_sats	-	stopped		0.13.0	
-utxos_over_8y_old_transfer_volume_sum_1m_usd	-	stopped		0.13.0	
-utxos_over_8y_old_transfer_volume_sum_1w	-	stopped		0.13.0	
-utxos_over_8y_old_transfer_volume_sum_1w_cents	-	stopped		0.13.0	
-utxos_over_8y_old_transfer_volume_sum_1w_sats	-	stopped		0.13.0	
-utxos_over_8y_old_transfer_volume_sum_1w_usd	-	stopped		0.13.0	
-utxos_over_8y_old_transfer_volume_sum_1y	-	stopped		0.13.0	
-utxos_over_8y_old_transfer_volume_sum_1y_cents	-	stopped		0.13.0	
-utxos_over_8y_old_transfer_volume_sum_1y_sats	-	stopped		0.13.0	
-utxos_over_8y_old_transfer_volume_sum_1y_usd	-	stopped		0.13.0	
-utxos_over_8y_old_transfer_volume_sum_24h	-	stopped		0.13.0	
-utxos_over_8y_old_transfer_volume_sum_24h_cents	-	stopped		0.13.0	
-utxos_over_8y_old_transfer_volume_sum_24h_sats	-	stopped		0.13.0	
-utxos_over_8y_old_transfer_volume_sum_24h_usd	-	stopped		0.13.0	
-utxos_over_8y_old_transfer_volume_usd	-	stopped		0.13.0	
+utxos_over_8y_old_transfer_volume_sats	age_over_8y_transfer_volume	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_8y_old_transfer_volume_sum_1m	age_over_8y_transfer_volume_sum_1m	rename		0.13.0	
+utxos_over_8y_old_transfer_volume_sum_1m_cents	age_over_8y_transfer_volume_sum_1m_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_8y_old_transfer_volume_sum_1m_sats	age_over_8y_transfer_volume_sum_1m	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_8y_old_transfer_volume_sum_1m_usd	age_over_8y_transfer_volume_sum_1m_usd	rename		0.13.0	
+utxos_over_8y_old_transfer_volume_sum_1w	age_over_8y_transfer_volume_sum_1w	rename		0.13.0	
+utxos_over_8y_old_transfer_volume_sum_1w_cents	age_over_8y_transfer_volume_sum_1w_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_8y_old_transfer_volume_sum_1w_sats	age_over_8y_transfer_volume_sum_1w	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_8y_old_transfer_volume_sum_1w_usd	age_over_8y_transfer_volume_sum_1w_usd	rename		0.13.0	
+utxos_over_8y_old_transfer_volume_sum_1y	age_over_8y_transfer_volume_sum_1y	rename		0.13.0	
+utxos_over_8y_old_transfer_volume_sum_1y_cents	age_over_8y_transfer_volume_sum_1y_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_8y_old_transfer_volume_sum_1y_sats	age_over_8y_transfer_volume_sum_1y	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_8y_old_transfer_volume_sum_1y_usd	age_over_8y_transfer_volume_sum_1y_usd	rename		0.13.0	
+utxos_over_8y_old_transfer_volume_sum_24h	age_over_8y_transfer_volume_sum_24h	rename		0.13.0	
+utxos_over_8y_old_transfer_volume_sum_24h_cents	age_over_8y_transfer_volume_sum_24h_usd	convert	0.01	0.13.0	cents to dollars
+utxos_over_8y_old_transfer_volume_sum_24h_sats	age_over_8y_transfer_volume_sum_24h	convert	1e-8	0.13.0	satoshis to bitcoin
+utxos_over_8y_old_transfer_volume_sum_24h_usd	age_over_8y_transfer_volume_sum_24h_usd	rename		0.13.0	
+utxos_over_8y_old_transfer_volume_usd	age_over_8y_transfer_volume_usd	rename		0.13.0	
 utxos_over_8y_old_unrealized_loss	-	stopped		0.13.0	
 utxos_over_8y_old_unrealized_loss_cents	-	stopped		0.13.0	
 utxos_over_8y_old_unrealized_loss_neg	-	stopped		0.13.0	

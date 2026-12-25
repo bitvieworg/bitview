@@ -25,7 +25,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// the change in that cumulative stock, negative (as are window sums) when more was
     /// destroyed than created.
     #[traversable(lead = "Coinblocks stored: holding time kept, added minus spent.")]
-    pub coinblocks_stored: PerBlockCumulativeRolling<CoinBlocks, M>,
+    pub coinblocks_stored: LazyPerBlockCumulativeRolling<CoinBlocks>,
     #[deref]
     #[deref_mut]
     #[traversable(flatten)]

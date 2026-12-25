@@ -37,6 +37,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
                 timestamp,
                 started_at: state.started_at.to_string(),
                 uptime_seconds: uptime.as_secs(),
+                served: state.answers.served(),
                 sync,
             })
             .into_response();
@@ -44,7 +45,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             Ok(response)
         },
         |op| op.id("get_health").tag(tags::SERVER).summary("Health check")
-            .description("Whether the server is up, with its version, its uptime and how far its data is behind the chain. That last part is the answer of `GET /api/server/sync`. No request asks the Bitcoin node. `status` says the server answers, whatever `blocks_behind` is and whether its node answers: `node_silent_since` says that. While a block is being processed it reads the last published state; an empty index answers 503 `state_updating` at once. Answers are not cached.")
+            .description("Whether the server is up, with its version, its uptime, how many requests it answered since it started, and how far its data is behind the chain. That last part is the answer of `GET /api/server/sync`. No request asks the Bitcoin node. `status` says the server answers, whatever `blocks_behind` is and whether its node answers: `node_silent_since` says that. While a block is being processed it reads the last published state; an empty index answers 503 `state_updating` at once. Answers are not cached.")
             .json_response::<Health>(),
     )).api_route("/version", get_with(
         version,

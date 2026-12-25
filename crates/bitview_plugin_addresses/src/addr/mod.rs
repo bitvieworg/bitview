@@ -11,8 +11,8 @@ pub(crate) use record::FundedAddressDataCompact;
 pub use shard::{SHARDS, shard_of};
 pub use sourced_data::{AddrOrigin, SourcedAddrData};
 pub use state::{
-    AddrMetricsState, AddrPreState, AddrReceivePreState, AddrReceiveStatus, BlockActivityCounts,
-    Calendar, ExposureFlows, MemberState, ReuseState, YearSats,
+    AddrMetricsState, BlockActivityCounts, Calendar, ExposureFlows, MemberState, ReuseState,
+    YearSats,
 };
 pub(crate) use state_vecs::BulkPartitionState;
 pub use state_vecs::{AddrStateRead, AddrStateVecs, Changed, Stable};

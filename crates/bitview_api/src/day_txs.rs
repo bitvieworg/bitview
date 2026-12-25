@@ -1,0 +1,109 @@
+use bitview_primitives::{Height, Sats, Timestamp, TxIndex};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+/// A UTC day's transactions: totals, a sample and the largest. The coinbases, the miners' own, are
+/// in none of it
+#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
+pub struct DayTxs {
+    /// The day's first block
+    pub first: Height,
+    /// Its last block: for a day not over, the latest
+    pub last: Height,
+    /// How many transactions
+    #[schemars(example = 495_719)]
+    pub count: usize,
+    /// Sats they sent: all outputs but those to an address the transaction spent from and
+    /// `OP_RETURN` ones. An upper limit, as change to a new address counts
+    #[schemars(example = 62_269_149_546_192u64)]
+    pub sent: Sats,
+    /// The same by kind: all four, `token` first, adding up to the day
+    pub kinds: Vec<DayTxKindTotal>,
+    /// The sample holds one transaction in this many
+    #[schemars(example = 124)]
+    pub every: usize,
+    /// The `every`-th transaction of the day in the chain's order, the one `every` further on, and
+    /// so on. `every` grows with a day that isn't over, so only a closed day keeps its rows
+    pub sample: DayTxSample,
+    /// The 150 that sent the most, largest first
+    pub largest: Vec<DayTx>,
+}
+
+/// What a transaction is, the first of these that fits. `token`: one of its `OP_RETURN` outputs is
+/// Runes, Omni, Open Assets, Colu or CoinSpark. `inscription`: it carries an Ordinals inscription.
+/// `op_return`: it has an `OP_RETURN` output of another protocol. `plain`: none of these, as
+/// `plain_tx_count` counts them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum DayTxKind {
+    Token,
+    Inscription,
+    OpReturn,
+    Plain,
+}
+
+impl DayTxKind {
+    /// In the order that decides.
+    pub const ALL: [Self; 4] = [Self::Token, Self::Inscription, Self::OpReturn, Self::Plain];
+}
+
+/// A day's transactions of one kind
+#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
+pub struct DayTxKindTotal {
+    pub kind: DayTxKind,
+    /// How many
+    #[schemars(example = 239_057)]
+    pub count: usize,
+    /// Sats they sent
+    #[schemars(example = 62_115_773_745_616u64)]
+    pub sent: Sats,
+}
+
+/// Transactions in columns: each list has an entry for each, in the chain's order
+#[derive(Debug, Clone, Default, Deserialize, Serialize, JsonSchema)]
+pub struct DayTxSample {
+    /// Its number in the whole chain: `GET /api/tx-index/{index}` gives its ID
+    pub tx_index: Vec<TxIndex>,
+    pub kind: Vec<DayTxKind>,
+    /// Its block's header time, in Unix seconds: it can fall in the day before, or be earlier than
+    /// the entry before it
+    pub time: Vec<Timestamp>,
+    /// Sats it sent
+    pub sent: Vec<Sats>,
+    /// How many different addresses it sent them to. An output without an address (bare multisig, an
+    /// unknown script) counts in `sent` and not here, so this can be 0 beside it
+    pub addresses: Vec<usize>,
+}
+
+/// One of a day's largest transactions
+#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
+pub struct DayTx {
+    /// Its number in the whole chain: `GET /api/tx-index/{index}` gives its ID
+    pub tx_index: TxIndex,
+    pub kind: DayTxKind,
+    /// Its block's header time, in Unix seconds: it can fall in the day before
+    pub time: Timestamp,
+    /// Sats it sent
+    #[schemars(example = 3_999_999_993_826u64)]
+    pub sent: Sats,
+    /// How many different addresses it sent them to. An output without an address (bare multisig, an
+    /// unknown script) counts in `sent` and not here, so this can be 0 beside it
+    #[schemars(example = 9)]
+    pub addresses: usize,
+    /// Sats in all it spent: the sum of its inputs
+    #[schemars(example = 4_000_000_000_000u64)]
+    pub input_value: Sats,
+    /// The others of `largest` it spends outputs of, directly. That can be change the other sent back
+    /// to itself. Empty for most
+    pub spends: Vec<DayTxSpend>,
+}
+
+/// What a transaction spends of another
+#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
+pub struct DayTxSpend {
+    /// The other's number
+    pub tx_index: TxIndex,
+    /// Sats spent of its outputs
+    #[schemars(example = 4_000_000_000_000u64)]
+    pub value: Sats,
+}

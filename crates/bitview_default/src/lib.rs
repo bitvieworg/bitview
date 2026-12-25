@@ -1,7 +1,5 @@
 #![doc = include_str!("../README.md")]
 
-use std::time::Duration;
-
 use bitview_plugin::PluginSet;
 use bitview_plugin_addresses::Vecs as Addresses;
 use bitview_plugin_age::Vecs as Age;
@@ -91,6 +89,7 @@ pub struct DefaultPlugins<M: StorageMode = Rw> {
     #[plugin_set(has = bitview_plugin_blocks_v1::HasBlocksV1<M>)]
     #[traversable(hidden)]
     blocks_v1: Box<BlocksV1<M>>,
+    #[plugin_set(has = bitview_plugin_patoshi::HasPatoshi<M>)]
     patoshi: Box<Patoshi<M>>,
     // A stored input of the addresses' exposed series, not a series of its own: off the tree.
     #[traversable(hidden)]
@@ -117,9 +116,6 @@ pub struct DefaultPlugins<M: StorageMode = Rw> {
     /// The day, week, month and year each such series has open, published with each commit.
     #[plugin_set(skip)]
     open_periods: M::WriteOnly<OpenPeriods>,
-    /// The time `catch_up` has spent on what is left, logged once it is done.
-    #[plugin_set(skip)]
-    caught_up: M::WriteOnly<Duration>,
     /// Shared URPD walk reused across every URPD-walking plugin in the default schedule.
     #[plugin_set(skip)]
     urpd_walk: M::WriteOnly<UrpdWalk>,

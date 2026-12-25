@@ -31,7 +31,10 @@ mod blocks;
 #[cfg(feature = "full-api")]
 pub mod broadcast;
 #[cfg(feature = "full-api")]
+mod day_txs;
+#[cfg(feature = "full-api")]
 mod fees;
+mod files;
 #[cfg(feature = "full-api")]
 mod general;
 #[cfg(feature = "full-api")]
@@ -44,9 +47,13 @@ mod mempool_block;
 mod mempool_txids;
 #[cfg(feature = "full-api")]
 pub(crate) mod mining;
+#[cfg(feature = "full-api")]
+mod old_coins;
 mod openapi;
 #[cfg(feature = "full-api")]
 mod oracle;
+#[cfg(feature = "full-api")]
+mod patoshi;
 mod series;
 pub(crate) mod server;
 #[cfg(feature = "full-api")]
@@ -81,14 +88,18 @@ impl ApiRoutes for ApiRouter<AppState> {
         let router = urpd::add_routes(router);
         #[cfg(feature = "full-api")]
         let router = [
+            series::last_time::add_routes,
             general::add_routes,
             addrs::add_routes,
             blocks::add_routes,
+            patoshi::add_routes,
             audits::add_routes,
             mining::add_routes,
             fees::add_routes,
             mempool::add_routes,
             transactions::add_routes,
+            old_coins::add_routes,
+            day_txs::add_routes,
             utxo_set::add_routes,
             blindbit::add_routes,
         ]
@@ -157,15 +168,12 @@ impl ApiRoutes for ApiRouter<AppState> {
                     )
                 }),
             )
+            .route(files::ROUTE, any(files::get))
             // Any method: a removed endpoint's caller learns what replaced it whatever it sends (a real
             // endpoint's wrong method is its own route's 405).
             .route(
                 "/api/{*path}",
-                any(|uri: Uri| async move {
-                    Error::not_found(former_routes::instead(&uri).unwrap_or_else(|| {
-                        format!("Unknown API endpoint, see /api. {}", changes_hint(None))
-                    }))
-                }),
+                any(unknown),
             )
             // Documented once for every operation instead of per route.
             .with_path_items(|mut item| {
@@ -176,4 +184,14 @@ impl ApiRoutes for ApiRouter<AppState> {
                 item
             })
     }
+}
+
+async fn unknown(uri: Uri) -> Error {
+    Error::not_found(unknown_endpoint(&uri))
+}
+
+/// What the 404 of an address no route answers says.
+fn unknown_endpoint(uri: &Uri) -> String {
+    former_routes::instead(uri)
+        .unwrap_or_else(|| format!("Unknown API endpoint, see /api. {}", changes_hint(None)))
 }

@@ -26,6 +26,15 @@ struct FieldModel<'a> {
     /// A few plain words for anyone, opening the description of every series under the field: a
     /// string, or a constant holding one that several fields share.
     lead: Option<Expr>,
+    /// Which one of its struct's family (`FieldModel::family`) the field is, in a button's few letters.
+    choice: Option<Expr>,
+    /// What the struct's fields are a choice of (`#[traversable(choice = "..")]` on it).
+    family: Option<Expr>,
+    /// Whether a figure opens on the field, of its family (`Family::opens`).
+    opens: bool,
+    /// The constant holding a sentence several fields share, after the field's doc comment in the
+    /// description of every series under it.
+    note: Option<Expr>,
     /// The accumulation of every series under the field, unless one nearer them declares its own.
     accumulation: Option<Ident>,
     /// How the blocks of every series under the field make a period: a `PeriodWord`.
@@ -36,11 +45,15 @@ struct FieldModel<'a> {
     window: Option<ProcMacro2TokenStream>,
     /// Which figure of its window's blocks every value under the field is, a `Statistic`, unless one nearer them
     /// declares its own.
-    statistic: Option<Expr>,
+    statistic: Option<ProcMacro2TokenStream>,
     /// Whether every series under the field rests on the BTC/USD price, unless one nearer them says otherwise.
     priced: Option<bool>,
-    /// A last sentence for each series under the field whose id holds the first string.
-    also: Vec<(LitStr, LitStr)>,
+    /// The Catalog's sheet every series under the field is on, a `Sheet`, unless one nearer them declares its own.
+    sheet: Option<Expr>,
+    /// The `Group` they stand in there, unless one nearer them declares its own.
+    group: Option<Expr>,
+    /// Whether every series under the field has the numbers of another, which the Catalog shows in its place.
+    twin: bool,
     description: Option<String>,
 }
 
@@ -64,10 +77,12 @@ fn traversable_metas(attrs: &[Attribute]) -> Result<Vec<Meta>> {
 /// A struct's own options: `merge`, and `client = ".."`, the name client types take for it where
 /// its Rust name describes storage (`LazyPercentCumulativeRolling` is `Share`), or a constant
 /// naming it by a type parameter (`client = K::CLIENT`), where one generic struct takes two
-/// names.
-fn parse_struct_options(attrs: &[Attribute]) -> Result<(bool, Option<ProcMacro2TokenStream>)> {
+/// names; and its [`Family`], where its fields are a choice.
+fn parse_struct_options(attrs: &[Attribute]) -> Result<(bool, Option<ProcMacro2TokenStream>, Option<Family>)> {
     let mut merge = false;
     let mut client = None;
+    let mut choice = None;
+    let mut opens = None;
     for meta in traversable_metas(attrs)? {
         match &meta {
             Meta::Path(path) if path.is_ident("merge") => merge = true,
@@ -86,15 +101,34 @@ fn parse_struct_options(attrs: &[Attribute]) -> Result<(bool, Option<ProcMacro2T
                     }
                 });
             }
+            Meta::NameValue(name_value) if name_value.path.is_ident("choice") => {
+                set_once(&mut choice, declared_text(&name_value.value)?, &name_value.path)?;
+            }
+            Meta::NameValue(name_value) if name_value.path.is_ident("opens") => {
+                let field = declared_ident(&name_value.value, "expected one of the struct's fields")?;
+                set_once(&mut opens, field, &name_value.path)?;
+            }
             _ => {
                 return Err(Error::new_spanned(
                     meta,
-                    "expected `merge` or `client = \"..\"`",
+                    "expected `merge`, `client = \"..\"`, `choice = \"..\"` or `opens = field`",
                 ));
             }
         }
     }
-    Ok((merge, client))
+    let family = match (choice, opens) {
+        (Some(of), opens) => Some(Family { of, opens }),
+        (None, Some(field)) => return Err(Error::new_spanned(field, "opens which choice? `choice = \"..\"` says")),
+        (None, None) => None,
+    };
+    Ok((merge, client, family))
+}
+
+/// What a struct's fields that say `choice` are a choice of (`choice = ".."`), and the one of them
+/// a figure opens on where it has nothing for them all together (`opens = field`).
+struct Family {
+    of: Expr,
+    opens: Option<Ident>,
 }
 
 /// Sets a field's option, declared once: a second declaration of it is an error, not a silent
@@ -115,13 +149,21 @@ fn ungrouped(mut value: &Expr) -> &Expr {
     value
 }
 
-/// A declared accumulation: an `Accumulation` variant by its name, which the compiler checks.
-fn declared_accumulation(value: &Expr) -> Result<Ident> {
+/// A declared text: a string, or a constant holding one that several fields share.
+fn declared_text(value: &Expr) -> Result<Expr> {
+    match ungrouped(value) {
+        text @ (Expr::Path(_) | Expr::Field(_) | Expr::Macro(_) | Expr::Lit(ExprLit { lit: Lit::Str(_), .. })) => Ok(text.clone()),
+        value => Err(Error::new_spanned(value, "expected a string or a constant")),
+    }
+}
+
+/// A declared name, a field's or a variant's, which the compiler checks.
+fn declared_ident(value: &Expr, expected: &str) -> Result<Ident> {
     match ungrouped(value) {
         Expr::Path(path) if path.qself.is_none() => path.path.get_ident().cloned(),
         _ => None,
     }
-    .ok_or_else(|| Error::new_spanned(value, "expected an `Accumulation` variant, such as `Flow`"))
+    .ok_or_else(|| Error::new_spanned(value, expected))
 }
 
 /// A declared variant, such as `Days(365)` or `Median`, which the compiler checks.
@@ -132,12 +174,13 @@ fn declared_variant(value: &Expr, expected: &str) -> Result<Expr> {
     }
 }
 
-/// A declared window: a `Window`, or `None`.
-fn declared_window(value: &Expr) -> Result<ProcMacro2TokenStream> {
-    let window = declared_variant(value, "expected a `Window`, such as `Days(365)`, or `None`")?;
-    Ok(match &window {
+/// A declared variant of `kind`, a type of `bitview_traversable`, or `None`.
+fn declared_or_none(value: &Expr, kind: &str, example: &str) -> Result<ProcMacro2TokenStream> {
+    let variant = declared_variant(value, &format!("expected a `{kind}`, such as `{example}`, or `None`"))?;
+    let kind = Ident::new(kind, Span::call_site());
+    Ok(match &variant {
         Expr::Path(path) if path.path.is_ident("None") => quote! { ::std::option::Option::None },
-        _ => quote! { ::std::option::Option::Some(::bitview_traversable::Window::#window) },
+        _ => quote! { ::std::option::Option::Some(::bitview_traversable::#kind::#variant) },
     })
 }
 
@@ -174,13 +217,19 @@ fn parse_field(index: usize, field: &Field) -> Result<FieldModel<'_>> {
         wrap: None,
         client: None,
         lead: None,
+        choice: None,
+        family: None,
+        opens: false,
+        note: None,
         accumulation: None,
         period: None,
         unit: None,
         window: None,
         statistic: None,
         priced: None,
-        also: Vec::new(),
+        sheet: None,
+        group: None,
+        twin: false,
         description: doc_comment(field),
     };
     for meta in traversable_metas(&field.attrs)? {
@@ -189,6 +238,8 @@ fn parse_field(index: usize, field: &Field) -> Result<FieldModel<'_>> {
             Meta::Path(path) if path.is_ident("flatten") => model.flatten = true,
             Meta::Path(path) if path.is_ident("hidden") => model.hidden = true,
             Meta::Path(path) if path.is_ident("priced") => set_once(&mut model.priced, true, path)?,
+            Meta::Path(path) if path.is_ident("twin") => model.twin = true,
+            Meta::Path(path) if path.is_ident("choice") => set_once(&mut model.choice, parse_quote!(""), path)?,
             Meta::NameValue(name_value) if name_value.path.is_ident("priced") => {
                 let Expr::Lit(ExprLit {
                     lit: Lit::Bool(value),
@@ -200,22 +251,24 @@ fn parse_field(index: usize, field: &Field) -> Result<FieldModel<'_>> {
                 set_once(&mut model.priced, value.value, &name_value.path)?;
             }
             Meta::NameValue(name_value) if name_value.path.is_ident("window") => {
-                set_once(&mut model.window, declared_window(&name_value.value)?, &name_value.path)?;
+                let window = declared_or_none(&name_value.value, "Window", "Days(365)")?;
+                set_once(&mut model.window, window, &name_value.path)?;
             }
             Meta::NameValue(name_value) if name_value.path.is_ident("statistic") => {
-                let statistic = declared_variant(&name_value.value, "expected a `Statistic`, such as `Median`")?;
+                let statistic = declared_or_none(&name_value.value, "Statistic", "Median")?;
                 set_once(&mut model.statistic, statistic, &name_value.path)?;
             }
-            Meta::List(list) if list.path.is_ident("also") => {
-                let strings = list.parse_args_with(Punctuated::<LitStr, Token![,]>::parse_terminated)?;
-                let mut strings = strings.into_iter();
-                let (Some(id), Some(text), None) = (strings.next(), strings.next(), strings.next()) else {
-                    return Err(Error::new_spanned(list, "expected a part of the ids and a sentence"));
-                };
-                model.also.push((id, text));
-            }
             Meta::NameValue(name_value) if name_value.path.is_ident("accumulation") => {
-                set_once(&mut model.accumulation, declared_accumulation(&name_value.value)?, &name_value.path)?;
+                let accumulation = declared_ident(&name_value.value, "expected an `Accumulation` variant, such as `Flow`")?;
+                set_once(&mut model.accumulation, accumulation, &name_value.path)?;
+            }
+            Meta::NameValue(name_value) if name_value.path.is_ident("sheet") => {
+                let sheet = declared_variant(&name_value.value, "expected a `Sheet`, such as `Fees`")?;
+                set_once(&mut model.sheet, sheet, &name_value.path)?;
+            }
+            Meta::NameValue(name_value) if name_value.path.is_ident("group") => {
+                let group = declared_variant(&name_value.value, "expected a `Group`, such as `Supply`")?;
+                set_once(&mut model.group, group, &name_value.path)?;
             }
             Meta::NameValue(name_value) if name_value.path.is_ident("period") => {
                 let Expr::Path(word) = ungrouped(&name_value.value) else {
@@ -224,7 +277,17 @@ fn parse_field(index: usize, field: &Field) -> Result<FieldModel<'_>> {
                 set_once(&mut model.period, word.clone(), &name_value.path)?;
             }
             Meta::NameValue(name_value) if name_value.path.is_ident("lead") => {
-                set_once(&mut model.lead, name_value.value.clone(), &name_value.path)?;
+                set_once(&mut model.lead, declared_text(&name_value.value)?, &name_value.path)?;
+            }
+            Meta::NameValue(name_value) if name_value.path.is_ident("choice") => {
+                set_once(&mut model.choice, declared_text(&name_value.value)?, &name_value.path)?;
+            }
+            Meta::NameValue(name_value) if name_value.path.is_ident("note") => {
+                let value = ungrouped(&name_value.value);
+                if !matches!(value, Expr::Path(_)) {
+                    return Err(Error::new_spanned(value, "expected a constant"));
+                }
+                set_once(&mut model.note, value.clone(), &name_value.path)?;
             }
             Meta::NameValue(name_value) if name_value.path.is_ident("client") => {
                 let Expr::Lit(ExprLit {
@@ -235,13 +298,6 @@ fn parse_field(index: usize, field: &Field) -> Result<FieldModel<'_>> {
                     return Err(Error::new_spanned(&name_value.value, "expected a string"));
                 };
                 set_once(&mut model.client, declared_client(value)?, &name_value.path)?;
-            }
-            Meta::NameValue(name_value) if name_value.path.is_ident("lead") => {
-                let value = ungrouped(&name_value.value);
-                if !matches!(value, Expr::Path(_) | Expr::Lit(ExprLit { lit: Lit::Str(_), .. })) {
-                    return Err(Error::new_spanned(value, "expected a string or a constant"));
-                }
-                set_once(&mut model.lead, value.clone(), &name_value.path)?;
             }
             Meta::NameValue(name_value)
                 if name_value.path.is_ident("rename")
@@ -267,7 +323,7 @@ fn parse_field(index: usize, field: &Field) -> Result<FieldModel<'_>> {
             _ => {
                 return Err(Error::new_spanned(
                     meta,
-                    "expected `skip`, `flatten`, `hidden`, `priced`, `priced = false`, `also(\"..\", \"..\")`, `rename = \"..\"`, `wrap = \"..\"`, `client = \"..\"`, `lead = \"..\"` or a constant, `unit = \"..\"`, `period = Word`, `window = Days(..)`, `window = Chain`, `window = None`, `statistic = Variant` or `accumulation = Variant`",
+                    "expected `skip`, `flatten`, `hidden`, `priced`, `priced = false`, `rename = \"..\"`, `wrap = \"..\"`, `client = \"..\"`, `lead = \"..\"` or a constant, `note = CONSTANT`, `choice`, `choice = \"..\"` or a constant, `unit = \"..\"`, `window = Days(30)`, `window = Chain`, `window = None`, `statistic = Median`, `statistic = None`, `sheet = Sheet`, `group = Group`, `twin`, `period = Word` or `accumulation = Variant`",
                 ));
             }
         }
@@ -277,7 +333,7 @@ fn parse_field(index: usize, field: &Field) -> Result<FieldModel<'_>> {
 
 /// Parses every field, rejecting shapes the traversal cannot express: enums, unit structs,
 /// multi-field tuple structs, and options on a delegating tuple field.
-fn parse_fields<'a>(input: &'a DeriveInput, merge: bool) -> Result<Vec<FieldModel<'a>>> {
+fn parse_fields<'a>(input: &'a DeriveInput, merge: bool, family: Option<&Family>) -> Result<Vec<FieldModel<'a>>> {
     let Data::Struct(data) = &input.data else {
         return Err(Error::new_spanned(
             &input.ident,
@@ -288,8 +344,23 @@ fn parse_fields<'a>(input: &'a DeriveInput, merge: bool) -> Result<Vec<FieldMode
         .fields
         .iter()
         .enumerate()
-        .map(|(index, field)| parse_field(index, field))
+        .map(|(index, field)| {
+            let mut model = parse_field(index, field)?;
+            if model.choice.is_some() {
+                let Some(family) = family else {
+                    return Err(Error::new_spanned(field, "a choice of what? the struct says: `#[traversable(choice = \"..\")]`"));
+                };
+                model.family = Some(family.of.clone());
+                model.opens = family.opens.is_some() && family.opens == field.ident;
+            }
+            Ok(model)
+        })
         .collect::<Result<Vec<_>>>()?;
+    if let Some(opens) = family.and_then(|family| family.opens.as_ref())
+        && !fields.iter().any(|field| field.opens)
+    {
+        return Err(Error::new_spanned(opens, "no field of this name says `choice`"));
+    }
     match &data.fields {
         Fields::Named(_) => Ok(fields),
         Fields::Unnamed(_) if fields.len() == 1 && !merge && !fields[0].has_options() => Ok(fields),
@@ -386,15 +457,23 @@ fn starts_block(text: &str) -> bool {
 }
 
 /// `collect` with the field's metadata fragments on the path, its lead's, its doc comment's,
-/// its period word's, its accumulation's, its unit's, its window's, its statistic's, whether
-/// it's priced and its `also` sentences, as long as it runs.
+/// its note's, its period word's, its accumulation's, its unit's, its window's, its statistic's,
+/// whether it's priced and its place in the Catalog (the sheet first: a group is on it), as long
+/// as it runs.
 fn with_metadata_fragments(field: &FieldModel, collect: ProcMacro2TokenStream) -> ProcMacro2TokenStream {
-    let fragments = field
-        .lead
-        .as_ref()
-        .map(|lead| quote! { ::bitview_traversable::Fragment::Lead(#lead) })
+    let lead = field.lead.as_ref().map(|lead| quote! { #lead });
+    let opens = match (&field.family, &field.choice) {
+        (Some(of), Some(word)) => {
+            let lead = lead.unwrap_or_else(|| quote! { "" });
+            let opens = field.opens;
+            Some(quote! { ::bitview_traversable::Fragment::Choice { of: #of, word: #word, lead: #lead, opens: #opens } })
+        }
+        _ => lead.map(|lead| quote! { ::bitview_traversable::Fragment::Lead(#lead) }),
+    };
+    let fragments = opens
         .into_iter()
         .chain(field.description.as_deref().map(|detail| quote! { ::bitview_traversable::Fragment::Detail(#detail) }))
+        .chain(field.note.as_ref().map(|note| quote! { ::bitview_traversable::Fragment::Detail(#note) }))
         .map(|fragment| quote! { ::bitview_traversable::MetadataFragment::Description(#fragment) })
         .chain(field.period.as_ref().map(|word| {
             quote! {
@@ -411,14 +490,14 @@ fn with_metadata_fragments(field: &FieldModel, collect: ProcMacro2TokenStream) -
             quote! { ::bitview_traversable::MetadataFragment::Window(#window) }
         }))
         .chain(field.statistic.as_ref().map(|statistic| {
-            quote! {
-                ::bitview_traversable::MetadataFragment::Statistic(::bitview_traversable::Statistic::#statistic)
-            }
+            quote! { ::bitview_traversable::MetadataFragment::Statistic(#statistic) }
         }))
         .chain(field.priced.map(|priced| quote! { ::bitview_traversable::MetadataFragment::Priced(#priced) }))
-        .chain(field.also.iter().map(|(id, text)| {
-            quote! { ::bitview_traversable::MetadataFragment::Also { id: #id, text: #text } }
+        .chain(field.sheet.as_ref().map(|sheet| {
+            quote! { ::bitview_traversable::MetadataFragment::Sheet(::bitview_traversable::Sheet::#sheet) }
         }))
+        .chain(field.group.as_ref().map(|group| quote! { ::bitview_traversable::MetadataFragment::Group(::bitview_traversable::Group::#group) }))
+        .chain(field.twin.then(|| quote! { ::bitview_traversable::MetadataFragment::Twin }))
         .collect::<Vec<_>>();
     if fragments.is_empty() {
         return collect;
@@ -618,8 +697,8 @@ pub fn derive_traversable(input: TokenStream) -> TokenStream {
 }
 
 fn derive(input: &DeriveInput) -> Result<ProcMacro2TokenStream> {
-    let (merge, client) = parse_struct_options(&input.attrs)?;
-    let fields = parse_fields(input, merge)?;
+    let (merge, client, family) = parse_struct_options(&input.attrs)?;
+    let fields = parse_fields(input, merge, family.as_ref())?;
     let client_name = client_name(input, &fields, merge, client)?;
     let mut output = gen_traversable(input, &fields, merge, client_name.as_ref());
     output.extend(gen_read_only_clone(input, &fields));

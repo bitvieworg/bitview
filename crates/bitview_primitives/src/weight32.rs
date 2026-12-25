@@ -6,8 +6,6 @@ use derive_more::{Deref, From, Into, Sub, SubAssign};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::VSize;
-
 #[cfg(feature = "storage")]
 use vecdb::Pco;
 
@@ -55,22 +53,6 @@ impl From<Weight32> for BitcoinWeight {
     #[inline]
     fn from(value: Weight32) -> Self {
         Self::from_wu(u64::from(value.0))
-    }
-}
-
-impl From<VSize> for Weight32 {
-    /// Convert virtual bytes to weight units: `weight = vbytes * WITNESS_SCALE_FACTOR`.
-    #[inline]
-    fn from(vsize: VSize) -> Self {
-        Self::from(BitcoinWeight::from_vb_unchecked(*vsize))
-    }
-}
-
-impl From<u64> for Weight32 {
-    #[inline]
-    fn from(value: u64) -> Self {
-        debug_assert!(u32::try_from(value).is_ok());
-        Self(value as u32)
     }
 }
 

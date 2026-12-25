@@ -27,6 +27,7 @@ pub struct DayModels<M: StorageMode = Rw> {
     #[traversable(
         lead = "MVRV Z-score: market cap less realized cap, in standard deviations of the market cap so far."
     )]
+    #[traversable(group = EveryCoin)]
     mvrv_z: M::Stored<DayVec<Float, State>>,
     /// Seller exhaustion constant (ARK Invest, 2021): the share of supply in profit (as a
     /// fraction) times the price's 30-day volatility, the sample standard deviation of the
@@ -36,6 +37,7 @@ pub struct DayModels<M: StorageMode = Rw> {
     #[traversable(
         lead = "Seller exhaustion: the share of coins in profit times the price's 30-day volatility; low marks capitulation."
     )]
+    #[traversable(group = EveryCoin)]
     seller_exhaustion: M::Stored<DayVec<Float, State>>,
     #[traversable(skip)]
     day_of_height: ReadableBoxedVec<Height, Day1>,

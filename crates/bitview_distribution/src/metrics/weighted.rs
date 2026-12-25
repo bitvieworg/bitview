@@ -15,16 +15,20 @@ use vecdb::{
 };
 
 use super::holding::{Capital, Share, StoredSide, Supply, Unrealized};
-use crate::WeightedCohortSources;
+use crate::{GroupTotals, WeightedCohortSources};
 
 /// A holder group's weighted coins (awake, mobile) in the group's own layout: each age range's
 /// stock amounts (supply, capital, unrealized profit and loss) weighted by its model weight,
 /// summed and rounded once. Flows from spent coins carry no weight and have no place here.
 #[derive(Traversable)]
 pub struct WeightedCohort<M: StorageMode = Rw> {
+    #[traversable(group = Supply)]
     pub supply: SharedSupply,
+    #[traversable(group = Capital)]
     pub capital: SharedCapital,
+    #[traversable(group = Unrealized)]
     pub unrealized: Unrealized,
+    #[traversable(group = CostBasis)]
     pub cost_basis: CostBasisVecs<M>,
     /// The supply in loss's share, of its rounded satoshis, for models calibrating on it.
     #[traversable(skip)]
@@ -60,8 +64,8 @@ pub struct SharedCapital {
 }
 
 impl WeightedCohort {
-    /// `model` names the weighted side (`awake`: `sth_awake_supply`); `group_cap` is the holder
-    /// group's realized cap in cents, its capital share's whole.
+    /// `model` names the weighted side (`awake`: `sth_awake_supply`); `group` is the holder
+    /// group's own supply and realized cap, its shares' wholes.
     #[allow(clippy::too_many_arguments)]
     pub fn import(
         db: &Database,
@@ -72,7 +76,7 @@ impl WeightedCohort {
         mappings: &MappingsVecs,
         window_starts: &Windows<&LazyWindowStartVec>,
         spot: &ReadableBoxedVec<Height, Cents>,
-        group_cap: &ReadableBoxedVec<Height, Cents>,
+        group: &GroupTotals,
     ) -> Result<Self> {
         let name = |metric: &str| id.metric_name(&format!("{model}_{metric}"));
         let supply_sats = id.select(&sources.weighted_supply);
@@ -111,11 +115,11 @@ impl WeightedCohort {
                 window_starts,
                 spot,
             ),
-            share: Share::from_ratio::<Sats, Sats, SideShare<PartsPerMillion32>>(
+            share: Share::from_ratio::<Sats, Sats, Quotient<PartsPerMillion32>>(
                 &name("supply_share"),
                 version,
                 supply_sats,
-                id.select(&sources.complement_supply),
+                &group.supply,
                 mappings,
             ),
         };
@@ -144,7 +148,7 @@ impl WeightedCohort {
                 &name("capital_share"),
                 version,
                 realized_cap,
-                group_cap,
+                &group.realized_cap,
                 mappings,
             ),
         };

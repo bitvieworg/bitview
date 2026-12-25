@@ -13,9 +13,8 @@ use crate::{
 /// One sum per trailing window, in the units `A` holds.
 #[derive(Clone, Deref, DerefMut, Traversable)]
 pub struct RollingSums<A>(
-    /// Total of the per-block values over the trailing window ending at the
-    /// represented block. These values don't add up over a span (windows overlap, or
-    /// leave gaps between the points read): a calendar period's total is the per-block series
+    /// The total of a stretch of time up to each block. These totals overlap, or leave gaps
+    /// between the points read, so they can't be added up: a calendar period's total is the per-block series
     /// itself, read at that period's index; any other span's is the difference of the running
     /// total (the `_cumulative` series, where there is one) at its two ends.
     pub Windows<A>,

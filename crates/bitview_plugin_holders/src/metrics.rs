@@ -62,12 +62,19 @@ impl Kind for Old {
 #[derive(Traversable)]
 #[traversable(client = K::CLIENT)]
 pub struct Metrics<K: Kind, M: StorageMode = Rw> {
+    #[traversable(group = Supply)]
     pub supply: K::Supply,
+    #[traversable(group = Capital)]
     pub capital: K::Capital,
+    #[traversable(group = Utxos)]
     utxos: UtxoViews,
+    #[traversable(group = Activity)]
     pub activity: Activity<M>,
+    #[traversable(group = Realized)]
     pub realized: K::Realized<M>,
+    #[traversable(group = Unrealized)]
     unrealized: Unrealized,
+    #[traversable(group = CostBasis)]
     pub cost_basis: CostBasis,
 }
 

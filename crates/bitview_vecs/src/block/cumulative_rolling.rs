@@ -26,7 +26,7 @@ pub struct PerBlockCumulativeRolling<
     Op: Clone + 'static,
     H: Clone + Traversable,
 {
-    /// Value for the represented block.
+    /// Each block's own value.
     pub block: LazyFlow<T, H>,
     #[deref]
     #[deref_mut]

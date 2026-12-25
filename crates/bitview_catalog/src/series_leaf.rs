@@ -21,7 +21,8 @@ pub struct SeriesLeaf {
     /// across one.
     pub accumulation: Accumulation,
     /// What its values measure, when that isn't its value type's unit (e.g. dollars that are a
-    /// price per bitcoin, not an amount).
+    /// price per bitcoin, not an amount). Without one here, the series' own page can still say more: over how many
+    /// blocks, and which figure of them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unit: Option<Arc<str>>,
 }

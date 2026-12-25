@@ -35,9 +35,12 @@ pub struct BlockExtras {
     #[serde(rename = "avgFee")]
     pub avg_fee: Sats,
 
-    /// Average fee rate in sat/vB
+    /// Average fee rate in whole sat/vB, rounded down: the fees over the virtual size of the
+    /// transactions that pay them, as Bitcoin Core's `getblockstats` and mempool.space give it (0
+    /// in a block with its coinbase alone)
     #[serde(rename = "avgFeeRate")]
-    pub avg_fee_rate: FeeRate,
+    #[schemars(example = 3)]
+    pub avg_fee_rate: u64,
 
     /// Raw coinbase transaction scriptsig as hex
     #[serde(rename = "coinbaseRaw")]
@@ -125,6 +128,10 @@ pub struct BlockExtras {
     /// sequence isn't final), from timestamp 1,771,507,776 on; null before
     #[serde(rename = "coinbaseBip54")]
     pub coinbase_bip54: Option<bool>,
+
+    /// Whether the block was built with Stratum V2, as its coinbase says: the tag after the height reads
+    /// `Sv2/pool/miner/`, either name possibly empty (mempool.space's rule)
+    pub sv2: bool,
 
     /// Timestamp when the block was first seen (always null, not yet supported)
     #[serde(rename = "firstSeen")]

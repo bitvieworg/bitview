@@ -19,7 +19,7 @@ mod series;
 pub use api::*;
 pub use r#async::*;
 #[cfg(feature = "full-api")]
-pub(crate) use error::{OptionData, read_sorted};
+pub(crate) use error::{OptionData, read_range, read_sorted};
 pub use error::{Error, Result, SeriesNotFound};
 pub use output::*;
 pub(crate) use pin::check_bound;
@@ -36,6 +36,6 @@ pub use representation_id::RepresentationId;
 pub use series::{Figure, grouped, is_plain};
 pub use series::{
     FormerSeries, Formula, ResolvedQuery, ResolvedSeriesInfo, SeriesAnchor, SeriesEntry, SeriesRead, SeriesRegistry,
-    SharedSeries,
+    SharedSeries, WeightLimit, row_key, row_key_name, row_key_weight,
 };
 pub use vecdb::ReadMode;

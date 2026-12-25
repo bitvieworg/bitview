@@ -18,24 +18,25 @@ pub const HALVING_EPOCH_NAMES: ByHalvingEpoch<CohortName> = ByHalvingEpoch {
 
 #[derive(Debug, Default, Clone, Serialize, Deserialize, JsonSchema)]
 #[cfg_attr(feature = "storage", derive(Traversable))]
+#[cfg_attr(feature = "storage", traversable(choice = "Halvings before they last moved"))]
 pub struct ByHalvingEpoch<T> {
     /// Uses UTXOs created during subsidy-halving epoch 0.
-    #[cfg_attr(feature = "storage", traversable(lead = "Coins last moved before the first halving (2009 to November 2012)."))]
+    #[cfg_attr(feature = "storage", traversable(lead = "Coins last moved before the first halving (2009 to November 2012).", choice = HALVING_EPOCH_NAMES._0.short))]
     _0: T,
     /// Uses UTXOs created during subsidy-halving epoch 1.
-    #[cfg_attr(feature = "storage", traversable(lead = "Coins last moved between the first and second halvings (November 2012 to July 2016)."))]
+    #[cfg_attr(feature = "storage", traversable(lead = "Coins last moved between the first and second halvings (November 2012 to July 2016).", choice = HALVING_EPOCH_NAMES._1.short))]
     _1: T,
     /// Uses UTXOs created during subsidy-halving epoch 2.
-    #[cfg_attr(feature = "storage", traversable(lead = "Coins last moved between the second and third halvings (July 2016 to May 2020)."))]
+    #[cfg_attr(feature = "storage", traversable(lead = "Coins last moved between the second and third halvings (July 2016 to May 2020).", choice = HALVING_EPOCH_NAMES._2.short))]
     _2: T,
     /// Uses UTXOs created during subsidy-halving epoch 3.
-    #[cfg_attr(feature = "storage", traversable(lead = "Coins last moved between the third and fourth halvings (May 2020 to April 2024)."))]
+    #[cfg_attr(feature = "storage", traversable(lead = "Coins last moved between the third and fourth halvings (May 2020 to April 2024).", choice = HALVING_EPOCH_NAMES._3.short))]
     _3: T,
     /// Uses UTXOs created during subsidy-halving epoch 4.
-    #[cfg_attr(feature = "storage", traversable(lead = "Coins last moved between the fourth and fifth halvings (from April 2024)."))]
+    #[cfg_attr(feature = "storage", traversable(lead = "Coins last moved between the fourth and fifth halvings (from April 2024).", choice = HALVING_EPOCH_NAMES._4.short))]
     _4: T,
     /// Uses UTXOs created during subsidy-halving epoch 5.
-    #[cfg_attr(feature = "storage", traversable(lead = "Coins last moved between the fifth and sixth halvings."))]
+    #[cfg_attr(feature = "storage", traversable(lead = "Coins last moved between the fifth and sixth halvings.", choice = HALVING_EPOCH_NAMES._5.short))]
     _5: T,
 }
 

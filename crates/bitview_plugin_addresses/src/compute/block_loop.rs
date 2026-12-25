@@ -5,13 +5,14 @@ use std::{
 
 use bitview_cohort::{AddressType, AddressTypeId, AmountRange};
 use bitview_distribution::readers::{BatchColumns, BlockBounds, ColumnReaders};
-use bitview_plugin_indexer::{Indexer, genesis_output, overwritten_output};
+use bitview_plugin_indexer::Indexer;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_primitives::{AddrTypeId, ByAddrType, Count, TypeIndex};
 use bitview_vecs::PerBlockCumulativeRolling;
-use bitview_error::{OptionData, Result};
+use bitview_plugin::Progress;
+use bitview_error::Result;
 use bitview_exit::Exit;
-use bitview_primitives::{Cents, Height, OutputType, Sats, TxIndex};
+use bitview_primitives::{Cents, Height, OutputType};
 use rayon::prelude::*;
 use tracing::info;
 use vecdb::{ReadableVec, Stamp, VecIndex, unlikely};
@@ -22,12 +23,12 @@ use crate::{
     addr::{AddrMetricsState, AddressVecs, Calendar, Changed, MemberState, SHARDS, shard_of},
     balance::Balances,
     block::{
-        AddrBlockEntry, AddrCache, AddrTypeLookup, GroupScratch, Outflow, OutflowKind, ShardBlocks,
-        TxCounts, TypeBlock, apply_outflow, apply_receive, for_each_addr_in_block,
+        AddrBlockEntry, AddrCache, AddrTypeLookup, EventContext, GroupScratch, NONE_YET, Outflow,
+        ShardBlocks, TypeBlock, apply_events, for_each_addr_in_block,
     },
     compute::write::{UnpublishedState, write},
     exposure::Exposure,
-    state::{AddrCohortState, AddrStates, BalanceTables, CohortLog},
+    state::{AddrCohortState, AddrStates, BalanceTables, CohortLog, Held},
 };
 
 /// A batch's per-block series values and band updates, deferred to run beside the next batch's
@@ -96,9 +97,9 @@ impl PendingApply {
                 "the exposed balances hold the exposed supply at {height}"
             );
             debug_assert_eq!(
-                tables.breakdown.totals(),
-                (root.funded, u64::from(root.supply)),
-                "the breakdown holds every funded address and the address supply at {height}"
+                tables.breakdown.total(),
+                Held::by_all(&root, amount_range),
+                "the breakdown holds what every funded address does at {height}"
             );
             let ranking = tables.exposed.ranking(root.exposed.supply);
             exposure.push(&root, exposed_supply, outflow, ranking, prices[height]);
@@ -110,52 +111,6 @@ impl PendingApply {
                 .for_each(|state| state.inner.reset_block());
         }
     }
-}
-
-/// A BIP30-overwritten coinbase output, removed from its P2PK65 address without a spend.
-#[derive(Clone, Copy)]
-pub(crate) struct Lost {
-    pub height: usize,
-    pub type_index: TypeIndex,
-    pub value: Sats,
-    pub creation_price: Cents,
-}
-
-/// Collects every BIP30-overwritten coinbase output within `blocks`.
-pub(crate) fn collect_lost(
-    indexer: &Indexer,
-    prices: &[Cents],
-    blocks: Range<usize>,
-) -> Result<Vec<Lost>> {
-    blocks
-        .filter_map(|height| {
-            let (origin, supply) = overwritten_output(Height::from(height))?;
-            Some((height, origin, supply.value))
-        })
-        .map(|(height, origin, value)| -> Result<Lost> {
-            let vecs = indexer.vecs();
-            let coinbase = vecs
-                .transactions
-                .first_tx_index
-                .collect_one(origin)
-                .data()?;
-            let output = vecs
-                .transactions
-                .first_txout_index
-                .collect_one(coinbase)
-                .data()?;
-            debug_assert_eq!(
-                vecs.outputs.output_type.collect_one(output),
-                Some(OutputType::P2PK65)
-            );
-            Ok(Lost {
-                height,
-                type_index: vecs.outputs.type_index.collect_one(output).data()?,
-                value,
-                creation_price: prices[usize::from(origin)],
-            })
-        })
-        .collect()
 }
 
 /// Collects per-block calendar year indices and the year start heights for `blocks`.
@@ -187,6 +142,7 @@ pub struct ReplayEnv<'a> {
     pub mappings: &'a MappingsVecs,
     pub prices: &'a [Cents],
     pub exit: &'a Exit,
+    pub progress: &'a Progress,
 }
 
 /// Batch-pipelined incremental block replay driver used by [`process_chunk`]. Returns the next
@@ -205,11 +161,11 @@ fn run_blocks(
         mappings,
         prices,
         exit: _,
+        progress: _,
     } = env;
     let start_usize = blocks.start;
     let end_usize = blocks.end;
 
-    let lost = collect_lost(indexer, prices, blocks.clone())?;
     let (years, year_starts) = collect_years(mappings, blocks.clone());
 
     // Each type's first address index per block of the range, for telling new addresses apart.
@@ -240,8 +196,6 @@ fn run_blocks(
             output_indexes,
             input_types,
             input_indexes,
-            tx_in_counts,
-            tx_out_counts,
             ..
         } = columns;
 
@@ -297,31 +251,19 @@ fn run_blocks(
                     .clone()
                     .into_par_iter()
                     .map_init(GroupScratch::default, |scratch, height| {
-                        let (first, tx_range) = batch.block_txs(height);
-                        let txs = TxCounts {
-                            first,
-                            inputs: &tx_in_counts[tx_range.clone()],
-                            outputs: &tx_out_counts[tx_range],
-                        };
                         let mut blocks = ShardBlocks::default();
                         let direct_reuse =
-                            for_each_addr_in_block(height, batch, columns, &txs, scratch, |ev| {
+                            for_each_addr_in_block(height, batch, columns, scratch, |ev| {
                                 let block = ev
                                     .addr_type
                                     .select_mut(&mut blocks[shard_of(ev.type_index)]);
                                 block.entries.push(AddrBlockEntry {
                                     type_index: ev.type_index,
                                     tx_count: ev.tx_count,
-                                    received: ev.received,
-                                    spend_count: ev.spends.len() as u32,
+                                    first_spend: ev.first_spend,
+                                    event_count: ev.events.len() as u32,
                                 });
-                                block.spends.extend(ev.spends.iter().map(|s| {
-                                    (
-                                        TxIndex::new(s.tx_index),
-                                        Sats::from(s.value),
-                                        prices[s.creation_height as usize],
-                                    )
-                                }));
+                                block.events.extend_from_slice(ev.events);
                             });
                         (blocks, direct_reuse)
                     })
@@ -348,7 +290,6 @@ fn run_blocks(
 
         // Each address touches only its own state, so every shard of every type runs apart from
         // the same base metrics; cohort changes are logged per block and applied below in order.
-        let block_prices = &prices[batch.blocks.clone()];
         let block_years = &years[offset..end_offset];
         let mut base = addr_states.metrics.clone();
         base.reset_per_block();
@@ -372,11 +313,10 @@ fn run_blocks(
                     &mut lookup,
                     blocks,
                     batch.blocks.start,
-                    block_prices,
+                    prices,
                     block_years,
                     &year_starts,
                     member,
-                    &lost,
                     processed,
                 );
                 id
@@ -389,15 +329,7 @@ fn run_blocks(
             .blocks
             .clone()
             .into_par_iter()
-            .map(|height| {
-                let (first, tx_range) = batch.block_txs(height);
-                let txs = TxCounts {
-                    first,
-                    inputs: &tx_in_counts[tx_range.clone()],
-                    outputs: &tx_out_counts[tx_range],
-                };
-                Outflow::of_block(height, batch, columns, &txs, cache_ref)
-            })
+            .map(|height| Outflow::of_block(height, batch, columns, cache_ref))
             .collect::<Vec<_>>();
 
         // The next batch's shards start from this one's last counters: set now, from each lane's
@@ -487,10 +419,9 @@ pub fn process_chunk(
     Ok(next)
 }
 
-/// Apply one shard of an address type's blocks in order: per block its transaction counts,
-/// receives, then spends (the block-level convention the README states). `member` is the type's
-/// counters (none for P2A) the shard starts from. Writes each block's cohort changes and the
-/// member after it to `processed`, and each hidden address's exposing transaction to `exposed_by`.
+/// Applies one shard of an address type's blocks in order. `prices` are from genesis; `member` is
+/// the type's counters (none for P2A) the shard starts from. Writes each block's cohort changes and
+/// the member after it to `processed`, and each hidden address's exposing transaction to `lookup`.
 #[allow(clippy::too_many_arguments)]
 fn process_shard(
     output_type: OutputType,
@@ -501,102 +432,44 @@ fn process_shard(
     years: &[usize],
     year_starts: &[Height],
     mut member: Option<MemberState>,
-    lost: &[Lost],
     processed: &mut [(CohortLog, Option<MemberState>)],
 ) {
-    let lost = if output_type == OutputType::P2PK65 {
-        lost
-    } else {
-        &[]
-    };
-    for (height, (((block, &price), &year), processed)) in
-        (first_height..).zip(blocks.iter_mut().zip(prices).zip(years).zip(processed))
+    for (height, ((block, &year), processed)) in
+        (first_height..).zip(blocks.iter_mut().zip(years).zip(processed))
     {
-        let calendar = Calendar {
-            height: Height::from(height),
-            year,
-            starts: year_starts,
+        let context = EventContext {
+            output_type,
+            calendar: Calendar {
+                height: Height::from(height),
+                year,
+                starts: year_starts,
+            },
+            prices,
         };
-        let TypeBlock { entries, spends } = mem::take(block);
+        let TypeBlock { entries, events } = mem::take(block);
         if let Some(member) = &mut member {
             member.reset_per_block();
         }
-        let is_genesis = genesis_output(calendar.height).is_some();
-        let mut cohorts = CohortLog::with_capacity(entries.len() + spends.len());
-        let mut spend_cursor = 0usize;
+        let mut cohorts = CohortLog::with_capacity(entries.len(), events.len());
+        let mut events = events.as_slice();
         for entry in entries {
-            lookup.add_tx_count(entry.type_index, entry.tx_count);
-            let addr_spends = &spends[spend_cursor..spend_cursor + entry.spend_count as usize];
-            spend_cursor += entry.spend_count as usize;
-            // The genesis output never enters the UTXO set: its address is seen in the block and
-            // paid nothing, after `add_tx_count` gives it the record every new address takes.
-            // Only the address API adds the output back (`Query::addr`).
-            let received = (!is_genesis).then_some(entry.received).flatten();
-            if let Some(summary) = received {
-                let exposed = lookup.with_receive(entry.type_index, |addr_data, status| {
-                    apply_receive(
-                        addr_data,
-                        status,
-                        &summary,
-                        &mut cohorts,
-                        price,
-                        output_type,
-                        member.as_mut(),
-                        &calendar,
-                    )
-                });
-                if !exposed {
-                    lookup.still_hidden(entry.type_index);
-                }
-            }
-            if !addr_spends.is_empty() {
-                let also_received = received.is_some();
-                let was_exposed = lookup.with_send(entry.type_index, |addr_data| {
-                    let was_exposed = addr_data.is_pubkey_exposed(output_type);
-                    for (i, &(_, value, prev_price)) in addr_spends.iter().enumerate() {
-                        apply_outflow(
-                            addr_data,
-                            value,
-                            &mut cohorts,
-                            output_type,
-                            member.as_mut(),
-                            &calendar,
-                            OutflowKind::Send {
-                                prev_price,
-                                current_price: price,
-                                is_first_encounter: i == 0,
-                                also_received,
-                            },
-                        );
-                    }
-                    was_exposed
-                });
-                if !was_exposed {
-                    lookup.exposed_by(entry.type_index, addr_spends[0].0);
-                }
+            let (addr_events, rest) = events.split_at(entry.event_count as usize);
+            events = rest;
+            let addr = lookup.addr(entry.type_index);
+            let was_exposed = addr.is_pubkey_exposed(output_type);
+            apply_events(
+                addr,
+                entry.tx_count,
+                addr_events,
+                &context,
+                member.as_mut(),
+                &mut cohorts,
+            );
+            if !was_exposed {
+                lookup.exposed_by(entry.type_index, entry.first_spend.unwrap_or(NONE_YET));
             }
         }
-        debug_assert_eq!(spend_cursor, spends.len());
-        // The duplicate coinbase pays the overwritten output's address in this block, so by now
-        // the address is in this shard's map exactly when the shard owns it.
-        for lost in lost.iter().filter(|lost| lost.height == height) {
-            if !lookup.contains(lost.type_index) {
-                continue;
-            }
-            lookup.with_send(lost.type_index, |addr_data| {
-                apply_outflow(
-                    addr_data,
-                    lost.value,
-                    &mut cohorts,
-                    output_type,
-                    member.as_mut(),
-                    &calendar,
-                    OutflowKind::Lost {
-                        creation_price: lost.creation_price,
-                    },
-                );
-            });
-        }
+        debug_assert!(events.is_empty());
         *processed = (cohorts, member);
     }
 }

@@ -36,7 +36,7 @@ impl ComputePlugin for Vecs {
         try_join(
             || {
                 try_join(
-                    || interval.compute(indexer, exit),
+                    || interval.compute(starting_height, mappings, exit),
                     || {
                         sigop_cost.compute_cumulative_sum_from_indexes(
                             starting_height,

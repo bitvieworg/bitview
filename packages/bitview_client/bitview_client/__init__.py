@@ -4,6 +4,7 @@
 from __future__ import annotations
 from dataclasses import dataclass, fields
 from functools import cached_property
+from importlib import import_module
 from typing import TypeVar, Generic, Any, Callable, Dict, Optional, List, Iterator, Literal, TypedDict, Union, Protocol, Tuple, TYPE_CHECKING
 from http.client import HTTPException, HTTPSConnection, HTTPConnection
 from urllib.parse import quote, urlencode, urlparse
@@ -101,8 +102,7 @@ TxVersion = int
 TxState = Literal["waiting", "mined", "replaced", "dropped", "unknown"]
 # Index of a transaction output.
 TxOutIndex = int
-# Chain-wide transaction index (0 = the genesis coinbase). For an
-# in-block position, use `BlockTxIndex` instead.
+# Chain-wide transaction index (0 = the genesis coinbase).
 TxIndex = int
 # Index of a transaction input.
 TxInIndex = int
@@ -140,6 +140,8 @@ Seconds = int
 Score = int
 # A signed amount in satoshis.
 SatsSigned = int
+# A mean amount in sats.
+SatsFract = float
 # An amount in satoshis (100,000,000 to a bitcoin).
 Sats = int
 # Consecutive transactions kept from the prior block, `[start, count]`: its positions
@@ -218,6 +220,8 @@ MempoolBlockIndex = int
 # `GET /api/mempool-blocks/{index}/diff/{since}` to follow changes.
 # A decimal string, since JavaScript numbers can't hold every 64-bit value.
 MempoolBlockHash = str
+# Whether a series is what was asked for.
+Match = Union[Literal["full"], Literal["closest"]]
 LogLevel = Literal["error", "warn", "info", "debug", "trace"]
 # Maximum number of results to return; each parameter states what omitting it means.
 Limit = int
@@ -253,7 +257,7 @@ Format = Literal["json", "csv"]
 Float = float
 # Yes or no: 1 yes, 0 no; undefined (null) where the question doesn't apply yet.
 Flag = int
-# Fee rate stored in milli-sat/vB and exposed as sat/vB.
+# A fee rate in satoshis per virtual byte (sat/vB).
 FeeRate = float
 # Why an address's public key is on show, in the order the reasons are tried.
 ExposedBy = Union[Literal["type"], Literal["spent"], Literal["pending"], Literal["sibling"]]
@@ -281,12 +285,21 @@ DifficultyEpoch = int
 Difficulty = float
 # A duration in days.
 Days = float
+# Which of a day's values are compared.
+DayValue = Union[Literal["first_block"], Literal["last_block"], Literal["high"], Literal["low"], Literal["total"], Literal["whole_day"], Literal["high_and_low"]]
+# What a transaction is, the first of these that fits. `token`: one of its `OP_RETURN` outputs is
+# Runes, Omni, Open Assets, Colu or CoinSpark. `inscription`: it carries an Ordinals inscription.
+# `op_return`: it has an `OP_RETURN` output of another protocol. `plain`: none of these, as
+# `plain_tx_count` counts them.
+DayTxKind = Literal["token", "inscription", "op_return", "plain"]
 # Index of a 3-day period.
 Day3 = int
 # Index of a day.
 Day1 = int
 # Calendar date in YYYY-MM-DD format.
 Date = str
+# One series' answer among several, in the order asked: the last time, or why there is none.
+LastTimeItem = Union["SeriesLastTime", "SeriesItemError"]
 # A confirmed point of the chain: a block height (`840000`) or a UTC calendar day (`YYYY-MM-DD`).
 HeightOrDate = Union[Height, Date]
 # A quote currency prices are served in: USD only.
@@ -440,6 +453,18 @@ class HashrateEntry(TypedDict):
     timestamp: Timestamp
     avgHashrate: int
 
+class Served(TypedDict):
+    """
+    The answers the server gave since it started, counted in its memory alone. Between two readings with the same
+    `started_at`, the difference is what it answered meanwhile.
+
+    Attributes:
+        answers: Answers to requests of any kind, pages and errors included. Of an assistant's calls through `/mcp`, the requests they make are counted, not the calls.
+        failed: Those of them that failed, with a status of 500 or more
+    """
+    answers: int
+    failed: int
+
 class PaginatedSeries(TypedDict):
     """
     A paginated list of available series names (up to 1,000 per page)
@@ -533,6 +558,17 @@ class MempoolInfo(TypedDict):
     total_fee: Sats
     fee_histogram: List[List[float]]
 
+class DayTxSpend(TypedDict):
+    """
+    What a transaction spends of another
+
+    Attributes:
+        tx_index: The other's number
+        value: Sats spent of its outputs
+    """
+    tx_index: TxIndex
+    value: Sats
+
 class CpfpEntry(TypedDict):
     """
     A transaction in a CPFP relationship.
@@ -549,6 +585,24 @@ class EmptyCpfp(TypedDict):
         ancestors: Always empty.
     """
     ancestors: List[CpfpEntry]
+
+class BlockTxSummary(TypedDict):
+    """
+    One transaction of a block in mempool.space's block summary shape.
+
+    Attributes:
+        fee: Fee in sats, the coinbase 0
+        vsize: Weight / 4, unrounded
+        value: Sum of its outputs, in sats
+        rate: Effective feerate in sat/vB, unrounded: fee * 4 / weight, or that of its chunk when relatives in the block change it
+        flags: mempool.space's transaction flag bits (its `TransactionFlags`)
+    """
+    txid: Txid
+    fee: Sats
+    vsize: float
+    value: Sats
+    rate: float
+    flags: int
 
 class BlockTemplateTransaction(TypedDict):
     """
@@ -617,7 +671,8 @@ class PoolStats(TypedDict):
         slug: URL-friendly pool identifier
         avgMatchRate: Mean match rate (percent) of the pool's blocks in the period that this server holds an audit of; null when it holds none. Blocks without one are left out: audits start when the server first ran with them, so a period reaching further back averages only the audited part.
         avgFeeDelta: Mean of `(fees - expectedFees) / expectedFees` over the same audited blocks (those expecting fees), a decimal string as mempool.space writes it; null when there are none.
-        auditedBlocks: How many of the pool's blocks in the period this server holds an audit of. Not in mempool.space's answer, nor are the two sums over them.
+        auditedBlocks: How many of the pool's blocks in the period this server holds an audit of. Not in mempool.space's answer, nor are the count and the two sums over them.
+        auditedBlocksMissingTxs: How many of the audited blocks left out at least one payment expected in them: `missingTxs` in a block's audit. It is what one server saw, as the pool may never have received that payment.
         auditedFees: What the audited blocks held in fees, in sats. Set against `auditedExpectedFees` it says what share of the money was missed; `avgFeeDelta` counts a block with few fees as much as one with many.
         auditedExpectedFees: What this server's node expected the audited blocks to hold in fees when each was found, in sats
         poolUniqueId: Zero-based pool ID, matching mempool.space's `unique_id`
@@ -633,6 +688,7 @@ class PoolStats(TypedDict):
     avgMatchRate: Optional[float]
     avgFeeDelta: Optional[str]
     auditedBlocks: int
+    auditedBlocksMissingTxs: int
     auditedFees: Sats
     auditedExpectedFees: Sats
     poolUniqueId: int
@@ -758,6 +814,78 @@ class LandingMinutes(TypedDict):
     late: int
     likely: int
 
+class UnfinishedRow(TypedDict):
+    """
+    A row whose period isn't over: its values can still change, and a total is not to be compared with a whole period's.
+
+    Attributes:
+        row: What names the row.
+        until: The time of the last block counted in it, UTC.
+        height: The height of that block.
+    """
+    row: Any
+    until: str
+    height: Height
+
+class _SeriesTableRequired(TypedDict):
+    columns: List[str]
+    rows: List[List[Any]]
+    unit: dict[str, str]
+    unfinished: Optional[UnfinishedRow]
+
+class SeriesTable(_SeriesTableRequired, total=False):
+    """
+    JSON response of `GET /api/series/{series}/{index}/table`: rows that can be read alone.
+
+    Attributes:
+        columns: The name of each cell of a row: what names the row (`date`, `time`, `height`, `epoch`, or the index's own name), its `time` beside a height or an epoch, then each series as it was asked, but for `date`, `timestamp` or the row's own number, which are there already.
+        rows: One row per period, epoch, block or entity, oldest first, its cells in the order of `columns`. `null` is no value.
+        unit: What each column holds, by its name: how long a row is; what the values measure, over which blocks, and how a period's blocks make one.
+        unfinished: The last row, when its period isn't over: its values can still change, and a total is not to be compared with a whole period's. `null` when no row is a period still running.
+        note: How far off exchanges' prices the columns made with Bitview's own price can be, and where they have no price yet. Absent when neither applies.
+    """
+    note: Optional[str]
+
+class LatestValue(TypedDict):
+    """
+    A series and its newest value.
+
+    Attributes:
+        match: `full` when its name, its id or one sentence about it says every word of the question; `closest` when none does, or the question has a date or a "not": it may not be what was meant.
+        met: How much of the question the series says, 0 to 1, a rare word counting for more than a common one.
+        summary: What the series is, the first paragraph of its description; `null` when it has none.
+        value: As `GET /api/series/{series}/{index}/latest` writes it; `null` where the series has no value at that block.
+        unit: What the value measures; `null` when undocumented.
+        index: The kind of row the value is read at: a block (`height`) where the series has one, else a day (`day1`), else the first index it is served at.
+        row: Which row: a block's height, a period's first day, or its number; `null` when that index has no row yet.
+        unfinished: The row again when its period isn't over: its value can still change. `null` when only a reorganization can change it.
+    """
+    id: SeriesName
+    match: Match
+    met: float
+    summary: Optional[str]
+    value: Any
+    unit: Optional[str]
+    index: Index
+    row: Any
+    unfinished: Optional[UnfinishedRow]
+
+class _SearchLatestRequired(TypedDict):
+    height: Height
+    time: str
+    series: List[LatestValue]
+
+class SearchLatest(_SearchLatestRequired, total=False):
+    """
+    JSON response of `GET /api/series/search/latest`: the series found, best match first, each with its value at one block.
+
+    Attributes:
+        height: The last block every value counts.
+        time: That block's time, UTC, as its miner wrote it.
+        searched_for: The words searched for, where one that no series says was read as another: a typing error, or a word cut short. `null` when they are those asked.
+    """
+    searched_for: Optional[str]
+
 class SyncStatus(TypedDict):
     """
     Attributes:
@@ -794,6 +922,30 @@ class RewardStats(TypedDict):
     totalFee: str
     totalTx: str
 
+class PatoshiValue(TypedDict):
+    """
+    What one block mined
+
+    Attributes:
+        value: Sats
+    """
+    height: Height
+    value: Sats
+
+class PatoshiMove(TypedDict):
+    """
+    A block whose coins have moved
+
+    Attributes:
+        value: Sats
+        moved_height: The block that spent them
+        moved_time: That block's header time, in Unix seconds
+    """
+    height: Height
+    value: Sats
+    moved_height: Height
+    moved_time: Timestamp
+
 class OracleBlockPayments(TypedDict):
     """
     One block's payments read as round dollars, over the oracle's search window for it.
@@ -805,6 +957,68 @@ class OracleBlockPayments(TypedDict):
     height: Height
     first_bucket: int
     counts: List[int]
+
+class OldestCoins(TypedDict):
+    """
+    The oldest coin that moved on each UTC day, in columns with an entry a day from 1 January 2009
+    on, as the series at `day1` have them; null on a day that moved none
+
+    Attributes:
+        height: The block it moved in
+        last_moved_height: The block it had last moved in, or was mined in
+        last_moved_time: That block's header time, in Unix seconds
+        value: Sats it held
+        mined: Sats of `value` that had never moved since they were mined: all of it or 0
+    """
+    height: List[Optional[Height]]
+    last_moved_height: List[Optional[Height]]
+    last_moved_time: List[Optional[Timestamp]]
+    value: List[Optional[Sats]]
+    mined: List[Optional[Sats]]
+
+class OldCoinsOrigin(TypedDict):
+    """
+    The coins that had come in with one block, and moved in the blocks read after staying still for
+    at least the age asked, in whichever payments
+
+    Attributes:
+        last_moved_height: The block they had last moved in, or were mined in
+        last_moved_time: That block's header time, in Unix seconds
+        value: Sats moved
+        coins: How many coins (transaction outputs) that was
+        mined: Sats of `value` that had never moved since they were mined: coins straight from that block's coinbase transaction
+        worth_then: US dollars they were worth when they had last moved; null before the first price
+        worth: US dollars they were worth on moving, each at the price of the block it moved in; null when one moved before the first price
+    """
+    last_moved_height: Height
+    last_moved_time: Timestamp
+    value: Sats
+    coins: int
+    mined: Sats
+    worth_then: float
+    worth: float
+
+class OldCoins(TypedDict):
+    """
+    The coins that moved in some blocks after staying still for at least an age, by the block each
+    had last moved in
+
+    Attributes:
+        first: The first block read
+        last: The last block read: for a day not over, the latest
+        value: Sats moved, those of every origin
+        coins: How many coins (transaction outputs) that was, those of every origin
+        origins: How many blocks the coins had come in with: above 100, `longest` leaves some out
+        longest: The blocks the coins had come in with, each with those of its coins that moved: oldest first, 100 at most
+        largest_by_month: The one that the most bitcoin moved from, of each month there is any from (the older of two equals): oldest month first
+    """
+    first: Height
+    last: Height
+    value: Sats
+    coins: int
+    origins: int
+    longest: List[OldCoinsOrigin]
+    largest_by_month: List[OldCoinsOrigin]
 
 class MerkleProof(TypedDict):
     """
@@ -971,6 +1185,7 @@ class Health(TypedDict):
     timestamp: str
     started_at: str
     uptime_seconds: int
+    served: Served
     indexed_height: Height
     computed_height: Height
     tip_height: Height
@@ -1005,6 +1220,7 @@ class RbfTx(_RbfTxRequired, total=False):
 
     Attributes:
         value: Sum of output amounts.
+        rate: Effective fee rate in sat/vB, rounded up to a thousandth: `GET /api/v1/cpfp/{txid}` gives it unrounded
         rbf: BIP-125 signaling: at least one input has sequence < 0xffffffff-1.
         fullRbf: On a transaction that replaced others: whether one it directly replaced didn't signal (mempool.space's `tx.fullRbf`). Absent on one that replaced none.
         mined: `true` when this transaction is confirmed; absent otherwise.
@@ -1157,6 +1373,23 @@ class AddressExposed(TypedDict):
     by: Optional[ExposedBy]
     unchecked: List[Unchecked]
 
+class ItemError(TypedDict):
+    """
+    The code and message a request for this series alone would have failed with.
+    """
+    code: ErrorCode
+    message: str
+
+class SeriesItemError(TypedDict):
+    """
+    A series that couldn't be answered while others were.
+
+    Attributes:
+        series: The name asked for.
+    """
+    series: SeriesName
+    error: ItemError
+
 class ErrorDetail(TypedDict):
     """
     Attributes:
@@ -1269,6 +1502,87 @@ class DiskUsage(TypedDict):
     brk: str
     brk_bytes: int
 
+class DaysBefore(TypedDict):
+    """
+    What the days before were like: of their values in order, the one a tenth of the way up, the middle one and the one a
+    tenth from the top. Eight days in ten were between `p10` and `p90`.
+    """
+    p10: float
+    median: float
+    p90: float
+
+class DayTxSample(TypedDict):
+    """
+    Transactions in columns: each list has an entry for each, in the chain's order
+
+    Attributes:
+        tx_index: Its number in the whole chain: `GET /api/tx-index/{index}` gives its ID
+        time: Its block's header time, in Unix seconds: it can fall in the day before, or be earlier than the entry before it
+        sent: Sats it sent
+        addresses: How many different addresses it sent them to. An output without an address (bare multisig, an unknown script) counts in `sent` and not here, so this can be 0 beside it
+    """
+    tx_index: List[TxIndex]
+    kind: List[DayTxKind]
+    time: List[Timestamp]
+    sent: List[Sats]
+    addresses: List[int]
+
+class DayTxKindTotal(TypedDict):
+    """
+    A day's transactions of one kind
+
+    Attributes:
+        count: How many
+        sent: Sats they sent
+    """
+    kind: DayTxKind
+    count: int
+    sent: Sats
+
+class DayTx(TypedDict):
+    """
+    One of a day's largest transactions
+
+    Attributes:
+        tx_index: Its number in the whole chain: `GET /api/tx-index/{index}` gives its ID
+        time: Its block's header time, in Unix seconds: it can fall in the day before
+        sent: Sats it sent
+        addresses: How many different addresses it sent them to. An output without an address (bare multisig, an unknown script) counts in `sent` and not here, so this can be 0 beside it
+        input_value: Sats in all it spent: the sum of its inputs
+        spends: The others of `largest` it spends outputs of, directly. That can be change the other sent back to itself. Empty for most
+    """
+    tx_index: TxIndex
+    kind: DayTxKind
+    time: Timestamp
+    sent: Sats
+    addresses: int
+    input_value: Sats
+    spends: List[DayTxSpend]
+
+class DayTxs(TypedDict):
+    """
+    A UTC day's transactions: totals, a sample and the largest. The coinbases, the miners' own, are
+    in none of it
+
+    Attributes:
+        first: The day's first block
+        last: Its last block: for a day not over, the latest
+        count: How many transactions
+        sent: Sats they sent: all outputs but those to an address the transaction spent from and `OP_RETURN` ones. An upper limit, as change to a new address counts
+        kinds: The same by kind: all four, `token` first, adding up to the day
+        every: The sample holds one transaction in this many
+        sample: The `every`-th transaction of the day in the chain's order, the one `every` further on, and so on. `every` grows with a day that isn't over, so only a closed day keeps its rows
+        largest: The 150 that sent the most, largest first
+    """
+    first: Height
+    last: Height
+    count: int
+    sent: Sats
+    kinds: List[DayTxKindTotal]
+    every: int
+    sample: DayTxSample
+    largest: List[DayTx]
+
 class _UsualFeesRequired(TypedDict):
     first_day: Date
     last_day: Date
@@ -1327,6 +1641,80 @@ class PoolInfo(TypedDict):
     unique_id: int
     former_names: List[FormerPoolName]
 
+class PatoshiDay(TypedDict):
+    """
+    One day's blocks
+
+    Attributes:
+        date: UTC day, on the running maximum of block times, as the series by day have it
+        heights: The day's blocks
+    """
+    date: Date
+    heights: List[Height]
+
+class PatoshiBlocks(TypedDict):
+    """
+    The blocks `is_patoshi` marks, likely mined by Satoshi, and which of their coins have moved
+
+    Attributes:
+        about: What the list claims and what it doesn't, in a sentence
+        unmoved: Sats these blocks mined that have never moved: `patoshi_supply` at the latest block
+        value: Sats each block mined, except those in `other_values`
+        other_values: The blocks that mined another amount: those with fees, and block 0 at 0, whose 50 BTC can never be spent
+        days: The blocks by UTC day, oldest first; a day without any is left out
+        moved: The blocks whose coins have moved, by height
+        unmarked_blocks: The other blocks up to the last marked one, nearly all other miners'
+        unmarked_unmoved_blocks: How many of those mined coins that have never moved. About 1,100 of them are likely the pattern's own, which `is_patoshi` leaves out: other miners' are nearer 3,800
+    """
+    about: str
+    unmoved: Sats
+    value: Sats
+    other_values: List[PatoshiValue]
+    days: List[PatoshiDay]
+    moved: List[PatoshiMove]
+    unmarked_blocks: int
+    unmarked_unmoved_blocks: int
+
+class LikeDay(TypedDict):
+    """
+    A day and its value.
+    """
+    date: Date
+    value: float
+
+class SeriesLastTime(TypedDict):
+    """
+    The last time a series was as high and as low as on a day, or as a given figure.
+
+    Attributes:
+        at: The day looked back from.
+        height: The last block that day's value holds data of.
+        value: That day's value, or the figure asked for.
+        last_as_high: The last day before `at` as high as `value` or higher; `at` itself counts for a figure asked for. `null` is never, since `since`.
+        last_as_low: The last day before `at` as low as `value` or lower, in the same way.
+        since: The first day with a value other than 0: how far back the search goes.
+        days: How many days have a value from `since` to `at`, `at` itself among them.
+        days_higher: How many of those days were higher than `value`: with 9, it is the 10th highest.
+        days_lower: How many of those days were lower than `value`: with 9, it is the 10th lowest.
+        unfinished: The day `at` again when it isn't over: its next block can change its value. `null` when only a reorganization can.
+        last_90_days: The 90 days before `at`; `null` when fewer than 45 of them have a value.
+        text: The answer in words, then what the series measures and, for one made with Bitview's own price, how far off that can be. It names the last day as high or as low when that is further back than `last_90_days`; else it says how the value stands among those.
+    """
+    series: SeriesName
+    at: Date
+    height: Height
+    value: float
+    compares: DayValue
+    last_as_high: Optional[LikeDay]
+    last_as_low: Optional[LikeDay]
+    since: Date
+    days: int
+    days_higher: int
+    days_lower: int
+    unfinished: Optional[UnfinishedRow]
+    last_90_days: Optional[DaysBefore]
+    text: str
+
 class CpfpClusterTx(TypedDict):
     """
     Attributes:
@@ -1340,10 +1728,10 @@ class CpfpClusterTx(TypedDict):
 class CpfpClusterChunk(TypedDict):
     """
     One linearized chunk inside a `CpfpCluster`. `txs` follows `CpfpCluster.txs` order (topological);
-    `feerate` is the chunk's, shared by all its transactions.
+    `feerate` is the chunk's in sat/vB, unrounded: what its transactions pay over their weight / 4.
     """
     txs: List[CpfpClusterTxIndex]
-    feerate: FeeRate
+    feerate: float
 
 class CpfpCluster(TypedDict):
     """
@@ -1363,7 +1751,7 @@ class _CpfpInfoRequired(TypedDict):
     ancestors: List[CpfpEntry]
     bestDescendant: Optional[CpfpEntry]
     descendants: List[CpfpEntry]
-    effectiveFeePerVsize: FeeRate
+    effectiveFeePerVsize: float
     feeShortfall: Sats
     sigops: SigOps
     fee: Sats
@@ -1376,7 +1764,7 @@ class CpfpInfo(_CpfpInfoRequired, total=False):
 
     Attributes:
         bestDescendant: Best (highest fee rate) descendant, if any.
-        effectiveFeePerVsize: Effective fee rate considering CPFP relationships (sat/vB). This is the seed's chunk feerate after lift-merging, i.e. the rate Core/mempool.space would surface for this tx.
+        effectiveFeePerVsize: Effective fee rate considering CPFP relationships (sat/vB), unrounded. This is the seed's chunk feerate after lift-merging, i.e. the rate Core/mempool.space would surface for this tx.
         feeShortfall: What to add for this transaction to pay `fastestFee` of `/api/v1/fees/precise` with its unconfirmed ancestors (sats), 0 when it does: enough for its sender's replacement, which also pays for the descendants it evicts, or on top of its own size's fee for a child spending it. Not in mempool.space's answer.
         sigops: BIP-141 sigop cost for the seed tx (witness sigops count as 1, legacy and P2SH-redeem sigops count as 4), counted from its body: at most a block's sigop budget.
         fee: Transaction fee (sats).
@@ -1391,13 +1779,101 @@ class ConfirmedCpfp(TypedDict):
     CPFP of a confirmed transaction with relatives in its block: its package there.
 
     Attributes:
-        effectiveFeePerVsize: Feerate of the chunk holding the transaction when its block's relatives are linearized (sat/vB).
+        effectiveFeePerVsize: Feerate of the chunk holding the transaction when its block's relatives are linearized (sat/vB), unrounded.
         cluster: The transaction's relatives in its block.
     """
     ancestors: List[CpfpEntry]
     descendants: List[CpfpEntry]
-    effectiveFeePerVsize: FeeRate
+    effectiveFeePerVsize: float
     cluster: CpfpCluster
+
+class _CatalogFigureRequired(TypedDict):
+    name: str
+    description: str
+    dated: bool
+    series: List[List[Union[str, List[int]]]]
+
+class CatalogFigure(_CatalogFigureRequired, total=False):
+    """
+    Series that measure the same thing, and differ only by what they are a choice of. Its id is its first series': the
+    plainest one, of the whole where there is one.
+
+    Attributes:
+        description: What it is, in a sentence
+        dated: Whether its first series has values by date
+        shared: The words all its series share
+        series: Each series' id and the words of its own, the plainest first
+    """
+    shared: List[int]
+
+class CatalogGroup(TypedDict):
+    """
+    Figures that stand together under a few words.
+
+    Attributes:
+        name: Empty for the figures a sheet begins with
+        figures: The ones people ask for most first, as of the release
+    """
+    name: str
+    figures: List[CatalogFigure]
+
+class CatalogCover(TypedDict):
+    """
+    A sheet as the front shows it, closed.
+
+    Attributes:
+        name: Its name; `/api/catalog/{sheet}` takes it in lower case
+        count: How many series are on it
+        face: The id of the series that stands for it
+    """
+    name: str
+    count: int
+    face: str
+
+class Catalog(TypedDict):
+    """
+    The Catalog's front: every series Bitview has, on a few sheets.
+
+    Attributes:
+        count: How many series there are in all
+        sheets: In the order they are shown
+    """
+    count: int
+    sheets: List[CatalogCover]
+
+class CatalogChoice(TypedDict):
+    """
+    One thing to choose, such as over what time or whose coins.
+    """
+    name: str
+    words: List[str]
+
+class CatalogSheet(TypedDict):
+    """
+    A sheet of the Catalog: its series, gathered into figures.
+
+    Attributes:
+        choices: What the series of a figure differ by, one list of words each. Figures and series name a word by its place in all these lists laid end to end, counted from 0
+    """
+    name: str
+    choices: List[CatalogChoice]
+    groups: List[CatalogGroup]
+
+class AddressTxSummary(TypedDict):
+    """
+    A confirmed transaction of an address and what it did to the address's balance
+
+    Attributes:
+        height: Height of its block
+        value: What the address received less what it spent (sats): negative when it spent more
+        time: Time of its block
+        tx_position: Its place in its block, 0 for the coinbase
+    """
+    txid: Txid
+    height: Height
+    value: int
+    time: Timestamp
+    tx_position: BlockTxIndex
 
 class _TxStatusRequired(TypedDict):
     confirmed: bool
@@ -1959,10 +2435,12 @@ class AddressBreakdownBins(TypedDict):
         bin: The bin's index into `edges`.
         count: Number of addresses in the bin.
         supply: BTC they hold.
+        outputs: Unspent outputs these addresses hold.
     """
     bin: List[int]
     count: List[int]
     supply: List[Bitcoin]
+    outputs: List[int]
 
 class AddressBreakdownGroup(TypedDict):
     """
@@ -1973,6 +2451,7 @@ class AddressBreakdownGroup(TypedDict):
         last_signed_year: UTC calendar year, of the block's monotonic time, the address last signed: its last spend, or its first funding if it never spent. Funding an address more keeps its year; one emptied and funded again counts from that funding.
         count: Number of addresses in the group.
         supply: BTC they hold.
+        outputs: Unspent outputs these addresses hold.
         bins: The bins holding any of them, as columns from the lowest balances.
     """
     type: AddressTypeId
@@ -1980,6 +2459,7 @@ class AddressBreakdownGroup(TypedDict):
     last_signed_year: int
     count: int
     supply: Bitcoin
+    outputs: int
     bins: AddressBreakdownBins
 
 class AddressBreakdown(TypedDict):
@@ -1991,6 +2471,7 @@ class AddressBreakdown(TypedDict):
         date: UTC date of the represented block's monotonic timestamp (the running maximum of block times).
         count: Number of funded addresses.
         supply: BTC they hold.
+        outputs: Unspent outputs these addresses hold.
         edges: The balance bins' edges in BTC: bin `i` holds balances from `edges[i]` up to, not including, `edges[i + 1]`. Bin 0 is the zero balance (addresses holding only zero-value outputs); the others cover 1 satoshi to the 21M BTC cap, 16 a decade: edges at 10^(k/16) satoshis rounded, each listed once, so every power of ten is one and the lowest bins are a satoshi or two wide. The last edge is the cap.
         groups: The groups holding any address, by type, hidden before exposed, then by year.
     """
@@ -1999,6 +2480,7 @@ class AddressBreakdown(TypedDict):
     date: Date
     count: int
     supply: Bitcoin
+    outputs: int
     edges: List[Bitcoin]
     groups: List[AddressBreakdownGroup]
 
@@ -2126,7 +2608,7 @@ class BlockExtras(TypedDict):
         feeRange: Effective (CPFP) fee rate range in sat/vB: [min, 10%, 25%, 50%, 75%, 90%, max], the percentiles of block space (vsize-weighted, as `medianFee`; mempool.space ranks transactions by count), max the higher of the 99th percentile and the highest rate in the block's first 2% of vsize, min the lower of the 1st percentile and the lowest rate in the last 2%, both among the transactions that paid (0 only when nobody paid)
         reward: Total block reward (subsidy + fees) in satoshis
         avgFee: Mean fee per non-coinbase transaction in satoshis, rounded down (0 without any)
-        avgFeeRate: Average fee rate in sat/vB
+        avgFeeRate: Average fee rate in whole sat/vB, rounded down: the fees over the virtual size of the transactions that pay them, as Bitcoin Core's `getblockstats` and mempool.space give it (0 in a block with its coinbase alone)
         coinbaseRaw: Raw coinbase transaction scriptsig as hex
         coinbaseAddress: Primary coinbase output address
         coinbaseAddresses: All coinbase output addresses
@@ -2144,6 +2626,7 @@ class BlockExtras(TypedDict):
         totalInputAmt: Total input amount in satoshis
         virtualSize: Virtual size in vbytes: weight / 4, unrounded
         coinbaseBip54: Whether the coinbase follows BIP54 (its lock time is the height minus one and its input's sequence isn't final), from timestamp 1,771,507,776 on; null before
+        sv2: Whether the block was built with Stratum V2, as its coinbase says: the tag after the height reads `Sv2/pool/miner/`, either name possibly empty (mempool.space's rule)
         firstSeen: Timestamp when the block was first seen (always null, not yet supported)
         orphans: Stale blocks at this height the server's node knows, each server's own
         matchRate: Match rate of this server's live pre-block observation; null for unaudited blocks.
@@ -2158,7 +2641,7 @@ class BlockExtras(TypedDict):
     reward: Sats
     pool: Optional[BlockPool]
     avgFee: Sats
-    avgFeeRate: FeeRate
+    avgFeeRate: int
     coinbaseRaw: Hex
     coinbaseAddress: Optional[Address]
     coinbaseAddresses: List[Address]
@@ -2179,6 +2662,7 @@ class BlockExtras(TypedDict):
     totalInputAmt: Sats
     virtualSize: float
     coinbaseBip54: Optional[bool]
+    sv2: bool
     firstSeen: Optional[Timestamp]
     orphans: List[BlockOrphan]
     matchRate: Optional[float]
@@ -2257,6 +2741,34 @@ class AddressStats(TypedDict):
     mempool_stats: AddressMempoolStats
     balance: Sats
 
+class _AddressHistoryRequired(TypedDict):
+    address: Address
+    opening_sat: int
+    closing_sat: int
+    more: bool
+    columns: List[str]
+    rows: List[List[Any]]
+    unit: dict[str, str]
+    unfinished: dict
+    waiting_left_out: int
+
+class AddressHistory(_AddressHistoryRequired, total=False):
+    """
+    JSON response of `GET /api/address/{address}/history`: an address's payments, newest first.
+
+    Attributes:
+        opening_sat: The address's balance before the oldest row, in satoshis. `null` when it isn't known.
+        closing_sat: The address's balance after the newest row, in satoshis: `opening_sat` plus every `change_sat`. `null` when it isn't known.
+        more: Whether older rows of what was asked are left: ask again with `after_txid`, the last row's `txid`. Rows not in a block yet are all on the first page.
+        columns: The name of each cell of a row.
+        rows: One row per transaction that pays the address or spends from it, newest first, its cells in the order of `columns`. `null` is no value, never zero.
+        unit: What each column holds, by its name.
+        unfinished: The first rows, when their transactions aren't in a block yet: they can still change or go. `null` when every row is in a block.
+        waiting_left_out: How many payments not in a block yet are left out: all of them when there are more than 100, else 0. (Those an `end` leaves out aren't counted.)
+        note: That payments not in a block yet are left out, when some are; how far off exchanges' prices Bitview's own can be, and where there is no price yet. Absent when none applies.
+    """
+    note: Optional[str]
+
 class AddressHashPrefixMatches(TypedDict):
     """
     Attributes:
@@ -2284,7 +2796,7 @@ class SeriesLeafWithSchema(_SeriesLeafWithSchemaRequired, total=False):
         nullable: Indexes whose values can be null: a missing value (e.g. a period before the first block) or an undefined one (e.g. NaN).
         description: Human-readable metric definition, when documented.
         accumulation: How its values combine over time: summed over a window, read at a point, or differenced across one.
-        unit: What its values measure, when that isn't its value type's unit (e.g. dollars that are a price per bitcoin, not an amount).
+        unit: What its values measure, when that isn't its value type's unit (e.g. dollars that are a price per bitcoin, not an amount). Without one here, the series' own page can still say more: over how many blocks, and which figure of them.
         type: What the values are on the wire.
     """
     description: Optional[str]
@@ -2624,7 +3136,7 @@ _EPOCH_DATE = _EPOCH.date()
 def _calendar(index: str) -> Tuple[str, int, int]:
     calendar = _CALENDARS.get(index)
     if calendar is None:
-        raise ValueError(f"{index} is not a date-based index")
+        raise ValueError(f"{index} is not a date-based index; for its rows between two dates, use [start:end]")
     return calendar
 
 
@@ -2664,6 +3176,15 @@ def _date_to_index(index: str, d: Union[date, datetime]) -> int:
     return ((d.year - 2009) * 12 + d.month - 1 + phase) // size
 
 
+def _frame(library: str, **columns: List[Any]) -> Any:
+    """The columns as a DataFrame of Pandas or Polars, imported only here: the client needs neither."""
+    try:
+        module = import_module(library)
+    except ImportError:
+        raise ImportError(f"{library} is required: pip install {library}")
+    return module.DataFrame(columns)
+
+
 @dataclass
 class SeriesData(Generic[T]):
     """Always int-indexed; a value is None where it is missing or undefined."""
@@ -2699,19 +3220,11 @@ class SeriesData(Generic[T]):
 
     def to_polars(self) -> pl.DataFrame:
         """Convert to Polars DataFrame with 'index' and 'value' columns."""
-        try:
-            import polars as pl  # type: ignore[import-not-found]
-        except ImportError:
-            raise ImportError("polars is required: pip install polars")
-        return pl.DataFrame({"index": self.indexes(), "value": self.data})
+        return _frame("polars", index=self.indexes(), value=self.data)
 
     def to_pandas(self) -> pd.DataFrame:
         """Convert to Pandas DataFrame with 'index' and 'value' columns."""
-        try:
-            import pandas as pd  # type: ignore[import-not-found]
-        except ImportError:
-            raise ImportError("pandas is required: pip install pandas")
-        return pd.DataFrame({"index": self.indexes(), "value": self.data})
+        return _frame("pandas", index=self.indexes(), value=self.data)
 
 
 @dataclass
@@ -2728,56 +3241,50 @@ class DateSeriesData(SeriesData[T]):
 
     def to_polars(self, with_dates: bool = True) -> pl.DataFrame:
         """Columns 'date' and 'value', or 'index' and 'value' with with_dates=False."""
-        try:
-            import polars as pl  # type: ignore[import-not-found]
-        except ImportError:
-            raise ImportError("polars is required: pip install polars")
         if with_dates:
-            return pl.DataFrame({"date": self.dates(), "value": self.data})
-        return pl.DataFrame({"index": self.indexes(), "value": self.data})
+            return _frame("polars", date=self.dates(), value=self.data)
+        return super().to_polars()
 
     def to_pandas(self, with_dates: bool = True) -> pd.DataFrame:
         """Columns 'date' and 'value', or 'index' and 'value' with with_dates=False."""
-        try:
-            import pandas as pd  # type: ignore[import-not-found]
-        except ImportError:
-            raise ImportError("pandas is required: pip install pandas")
         if with_dates:
-            return pd.DataFrame({"date": self.dates(), "value": self.data})
-        return pd.DataFrame({"index": self.indexes(), "value": self.data})
+            return _frame("pandas", date=self.dates(), value=self.data)
+        return super().to_pandas()
 
 
 AnySeriesData = SeriesData[Any]
 AnyDateSeriesData = DateSeriesData[Any]
 
 
-def _read_series(cls: type, raw: Dict[str, Any]) -> Any:
-    """`cls` from an answer's own fields: one the server adds is left out, one it drops is None."""
+def _series_data(raw: Dict[str, Any]) -> AnySeriesData:
+    """Series data with its helpers (and dates, for a date-based index), from the answer's own fields:
+    one the server adds is left out, one it drops is None."""
+    cls = DateSeriesData if raw['index'] in _CALENDARS else SeriesData
     return cls(**{field.name: raw.get(field.name) for field in fields(cls)})
 
 
-def _series_data(raw: Dict[str, Any]) -> AnySeriesData:
-    """Series data with its helpers (and dates, for a date-based index)."""
-    return _read_series(DateSeriesData if raw['index'] in _CALENDARS else SeriesData, raw)
+_Bound = Union[int, date, datetime]
 
 
-def _contiguous(key: slice) -> slice:
-    """Series slices select a contiguous range: a step is rejected, not ignored."""
-    if key.step not in (None, 1):
-        raise ValueError("series slices do not support a step")
-    return key
+def _bound(bound: _Bound) -> str:
+    """A range's start or end as the server reads it; a datetime without a time zone is UTC."""
+    if isinstance(bound, datetime):
+        if bound.tzinfo:
+            bound = bound.astimezone(timezone.utc).replace(tzinfo=None)
+        return f"{bound.isoformat()}Z"
+    return str(bound)
 
 
 class _EndpointConfig:
     client: BitviewClient
     name: str
     index: Index
-    start: Optional[int]
-    end: Optional[int]
+    start: Optional[_Bound]
+    end: Optional[_Bound]
     limit: Optional[int]
 
     def __init__(self, client: BitviewClient, name: str, index: Index,
-                 start: Optional[int] = None, end: Optional[int] = None,
+                 start: Optional[_Bound] = None, end: Optional[_Bound] = None,
                  limit: Optional[int] = None):
         self.client = client
         self.name = name
@@ -2792,9 +3299,9 @@ class _EndpointConfig:
     def _build_path(self, format: Optional[str] = None) -> str:
         params: List[Tuple[str, Any]] = []
         if self.start is not None:
-            params.append(("start", self.start))
+            params.append(("start", _bound(self.start)))
         if self.end is not None:
-            params.append(("end", self.end))
+            params.append(("end", _bound(self.end)))
         if self.limit is not None:
             params.append(("limit", self.limit))
         if format is not None:
@@ -2803,16 +3310,29 @@ class _EndpointConfig:
         path = self.path()
         return f"{path}?{query}" if query else path
 
-    def _new(self, start: Optional[int] = None, end: Optional[int] = None,
+    def _new(self, start: Optional[_Bound] = None, end: Optional[_Bound] = None,
              limit: Optional[int] = None) -> _EndpointConfig:
         """Counted selections pass `limit`: the server ends them after resolving a negative start."""
         return _EndpointConfig(self.client, self.name, self.index, start, end, limit)
 
-    def get_series(self) -> SeriesData[Any]:
-        return _read_series(SeriesData, self.client.get_json(self._build_path()))
+    def _at(self, key: Union[int, slice, date, datetime]) -> _EndpointConfig:
+        """One row, or a contiguous range: a step is rejected, not ignored."""
+        if isinstance(key, date):
+            key = _date_to_index(self.index, key)
+        if isinstance(key, int):
+            return self._new(key, limit=1)
+        if key.step not in (None, 1):
+            raise ValueError("series slices do not support a step")
+        return self._new(self._row(key.start), self._row(key.stop))
 
-    def get_date_series(self) -> DateSeriesData[Any]:
-        return _read_series(DateSeriesData, self.client.get_json(self._build_path()))
+    def _row(self, bound: Optional[_Bound]) -> Optional[_Bound]:
+        """A date as its row. `height` and the epochs have no calendar to work it out from: there the server finds it."""
+        if isinstance(bound, date) and self.index in _CALENDARS:
+            return _date_to_index(self.index, bound)
+        return bound
+
+    def get_series(self) -> Any:
+        return _series_data(self.client.get_json(self._build_path()))
 
     def get_csv(self) -> str:
         return self.client.get_text(self._build_path(format='csv'))
@@ -2846,23 +3366,24 @@ class SkippedBuilder(RangeBuilder[T]):
 
 class DateRangeBuilder(RangeBuilder[T]):
     def fetch(self) -> DateSeriesData[T]:
-        return self._config.get_date_series()
+        return self._config.get_series()
 
 
 class DateSkippedBuilder(SkippedBuilder[T]):
     def take(self, n: int) -> DateRangeBuilder[T]:
         return DateRangeBuilder(self._config._new(self._config.start, limit=n))
     def fetch(self) -> DateSeriesData[T]:
-        return self._config.get_date_series()
+        return self._config.get_series()
 
 
 class SeriesEndpoint(Generic[T]):
-    """Builder for series endpoint queries with int-based indexing.
+    """Builder for series endpoint queries by position; a range's ends can be dates on `height` and the epochs.
 
     Examples:
         data = endpoint.fetch()
         data = endpoint[5].fetch()
         data = endpoint[:10].fetch()
+        data = endpoint[date(2024, 1, 1):date(2024, 1, 2)].fetch()
         data = endpoint.head(20).fetch()
         data = endpoint.skip(100).take(10).fetch()
     """
@@ -2871,10 +3392,7 @@ class SeriesEndpoint(Generic[T]):
         self._config = _EndpointConfig(client, name, index)
 
     def __getitem__(self, key: Union[int, slice]) -> RangeBuilder[T]:
-        if isinstance(key, int):
-            return RangeBuilder(self._config._new(key, limit=1))
-        key = _contiguous(key)
-        return RangeBuilder(self._config._new(key.start, key.stop))
+        return RangeBuilder(self._config._at(key))
 
     def head(self, n: int = 10) -> RangeBuilder[T]:
         return RangeBuilder(self._config._new(end=n))
@@ -2915,18 +3433,7 @@ class DateSeriesEndpoint(SeriesEndpoint[T]):
     """
 
     def __getitem__(self, key: Union[int, slice, date, datetime]) -> DateRangeBuilder[T]:
-        if isinstance(key, (date, datetime)):
-            idx = _date_to_index(self._config.index, key)
-            return DateRangeBuilder(self._config._new(idx, limit=1))
-        if isinstance(key, int):
-            return DateRangeBuilder(self._config._new(key, limit=1))
-        key = _contiguous(key)
-        start, stop = key.start, key.stop
-        if isinstance(start, (date, datetime)):
-            start = _date_to_index(self._config.index, start)
-        if isinstance(stop, (date, datetime)):
-            stop = _date_to_index(self._config.index, stop)
-        return DateRangeBuilder(self._config._new(start, stop))
+        return DateRangeBuilder(self._config._at(key))
 
     def head(self, n: int = 10) -> DateRangeBuilder[T]:
         return DateRangeBuilder(self._config._new(end=n))
@@ -2939,7 +3446,7 @@ class DateSeriesEndpoint(SeriesEndpoint[T]):
 
     def fetch(self) -> DateSeriesData[T]:
         """Fetch all data."""
-        return self._config.get_date_series()
+        return self._config.get_series()
 
 
 AnySeriesEndpoint = SeriesEndpoint[Any]
@@ -3677,19 +4184,19 @@ class Awake(_Node):
 
 class PendulumSeries(_Node):
     index: SeriesPattern14[Optional[Float]] = _at(SeriesPattern14, '*_index')
+    index_at_extreme_low: SeriesPattern14[Optional[Float]] = _at(SeriesPattern14, '*_index_at_extreme_low')
+    index_at_extreme_high: SeriesPattern14[Optional[Float]] = _at(SeriesPattern14, '*_index_at_extreme_high')
     short_term_cloud_position: SeriesPattern14[Optional[Float]] = _at(SeriesPattern14, '*_short_term_cloud_position')
     long_term_cloud_position: SeriesPattern14[Optional[Float]] = _at(SeriesPattern14, '*_long_term_cloud_position')
     short_term_cloud_low_price: SeriesPattern14[Optional[Dollars]] = _at(SeriesPattern14, '*_short_term_cloud_low_price')
     short_term_cloud_high_price: SeriesPattern14[Optional[Dollars]] = _at(SeriesPattern14, '*_short_term_cloud_high_price')
     long_term_cloud_low_price: SeriesPattern14[Optional[Dollars]] = _at(SeriesPattern14, '*_long_term_cloud_low_price')
     long_term_cloud_high_price: SeriesPattern14[Optional[Dollars]] = _at(SeriesPattern14, '*_long_term_cloud_high_price')
-    mood: SeriesPattern14[Optional[Mood]] = _at(SeriesPattern14, '*_mood')
-    extreme: SeriesPattern14[Optional[Flag]] = _at(SeriesPattern14, '*_extreme')
     extreme_low_price: SeriesPattern14[Optional[Dollars]] = _at(SeriesPattern14, '*_extreme_low_price')
     extreme_high_price: SeriesPattern14[Optional[Dollars]] = _at(SeriesPattern14, '*_extreme_high_price')
-    index_at_extreme_low: SeriesPattern14[Optional[Float]] = _at(SeriesPattern14, '*_index_at_extreme_low')
-    index_at_extreme_high: SeriesPattern14[Optional[Float]] = _at(SeriesPattern14, '*_index_at_extreme_high')
+    mood: SeriesPattern14[Optional[Mood]] = _at(SeriesPattern14, '*_mood')
     mood_days: SeriesPattern14[Optional[Days]] = _at(SeriesPattern14, '*_mood_days')
+    extreme: SeriesPattern14[Optional[Flag]] = _at(SeriesPattern14, '*_extreme')
 
 
 class Pendulum(_Node, Generic[A]):
@@ -4136,6 +4643,11 @@ class BandCapital(_Node):
     share: SeriesPattern1[Optional[Percent]] = _at(SeriesPattern1, '*_capital_share')
 
 
+class RealizedToMarketCap(_Node):
+    profit: SeriesPattern1[Optional[Percent]] = _at(SeriesPattern1, 'realized_profit_*')
+    loss: SeriesPattern1[Optional[Percent]] = _at(SeriesPattern1, 'realized_loss_*')
+
+
 class Density(_Node):
     total: SeriesPattern1[Optional[Percent]] = _at(SeriesPattern1, '*')
     in_profit: SeriesPattern1[Optional[Percent]] = _at(SeriesPattern1, '*_in_profit')
@@ -4206,6 +4718,16 @@ class HoldersSpotValue(_Node):
     market_cap: SeriesPattern1[Optional[Dollars]] = _at(SeriesPattern1, 'market_cap')
 
 
+class AddressesHolding(_Node):
+    _1m_sats: SeriesPattern1[Count] = _at(SeriesPattern1, '*_1m_sats_address_count')
+    _10m_sats: SeriesPattern1[Count] = _at(SeriesPattern1, '*_10m_sats_address_count')
+    _1_btc: SeriesPattern1[Count] = _at(SeriesPattern1, '*_1_btc_address_count')
+    _10_btc: SeriesPattern1[Count] = _at(SeriesPattern1, '*_10_btc_address_count')
+    _100_btc: SeriesPattern1[Count] = _at(SeriesPattern1, '*_100_btc_address_count')
+    _1k_btc: SeriesPattern1[Count] = _at(SeriesPattern1, '*_1k_btc_address_count')
+    _10k_btc: SeriesPattern1[Count] = _at(SeriesPattern1, '*_10k_btc_address_count')
+
+
 class ExposedCount(_Node):
     count: SeriesPattern1[Count] = _at(SeriesPattern1, '*')
 
@@ -4268,6 +4790,44 @@ class LastSigned(_Node):
 class ReusedCount(_Node):
     funded: SeriesPattern1[Count] = _at(SeriesPattern1, '*_funded_reused_address_count')
     total: SeriesPattern1[Count] = _at(SeriesPattern1, '*_total_reused_address_count')
+
+
+class TimeUnspent(_Node):
+    _1h: SeriesPattern1[Optional[Percent]] = _at(SeriesPattern1, '*_1h_share')
+    _1d: SeriesPattern1[Optional[Percent]] = _at(SeriesPattern1, '*_1d_share')
+    _1w: SeriesPattern1[Optional[Percent]] = _at(SeriesPattern1, '*_1w_share')
+    _1m: SeriesPattern1[Optional[Percent]] = _at(SeriesPattern1, '*_1m_share')
+    _2m: SeriesPattern1[Optional[Percent]] = _at(SeriesPattern1, '*_2m_share')
+    _3m: SeriesPattern1[Optional[Percent]] = _at(SeriesPattern1, '*_3m_share')
+    _4m: SeriesPattern1[Optional[Percent]] = _at(SeriesPattern1, '*_4m_share')
+    _5m: SeriesPattern1[Optional[Percent]] = _at(SeriesPattern1, '*_5m_share')
+    _6m: SeriesPattern1[Optional[Percent]] = _at(SeriesPattern1, '*_6m_share')
+    _9m: SeriesPattern1[Optional[Percent]] = _at(SeriesPattern1, '*_9m_share')
+    _1y: SeriesPattern1[Optional[Percent]] = _at(SeriesPattern1, '*_1y_share')
+    _18m: SeriesPattern1[Optional[Percent]] = _at(SeriesPattern1, '*_18m_share')
+    _2y: SeriesPattern1[Optional[Percent]] = _at(SeriesPattern1, '*_2y_share')
+    _3y: SeriesPattern1[Optional[Percent]] = _at(SeriesPattern1, '*_3y_share')
+    _4y: SeriesPattern1[Optional[Percent]] = _at(SeriesPattern1, '*_4y_share')
+    _5y: SeriesPattern1[Optional[Percent]] = _at(SeriesPattern1, '*_5y_share')
+    _6y: SeriesPattern1[Optional[Percent]] = _at(SeriesPattern1, '*_6y_share')
+    _7y: SeriesPattern1[Optional[Percent]] = _at(SeriesPattern1, '*_7y_share')
+    _8y: SeriesPattern1[Optional[Percent]] = _at(SeriesPattern1, '*_8y_share')
+    _10y: SeriesPattern1[Optional[Percent]] = _at(SeriesPattern1, '*_10y_share')
+    _12y: SeriesPattern1[Optional[Percent]] = _at(SeriesPattern1, '*_12y_share')
+    _15y: SeriesPattern1[Optional[Percent]] = _at(SeriesPattern1, '*_15y_share')
+
+
+class SupplyShare(_Node):
+    _1y: SeriesPattern1[Optional[Percent]] = _at(SeriesPattern1, '*_1y_supply_share')
+    _2y: SeriesPattern1[Optional[Percent]] = _at(SeriesPattern1, '*_2y_supply_share')
+    _3y: SeriesPattern1[Optional[Percent]] = _at(SeriesPattern1, '*_3y_supply_share')
+    _4y: SeriesPattern1[Optional[Percent]] = _at(SeriesPattern1, '*_4y_supply_share')
+    _5y: SeriesPattern1[Optional[Percent]] = _at(SeriesPattern1, '*_5y_supply_share')
+    _6y: SeriesPattern1[Optional[Percent]] = _at(SeriesPattern1, '*_6y_supply_share')
+    _7y: SeriesPattern1[Optional[Percent]] = _at(SeriesPattern1, '*_7y_supply_share')
+    _8y: SeriesPattern1[Optional[Percent]] = _at(SeriesPattern1, '*_8y_supply_share')
+    _10y: SeriesPattern1[Optional[Percent]] = _at(SeriesPattern1, '*_10y_supply_share')
+    _12y: SeriesPattern1[Optional[Percent]] = _at(SeriesPattern1, '*_12y_supply_share')
 
 
 class ByCoin(_Node):
@@ -4560,6 +5120,20 @@ class Rate(_Node):
     drawdown: SeriesPattern1[Optional[Percent]] = _at(SeriesPattern1, '*_drawdown')
 
 
+class MiningAverageFee(_Node):
+    sats: SeriesPattern1[Optional[SatsFract]] = _at(SeriesPattern1, '*')
+    usd: SeriesPattern1[Optional[Dollars]] = _at(SeriesPattern1, '*_usd')
+
+
+class AverageFee(_Node):
+    sats: SeriesPattern1[Optional[SatsFract]] = _at(SeriesPattern1, '*')
+    usd: SeriesPattern1[Optional[Dollars]] = _at(SeriesPattern1, '*_usd')
+    _24h: MiningAverageFee = _at(MiningAverageFee, '*_24h')
+    _1w: MiningAverageFee = _at(MiningAverageFee, '*_1w')
+    _1m: MiningAverageFee = _at(MiningAverageFee, '*_1m')
+    _1y: MiningAverageFee = _at(MiningAverageFee, '*_1y')
+
+
 class EffectiveFeeRate(_Node):
     tx: SeriesPattern26[Optional[FeeRate]] = _at(SeriesPattern26, '*')
     min: SeriesPattern24[Optional[FeeRate]] = _at(SeriesPattern24, '*_low_estimate')
@@ -4688,6 +5262,19 @@ class Bedrock(_Node):
     unweighted: Mode[UnweightedEntrySupplyBetweenP95AndP98Floors] = _at((Mode, UnweightedEntrySupplyBetweenP95AndP98Floors), '*_unweighted')
 
 
+class AgeSupply(_Node):
+    _1y: Value = _at(Value, '*_1y_supply')
+    _2y: Value = _at(Value, '*_2y_supply')
+    _3y: Value = _at(Value, '*_3y_supply')
+    _4y: Value = _at(Value, '*_4y_supply')
+    _5y: Value = _at(Value, '*_5y_supply')
+    _6y: Value = _at(Value, '*_6y_supply')
+    _7y: Value = _at(Value, '*_7y_supply')
+    _8y: Value = _at(Value, '*_8y_supply')
+    _10y: Value = _at(Value, '*_10y_supply')
+    _12y: Value = _at(Value, '*_12y_supply')
+
+
 class OpReturnWindows(_Node):
     _24h: Value = _at(Value, '*_24h')
     _1w: Value = _at(Value, '*_1w')
@@ -4718,6 +5305,25 @@ class Hidden(_Node):
 
 class Activity(_Node):
     transfer_volume: ValueFlow = _at(ValueFlow, '*')
+
+
+class TransferVolume(_Node):
+    _1y: ValueFlow = _at(ValueFlow, '*_1y_transfer_volume')
+    _2y: ValueFlow = _at(ValueFlow, '*_2y_transfer_volume')
+    _3y: ValueFlow = _at(ValueFlow, '*_3y_transfer_volume')
+    _4y: ValueFlow = _at(ValueFlow, '*_4y_transfer_volume')
+    _5y: ValueFlow = _at(ValueFlow, '*_5y_transfer_volume')
+    _6y: ValueFlow = _at(ValueFlow, '*_6y_transfer_volume')
+    _7y: ValueFlow = _at(ValueFlow, '*_7y_transfer_volume')
+    _8y: ValueFlow = _at(ValueFlow, '*_8y_transfer_volume')
+    _10y: ValueFlow = _at(ValueFlow, '*_10y_transfer_volume')
+    _12y: ValueFlow = _at(ValueFlow, '*_12y_transfer_volume')
+
+
+class Unmoved(_Node):
+    supply: AgeSupply = _at(AgeSupply, '*')
+    supply_share: SupplyShare = _at(SupplyShare, '*')
+    transfer_volume: TransferVolume = _at(TransferVolume, '*')
 
 
 class HoldersValueFlow(_Node):
@@ -4755,6 +5361,7 @@ class ValueFlowStats(_Node):
     median: OpReturnWindows = _at(OpReturnWindows, '*_median')
     p75: OpReturnWindows = _at(OpReturnWindows, '*_p75')
     p90: OpReturnWindows = _at(OpReturnWindows, '*_p90')
+    per_transaction: AverageFee = _at(AverageFee, 'tx_fee_avg')
     share: Share = _at(Share, 'fee_share')
 
 
@@ -4931,14 +5538,15 @@ class WithDelta(_Node, Generic[A, B]):
 
 
 class Supply(_Node):
-    circulating: SeriesPattern1[Optional[Bitcoin]] = _at(SeriesPattern1, 'circulating_supply')
+    circulating: SeriesPattern1[Optional[Bitcoin]] = _at(SeriesPattern1, 'circulating_*')
     burned: ValueFlow = _at(ValueFlow, 'burned')
+    unspendable_script: Value = _at(Value, 'unspendable_script_*')
     inflation_rate: SeriesPattern1[Optional[Percent]] = _at(SeriesPattern1, 'inflation_rate')
-    unmined: SeriesPattern1[Optional[Bitcoin]] = _at(SeriesPattern1, 'unmined_supply')
+    unmined: SeriesPattern1[Optional[Bitcoin]] = _at(SeriesPattern1, 'unmined_*')
     velocity: Velocity = _at(Velocity, 'velocity')
     market_cap: WithDelta[Optional[Dollars], Optional[Dollars]] = _at(WithDelta, 'market_cap')
-    nvt: SeriesPattern1[Optional[Multiple]] = _at(SeriesPattern1, '*')
-    nvt_signal: SeriesPattern1[Optional[Multiple]] = _at(SeriesPattern1, '*_signal')
+    nvt: SeriesPattern1[Optional[Multiple]] = _at(SeriesPattern1, 'nvt')
+    nvt_signal: SeriesPattern1[Optional[Multiple]] = _at(SeriesPattern1, 'nvt_signal')
 
 
 class BalanceUtxos(_Node):
@@ -5015,14 +5623,6 @@ class Patterns(_Node):
     batch_payout: TransactionsFlagged = _at(TransactionsFlagged, 'batch_payout')
 
 
-class TxCount(_Node):
-    block: SeriesPattern1[Count] = _at(SeriesPattern1, '*_count')
-    cumulative: SeriesPattern1[Count] = _at(SeriesPattern1, '*_count_cumulative')
-    sum: Windows[Count] = _at(Windows, '*_count_sum')
-    share: Share = _at(Share, '*_share')
-    value: TxValue = _at(TxValue, '*_value')
-
-
 class Flagged(_Node):
     flag: SeriesPattern26[Boolean] = _at(SeriesPattern26, 'has_*')
     block: SeriesPattern1[Count] = _at(SeriesPattern1, '*_tx_count')
@@ -5055,6 +5655,14 @@ class TransactionsScripts(_Node):
     post_quantum_script: Flagged = _at(Flagged, 'post_quantum_*')
     fake_pubkey: Flagged = _at(Flagged, 'fake_pubkey')
     fake_scripthash: Flagged = _at(Flagged, 'fake_scripthash')
+
+
+class TxCount(_Node):
+    block: SeriesPattern1[Count] = _at(SeriesPattern1, '*_count')
+    cumulative: SeriesPattern1[Count] = _at(SeriesPattern1, '*_count_cumulative')
+    sum: Windows[Count] = _at(Windows, '*_count_sum')
+    share: Share = _at(Share, '*_share')
+    value: TxValue = _at(TxValue, '*_value')
 
 
 class InputsFlowStats(_Node):
@@ -5369,6 +5977,7 @@ class Holders(_Node):
     over_6m: CreationCohort[SharedSupply, SharedCapital, HoldersActivity, HoldersRealized, Unrealized, HoldersCostBasis] = _at((CreationCohort, SharedSupply, SharedCapital, HoldersActivity, HoldersRealized, Unrealized, HoldersCostBasis), '*_over_6m')
     mvrv_z: SeriesPattern14[Optional[Float]] = _at(SeriesPattern14, 'mvrv_z')
     seller_exhaustion: SeriesPattern14[Optional[Float]] = _at(SeriesPattern14, 'seller_exhaustion')
+    realized_to_market_cap: RealizedToMarketCap = _at(RealizedToMarketCap, 'to_market_cap')
 
 
 class Vintage(_Node):
@@ -5448,6 +6057,8 @@ class Cointime(_Node):
 
 class Age(_Node):
     ranges: AgeRange[CreationCohort[AgeCreationSupply, CreationCapital, AgeCreationActivity, CreationRealized, CreationUnrealized, CohortCostBasis]] = _at((AgeRange, (CreationCohort, AgeCreationSupply, CreationCapital, AgeCreationActivity, CreationRealized, CreationUnrealized, CohortCostBasis)), '*')
+    unmoved: Unmoved = _at(Unmoved, '*_over')
+    unspent: TimeUnspent = _at(TimeUnspent, 'received_unspent_after')
     rhodl_ratio: SeriesPattern1[Optional[Ratio]] = _at(SeriesPattern1, 'rhodl_ratio')
     halving_epochs: ByHalvingEpoch = _at(ByHalvingEpoch, 'halving_epoch')
     vintages: Vintage = _at(Vintage, 'vintage')
@@ -5483,6 +6094,7 @@ class Addresses(_Node):
     types: AddressType = _at(AddressType, 'p2pk')
     hidden: Hidden = _at(Hidden, 'hidden_*_outflow')
     balances: AmountRange[ZeroBalance, Balance] = _at((AmountRange, ZeroBalance, Balance), 'balance')
+    holding: AddressesHolding = _at(AddressesHolding, 'balance_over')
 
 
 class Sizes(_Node):
@@ -5608,6 +6220,7 @@ class ZeroFee(_Node):
 
 class Fees(_Node):
     fee: Fee = _at(Fee, '*_fee')
+    above_cheapest_rate: TxValue = _at(TxValue, 'fees_above_cheapest_rate')
     fee_rate: SeriesPattern26[Optional[FeeRate]] = _at(SeriesPattern26, '*_fee_rate')
     effective_fee_rate: EffectiveFeeRate = _at(EffectiveFeeRate, '*_effective_fee_rate')
     cpfp_parent: TransactionsFlagged = _at(TransactionsFlagged, 'cpfp_parent')
@@ -6019,6 +6632,8 @@ class Inputs(_Node):
     inscriptions: Flow[Count] = _at(Flow, 'inscription_input_*')
     spent_within: SpentWithin = _at(SpentWithin, 'spent_utxo_*')
     same_block: Flow[Count] = _at(Flow, 'same_block_spent_utxo_*')
+    oldest_output: SeriesPattern25[TxOutIndex] = _at(SeriesPattern25, 'oldest_spent_txout_index')
+    oldest_output_height: SeriesPattern25[Height] = _at(SeriesPattern25, 'oldest_spent_txout_height')
     coinbase_witness: CumulativeFlow = _at(CumulativeFlow, 'coinbase_witness_block_*')
     spent_txout_height: SeriesPattern28[Height] = _at(SeriesPattern28, 'spent_txout_height')
 
@@ -6381,6 +6996,7 @@ class VersionCount(_Node, Generic[A]):
 
 class Transactions(_Node):
     count: InputsFlowStats = _at(InputsFlowStats, '*_count')
+    plain: TxCount = _at(TxCount, 'plain_*')
     features: Features = _at(Features, '*')
     vsize: Vsize = _at(Vsize, '*_vsize')
     fees: Fees = _at(Fees, '*')
@@ -6492,7 +7108,7 @@ class SeriesTree(_Node):
     holders: Holders = _at(Holders, 'age')
     entry: Entry = _at(Entry, 'entry')
     profitability: Profitability = _at(Profitability, 'sth')
-    supply: Supply = _at(Supply, 'nvt')
+    supply: Supply = _at(Supply, 'supply')
     cointime: Cointime = _at(Cointime, 'age')
     coinflow: Coinflow = _at(Coinflow, 'age')
     bedrock: Bedrock = _at(Bedrock, 'bedrock')
@@ -7151,127 +7767,127 @@ class BitviewClient(BitviewClientBase):
     PROFITABILITY_RANGE_NAMES = {
       "profit_over_1000_percent": {
         "id": "profit_over_1000_percent",
-        "short": "+>1000%",
+        "short": "over +1000%",
         "long": "Over 1000% in Profit"
       },
       "profit_500_to_1000_percent": {
         "id": "profit_500_to_1000_percent",
-        "short": "+500-1000%",
+        "short": "+500 to 1000%",
         "long": "500-1000% in Profit"
       },
       "profit_300_to_500_percent": {
         "id": "profit_300_to_500_percent",
-        "short": "+300-500%",
+        "short": "+300 to 500%",
         "long": "300-500% in Profit"
       },
       "profit_200_to_300_percent": {
         "id": "profit_200_to_300_percent",
-        "short": "+200-300%",
+        "short": "+200 to 300%",
         "long": "200-300% in Profit"
       },
       "profit_100_to_200_percent": {
         "id": "profit_100_to_200_percent",
-        "short": "+100-200%",
+        "short": "+100 to 200%",
         "long": "100-200% in Profit"
       },
       "profit_90_to_100_percent": {
         "id": "profit_90_to_100_percent",
-        "short": "+90-100%",
+        "short": "+90 to 100%",
         "long": "90-100% in Profit"
       },
       "profit_80_to_90_percent": {
         "id": "profit_80_to_90_percent",
-        "short": "+80-90%",
+        "short": "+80 to 90%",
         "long": "80-90% in Profit"
       },
       "profit_70_to_80_percent": {
         "id": "profit_70_to_80_percent",
-        "short": "+70-80%",
+        "short": "+70 to 80%",
         "long": "70-80% in Profit"
       },
       "profit_60_to_70_percent": {
         "id": "profit_60_to_70_percent",
-        "short": "+60-70%",
+        "short": "+60 to 70%",
         "long": "60-70% in Profit"
       },
       "profit_50_to_60_percent": {
         "id": "profit_50_to_60_percent",
-        "short": "+50-60%",
+        "short": "+50 to 60%",
         "long": "50-60% in Profit"
       },
       "profit_40_to_50_percent": {
         "id": "profit_40_to_50_percent",
-        "short": "+40-50%",
+        "short": "+40 to 50%",
         "long": "40-50% in Profit"
       },
       "profit_30_to_40_percent": {
         "id": "profit_30_to_40_percent",
-        "short": "+30-40%",
+        "short": "+30 to 40%",
         "long": "30-40% in Profit"
       },
       "profit_20_to_30_percent": {
         "id": "profit_20_to_30_percent",
-        "short": "+20-30%",
+        "short": "+20 to 30%",
         "long": "20-30% in Profit"
       },
       "profit_10_to_20_percent": {
         "id": "profit_10_to_20_percent",
-        "short": "+10-20%",
+        "short": "+10 to 20%",
         "long": "10-20% in Profit"
       },
       "profit_0_to_10_percent": {
         "id": "profit_0_to_10_percent",
-        "short": "+0-10%",
+        "short": "+0 to 10%",
         "long": "0-10% in Profit"
       },
       "loss_0_to_10_percent": {
         "id": "loss_0_to_10_percent",
-        "short": "-0-10%",
+        "short": "-0 to -10%",
         "long": "0-10% in Loss"
       },
       "loss_10_to_20_percent": {
         "id": "loss_10_to_20_percent",
-        "short": "-10-20%",
+        "short": "-10 to -20%",
         "long": "10-20% in Loss"
       },
       "loss_20_to_30_percent": {
         "id": "loss_20_to_30_percent",
-        "short": "-20-30%",
+        "short": "-20 to -30%",
         "long": "20-30% in Loss"
       },
       "loss_30_to_40_percent": {
         "id": "loss_30_to_40_percent",
-        "short": "-30-40%",
+        "short": "-30 to -40%",
         "long": "30-40% in Loss"
       },
       "loss_40_to_50_percent": {
         "id": "loss_40_to_50_percent",
-        "short": "-40-50%",
+        "short": "-40 to -50%",
         "long": "40-50% in Loss"
       },
       "loss_50_to_60_percent": {
         "id": "loss_50_to_60_percent",
-        "short": "-50-60%",
+        "short": "-50 to -60%",
         "long": "50-60% in Loss"
       },
       "loss_60_to_70_percent": {
         "id": "loss_60_to_70_percent",
-        "short": "-60-70%",
+        "short": "-60 to -70%",
         "long": "60-70% in Loss"
       },
       "loss_70_to_80_percent": {
         "id": "loss_70_to_80_percent",
-        "short": "-70-80%",
+        "short": "-70 to -80%",
         "long": "70-80% in Loss"
       },
       "loss_80_to_90_percent": {
         "id": "loss_80_to_90_percent",
-        "short": "-80-90%",
+        "short": "-80 to -90%",
         "long": "80-90% in Loss"
       },
       "loss_90_to_100_percent": {
         "id": "loss_90_to_100_percent",
-        "short": "-90-100%",
+        "short": "-90 to -100%",
         "long": "90-100% in Loss"
       }
     }
@@ -7339,7 +7955,7 @@ class BitviewClient(BitviewClientBase):
     def get_health(self) -> Health:
         """Health check.
 
-        Whether the server is up, with its version, its uptime and how far its data is behind the chain. That last part is the answer of `GET /api/server/sync`. No request asks the Bitcoin node. `status` says the server answers, whatever `blocks_behind` is and whether its node answers: `node_silent_since` says that. While a block is being processed it reads the last published state; an empty index answers 503 `state_updating` at once. Answers are not cached.
+        Whether the server is up, with its version, its uptime, how many requests it answered since it started, and how far its data is behind the chain. That last part is the answer of `GET /api/server/sync`. No request asks the Bitcoin node. `status` says the server answers, whatever `blocks_behind` is and whether its node answers: `node_silent_since` says that. While a block is being processed it reads the last published state; an empty index answers 503 `state_updating` at once. Answers are not cached.
 
         Endpoint: `GET /health`"""
         return self.get_json('/health')
@@ -7388,6 +8004,22 @@ class BitviewClient(BitviewClientBase):
         Endpoint: `GET /api/series`"""
         return self.get_json('/api/series')
 
+    def get_catalog(self) -> Catalog:
+        """Catalog front.
+
+        The sheets the Catalog page sorts every series into, in its order, each with how many series it holds and the one that stands for it.
+
+        Endpoint: `GET /api/catalog`"""
+        return self.get_json('/api/catalog')
+
+    def get_catalog_sheet(self, sheet: str) -> CatalogSheet:
+        """Catalog sheet.
+
+        Every series of one sheet, under the names their own descriptions open with. Series that measure the same thing are one figure, whose id is its first series': `series` gives each its id and the words that tell it apart, as places in the sheet's `choices` laid end to end, the plainest first. The figures people ask for most stand first in their group, as of the release.
+
+        Endpoint: `GET /api/catalog/{sheet}`"""
+        return self.get_json(f'/api/catalog/{_segment(sheet)}')
+
     def get_series_count(self) -> DetailedSeriesCount:
         """Series count.
 
@@ -7421,7 +8053,7 @@ class BitviewClient(BitviewClientBase):
     def search_series(self, *, q: str, limit: Optional[int] = None) -> List[SeriesName]:
         """Search series.
 
-        The ids of the series that match a few plain words, best match first. A series is an on-chain metric: MVRV, realized price, SOPR, NUPL, supply held by long-term or short-term holders, coin age, addresses by balance, hashrate, fees, volume, and thousands more. Start here for any metric question, then read an id with `GET /api/series/{series}/{index}/latest` or `GET /api/series/{series}/{index}`. Results prioritize whole query words in names, then names matching every word by its start, joined words or a plural, then descriptions holding every word whole, singular or plural (never a part of a word or a typo), then names with a typo. Word order does not matter. Descriptions provide cohort terminology and formulas. The decoded q parameter is limited to 1024 UTF-8 bytes.
+        The ids of the series that fit a question or a few plain words, best match first: those whose name, id or one sentence about them says every word ("bitcoin" goes without saying); when none fits them all, the closest. `GET /api/series/search/latest` says which they are, with what each is, its latest value and how much of the question it meets. A series is an on-chain metric: MVRV, realized price, SOPR, NUPL, supply held by long-term or short-term holders, coin age, addresses by balance, hashrate, fees, volume, and thousands more. Start here for any metric question, then read an id with `GET /api/series/{series}/{index}/latest` or `GET /api/series/{series}/{index}`. The first results are each of another figure, its series that fits the words best; the other series of those figures follow. A word counts for more in a name than in a description, and a rare word for more than a common one; a typing error and a word cut short are read as the nearest word there is. The decoded q parameter is limited to 1024 UTF-8 bytes.
 
         Endpoint: `GET /api/series/search`"""
         params: List[Tuple[str, Any]] = []
@@ -7429,6 +8061,19 @@ class BitviewClient(BitviewClientBase):
         if limit is not None: params.append(('limit', limit))
         query = urlencode(params)
         path = f'/api/series/search{"?" + query if query else ""}'
+        return self.get_json(path)
+
+    def search_series_latest(self, *, q: str, limit: Optional[int] = None) -> SearchLatest:
+        """Search series, with their latest values.
+
+        What is MVRV now, in one call: the series closest to a question or to a few plain words, best first, each with what it is, its latest value and its unit. `match` says whether a series is what was asked: `full` when its name, its id or one sentence about it says every word, `closest` when none does, or the question has a date or a "not", with `met` for how much of it the series says; `series` is empty when nothing is close. `searched_for` gives the words as they were read when one was a typing error or cut short. Every value is as of one block, whose `height` and `time` come once. A series that has no value per block is read at its current day, and `unfinished` says that this day isn't over. `value` is `null` where the series has none at that block, never 0. The decoded q parameter is limited to 1024 UTF-8 bytes.
+
+        Endpoint: `GET /api/series/search/latest`"""
+        params: List[Tuple[str, Any]] = []
+        params.append(('q', q))
+        if limit is not None: params.append(('limit', limit))
+        query = urlencode(params)
+        path = f'/api/series/search/latest{"?" + query if query else ""}'
         return self.get_json(path)
 
     def get_series_info(self, series: SeriesName) -> SeriesInfo:
@@ -7442,7 +8087,7 @@ class BitviewClient(BitviewClientBase):
     def get_series(self, series: SeriesName, index: Index, *, start: Optional[RangeIndex] = None, end: Optional[RangeIndex] = None, limit: Optional[Limit] = None, format: Optional[Format] = None) -> Union[AnySeriesData, str]:
         """Get series data.
 
-        The values of an on-chain metric (a series), all of them or a range, as JSON or CSV. The range is given as row numbers, dates (`2026-12-20`) or UTC times (`2026-12-20T00:00:00Z`), never as Unix seconds; `GET /api/series/search` finds the series' id. The values come with no dates beside them. `date` and `timestamp` are series too: ask for either one with yours through `GET /api/series/bulk`, as in `/api/series/bulk?series=date,realized_price&index=day1&start=-3&format=csv`, three days with their dates. `date` is served at `day1` and longer periods; `timestamp` (Unix seconds) also at `height` and at periods shorter than a day.
+        The values of an on-chain metric (a series), all of them or a range, as JSON or CSV. The range is given as row numbers, dates (`2026-12-20`) or UTC times (`2026-12-20T00:00:00Z`), never as Unix seconds; `GET /api/series/search` finds the series' id. The values come with no dates beside them: `GET /api/series/{series}/{index}/table` answers the same rows, each with its date, and what the values measure.
 
         Endpoint: `GET /api/series/{series}/{index}`"""
         params: List[Tuple[str, Any]] = []
@@ -7455,6 +8100,23 @@ class BitviewClient(BitviewClientBase):
         if format == 'csv':
             return self.get_text(path)
         return _series_data(self.get_json(path))
+
+    def get_series_table(self, series: SeriesList, index: Index, *, start: Optional[RangeIndex] = None, end: Optional[RangeIndex] = None, limit: Optional[Limit] = None, format: Optional[Format] = None) -> Union[SeriesTable, str]:
+        """Get series as a table.
+
+        One or more series (comma-separated) as rows that can be read alone, each with its date: `/api/series/price,mvrv/day1/table?start=-7` is the last seven days of both. Beside the rows, JSON says what each column holds, which row isn't over yet (a week's total on its third day is not a fall), and, for values made with Bitview's own price, how far off that can be. CSV is the columns and rows alone. The range is given as row numbers, dates (`2026-12-20`) or UTC times (`2026-12-20T00:00:00Z`), `end` not included; `GET /api/series/search` finds a series' id. `date` and `timestamp` needn't be asked for: every row says its own.
+
+        Endpoint: `GET /api/series/{series}/{index}/table`"""
+        params: List[Tuple[str, Any]] = []
+        if start is not None: params.append(('start', start))
+        if end is not None: params.append(('end', end))
+        if limit is not None: params.append(('limit', limit))
+        if format is not None: params.append(('format', format))
+        query = urlencode(params)
+        path = f'/api/series/{_segment(series)}/{_segment(index)}/table{"?" + query if query else ""}'
+        if format == 'csv':
+            return self.get_text(path)
+        return self.get_json(path)
 
     def get_series_data(self, series: SeriesName, index: Index, *, start: Optional[RangeIndex] = None, end: Optional[RangeIndex] = None, limit: Optional[Limit] = None, format: Optional[Format] = None) -> Union[List[Any], str]:
         """Get raw series data.
@@ -7476,7 +8138,7 @@ class BitviewClient(BitviewClientBase):
     def get_series_latest(self, series: SeriesName, index: Index) -> Any:
         """Get latest series value.
 
-        The latest value of an on-chain metric (a series), alone rather than inside an object. `GET /api/series/search` finds the series' id.
+        The latest value of an on-chain metric (a series), alone rather than inside an object: a bare number has no unit, time or block beside it. The `unit` of `GET /api/series/{series}` says what it counts. `GET /api/series/search` finds the series' id.
 
         Endpoint: `GET /api/series/{series}/{index}/latest`"""
         return self.get_json(f'/api/series/{_segment(series)}/{_segment(index)}/latest')
@@ -7500,7 +8162,7 @@ class BitviewClient(BitviewClientBase):
     def get_series_bulk(self, *, series: SeriesList, index: Index, start: Optional[RangeIndex] = None, end: Optional[RangeIndex] = None, limit: Optional[Limit] = None, format: Optional[Format] = None) -> Union[List[AnySeriesData], str]:
         """Bulk series data.
 
-        The values of several series at once, read at one index and over one range. JSON answers an array with one `SeriesData` object per series, CSV one table. For a single series, use `GET /api/series/{series}/{index}`. For dates beside the values, ask for `date` (at `day1` and longer periods) or `timestamp` (Unix seconds; also at `height` and shorter periods) as one of the series: `?series=date,realized_price&index=day1&start=-3&format=csv`.
+        The values of several series at once, read at one index and over one range. JSON answers an array with one `SeriesData` object per series, CSV one table. For a single series, use `GET /api/series/{series}/{index}`. For rows with their dates, use `GET /api/series/{series}/{index}/table`, which takes several series too.
 
         Endpoint: `GET /api/series/bulk`"""
         params: List[Tuple[str, Any]] = []
@@ -7566,6 +8228,20 @@ class BitviewClient(BitviewClientBase):
         path = f'/api/urpd/{_segment(cohort)}/{_segment(point)}{"?" + query if query else ""}'
         return self.get_json(path)
 
+    def get_series_last_time(self, *, series: SeriesList, at: Optional[Date] = None, value: Optional[float] = None) -> List[LastTimeItem]:
+        """Get the last time a series was like this.
+
+        Whether a value is unusual: the last day a series was as high and the last day it was as low, or never, and what the 90 days before were like, with a sentence that says it. For one series or several (comma-separated): `series=price,tx_count`. For the latest day (today so far, where a value is read at a block); for another, `at=2026-12-18`; for a figure of your own, `value=100000`: when was the price last at $100,000? The answer is a list, an item per series in the order asked. A series that can't be answered (no value that day, not served by day, unknown) has an `error` in its item and the others their answers; when none can, the request fails with the first one's error. Days are compared: a series read at a day's last block is compared there; where its days' highs and lows are series too, as the price's are, a figure is looked for in those.
+
+        Endpoint: `GET /api/series/last-time`"""
+        params: List[Tuple[str, Any]] = []
+        params.append(('series', series))
+        if at is not None: params.append(('at', at))
+        if value is not None: params.append(('value', value))
+        query = urlencode(params)
+        path = f'/api/series/last-time{"?" + query if query else ""}'
+        return self.get_json(path)
+
     def get_difficulty_adjustment(self) -> DifficultyAdjustment:
         """Difficulty adjustment.
 
@@ -7620,7 +8296,7 @@ class BitviewClient(BitviewClientBase):
     def get_address_breakdown(self) -> AddressBreakdown:
         """Funded addresses by type, exposure, last signed year and balance.
 
-        How many addresses hold bitcoin and how much they hold, split by address type, by whether their public key is exposed, by the year they last signed and by balance. It covers every address of the types below holding unspent outputs after the latest published block (pay-to-anchor ones are left out); each cell has its address count and the BTC they hold. Summed, the cells give the funded address count and the bitcoin addresses hold, overall or along any of these. Returns `{ height, hash, date, count, supply, edges, groups }`. `edges` are the balance bins' edges: bin `i` holds balances from `edges[i]` up to, not including, `edges[i + 1]`; bin 0 is a zero balance (only zero-value outputs held), the others cover 1 satoshi to the 21M BTC cap, 16 a decade: edges at 10^(k/16) satoshis rounded, each listed once, so every power of ten is one and the lowest bins are a satoshi or two wide. `groups` has one entry per type, exposure and year holding any address, `{ type, exposed, last_signed_year, count, supply, bins }`, its `bins` columns `{ bin, count, supply }` from the lowest balances. Types are p2pk (33- and 65-byte keys together), p2pkh, p2sh, p2wpkh, p2wsh and p2tr. An address is exposed once the chain shows its public key: a pay-to-key or Taproot address from its funding, any other once it spent. Counted per address: a key made public by another address of the same key isn't counted; that was 2,832 BTC (0.04% more exposed) at block 979,786. The last-signed year is the UTC calendar year of the address's last spend, or of its first funding if it never spent: funding it more keeps the year, and an address emptied and funded again counts from that funding. Amounts are BTC.
+        How many addresses hold bitcoin and how much they hold, split by address type, by whether their public key is exposed, by the year they last signed and by balance. It covers every address of the types below holding unspent outputs after the latest published block (pay-to-anchor ones are left out); each cell has its address count, the BTC and the unspent outputs these addresses hold. Summed, the cells give the funded address count, the bitcoin and the outputs addresses hold, overall or along any of these. Returns `{ height, hash, date, count, supply, outputs, edges, groups }`. `edges` are the balance bins' edges: bin `i` holds balances from `edges[i]` up to, not including, `edges[i + 1]`; bin 0 is a zero balance (only zero-value outputs held), the others cover 1 satoshi to the 21M BTC cap, 16 a decade: edges at 10^(k/16) satoshis rounded, each listed once, so every power of ten is one and the lowest bins are a satoshi or two wide. `groups` has one entry per type, exposure and year holding any address, `{ type, exposed, last_signed_year, count, supply, outputs, bins }`, its `bins` columns `{ bin, count, supply, outputs }` from the lowest balances. Types are p2pk (33- and 65-byte keys together), p2pkh, p2sh, p2wpkh, p2wsh and p2tr. An address is exposed once the chain shows its public key: a pay-to-key or Taproot address from its funding, any other once it spent. Counted per address, not per key: an address whose key was made public by another address counts as hidden until it shows the key itself. Over all addresses, that left 2,832 BTC out of the exposed supply (0.04%) at block 979,786. The last-signed year is the UTC calendar year of the address's last spend, or of its first funding if it never spent: funding it more keeps the year, and an address emptied and funded again counts from that funding. Amounts are BTC.
 
         Endpoint: `GET /api/address/breakdown`"""
         return self.get_json('/api/address/breakdown')
@@ -7628,7 +8304,7 @@ class BitviewClient(BitviewClientBase):
     def get_exposed_balances(self) -> ExposedBalances:
         """Exposed addresses by balance.
 
-        How many addresses with a public key visible on the chain hold bitcoin, and how much, by balance. These are the pay-to-key and Taproot addresses, and any address once it spent, that hold more than zero after the latest published block. Returns `{ height, hash, date, count, supply, bins }` where `bins` is columns, `{ min, max, count, supply }`, one entry per balance bin holding any, from the lowest balances: each bin holds balances from `min` up to, not including, `max`, 1/64 of a decade (3.7%) wide, its edges 10^(i/64) satoshis rounded, from 1 satoshi to the 21M BTC cap. Amounts are BTC. Counted per address: a key made public by another address of the same key isn't counted; that was 2,832 BTC (0.04% more exposed) at block 979,786.
+        How many addresses with a public key visible on the chain hold bitcoin, and how much, by balance. These are the pay-to-key and Taproot addresses, and any address once it spent, that hold more than zero after the latest published block. Returns `{ height, hash, date, count, supply, bins }` where `bins` is columns, `{ min, max, count, supply }`, one entry per balance bin holding any, from the lowest balances: each bin holds balances from `min` up to, not including, `max`, 1/64 of a decade (3.7%) wide, its edges 10^(i/64) satoshis rounded, from 1 satoshi to the 21M BTC cap. Amounts are BTC. Counted per address, not per key: an address whose key was made public by another address counts as hidden until it shows the key itself. Over all addresses, that left 2,832 BTC out of the exposed supply (0.04%) at block 979,786.
 
         Endpoint: `GET /api/address/exposed-balances`"""
         return self.get_json('/api/address/exposed-balances')
@@ -7660,6 +8336,24 @@ class BitviewClient(BitviewClientBase):
 
         Endpoint: `GET /api/address/{address}/exposed`"""
         return self.get_json(f'/api/address/{_segment(address)}/exposed')
+
+    def get_address_history(self, address: Address, *, start: Optional[RangeIndex] = None, end: Optional[RangeIndex] = None, after_txid: Optional[Txid] = None, limit: Optional[int] = None, format: Optional[Format] = None) -> Union[AddressHistory, str]:
+        """Address history.
+
+        Every payment to and from an address, newest first, a row each: when, by which transaction, how much its balance changed, the balance after it, and what that change was worth in dollars by Bitview's own estimate of the price. For a year: `?start=2025-01-01&end=2026-01-01`; for a spreadsheet: `format=csv`, the columns and rows alone. `opening_sat` plus every `change_sat` is `closing_sat`. An answer holds at most 100 rows in blocks; more are read page by page with `limit=100`, then `after_txid`, the last row's `txid`, while `more` is `true`. The balance after a row is the balance after the row above it, less the change of that row above: further than about 200 payments from both ends of a long history, `balance_sat`, `opening_sat` and `closing_sat` are `null`, which is not zero, and whoever reads from the newest page goes on from the last balance they had by that sum. Payments not in a block yet come first, all on the first page, without a time, a height or dollars, and `unfinished` says how many; while what one of them spends is still being looked up, its change and the balances from it on are `null`. Asking with an `end` leaves them out, and more than 100 of them are left out too: `waiting_left_out` says how many, and beside a CSV the header `Bitview-Waiting-Left-Out`. Dates pick blocks as they do in a series, so a block's own time can lie a little outside them. An address never used answers no rows and a balance of 0. Blockchain data only: which payments belong to one person, or what tax is due, it can't say.
+
+        Endpoint: `GET /api/address/{address}/history`"""
+        params: List[Tuple[str, Any]] = []
+        if start is not None: params.append(('start', start))
+        if end is not None: params.append(('end', end))
+        if after_txid is not None: params.append(('after_txid', after_txid))
+        if limit is not None: params.append(('limit', limit))
+        if format is not None: params.append(('format', format))
+        query = urlencode(params)
+        path = f'/api/address/{_segment(address)}/history{"?" + query if query else ""}'
+        if format == 'csv':
+            return self.get_text(path)
+        return self.get_json(path)
 
     def get_address_txs(self, address: Address, *, after_txid: Optional[Txid] = None, max_txs: Optional[int] = None) -> List[Transaction]:
         """Address transactions.
@@ -7702,6 +8396,34 @@ class BitviewClient(BitviewClientBase):
         if max_txs is not None: params.append(('max_txs', max_txs))
         query = urlencode(params)
         path = f'/api/address/{_segment(address)}/txs/chain/{_segment(after_txid)}{"?" + query if query else ""}'
+        return self.get_json(path)
+
+    def get_address_txs_summary(self, address: Address, *, max_txs: Optional[str] = None) -> List[AddressTxSummary]:
+        """Address transaction summary.
+
+        What each of an address's confirmed transactions did to its balance, newest first: the transaction's ID, its block's height and time, its place in the block, and `value`, the satoshis the address received less those it spent. Up to `max_txs` are answered (5,000 by default and at most). For the next page, request `GET /api/address/{address}/txs/summary/{last_seen_txid}` with the last returned txid.
+
+        *[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions-summary)*
+
+        Endpoint: `GET /api/address/{address}/txs/summary`"""
+        params: List[Tuple[str, Any]] = []
+        if max_txs is not None: params.append(('max_txs', max_txs))
+        query = urlencode(params)
+        path = f'/api/address/{_segment(address)}/txs/summary{"?" + query if query else ""}'
+        return self.get_json(path)
+
+    def get_address_txs_summary_after(self, address: Address, last_seen_txid: str, *, max_txs: Optional[str] = None) -> List[AddressTxSummary]:
+        """Address transaction summary (paginated).
+
+        What each of an address's confirmed transactions older than `last_seen_txid` did to its balance: the next page of `GET /api/address/{address}/txs/summary`. Up to `max_txs` are answered (5,000 by default and at most). A txid outside the address's history, or one waiting in the mempool, answers `[]`; one the server doesn't know answers 422.
+
+        *[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions-summary)*
+
+        Endpoint: `GET /api/address/{address}/txs/summary/{last_seen_txid}`"""
+        params: List[Tuple[str, Any]] = []
+        if max_txs is not None: params.append(('max_txs', max_txs))
+        query = urlencode(params)
+        path = f'/api/address/{_segment(address)}/txs/summary/{_segment(last_seen_txid)}{"?" + query if query else ""}'
         return self.get_json(path)
 
     def get_address_mempool_txs(self, address: Address, *, max_txs: Optional[int] = None) -> List[Transaction]:
@@ -7757,6 +8479,36 @@ class BitviewClient(BitviewClientBase):
 
         Endpoint: `GET /api/v1/block/{hash}`"""
         return self.get_json(f'/api/v1/block/{_segment(hash)}')
+
+    def get_block_summary(self, hash: BlockHash) -> List[BlockTxSummary]:
+        """Block summary.
+
+        Every transaction of a block, in block order, as mempool.space summarises them.
+
+        `vsize` is the weight / 4, unrounded, and `value` the sum of the outputs. `rate` is the effective feerate, unrounded: the fee over the virtual size Bitcoin Core's policy uses (larger for a transaction with many signature operations), as `GET /api/v1/cpfp/{txid}` measures it, or that of its chunk, the group of related transactions it was worth mining with. mempool.space's rates can differ: in many blocks it divides by the weight / 4 rounded up, which makes most of them slightly lower, and it groups transactions by a quicker approximation.
+
+        `flags` takes mempool.space's bits. Some follow Bitview's own definition:
+        - `nonstandard`: Bitcoin Core's default policy at the block's height, as far as one transaction shows.
+        - `p2pk`: only when the key's first byte fits its length; mempool.space goes by the script's shape.
+        - `cpfp_parent`, `cpfp_child`: only where a transaction paid less, or more, than its share of its group's fee, by weight, by at least one satoshi and the price of one vbyte at the group's rate; mempool.space marks any relative in the block.
+        - `op_return`: only when nothing but data follows `OP_RETURN`.
+        - `inscription`: Ordinals envelopes only, not other protocols'.
+        - `fake_scripthash`: data that fills its scripts exactly counts only over two outputs or more, the last of at most 10,000 sats.
+        - `coinjoin`: no address may repeat, even among the inputs alone, and a bare public key counts as an address; mempool.space allows both. There is no `OP_RETURN` output and no inscription, and neither the inputs nor the outputs are five times as many as the other, or more. An amount found on both sides counts once, where mempool.space counts it on each.
+        - `batch_payout`: never the coinbase.
+        - `sighash_*`: from signatures read as a node reads them, where mempool.space goes by their sizes.
+        - `replacement`: never set, as the chain doesn't tell.
+
+        Endpoint: `GET /api/v1/block/{hash}/summary`"""
+        return self.get_json(f'/api/v1/block/{_segment(hash)}/summary')
+
+    def get_block_tx_summary(self, hash: BlockHash, txid: Txid) -> BlockTxSummary:
+        """Block summary of one transaction.
+
+        One transaction of a block, as `GET /api/v1/block/{hash}/summary` shows it. 404 when the block doesn't hold it.
+
+        Endpoint: `GET /api/v1/block/{hash}/tx/{txid}/summary`"""
+        return self.get_json(f'/api/v1/block/{_segment(hash)}/tx/{_segment(txid)}/summary')
 
     def get_block_header(self, hash: BlockHash) -> Hex:
         """Block header.
@@ -7931,6 +8683,20 @@ class BitviewClient(BitviewClientBase):
 
         Endpoint: `GET /api/v1/stale-tips/{height}`"""
         return self.get_json(f'/api/v1/stale-tips/{_segment(height)}')
+
+    def get_patoshi_blocks(self) -> PatoshiBlocks:
+        """Blocks likely mined by Satoshi.
+
+        The blocks `is_patoshi` marks, about 21,000 from 2009 and 2010, by UTC day, with which of their coins have moved, when, and how much never has. It is an estimate: they share one early miner's pattern (Sergio Lerner's 'Patoshi'), often taken to be Satoshi Nakamoto's; the chain shows a way of mining, not who mined. The series `is_patoshi` says how it is read and how far to trust it.
+
+        Amounts are in sats. Each block mined `value`, except those in `other_values`; block 0 is there at 0, as its 50 BTC can never be spent. The blocks' amounts less those in `moved` add up to `unmoved`, which is `patoshi_supply` at the latest block.
+
+        Beside them, `unmarked_blocks` counts the other blocks up to the last marked one, and `unmarked_unmoved_blocks` those of them whose coins have never moved. Nearly all of the first are other miners'. Of the second, about 1,100 are likely the pattern's own, which the method leaves out (their nonces say how many, not which), so other miners' are nearer 3,800.
+
+        The answer changes only when coins of the chain's first 70,000 blocks move: some months never, some days many times. A client that has it gets 304 until then. The `Bitview-Height` header, sent with the 304 too, is the latest block it was checked against. About 136 KB. 404 off mainnet, and until the chain holds block 70,000.
+
+        Endpoint: `GET /api/blocks/patoshi`"""
+        return self.get_json('/api/blocks/patoshi')
 
     def get_block_audit_file(self, start: Height) -> str:
         """Block audits as a text file.
@@ -8433,6 +9199,20 @@ class BitviewClient(BitviewClientBase):
         Endpoint: `GET /api/tx/{txid}/progress`"""
         return self.get_json(f'/api/tx/{_segment(txid)}/progress')
 
+    def get_txs_outspends(self, *, txids: str) -> List[List[TxOutspend]]:
+        """Output spend statuses of several transactions.
+
+        Whether each output of up to 50 transactions has been spent and, if so, by which transaction: one array per transaction, in the order asked, each as `GET /api/tx/{txid}/outspends` answers it. A transaction not found, or a value that isn't a transaction ID, gets an empty array. Together they may have 50000 outputs.
+
+        *[Mempool.space docs](https://mempool.space/docs/api/rest#get-transaction-outspends)*
+
+        Endpoint: `GET /api/txs/outspends`"""
+        params: List[Tuple[str, Any]] = []
+        params.append(('txids', txids))
+        query = urlencode(params)
+        path = f'/api/txs/outspends{"?" + query if query else ""}'
+        return self.get_json(path)
+
     def get_tx_raw(self, txid: Txid) -> bytes:
         """Transaction raw.
 
@@ -8476,6 +9256,44 @@ class BitviewClient(BitviewClientBase):
 
         Endpoint: `POST /api/tx`"""
         return self.post_text('/api/tx', body, 'text/plain; charset=utf-8')
+
+    def get_oldest_coins(self) -> OldestCoins:
+        """The oldest coin that moved each day.
+
+        For every UTC day since 1 January 2009, the oldest coin that moved: the block it moved in, the block it had last moved in and when, how much it held, and how much of that had never moved since it was mined (all or nothing). A coin is a transaction output, and the oldest is the one created first. Entries line up with the series at `day1`; the last is today's so far, and the `Bitview-Height` header is the last block read. The largest gap between the two blocks is, to within a day, the longest any coin was ever still. How much moved each day by age is in the `age_*_transfer_volume` series.
+
+        Endpoint: `GET /api/old-coins/days`"""
+        return self.get_json('/api/old-coins/days')
+
+    def get_old_coins_latest(self, age: str) -> OldCoins:
+        """Old coins that moved lately.
+
+        The coins that moved in the past 24 hours (the blocks the `_24h` series cover) after staying still for at least an age. The layout is that of `GET /api/old-coins/{age}/{date}`.
+
+        Endpoint: `GET /api/old-coins/{age}`"""
+        return self.get_json(f'/api/old-coins/{_segment(age)}')
+
+    def get_old_coins(self, age: str, date: Date) -> OldCoins:
+        """Old coins that moved on a day.
+
+        The coins that moved on a UTC day after staying still for at least an age, such as 10 years, by the block each had last moved in. An entry is the coins that had come in with one block and moved that day, in whichever payments; `origins` counts them. `longest` has the 100 oldest, oldest first; when `origins` is more, the rest are left out. `largest_by_month` has the largest of each month they had last moved in, oldest month first. `value` and `coins` are the totals of every entry, listed or not, and equal the sums of the day's `age_*` series from that age up.
+
+        Each entry says how much of it had never moved since it was mined (the block's coinbase), and what it was worth in US dollars then and on moving (null before the first price). A coin is a transaction output. One made and spent on the same day counts if it was still for the age asked, at `0` even within one block; bitcoin that moves twice counts each time.
+
+        The ages are `0`, `1h`, `1d`, `1w`, `1m`, `2m`, `3m`, `4m`, `5m`, `6m`, `9m`, `1y`, `18m`, `2y`, `3y`, `4y`, `5y`, `6y`, `7y`, `8y`, `10y`, `12y`, `15y`, in years of 365 days. Days and ages are on the running maximum of block times, as in the series, since a block can be dated before the one it follows; `last_moved_time` is the block's own date. For a day not over, `last` is the latest block. The chain shows that coins moved, not who moved them or why, nor that they were sold. 404 for a day without a block yet.
+
+        Endpoint: `GET /api/old-coins/{age}/{date}`"""
+        return self.get_json(f'/api/old-coins/{_segment(age)}/{_segment(date)}')
+
+    def get_day_txs(self, date: Date) -> DayTxs:
+        """A day's transactions.
+
+        What a UTC day's transactions were for and what they sent: totals of four kinds (tokens, inscriptions, other `OP_RETURN` data, plain ones), an even sample of up to 4,000, and the 150 that sent the most, each with the others of them it spends from. What is sent is an upper limit: all that didn't go back to an address the transaction spent from, so change to a new address counts too, as the chain doesn't tell it from a payment.
+
+        Days are on the running maximum of block times, as in the series by day, so a block's own `time` can fall in the day before, or be earlier than the block before it. A closed day always gives the same rows; while a day isn't over, `last` is the latest block and the sample changes with each one. Coinbases are left out. Each kind is counted after the ones before it, so `inscription` and `op_return` can be below `inscription_tx_count` and `op_return_tx_count`, which counts coinbases too, while `plain` equals `plain_tx_count` over the day. 404 for a day without a block yet.
+
+        Endpoint: `GET /api/txs/day/{date}`"""
+        return self.get_json(f'/api/txs/day/{_segment(date)}')
 
     def get_utxo_set_latest(self, *, index: Optional[Index] = None) -> UtxoSet:
         """Latest UTXO set.

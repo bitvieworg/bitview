@@ -64,7 +64,7 @@ pub static COMMANDS: &[Command] = &[
         method: "GET",
         path: "/api/address/breakdown",
         summary: "Funded addresses by type, exposure, last signed year and balance",
-        description: "How many addresses hold bitcoin and how much they hold, split by address type, by whether their public key is exposed, by the year they last signed and by balance. It covers every address of the types below holding unspent outputs after the latest published block (pay-to-anchor ones are left out); each cell has its address count and the BTC they hold. Summed, the cells give the funded address count and the bitcoin addresses hold, overall or along any of these. Returns `{ height, hash, date, count, supply, edges, groups }`. `edges` are the balance bins' edges: bin `i` holds balances from `edges[i]` up to, not including, `edges[i + 1]`; bin 0 is a zero balance (only zero-value outputs held), the others cover 1 satoshi to the 21M BTC cap, 16 a decade: edges at 10^(k/16) satoshis rounded, each listed once, so every power of ten is one and the lowest bins are a satoshi or two wide. `groups` has one entry per type, exposure and year holding any address, `{ type, exposed, last_signed_year, count, supply, bins }`, its `bins` columns `{ bin, count, supply }` from the lowest balances. Types are p2pk (33- and 65-byte keys together), p2pkh, p2sh, p2wpkh, p2wsh and p2tr. An address is exposed once the chain shows its public key: a pay-to-key or Taproot address from its funding, any other once it spent. Counted per address: a key made public by another address of the same key isn't counted; that was 2,832 BTC (0.04% more exposed) at block 979,786. The last-signed year is the UTC calendar year of the address's last spend, or of its first funding if it never spent: funding it more keeps the year, and an address emptied and funded again counts from that funding. Amounts are BTC.",
+        description: "How many addresses hold bitcoin and how much they hold, split by address type, by whether their public key is exposed, by the year they last signed and by balance. It covers every address of the types below holding unspent outputs after the latest published block (pay-to-anchor ones are left out); each cell has its address count, the BTC and the unspent outputs these addresses hold. Summed, the cells give the funded address count, the bitcoin and the outputs addresses hold, overall or along any of these. Returns `{ height, hash, date, count, supply, outputs, edges, groups }`. `edges` are the balance bins' edges: bin `i` holds balances from `edges[i]` up to, not including, `edges[i + 1]`; bin 0 is a zero balance (only zero-value outputs held), the others cover 1 satoshi to the 21M BTC cap, 16 a decade: edges at 10^(k/16) satoshis rounded, each listed once, so every power of ten is one and the lowest bins are a satoshi or two wide. `groups` has one entry per type, exposure and year holding any address, `{ type, exposed, last_signed_year, count, supply, outputs, bins }`, its `bins` columns `{ bin, count, supply, outputs }` from the lowest balances. Types are p2pk (33- and 65-byte keys together), p2pkh, p2sh, p2wpkh, p2wsh and p2tr. An address is exposed once the chain shows its public key: a pay-to-key or Taproot address from its funding, any other once it spent. Counted per address, not per key: an address whose key was made public by another address counts as hidden until it shows the key itself. Over all addresses, that left 2,832 BTC out of the exposed supply (0.04%) at block 979,786. The last-signed year is the UTC calendar year of the address's last spend, or of its first funding if it never spent: funding it more keeps the year, and an address emptied and funded again counts from that funding. Amounts are BTC.",
         path_parameters: &[
         ],
         query_parameters: &[
@@ -128,6 +128,24 @@ pub static COMMANDS: &[Command] = &[
         request_body: None,
     },
     Command {
+        name: "get-address-history",
+        method: "GET",
+        path: "/api/address/{address}/history",
+        summary: "Address history",
+        description: "Every payment to and from an address, newest first, a row each: when, by which transaction, how much its balance changed, the balance after it, and what that change was worth in dollars by Bitview's own estimate of the price. For a year: `?start=2025-01-01&end=2026-01-01`; for a spreadsheet: `format=csv`, the columns and rows alone. `opening_sat` plus every `change_sat` is `closing_sat`. An answer holds at most 100 rows in blocks; more are read page by page with `limit=100`, then `after_txid`, the last row's `txid`, while `more` is `true`. The balance after a row is the balance after the row above it, less the change of that row above: further than about 200 payments from both ends of a long history, `balance_sat`, `opening_sat` and `closing_sat` are `null`, which is not zero, and whoever reads from the newest page goes on from the last balance they had by that sum. Payments not in a block yet come first, all on the first page, without a time, a height or dollars, and `unfinished` says how many; while what one of them spends is still being looked up, its change and the balances from it on are `null`. Asking with an `end` leaves them out, and more than 100 of them are left out too: `waiting_left_out` says how many, and beside a CSV the header `Bitview-Waiting-Left-Out`. Dates pick blocks as they do in a series, so a block's own time can lie a little outside them. An address never used answers no rows and a balance of 0. Blockchain data only: which payments belong to one person, or what tax is due, it can't say.",
+        path_parameters: &[
+            Parameter { api_name: "address", name: "address", required: true, value_name: "Address", repeatable: false, description: None },
+        ],
+        query_parameters: &[
+            Parameter { api_name: "start", name: "start", required: false, value_name: "RangeIndex", repeatable: false, description: Some("From this block on: a height, a date (its first block, UTC) or a UTC time; a negative number counts back from the\nlast block.") },
+            Parameter { api_name: "end", name: "end", required: false, value_name: "RangeIndex", repeatable: false, description: Some("Up to this block, not included, written as `start`: `end=2026-01-01` ends with the last block of 2025. Payments not\nin a block yet are then left out.") },
+            Parameter { api_name: "after_txid", name: "after-txid", required: false, value_name: "Txid", repeatable: false, description: Some("Only the payments older than this transaction, one of the address's in a block: the last row's `txid`, for the next\npage. Any other answers 422.") },
+            Parameter { api_name: "limit", name: "limit", required: false, value_name: "integer", repeatable: false, description: Some("Rows to return, the newest first, at most 100, beside those of payments not in a block yet. Without it, everything\nasked for has to fit in 100, or the request is refused.") },
+            Parameter { api_name: "format", name: "format", required: false, value_name: "Format", repeatable: false, description: None },
+        ],
+        request_body: None,
+    },
+    Command {
         name: "get-address-mempool-txs",
         method: "GET",
         path: "/api/address/{address}/txs/mempool",
@@ -153,6 +171,35 @@ pub static COMMANDS: &[Command] = &[
         query_parameters: &[
             Parameter { api_name: "after_txid", name: "after-txid", required: false, value_name: "Txid", repeatable: false, description: Some("Continue after this transaction, a mempool or a confirmed one: the older ones (a confirmed\ncursor skips the mempool). One that is neither answers 422.") },
             Parameter { api_name: "max_txs", name: "max-txs", required: false, value_name: "integer", repeatable: false, description: Some("Transactions to return, at most 50 (the default); larger values return 50.") },
+        ],
+        request_body: None,
+    },
+    Command {
+        name: "get-address-txs-summary",
+        method: "GET",
+        path: "/api/address/{address}/txs/summary",
+        summary: "Address transaction summary",
+        description: "What each of an address's confirmed transactions did to its balance, newest first: the transaction's ID, its block's height and time, its place in the block, and `value`, the satoshis the address received less those it spent. Up to `max_txs` are answered (5,000 by default and at most). For the next page, request `GET /api/address/{address}/txs/summary/{last_seen_txid}` with the last returned txid.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions-summary)*",
+        path_parameters: &[
+            Parameter { api_name: "address", name: "address", required: true, value_name: "Address", repeatable: false, description: None },
+        ],
+        query_parameters: &[
+            Parameter { api_name: "max_txs", name: "max-txs", required: false, value_name: "string", repeatable: false, description: Some("Transactions to return, at most 5000 (the default); larger values return 5000, as does\nanything but a whole number, as mempool.space answers.") },
+        ],
+        request_body: None,
+    },
+    Command {
+        name: "get-address-txs-summary-after",
+        method: "GET",
+        path: "/api/address/{address}/txs/summary/{last_seen_txid}",
+        summary: "Address transaction summary (paginated)",
+        description: "What each of an address's confirmed transactions older than `last_seen_txid` did to its balance: the next page of `GET /api/address/{address}/txs/summary`. Up to `max_txs` are answered (5,000 by default and at most). A txid outside the address's history, or one waiting in the mempool, answers `[]`; one the server doesn't know answers 422.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions-summary)*",
+        path_parameters: &[
+            Parameter { api_name: "address", name: "address", required: true, value_name: "Address", repeatable: false, description: None },
+            Parameter { api_name: "last_seen_txid", name: "last-seen-txid", required: true, value_name: "string", repeatable: false, description: Some("Last txid from the previous page (return transactions strictly older than this). A value\nthat isn't a txid is ignored, as mempool.space does.") },
+        ],
+        query_parameters: &[
+            Parameter { api_name: "max_txs", name: "max-txs", required: false, value_name: "string", repeatable: false, description: Some("Transactions to return, at most 5000 (the default); larger values return 5000, as does\nanything but a whole number, as mempool.space answers.") },
         ],
         request_body: None,
     },
@@ -520,6 +567,19 @@ pub static COMMANDS: &[Command] = &[
         request_body: None,
     },
     Command {
+        name: "get-block-summary",
+        method: "GET",
+        path: "/api/v1/block/{hash}/summary",
+        summary: "Block summary",
+        description: "Every transaction of a block, in block order, as mempool.space summarises them.\n\n`vsize` is the weight / 4, unrounded, and `value` the sum of the outputs. `rate` is the effective feerate, unrounded: the fee over the virtual size Bitcoin Core's policy uses (larger for a transaction with many signature operations), as `GET /api/v1/cpfp/{txid}` measures it, or that of its chunk, the group of related transactions it was worth mining with. mempool.space's rates can differ: in many blocks it divides by the weight / 4 rounded up, which makes most of them slightly lower, and it groups transactions by a quicker approximation.\n\n`flags` takes mempool.space's bits. Some follow Bitview's own definition:\n- `nonstandard`: Bitcoin Core's default policy at the block's height, as far as one transaction shows.\n- `p2pk`: only when the key's first byte fits its length; mempool.space goes by the script's shape.\n- `cpfp_parent`, `cpfp_child`: only where a transaction paid less, or more, than its share of its group's fee, by weight, by at least one satoshi and the price of one vbyte at the group's rate; mempool.space marks any relative in the block.\n- `op_return`: only when nothing but data follows `OP_RETURN`.\n- `inscription`: Ordinals envelopes only, not other protocols'.\n- `fake_scripthash`: data that fills its scripts exactly counts only over two outputs or more, the last of at most 10,000 sats.\n- `coinjoin`: no address may repeat, even among the inputs alone, and a bare public key counts as an address; mempool.space allows both. There is no `OP_RETURN` output and no inscription, and neither the inputs nor the outputs are five times as many as the other, or more. An amount found on both sides counts once, where mempool.space counts it on each.\n- `batch_payout`: never the coinbase.\n- `sighash_*`: from signatures read as a node reads them, where mempool.space goes by their sizes.\n- `replacement`: never set, as the chain doesn't tell.",
+        path_parameters: &[
+            Parameter { api_name: "hash", name: "hash", required: true, value_name: "BlockHash", repeatable: false, description: None },
+        ],
+        query_parameters: &[
+        ],
+        request_body: None,
+    },
+    Command {
         name: "get-block-template",
         method: "GET",
         path: "/api/block-template",
@@ -550,6 +610,20 @@ pub static COMMANDS: &[Command] = &[
         summary: "Block tip height",
         description: "Height of the latest block.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-block-tip-height)*",
         path_parameters: &[
+        ],
+        query_parameters: &[
+        ],
+        request_body: None,
+    },
+    Command {
+        name: "get-block-tx-summary",
+        method: "GET",
+        path: "/api/v1/block/{hash}/tx/{txid}/summary",
+        summary: "Block summary of one transaction",
+        description: "One transaction of a block, as `GET /api/v1/block/{hash}/summary` shows it. 404 when the block doesn't hold it.",
+        path_parameters: &[
+            Parameter { api_name: "hash", name: "hash", required: true, value_name: "BlockHash", repeatable: false, description: None },
+            Parameter { api_name: "txid", name: "txid", required: true, value_name: "Txid", repeatable: false, description: None },
         ],
         query_parameters: &[
         ],
@@ -673,6 +747,31 @@ pub static COMMANDS: &[Command] = &[
         request_body: None,
     },
     Command {
+        name: "get-catalog",
+        method: "GET",
+        path: "/api/catalog",
+        summary: "Catalog front",
+        description: "The sheets the Catalog page sorts every series into, in its order, each with how many series it holds and the one that stands for it.",
+        path_parameters: &[
+        ],
+        query_parameters: &[
+        ],
+        request_body: None,
+    },
+    Command {
+        name: "get-catalog-sheet",
+        method: "GET",
+        path: "/api/catalog/{sheet}",
+        summary: "Catalog sheet",
+        description: "Every series of one sheet, under the names their own descriptions open with. Series that measure the same thing are one figure, whose id is its first series': `series` gives each its id and the words that tell it apart, as places in the sheet's `choices` laid end to end, the plainest first. The figures people ask for most stand first in their group, as of the release.",
+        path_parameters: &[
+            Parameter { api_name: "sheet", name: "sheet", required: true, value_name: "string", repeatable: false, description: Some("A sheet's name in lower case, such as `fees`") },
+        ],
+        query_parameters: &[
+        ],
+        request_body: None,
+    },
+    Command {
         name: "get-chain-tips",
         method: "GET",
         path: "/api/v1/chain-tips",
@@ -692,6 +791,19 @@ pub static COMMANDS: &[Command] = &[
         description: "A transaction's ancestors and descendants, waiting with it or mined in its block, and the effective fee rate they give it (CPFP, child pays for parent: a child paying more lifts its parent). A mempool transaction answers its live package; a confirmed one its package among its block's transactions; an unknown transaction, or a confirmed one without relatives in its block, `{\"ancestors\":[]}`.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-children-pay-for-parent)*",
         path_parameters: &[
             Parameter { api_name: "txid", name: "txid", required: true, value_name: "Txid", repeatable: false, description: None },
+        ],
+        query_parameters: &[
+        ],
+        request_body: None,
+    },
+    Command {
+        name: "get-day-txs",
+        method: "GET",
+        path: "/api/txs/day/{date}",
+        summary: "A day's transactions",
+        description: "What a UTC day's transactions were for and what they sent: totals of four kinds (tokens, inscriptions, other `OP_RETURN` data, plain ones), an even sample of up to 4,000, and the 150 that sent the most, each with the others of them it spends from. What is sent is an upper limit: all that didn't go back to an address the transaction spent from, so change to a new address counts too, as the chain doesn't tell it from a payment.\n\nDays are on the running maximum of block times, as in the series by day, so a block's own `time` can fall in the day before, or be earlier than the block before it. A closed day always gives the same rows; while a day isn't over, `last` is the latest block and the sample changes with each one. Coinbases are left out. Each kind is counted after the ones before it, so `inscription` and `op_return` can be below `inscription_tx_count` and `op_return_tx_count`, which counts coinbases too, while `plain` equals `plain_tx_count` over the day. 404 for a day without a block yet.",
+        path_parameters: &[
+            Parameter { api_name: "date", name: "date", required: true, value_name: "Date", repeatable: false, description: Some("UTC day, on the running maximum of block times, as the series by day have it") },
         ],
         query_parameters: &[
         ],
@@ -763,7 +875,7 @@ pub static COMMANDS: &[Command] = &[
         method: "GET",
         path: "/api/address/exposed-balances",
         summary: "Exposed addresses by balance",
-        description: "How many addresses with a public key visible on the chain hold bitcoin, and how much, by balance. These are the pay-to-key and Taproot addresses, and any address once it spent, that hold more than zero after the latest published block. Returns `{ height, hash, date, count, supply, bins }` where `bins` is columns, `{ min, max, count, supply }`, one entry per balance bin holding any, from the lowest balances: each bin holds balances from `min` up to, not including, `max`, 1/64 of a decade (3.7%) wide, its edges 10^(i/64) satoshis rounded, from 1 satoshi to the 21M BTC cap. Amounts are BTC. Counted per address: a key made public by another address of the same key isn't counted; that was 2,832 BTC (0.04% more exposed) at block 979,786.",
+        description: "How many addresses with a public key visible on the chain hold bitcoin, and how much, by balance. These are the pay-to-key and Taproot addresses, and any address once it spent, that hold more than zero after the latest published block. Returns `{ height, hash, date, count, supply, bins }` where `bins` is columns, `{ min, max, count, supply }`, one entry per balance bin holding any, from the lowest balances: each bin holds balances from `min` up to, not including, `max`, 1/64 of a decade (3.7%) wide, its edges 10^(i/64) satoshis rounded, from 1 satoshi to the 21M BTC cap. Amounts are BTC. Counted per address, not per key: an address whose key was made public by another address counts as hidden until it shows the key itself. Over all addresses, that left 2,832 BTC out of the exposed supply (0.04%) at block 979,786.",
         path_parameters: &[
         ],
         query_parameters: &[
@@ -812,7 +924,7 @@ pub static COMMANDS: &[Command] = &[
         method: "GET",
         path: "/health",
         summary: "Health check",
-        description: "Whether the server is up, with its version, its uptime and how far its data is behind the chain. That last part is the answer of `GET /api/server/sync`. No request asks the Bitcoin node. `status` says the server answers, whatever `blocks_behind` is and whether its node answers: `node_silent_since` says that. While a block is being processed it reads the last published state; an empty index answers 503 `state_updating` at once. Answers are not cached.",
+        description: "Whether the server is up, with its version, its uptime, how many requests it answered since it started, and how far its data is behind the chain. That last part is the answer of `GET /api/server/sync`. No request asks the Bitcoin node. `status` says the server answers, whatever `blocks_behind` is and whether its node answers: `node_silent_since` says that. While a block is being processed it reads the last published state; an empty index answers 503 `state_updating` at once. Answers are not cached.",
         path_parameters: &[
         ],
         query_parameters: &[
@@ -949,6 +1061,45 @@ pub static COMMANDS: &[Command] = &[
         request_body: None,
     },
     Command {
+        name: "get-old-coins",
+        method: "GET",
+        path: "/api/old-coins/{age}/{date}",
+        summary: "Old coins that moved on a day",
+        description: "The coins that moved on a UTC day after staying still for at least an age, such as 10 years, by the block each had last moved in. An entry is the coins that had come in with one block and moved that day, in whichever payments; `origins` counts them. `longest` has the 100 oldest, oldest first; when `origins` is more, the rest are left out. `largest_by_month` has the largest of each month they had last moved in, oldest month first. `value` and `coins` are the totals of every entry, listed or not, and equal the sums of the day's `age_*` series from that age up.\n\nEach entry says how much of it had never moved since it was mined (the block's coinbase), and what it was worth in US dollars then and on moving (null before the first price). A coin is a transaction output. One made and spent on the same day counts if it was still for the age asked, at `0` even within one block; bitcoin that moves twice counts each time.\n\nThe ages are `0`, `1h`, `1d`, `1w`, `1m`, `2m`, `3m`, `4m`, `5m`, `6m`, `9m`, `1y`, `18m`, `2y`, `3y`, `4y`, `5y`, `6y`, `7y`, `8y`, `10y`, `12y`, `15y`, in years of 365 days. Days and ages are on the running maximum of block times, as in the series, since a block can be dated before the one it follows; `last_moved_time` is the block's own date. For a day not over, `last` is the latest block. The chain shows that coins moved, not who moved them or why, nor that they were sold. 404 for a day without a block yet.",
+        path_parameters: &[
+            Parameter { api_name: "age", name: "age", required: true, value_name: "string", repeatable: false, description: Some("How long the coins had been still, at least: an age the `age_*` series start at, such as `10y`, `1y` or `6m`; `0` for every coin") },
+            Parameter { api_name: "date", name: "date", required: true, value_name: "Date", repeatable: false, description: Some("UTC day, on the running maximum of block times, as the series by day have it") },
+        ],
+        query_parameters: &[
+        ],
+        request_body: None,
+    },
+    Command {
+        name: "get-old-coins-latest",
+        method: "GET",
+        path: "/api/old-coins/{age}",
+        summary: "Old coins that moved lately",
+        description: "The coins that moved in the past 24 hours (the blocks the `_24h` series cover) after staying still for at least an age. The layout is that of `GET /api/old-coins/{age}/{date}`.",
+        path_parameters: &[
+            Parameter { api_name: "age", name: "age", required: true, value_name: "string", repeatable: false, description: Some("How long the coins had been still, at least: an age the `age_*` series start at, such as `10y`, `1y` or `6m`; `0` for every coin") },
+        ],
+        query_parameters: &[
+        ],
+        request_body: None,
+    },
+    Command {
+        name: "get-oldest-coins",
+        method: "GET",
+        path: "/api/old-coins/days",
+        summary: "The oldest coin that moved each day",
+        description: "For every UTC day since 1 January 2009, the oldest coin that moved: the block it moved in, the block it had last moved in and when, how much it held, and how much of that had never moved since it was mined (all or nothing). A coin is a transaction output, and the oldest is the one created first. Entries line up with the series at `day1`; the last is today's so far, and the `Bitview-Height` header is the last block read. The largest gap between the two blocks is, to within a day, the longest any coin was ever still. How much moved each day by age is in the `age_*_transfer_volume` series.",
+        path_parameters: &[
+        ],
+        query_parameters: &[
+        ],
+        request_body: None,
+    },
+    Command {
         name: "get-openapi",
         method: "GET",
         path: "/openapi.json",
@@ -993,6 +1144,18 @@ pub static COMMANDS: &[Command] = &[
         description: "The payments behind the oracle's prices, for 144 blocks from `start`, counted by the bitcoin price each would imply if it were a round dollar amount. `start` is a multiple of 144 (any other is a bad request) from 508,032 on (earlier ones are out of range). For each block, its payments as the oracle filters them, each read as each of its 19 round-dollar amounts ($1 to $10,000) at its exact amount in sats, counted by the price each reading implies, in buckets a tenth of a bin wide (0.115% of price) over the block's search window: finer than the oracle's bins, the evidence behind its prices. The chunk at the tip holds its blocks so far, `hash` its last block's; a whole, settled chunk never changes.",
         path_parameters: &[
             Parameter { api_name: "start", name: "start", required: true, value_name: "Height", repeatable: false, description: Some("The first block's height: a multiple of 144, from 508,032.") },
+        ],
+        query_parameters: &[
+        ],
+        request_body: None,
+    },
+    Command {
+        name: "get-patoshi-blocks",
+        method: "GET",
+        path: "/api/blocks/patoshi",
+        summary: "Blocks likely mined by Satoshi",
+        description: "The blocks `is_patoshi` marks, about 21,000 from 2009 and 2010, by UTC day, with which of their coins have moved, when, and how much never has. It is an estimate: they share one early miner's pattern (Sergio Lerner's 'Patoshi'), often taken to be Satoshi Nakamoto's; the chain shows a way of mining, not who mined. The series `is_patoshi` says how it is read and how far to trust it.\n\nAmounts are in sats. Each block mined `value`, except those in `other_values`; block 0 is there at 0, as its 50 BTC can never be spent. The blocks' amounts less those in `moved` add up to `unmoved`, which is `patoshi_supply` at the latest block.\n\nBeside them, `unmarked_blocks` counts the other blocks up to the last marked one, and `unmarked_unmoved_blocks` those of them whose coins have never moved. Nearly all of the first are other miners'. Of the second, about 1,100 are likely the pattern's own, which the method leaves out (their nonces say how many, not which), so other miners' are nearer 3,800.\n\nThe answer changes only when coins of the chain's first 70,000 blocks move: some months never, some days many times. A client that has it gets 304 until then. The `Bitview-Height` header, sent with the 304 too, is the latest block it was checked against. About 136 KB. 404 off mainnet, and until the chain holds block 70,000.",
+        path_parameters: &[
         ],
         query_parameters: &[
         ],
@@ -1179,7 +1342,7 @@ pub static COMMANDS: &[Command] = &[
         method: "GET",
         path: "/api/series/{series}/{index}",
         summary: "Get series data",
-        description: "The values of an on-chain metric (a series), all of them or a range, as JSON or CSV. The range is given as row numbers, dates (`2026-12-20`) or UTC times (`2026-12-20T00:00:00Z`), never as Unix seconds; `GET /api/series/search` finds the series' id. The values come with no dates beside them. `date` and `timestamp` are series too: ask for either one with yours through `GET /api/series/bulk`, as in `/api/series/bulk?series=date,realized_price&index=day1&start=-3&format=csv`, three days with their dates. `date` is served at `day1` and longer periods; `timestamp` (Unix seconds) also at `height` and at periods shorter than a day.",
+        description: "The values of an on-chain metric (a series), all of them or a range, as JSON or CSV. The range is given as row numbers, dates (`2026-12-20`) or UTC times (`2026-12-20T00:00:00Z`), never as Unix seconds; `GET /api/series/search` finds the series' id. The values come with no dates beside them: `GET /api/series/{series}/{index}/table` answers the same rows, each with its date, and what the values measure.",
         path_parameters: &[
             Parameter { api_name: "series", name: "series", required: true, value_name: "SeriesName", repeatable: false, description: None },
             Parameter { api_name: "index", name: "index", required: true, value_name: "Index", repeatable: false, description: None },
@@ -1197,7 +1360,7 @@ pub static COMMANDS: &[Command] = &[
         method: "GET",
         path: "/api/series/bulk",
         summary: "Bulk series data",
-        description: "The values of several series at once, read at one index and over one range. JSON answers an array with one `SeriesData` object per series, CSV one table. For a single series, use `GET /api/series/{series}/{index}`. For dates beside the values, ask for `date` (at `day1` and longer periods) or `timestamp` (Unix seconds; also at `height` and shorter periods) as one of the series: `?series=date,realized_price&index=day1&start=-3&format=csv`.",
+        description: "The values of several series at once, read at one index and over one range. JSON answers an array with one `SeriesData` object per series, CSV one table. For a single series, use `GET /api/series/{series}/{index}`. For rows with their dates, use `GET /api/series/{series}/{index}/table`, which takes several series too.",
         path_parameters: &[
         ],
         query_parameters: &[
@@ -1254,11 +1417,26 @@ pub static COMMANDS: &[Command] = &[
         request_body: None,
     },
     Command {
+        name: "get-series-last-time",
+        method: "GET",
+        path: "/api/series/last-time",
+        summary: "Get the last time a series was like this",
+        description: "Whether a value is unusual: the last day a series was as high and the last day it was as low, or never, and what the 90 days before were like, with a sentence that says it. For one series or several (comma-separated): `series=price,tx_count`. For the latest day (today so far, where a value is read at a block); for another, `at=2026-12-18`; for a figure of your own, `value=100000`: when was the price last at $100,000? The answer is a list, an item per series in the order asked. A series that can't be answered (no value that day, not served by day, unknown) has an `error` in its item and the others their answers; when none can, the request fails with the first one's error. Days are compared: a series read at a day's last block is compared there; where its days' highs and lows are series too, as the price's are, a figure is looked for in those.",
+        path_parameters: &[
+        ],
+        query_parameters: &[
+            Parameter { api_name: "series", name: "series", required: true, value_name: "SeriesList", repeatable: false, description: None },
+            Parameter { api_name: "at", name: "at", required: false, value_name: "Date", repeatable: false, description: Some("The day whose value is looked for in the days before it, UTC. Without it, the latest day: today so far for a value\nread at a block or over a window to it, yesterday for a day's total, high, low or median, which need the whole day.") },
+            Parameter { api_name: "value", name: "value", required: false, value_name: "number", repeatable: false, description: Some("A figure to look for instead of a day's own, in the series' unit: `100000`. Not with `at`.") },
+        ],
+        request_body: None,
+    },
+    Command {
         name: "get-series-latest",
         method: "GET",
         path: "/api/series/{series}/{index}/latest",
         summary: "Get latest series value",
-        description: "The latest value of an on-chain metric (a series), alone rather than inside an object. `GET /api/series/search` finds the series' id.",
+        description: "The latest value of an on-chain metric (a series), alone rather than inside an object: a bare number has no unit, time or block beside it. The `unit` of `GET /api/series/{series}` says what it counts. `GET /api/series/search` finds the series' id.",
         path_parameters: &[
             Parameter { api_name: "series", name: "series", required: true, value_name: "SeriesName", repeatable: false, description: None },
             Parameter { api_name: "index", name: "index", required: true, value_name: "Index", repeatable: false, description: None },
@@ -1278,6 +1456,24 @@ pub static COMMANDS: &[Command] = &[
             Parameter { api_name: "index", name: "index", required: true, value_name: "Index", repeatable: false, description: None },
         ],
         query_parameters: &[
+        ],
+        request_body: None,
+    },
+    Command {
+        name: "get-series-table",
+        method: "GET",
+        path: "/api/series/{series}/{index}/table",
+        summary: "Get series as a table",
+        description: "One or more series (comma-separated) as rows that can be read alone, each with its date: `/api/series/price,mvrv/day1/table?start=-7` is the last seven days of both. Beside the rows, JSON says what each column holds, which row isn't over yet (a week's total on its third day is not a fall), and, for values made with Bitview's own price, how far off that can be. CSV is the columns and rows alone. The range is given as row numbers, dates (`2026-12-20`) or UTC times (`2026-12-20T00:00:00Z`), `end` not included; `GET /api/series/search` finds a series' id. `date` and `timestamp` needn't be asked for: every row says its own.",
+        path_parameters: &[
+            Parameter { api_name: "series", name: "series", required: true, value_name: "SeriesList", repeatable: false, description: None },
+            Parameter { api_name: "index", name: "index", required: true, value_name: "Index", repeatable: false, description: None },
+        ],
+        query_parameters: &[
+            Parameter { api_name: "start", name: "start", required: false, value_name: "RangeIndex", repeatable: false, description: Some("Inclusive start: a row position (an integer; negative counts from the end), a date (YYYY-MM-DD), or a UTC timestamp (YYYY-MM-DDTHH:MM:SSZ, with an optional fraction of 1 to 9 digits before the Z, no UTC offset). On a date index, a year written as a position past the rows (`2024` on `year1`) is refused: write `2024-01-01`. A date or timestamp selects the time bucket that holds it; on `height`, the first block at or after it (a date is midnight UTC) by the running maximum of block times, so a block in range can be stamped a little before it; on `difficulty_epoch` and `halving_epoch`, the epoch holding that block.") },
+            Parameter { api_name: "end", name: "end", required: false, value_name: "RangeIndex", repeatable: false, description: Some("Exclusive end: a row position (an integer; negative counts from the end), a date (YYYY-MM-DD), or a UTC timestamp (YYYY-MM-DDTHH:MM:SSZ, with an optional fraction of 1 to 9 digits before the Z, no UTC offset). A date or timestamp selects a row as `start` does, and that row is left out: on `month1`, `end=2025-02-28` still falls in February, so with `start=2025-02-01` nothing returns; `end=2025-03-01` includes February.") },
+            Parameter { api_name: "limit", name: "limit", required: false, value_name: "Limit", repeatable: false, description: Some("Maximum number of values to return; with `end` too, the tighter of the two applies. Omitted, the rest of the range.") },
+            Parameter { api_name: "format", name: "format", required: false, value_name: "Format", repeatable: false, description: None },
         ],
         request_body: None,
     },
@@ -1516,6 +1712,19 @@ pub static COMMANDS: &[Command] = &[
         request_body: None,
     },
     Command {
+        name: "get-txs-outspends",
+        method: "GET",
+        path: "/api/txs/outspends",
+        summary: "Output spend statuses of several transactions",
+        description: "Whether each output of up to 50 transactions has been spent and, if so, by which transaction: one array per transaction, in the order asked, each as `GET /api/tx/{txid}/outspends` answers it. A transaction not found, or a value that isn't a transaction ID, gets an empty array. Together they may have 50000 outputs.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-transaction-outspends)*",
+        path_parameters: &[
+        ],
+        query_parameters: &[
+            Parameter { api_name: "txids", name: "txids", required: true, value_name: "string", repeatable: false, description: Some("Transaction IDs, separated by commas: at most `outspends_txids_per_request` of `x-limits`\n(in `/openapi.json`)") },
+        ],
+        request_body: None,
+    },
+    Command {
         name: "get-urpd",
         method: "GET",
         path: "/api/urpd/{cohort}/{point}",
@@ -1678,12 +1887,26 @@ pub static COMMANDS: &[Command] = &[
         method: "GET",
         path: "/api/series/search",
         summary: "Search series",
-        description: "The ids of the series that match a few plain words, best match first. A series is an on-chain metric: MVRV, realized price, SOPR, NUPL, supply held by long-term or short-term holders, coin age, addresses by balance, hashrate, fees, volume, and thousands more. Start here for any metric question, then read an id with `GET /api/series/{series}/{index}/latest` or `GET /api/series/{series}/{index}`. Results prioritize whole query words in names, then names matching every word by its start, joined words or a plural, then descriptions holding every word whole, singular or plural (never a part of a word or a typo), then names with a typo. Word order does not matter. Descriptions provide cohort terminology and formulas. The decoded q parameter is limited to 1024 UTF-8 bytes.",
+        description: "The ids of the series that fit a question or a few plain words, best match first: those whose name, id or one sentence about them says every word (\"bitcoin\" goes without saying); when none fits them all, the closest. `GET /api/series/search/latest` says which they are, with what each is, its latest value and how much of the question it meets. A series is an on-chain metric: MVRV, realized price, SOPR, NUPL, supply held by long-term or short-term holders, coin age, addresses by balance, hashrate, fees, volume, and thousands more. Start here for any metric question, then read an id with `GET /api/series/{series}/{index}/latest` or `GET /api/series/{series}/{index}`. The first results are each of another figure, its series that fits the words best; the other series of those figures follow. A word counts for more in a name than in a description, and a rare word for more than a common one; a typing error and a word cut short are read as the nearest word there is. The decoded q parameter is limited to 1024 UTF-8 bytes.",
         path_parameters: &[
         ],
         query_parameters: &[
             Parameter { api_name: "q", name: "q", required: true, value_name: "string", repeatable: false, description: Some("Words to find in series names and descriptions (`realized price`, `mvrv`), in any order") },
             Parameter { api_name: "limit", name: "limit", required: false, value_name: "integer", repeatable: false, description: Some("Maximum number of results, 1 to 1,000 (default: 100)") },
+        ],
+        request_body: None,
+    },
+    Command {
+        name: "search-series-latest",
+        method: "GET",
+        path: "/api/series/search/latest",
+        summary: "Search series, with their latest values",
+        description: "What is MVRV now, in one call: the series closest to a question or to a few plain words, best first, each with what it is, its latest value and its unit. `match` says whether a series is what was asked: `full` when its name, its id or one sentence about it says every word, `closest` when none does, or the question has a date or a \"not\", with `met` for how much of it the series says; `series` is empty when nothing is close. `searched_for` gives the words as they were read when one was a typing error or cut short. Every value is as of one block, whose `height` and `time` come once. A series that has no value per block is read at its current day, and `unfinished` says that this day isn't over. `value` is `null` where the series has none at that block, never 0. The decoded q parameter is limited to 1024 UTF-8 bytes.",
+        path_parameters: &[
+        ],
+        query_parameters: &[
+            Parameter { api_name: "q", name: "q", required: true, value_name: "string", repeatable: false, description: Some("Words to find in series names and descriptions (`realized price`, `mvrv`), in any order") },
+            Parameter { api_name: "limit", name: "limit", required: false, value_name: "integer", repeatable: false, description: Some("Maximum number of results, 1 to 50 (default: 10)") },
         ],
         request_body: None,
     },

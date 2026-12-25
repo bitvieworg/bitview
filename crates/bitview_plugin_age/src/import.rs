@@ -10,7 +10,7 @@ use bitview_error::Result;
 use bitview_primitives::{Height, Sats, Version};
 use vecdb::{ReadableBoxedVec, ReadableCloneableVec};
 
-use crate::{RangeVecs, STORAGE, Vecs, rhodl};
+use crate::{RangeVecs, STORAGE, Vecs, rhodl, unmoved::Unmoved, unspent};
 
 const IMPORT_STACK_SIZE: usize = 8 * 1024 * 1024;
 
@@ -56,6 +56,8 @@ impl Vecs {
             windows,
         )?;
         let rhodl_ratio = rhodl::new(version, &ranges, mappings);
+        let unmoved = Box::new(Unmoved::new(version, &ranges, all_supply, &spot, mappings, windows));
+        let unspent = Box::new(unspent::new(version, &ranges, mappings));
         STORAGE.finalize_database(&db)?;
         Ok(Self {
             db,
@@ -63,6 +65,8 @@ impl Vecs {
             all_supply: all_supply.read_only_boxed_clone(),
             all_capital,
             ranges,
+            unmoved,
+            unspent,
             rhodl_ratio,
             halving_epochs,
             vintages,

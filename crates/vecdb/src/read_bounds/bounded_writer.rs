@@ -18,4 +18,8 @@ impl ValueWriter for BoundedWriter<'_> {
     fn write_next(&mut self, buf: &mut Vec<u8>) -> Result<()> {
         self.bounds.scope(|| self.writer.write_next(buf))
     }
+
+    fn write_next_json(&mut self, buf: &mut Vec<u8>) -> Result<()> {
+        self.bounds.scope(|| self.writer.write_next_json(buf))
+    }
 }

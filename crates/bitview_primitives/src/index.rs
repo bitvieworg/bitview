@@ -1,7 +1,7 @@
 use std::fmt::{self, Debug};
 
 use bitview_error::Error;
-use crate::{Height, ONE_DAY_IN_SEC, Timestamp, TxIndex};
+use crate::{Height, ONE_HOUR_IN_SEC, Timestamp, TxIndex};
 #[cfg(feature = "schemars")]
 use schemars::JsonSchema;
 use serde::{
@@ -10,8 +10,7 @@ use serde::{
 };
 
 use crate::{
-    Date, Day1, Day3, DifficultyEpoch, EmptyScriptOutputIndex, HOUR1_INTERVAL, HOUR4_INTERVAL,
-    HOUR12_INTERVAL, HalvingEpoch, Hour1, Hour4, Hour12, MINUTE10_INTERVAL, MINUTE30_INTERVAL,
+    Date, Day1, Day3, DifficultyEpoch, EmptyScriptOutputIndex, HalvingEpoch, Hour1, Hour4, Hour12,
     Minute10, Minute30, Month1, Month3, Month6, OpReturnOutputIndex, P2AAddressIndex,
     P2MSOutputIndex, P2PK33AddressIndex, P2PK65AddressIndex, P2PKHAddressIndex, P2SHAddressIndex,
     P2TRAddressIndex, P2WPKHAddressIndex, P2WSHAddressIndex, TxInIndex, TxOutIndex,
@@ -20,9 +19,10 @@ use crate::{
 
 /// 2009-01-01 00:00:00 UTC — epoch for fixed-interval time indexes.
 pub const INDEX_EPOCH: u32 = 1230768000;
+pub const HOUR4_INTERVAL: u32 = 4 * ONE_HOUR_IN_SEC;
 
-/// How a date-based [`Index`] buckets time, for clients that convert dates themselves (bindgen
-/// emits it); agrees with the index types' own conversions. Bucket `i` starts `i * size - phase`
+/// How a date-based [`Index`] buckets time: the index types convert by it, and so do the clients
+/// (bindgen emits it). Bucket `i` starts `i * size - phase`
 /// units after 2009-01-01 00:00 UTC, except that a month calendar's bucket 0 starts at January
 /// 2009.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -118,16 +118,57 @@ macro_rules! indexes {
                     $(Self::$other => None,)+
                 }
             }
+
+            /// Convert a date to an index value for day-precision or coarser indexes.
+            /// Returns None for sub-daily indexes (use `timestamp_to_index` instead),
+            /// non-date-based indexes, or dates before the index's first one (2009-01-01;
+            /// day3's is 2008-12-31, week1's 2008-12-29).
+            pub fn date_to_index(&self, date: Date) -> Option<usize> {
+                self.whole_days()?;
+                match self {
+                    $(Self::$period => $period::try_from(date).ok().map(usize::from),)*
+                    _ => None,
+                }
+            }
+
+            /// Convert a timestamp to an index value for any date-based index.
+            /// Returns None for non-date-based indexes or times before the index's first one.
+            pub fn timestamp_to_index(&self, ts: Timestamp) -> Option<usize> {
+                match self {
+                    $(Self::$period => $period::try_from(ts).ok().map(usize::from),)*
+                    _ => None,
+                }
+            }
+
+            /// Convert an index value to a timestamp for time-based indexes.
+            /// Returns None for non-time-based indexes.
+            pub fn index_to_timestamp(&self, i: usize) -> Option<Timestamp> {
+                match self {
+                    $(Self::$period => Some($period::from(i).to_timestamp()),)*
+                    _ => None,
+                }
+            }
+
+            /// Convert an index value to a date for day-precision or coarser indexes.
+            /// Returns None for sub-daily indexes (use `index_to_timestamp` instead)
+            /// and non-date-based indexes.
+            pub fn index_to_date(&self, i: usize) -> Option<Date> {
+                self.whole_days()?;
+                match self {
+                    $(Self::$period => Some($period::from(i).into()),)*
+                    _ => None,
+                }
+            }
         }
     };
 }
 
 with_resolution_fields!(indexes, calendars {
-    Minute10 => Seconds(MINUTE10_INTERVAL),
-    Minute30 => Seconds(MINUTE30_INTERVAL),
-    Hour1 => Seconds(HOUR1_INTERVAL),
+    Minute10 => Seconds(600),
+    Minute30 => Seconds(1_800),
+    Hour1 => Seconds(ONE_HOUR_IN_SEC),
     Hour4 => Seconds(HOUR4_INTERVAL),
-    Hour12 => Seconds(HOUR12_INTERVAL),
+    Hour12 => Seconds(12 * ONE_HOUR_IN_SEC),
     Day1 => Days { size: 1, phase: 0 },
     // The first bucket starts on 2008-12-31.
     Day3 => Days { size: 3, phase: 1 },
@@ -211,70 +252,8 @@ impl Index {
         deserializer.deserialize_str(IndexVisitor { former: true })
     }
 
-    /// Convert an index value to a timestamp for time-based indexes.
-    /// Returns None for non-time-based indexes.
-    pub fn index_to_timestamp(&self, i: usize) -> Option<Timestamp> {
-        match self.calendar()? {
-            Calendar::Seconds(size) => Some(Timestamp::new(INDEX_EPOCH + i as u32 * size)),
-            Calendar::Days { size, phase } => Some(Timestamp::new(
-                INDEX_EPOCH - phase * ONE_DAY_IN_SEC + i as u32 * size * ONE_DAY_IN_SEC,
-            )),
-            Calendar::Months { .. } => self.index_to_date(i).map(Timestamp::from),
-        }
-    }
-
-    /// Convert a date to an index value for day-precision or coarser indexes.
-    /// Returns None for sub-daily indexes (use `timestamp_to_index` instead),
-    /// non-date-based indexes, or dates before the index's first one (2009-01-01;
-    /// day3's is 2008-12-31, week1's 2008-12-29).
-    pub fn date_to_index(&self, date: Date) -> Option<usize> {
-        if date < Date::from(self.index_to_timestamp(0)?) {
-            return None;
-        }
-        match self {
-            Self::Day1 => Day1::try_from(date).ok().map(usize::from),
-            Self::Day3 => Day3::try_from(date).ok().map(usize::from),
-            Self::Week1 => Week1::try_from(date).ok().map(usize::from),
-            Self::Month1 => Month1::try_from(date).ok().map(usize::from),
-            Self::Month3 => Month3::try_from(date).ok().map(usize::from),
-            Self::Month6 => Month6::try_from(date).ok().map(usize::from),
-            Self::Year1 => Year1::try_from(date).ok().map(usize::from),
-            Self::Year10 => Year10::try_from(date).ok().map(usize::from),
-            _ => None,
-        }
-    }
-
-    /// Convert a timestamp to an index value for any date-based index.
-    /// Returns None for non-date-based indexes or times before the index's first one.
-    pub fn timestamp_to_index(&self, ts: Timestamp) -> Option<usize> {
-        if ts < self.index_to_timestamp(0)? {
-            return None;
-        }
-        match self.calendar()? {
-            Calendar::Seconds(size) => Some((*ts - INDEX_EPOCH) as usize / size as usize),
-            Calendar::Days { size, phase } => Some(
-                (*ts - (INDEX_EPOCH - phase * ONE_DAY_IN_SEC)) as usize
-                    / (size * ONE_DAY_IN_SEC) as usize,
-            ),
-            Calendar::Months { .. } => self.date_to_index(Date::from(ts)),
-        }
-    }
-
-    /// Convert an index value to a date for day-precision or coarser indexes.
-    /// Returns None for sub-daily indexes (use `index_to_timestamp` instead)
-    /// and non-date-based indexes.
-    pub fn index_to_date(&self, i: usize) -> Option<Date> {
-        match self {
-            Self::Day1 => Some(Date::from(Day1::from(i))),
-            Self::Day3 => Some(Date::from(Day3::from(i).to_timestamp())),
-            Self::Week1 => Some(Date::from(Week1::from(i))),
-            Self::Month1 => Some(Date::from(Month1::from(i))),
-            Self::Year1 => Some(Date::from(Year1::from(i))),
-            Self::Month3 => Some(Date::from(Month3::from(i))),
-            Self::Month6 => Some(Date::from(Month6::from(i))),
-            Self::Year10 => Some(Date::from(Year10::from(i))),
-            _ => None,
-        }
+    fn whole_days(self) -> Option<Calendar> {
+        self.calendar().filter(|calendar| !matches!(calendar, Calendar::Seconds(_)))
     }
 }
 

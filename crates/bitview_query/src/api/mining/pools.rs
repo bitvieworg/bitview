@@ -30,6 +30,8 @@ struct HashrateSamples {
 #[derive(Default)]
 struct AuditSums {
     blocks: u32,
+    /// The blocks that left out at least one transaction expected in them.
+    missing_txs: u32,
     /// In hundredths of a percent, as audits store it.
     match_rate: u64,
     /// The blocks with expected fees: only they have a fee delta.
@@ -87,6 +89,7 @@ impl Query {
                     avg_match_rate: audit.avg_match_rate(),
                     avg_fee_delta: audit.avg_fee_delta(),
                     audited_blocks: audit.blocks,
+                    audited_blocks_missing_txs: audit.missing_txs,
                     audited_fees: audit.fees,
                     audited_expected_fees: audit.expected_fees,
                     pool_unique_id: pool.mempool_unique_id(),
@@ -127,6 +130,9 @@ impl Query {
             let i = audit.height.to_usize() - begin;
             let sum = sums.entry(slugs[i]).or_default();
             sum.blocks += 1;
+            // Rounded to a hundredth of a percent, one missing would read 100% only among over 20,000
+            // expected, more than a block holds.
+            sum.missing_txs += u32::from(audit.match_rate < 10_000);
             sum.match_rate += u64::from(audit.match_rate);
             sum.fees += fees[i];
             sum.expected_fees += audit.expected_fees;

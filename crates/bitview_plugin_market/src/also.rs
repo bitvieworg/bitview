@@ -1,0 +1,20 @@
+/// What people call its series or ask of them (see [`Plugin::also`](bitview_plugin::Plugin::also)).
+pub const ALSO: &[(&str, &str)] = &[
+    ("price_sma_2y*", "The 2-year MA multiplier compares the price with its 2-year average and with five times that average."),
+    ("price_ath", "Bitcoin's peak, or record high: the highest price one bitcoin has ever cost, and its maximum so far."),
+    ("price_drawdown", "It shows how far bitcoin has gone down from its top, or high, in a small dip, a correction, a crash or a long bear market, and how much it has left to recover."),
+    ("price_return_24h", "This is how far bitcoin is up or down today, counted over the last 24 hours: its daily gain or loss, whether it is going up or down, and how much it rose, fell or moved in a day."),
+    ("price_return_1w", "This is how much bitcoin gained or lost this week."),
+    ("price_return_1m", "This is how much bitcoin gained or lost this month, its monthly performance.\n\nThe highest and the lowest of these values mark its best and its worst month."),
+    ("price_return_1y", "This is how much bitcoin gained or lost this year: its yearly growth or performance, and the return on an investment held for a year. Below zero, it was a losing year.\n\nThe highest and the lowest of these values mark its best and its worst year."),
+    ("days_since_price_ath", "It tells how long ago bitcoin peaked: the time since the last record high."),
+    ("price_sma_200d", "This is the 200-day moving average, or 200 DMA."),
+    ("price_sma_200w", "This is the 200-week moving average, or 200 WMA. The 200-week moving average heatmap colors the price by how fast it rises."),
+    ("mayer_multiple", "Its author took 2.4 as the point above which bitcoin was overheated, or in a bubble."),
+    ("price_sma_111d", "The Pi Cycle Top indicator compares it with twice the 350-day average."),
+    ("price_sma_350d", "The Pi Cycle Top indicator compares twice this average with the 111-day one."),
+    ("price_sma_200w_ratio", "It tells how far the price is above or below the 200-week moving average."),
+    ("burger_power_law", "It is a long-term trend line, which some use to forecast the price."),
+    ("burger_power_law_floor", "It is a long-term support line under the price, by the power law."),
+    ("rainbow_lowest_band", "It is the cheapest color of the bitcoin Rainbow chart."),
+];

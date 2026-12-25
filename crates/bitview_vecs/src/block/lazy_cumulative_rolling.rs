@@ -15,9 +15,9 @@ pub struct LazyPerBlockCumulativeRolling<T>
 where
     T: NumericValue + JsonSchema + Quantity<Sum = T>,
 {
-    /// Value for the represented block.
+    /// Each block's own value.
     pub block: LazyFlow<T>,
-    /// Cumulative value through the represented block.
+    /// All blocks so far, added up.
     pub cumulative: LazyPerBlock<T, RunningTotal>,
     pub sum: LazyRollingSumsFromHeight<T>,
 }
@@ -34,7 +34,7 @@ where
     // flow of the same name (`tx_vsize` at `tx_index`) shares its description.
     #[traversable(period = Total)]
     block: PeriodSums<T>,
-    /// Cumulative value through the represented block.
+    /// All blocks so far, added up.
     pub cumulative: LazyPerBlock<T, RunningTotal>,
     pub sum: LazyRollingSumsFromHeight<T>,
 }

@@ -8,9 +8,11 @@ use vecdb::{Database, ImportableVec, PcoVec, Rw, StorageMode};
 pub struct OpReturnVecs<M: StorageMode = Rw> {
     /// Zero-based OP_RETURN-output index at which the indexed block begins,
     /// equal to the number of OP_RETURN outputs in all preceding blocks.
+    #[traversable(lead = "First OP_RETURN output: the number a block's first OP_RETURN output gets, counting them all from 0.")]
     pub first_index: M::Stored<PcoVec<Height, OpReturnOutputIndex>>,
     /// The transaction containing the `OP_RETURN` output.
     #[traversable(rename = "tx_index")]
+    #[traversable(lead = "Transaction of an OP_RETURN output: the number of the transaction that made it.")]
     pub to_tx_index: M::Stored<PcoVec<OpReturnOutputIndex, TxIndex>>,
     /// Heuristic classification of the indexed OP_RETURN output from the first
     /// non-empty pushed-data prefix, or from the full post-OP_RETURN byte count
@@ -19,10 +21,12 @@ pub struct OpReturnVecs<M: StorageMode = Rw> {
     /// without a non-empty push is `empty`, and other unmatched payloads are
     /// `text`, `bare_hash`, or `unknown`.
     #[traversable(rename = "protocol")]
+    #[traversable(lead = "Protocol of an OP_RETURN output: who wrote it, as far as its first bytes or its length tell.")]
     pub kind: M::Stored<PcoVec<OpReturnOutputIndex, OpReturnKind>>,
     /// Number of serialized locking-script bytes after the initial
     /// `OP_RETURN` opcode, including push opcodes and push-length prefixes.
     #[traversable(accumulation = Flow)]
+    #[traversable(lead = "Bytes after OP_RETURN: how long the rest of the script is.")]
     pub post_op_return_bytes: Compact<PcoVec<OpReturnOutputIndex, Bytes32>, Bytes, M>,
 }
 

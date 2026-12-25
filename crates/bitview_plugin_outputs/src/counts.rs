@@ -12,13 +12,16 @@ use vecdb::{Database, Rw, StorageMode};
 counter_group! {
     BlockCounterVecs;
 
+    #[traversable(choice = "How they are written", opens = compressed)]
     pub(crate) struct Pubkeys {
         /// 33-byte public keys in outputs: in P2PK scripts and ones shaped as bare multisig,
         /// curve-checked. P2TR's x-only keys aren't ECDSA keys and aren't counted.
         #[traversable(lead = "Compressed public keys in outputs.")]
+        #[traversable(choice = "short")]
         compressed: Count => compressed_pubkey_in_output_count,
         /// 65-byte public keys in outputs, by the same rule.
         #[traversable(lead = "Uncompressed public keys in outputs.")]
+        #[traversable(choice = "in full")]
         uncompressed: Count => uncompressed_pubkey_in_output_count,
     }
 }
@@ -27,9 +30,10 @@ counter_group! {
 #[derive(Traversable)]
 pub(crate) struct Coinbase<M: StorageMode = Rw> {
     /// All outputs of coinbase transactions.
-    #[traversable(lead = "Coinbase outputs.")]
+    #[traversable(lead = "Miners' outputs: the coins made in each block's first transaction, the one paying the miner.")]
     count: PerBlockCumulativeRolling<Count, M>,
     /// Coinbase outputs by type.
+    #[traversable(lead = "Miners' outputs by address type: where each block's reward was paid.")]
     types: ByType<PerBlockCumulativeRolling<Count, M>>,
 }
 

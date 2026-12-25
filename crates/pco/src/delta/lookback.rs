@@ -207,47 +207,42 @@ pub fn encode_in_place<L: Latent>(
 pub fn decode_in_place<L: Latent>(
   config: DeltaLookbackConfig,
   lookbacks: &[DeltaLookback],
-  window_buffer_pos: &mut usize,
-  window_buffer: &mut [L],
+  page_pos: &mut usize,
+  page: &mut [L],
   latents: &mut [L],
 ) -> bool {
   toggle_center_in_place(latents);
 
-  let (window_n, state_n) = (config.window_n(), config.state_n());
-  let mut start_pos = *window_buffer_pos;
+  let start_pos = *page_pos;
   // Lookbacks can be shorter than latents in the final batch,
   // but we always decompress latents.len() numbers
-  let batch_n = latents.len();
-  if start_pos + batch_n > window_buffer.len() {
-    // we need to cycle the buffer
-    window_buffer.copy_within(start_pos - window_n..start_pos, 0);
-    start_pos = window_n;
-  }
+  let end_pos = start_pos + lookbacks.len();
+  let decoded = &mut page[..end_pos];
   let mut has_oob_lookbacks = false;
 
-  for (i, (&latent, &lookback)) in latents.iter().zip(lookbacks).enumerate() {
-    let pos = start_pos + i;
+  for (pos, (&latent, &lookback)) in (start_pos..).zip(latents.iter().zip(lookbacks)) {
     // Here we return whether the data is corrupt because it's
     // better than the alternatives:
-    // * Taking min(lookback, window_n) or modulo is just as slow but silences
+    // * Taking min(lookback, pos) or modulo is just as slow but silences
     //   the problem.
     // * Doing a checked set is slower, panics, and get doesn't catch all
     //   cases.
-    let lookback = if lookback <= window_n as DeltaLookback {
+    let lookback = if lookback as usize <= pos {
       lookback as usize
     } else {
       has_oob_lookbacks = true;
-      1
+      0
     };
+    // SAFETY: `pos < start_pos + lookbacks.len() = decoded.len()`, and
+    // `lookback <= pos` was just checked.
     unsafe {
-      *window_buffer.get_unchecked_mut(pos) =
-        latent.wrapping_add(*window_buffer.get_unchecked(pos - lookback));
+      *decoded.get_unchecked_mut(pos) = latent.wrapping_add(*decoded.get_unchecked(pos - lookback));
     }
   }
 
-  let end_pos = start_pos + batch_n;
-  latents.copy_from_slice(&window_buffer[start_pos - state_n..end_pos - state_n]);
-  *window_buffer_pos = end_pos;
+  let done = start_pos - config.state_n();
+  latents.copy_from_slice(&page[done..done + latents.len()]);
+  *page_pos = end_pos;
 
   has_oob_lookbacks
 }

@@ -479,6 +479,146 @@
     },
     {
       "tool": {
+        "name": "get_address_history",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "address": {
+              "description": "Bitcoin address, or the hex public key of a P2PK output.",
+              "type": "string",
+              "examples": [
+                "04678afdb0fe5548271967f1a67130b7105cd6a828e03909a67962e0ea1f61deb649f6bc3f4cef38c4f35504e51ec112de5c384df7ba0b8d578a4c702b6bf11d5f"
+              ]
+            },
+            "start": {
+              "description": "From this block on: a height, a date (its first block, UTC) or a UTC time; a negative number counts back from the\nlast block.",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "examples": [
+                    0
+                  ]
+                },
+                {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                  "examples": [
+                    "2025-08-15"
+                  ]
+                },
+                {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$",
+                  "examples": [
+                    "2025-08-15T00:00:00Z"
+                  ]
+                }
+              ],
+              "type": [
+                "integer",
+                "string"
+              ]
+            },
+            "end": {
+              "description": "Up to this block, not included, written as `start`: `end=2026-01-01` ends with the last block of 2025. Payments not\nin a block yet are then left out.",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "examples": [
+                    0
+                  ]
+                },
+                {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                  "examples": [
+                    "2025-08-15"
+                  ]
+                },
+                {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$",
+                  "examples": [
+                    "2025-08-15T00:00:00Z"
+                  ]
+                }
+              ],
+              "type": [
+                "integer",
+                "string"
+              ]
+            },
+            "after_txid": {
+              "description": "Only the payments older than this transaction, one of the address's in a block: the last row's `txid`, for the next\npage. Any other answers 422.",
+              "type": "string",
+              "examples": [
+                "4a5e1e4baab89f3a32518a88c31bc87f618f76673e2cc77ab2127b7afdeda33b"
+              ],
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "limit": {
+              "description": "Rows to return, the newest first, at most 100, beside those of payments not in a block yet. Without it, everything\nasked for has to fit in 100, or the request is refused.",
+              "type": "integer",
+              "minimum": 0
+            },
+            "format": {
+              "description": "How the answer is written: `json` (the default) or `csv`.",
+              "type": "string",
+              "enum": [
+                "json",
+                "csv"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "address"
+          ]
+        }
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/address/{address}/history",
+        "parameters": [
+          {
+            "name": "address",
+            "argument": "address",
+            "location": "path"
+          },
+          {
+            "name": "start",
+            "argument": "start",
+            "location": "query"
+          },
+          {
+            "name": "end",
+            "argument": "end",
+            "location": "query"
+          },
+          {
+            "name": "after_txid",
+            "argument": "after_txid",
+            "location": "query"
+          },
+          {
+            "name": "limit",
+            "argument": "limit",
+            "location": "query"
+          },
+          {
+            "name": "format",
+            "argument": "format",
+            "location": "query"
+          }
+        ]
+      }
+    },
+    {
+      "tool": {
         "name": "get_address_mempool_txs",
         "inputSchema": {
           "type": "object",
@@ -565,6 +705,101 @@
             "name": "after_txid",
             "argument": "after_txid",
             "location": "query"
+          },
+          {
+            "name": "max_txs",
+            "argument": "max_txs",
+            "location": "query"
+          }
+        ]
+      }
+    },
+    {
+      "tool": {
+        "name": "get_address_txs_summary",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "address": {
+              "description": "Bitcoin address, or the hex public key of a P2PK output.",
+              "type": "string",
+              "examples": [
+                "04678afdb0fe5548271967f1a67130b7105cd6a828e03909a67962e0ea1f61deb649f6bc3f4cef38c4f35504e51ec112de5c384df7ba0b8d578a4c702b6bf11d5f"
+              ]
+            },
+            "max_txs": {
+              "description": "Transactions to return, at most 5000 (the default); larger values return 5000, as does\nanything but a whole number, as mempool.space answers.",
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "address"
+          ]
+        }
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/address/{address}/txs/summary",
+        "parameters": [
+          {
+            "name": "address",
+            "argument": "address",
+            "location": "path"
+          },
+          {
+            "name": "max_txs",
+            "argument": "max_txs",
+            "location": "query"
+          }
+        ]
+      }
+    },
+    {
+      "tool": {
+        "name": "get_address_txs_summary_after",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "address": {
+              "description": "Bitcoin address, or the hex public key of a P2PK output.",
+              "type": "string",
+              "examples": [
+                "04678afdb0fe5548271967f1a67130b7105cd6a828e03909a67962e0ea1f61deb649f6bc3f4cef38c4f35504e51ec112de5c384df7ba0b8d578a4c702b6bf11d5f"
+              ]
+            },
+            "last_seen_txid": {
+              "description": "Last txid from the previous page (return transactions strictly older than this). A value\nthat isn't a txid is ignored, as mempool.space does.",
+              "type": "string",
+              "examples": [
+                "4a5e1e4baab89f3a32518a88c31bc87f618f76673e2cc77ab2127b7afdeda33b"
+              ]
+            },
+            "max_txs": {
+              "description": "Transactions to return, at most 5000 (the default); larger values return 5000, as does\nanything but a whole number, as mempool.space answers.",
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "address",
+            "last_seen_txid"
+          ]
+        }
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/address/{address}/txs/summary/{last_seen_txid}",
+        "parameters": [
+          {
+            "name": "address",
+            "argument": "address",
+            "location": "path"
+          },
+          {
+            "name": "last_seen_txid",
+            "argument": "last_seen_txid",
+            "location": "path"
           },
           {
             "name": "max_txs",
@@ -1542,6 +1777,39 @@
     },
     {
       "tool": {
+        "name": "get_block_summary",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "hash": {
+              "description": "Double-SHA256 block-header hash, serialized in Bitcoin's conventional\nhexadecimal byte order.",
+              "type": "string",
+              "examples": [
+                "000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f"
+              ],
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "hash"
+          ]
+        }
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/v1/block/{hash}/summary",
+        "parameters": [
+          {
+            "name": "hash",
+            "argument": "hash",
+            "location": "path"
+          }
+        ]
+      }
+    },
+    {
+      "tool": {
         "name": "get_block_template",
         "inputSchema": {
           "type": "object",
@@ -1583,6 +1851,53 @@
         "method": "GET",
         "path": "/api/blocks/tip/height",
         "parameters": []
+      }
+    },
+    {
+      "tool": {
+        "name": "get_block_tx_summary",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "hash": {
+              "description": "Double-SHA256 block-header hash, serialized in Bitcoin's conventional\nhexadecimal byte order.",
+              "type": "string",
+              "examples": [
+                "000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f"
+              ],
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "txid": {
+              "description": "A transaction ID: its hash.",
+              "type": "string",
+              "examples": [
+                "4a5e1e4baab89f3a32518a88c31bc87f618f76673e2cc77ab2127b7afdeda33b"
+              ],
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "hash",
+            "txid"
+          ]
+        }
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/v1/block/{hash}/tx/{txid}/summary",
+        "parameters": [
+          {
+            "name": "hash",
+            "argument": "hash",
+            "location": "path"
+          },
+          {
+            "name": "txid",
+            "argument": "txid",
+            "location": "path"
+          }
+        ]
       }
     },
     {
@@ -1876,6 +2191,21 @@
     },
     {
       "tool": {
+        "name": "get_catalog",
+        "inputSchema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/catalog",
+        "parameters": []
+      }
+    },
+    {
+      "tool": {
         "name": "get_chain_tips",
         "inputSchema": {
           "type": "object",
@@ -1917,6 +2247,40 @@
           {
             "name": "txid",
             "argument": "txid",
+            "location": "path"
+          }
+        ]
+      }
+    },
+    {
+      "tool": {
+        "name": "get_day_txs",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "date": {
+              "description": "UTC day, on the running maximum of block times, as the series by day have it",
+              "type": "string",
+              "format": "date",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "examples": [
+                "2009-01-03"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "date"
+          ]
+        }
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/txs/day/{date}",
+        "parameters": [
+          {
+            "name": "date",
+            "argument": "date",
             "location": "path"
           }
         ]
@@ -2407,6 +2771,100 @@
     },
     {
       "tool": {
+        "name": "get_old_coins",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "age": {
+              "description": "How long the coins had been still, at least: an age the `age_*` series start at, such as `10y`, `1y` or `6m`; `0` for every coin",
+              "type": "string",
+              "examples": [
+                "10y"
+              ]
+            },
+            "date": {
+              "description": "UTC day, on the running maximum of block times, as the series by day have it",
+              "type": "string",
+              "format": "date",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "examples": [
+                "2009-01-03"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "age",
+            "date"
+          ]
+        }
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/old-coins/{age}/{date}",
+        "parameters": [
+          {
+            "name": "age",
+            "argument": "age",
+            "location": "path"
+          },
+          {
+            "name": "date",
+            "argument": "date",
+            "location": "path"
+          }
+        ]
+      }
+    },
+    {
+      "tool": {
+        "name": "get_old_coins_latest",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "age": {
+              "description": "How long the coins had been still, at least: an age the `age_*` series start at, such as `10y`, `1y` or `6m`; `0` for every coin",
+              "type": "string",
+              "examples": [
+                "10y"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "age"
+          ]
+        }
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/old-coins/{age}",
+        "parameters": [
+          {
+            "name": "age",
+            "argument": "age",
+            "location": "path"
+          }
+        ]
+      }
+    },
+    {
+      "tool": {
+        "name": "get_oldest_coins",
+        "inputSchema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/old-coins/days",
+        "parameters": []
+      }
+    },
+    {
+      "tool": {
         "name": "get_openapi",
         "inputSchema": {
           "type": "object",
@@ -2500,6 +2958,21 @@
             "location": "path"
           }
         ]
+      }
+    },
+    {
+      "tool": {
+        "name": "get_patoshi_blocks",
+        "inputSchema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/blocks/patoshi",
+        "parameters": []
       }
     },
     {
@@ -3059,7 +3532,7 @@
               "description": "Comma-separated list of series names\n\nDeserialization permits at most `bulk_series` names, each exact, and `bulk_name_bytes`\ndecoded input string bytes (both in `x-limits` of `/openapi.json`). Array members must all\nbe strings and share the byte budget.",
               "type": "string",
               "examples": [
-                "date,price_close"
+                "price,mvrv"
               ],
               "maxLength": 2048
             },
@@ -3453,6 +3926,62 @@
     },
     {
       "tool": {
+        "name": "get_series_last_time",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "series": {
+              "description": "Comma-separated list of series names\n\nDeserialization permits at most `bulk_series` names, each exact, and `bulk_name_bytes`\ndecoded input string bytes (both in `x-limits` of `/openapi.json`). Array members must all\nbe strings and share the byte budget.",
+              "type": "string",
+              "examples": [
+                "price,mvrv"
+              ],
+              "maxLength": 2048
+            },
+            "at": {
+              "description": "The day whose value is looked for in the days before it, UTC. Without it, the latest day: today so far for a value\nread at a block or over a window to it, yesterday for a day's total, high, low or median, which need the whole day.",
+              "type": "string",
+              "format": "date",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "examples": [
+                "2009-01-03"
+              ]
+            },
+            "value": {
+              "description": "A figure to look for instead of a day's own, in the series' unit: `100000`. Not with `at`.",
+              "type": "number"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "series"
+          ]
+        }
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/series/last-time",
+        "parameters": [
+          {
+            "name": "series",
+            "argument": "series",
+            "location": "query"
+          },
+          {
+            "name": "at",
+            "argument": "at",
+            "location": "query"
+          },
+          {
+            "name": "value",
+            "argument": "value",
+            "location": "query"
+          }
+        ]
+      }
+    },
+    {
+      "tool": {
         "name": "get_series_latest",
         "inputSchema": {
           "type": "object",
@@ -3605,6 +4134,183 @@
             "name": "index",
             "argument": "index",
             "location": "path"
+          }
+        ]
+      }
+    },
+    {
+      "tool": {
+        "name": "get_series_table",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "series": {
+              "description": "Comma-separated list of series names\n\nDeserialization permits at most `bulk_series` names, each exact, and `bulk_name_bytes`\ndecoded input string bytes (both in `x-limits` of `/openapi.json`). Array members must all\nbe strings and share the byte budget.",
+              "type": "string",
+              "examples": [
+                "price,mvrv"
+              ],
+              "maxLength": 2048
+            },
+            "index": {
+              "description": "Aggregation dimension for querying series. Includes time-based (date, week, month, year), block-based (height, tx_index), and address/output type indexes.",
+              "type": "string",
+              "enum": [
+                "minute10",
+                "minute30",
+                "hour1",
+                "hour4",
+                "hour12",
+                "day1",
+                "day3",
+                "week1",
+                "month1",
+                "month3",
+                "month6",
+                "year1",
+                "year10",
+                "halving_epoch",
+                "difficulty_epoch",
+                "height",
+                "tx_index",
+                "txin_index",
+                "txout_index",
+                "empty_script_output_index",
+                "op_return_output_index",
+                "p2a_address_index",
+                "p2ms_output_index",
+                "p2pk33_address_index",
+                "p2pk65_address_index",
+                "p2pkh_address_index",
+                "p2sh_address_index",
+                "p2tr_address_index",
+                "p2wpkh_address_index",
+                "p2wsh_address_index",
+                "unknown_script_output_index"
+              ],
+              "examples": [
+                "day1"
+              ]
+            },
+            "start": {
+              "description": "Inclusive start: a row position (an integer; negative counts from the end), a date (YYYY-MM-DD), or a UTC timestamp (YYYY-MM-DDTHH:MM:SSZ, with an optional fraction of 1 to 9 digits before the Z, no UTC offset). On a date index, a year written as a position past the rows (`2024` on `year1`) is refused: write `2024-01-01`. A date or timestamp selects the time bucket that holds it; on `height`, the first block at or after it (a date is midnight UTC) by the running maximum of block times, so a block in range can be stamped a little before it; on `difficulty_epoch` and `halving_epoch`, the epoch holding that block.",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "examples": [
+                    0
+                  ]
+                },
+                {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                  "examples": [
+                    "2025-08-15"
+                  ]
+                },
+                {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$",
+                  "examples": [
+                    "2025-08-15T00:00:00Z"
+                  ]
+                }
+              ],
+              "type": [
+                "integer",
+                "string"
+              ]
+            },
+            "end": {
+              "description": "Exclusive end: a row position (an integer; negative counts from the end), a date (YYYY-MM-DD), or a UTC timestamp (YYYY-MM-DDTHH:MM:SSZ, with an optional fraction of 1 to 9 digits before the Z, no UTC offset). A date or timestamp selects a row as `start` does, and that row is left out: on `month1`, `end=2025-02-28` still falls in February, so with `start=2025-02-01` nothing returns; `end=2025-03-01` includes February.",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "examples": [
+                    0
+                  ]
+                },
+                {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                  "examples": [
+                    "2025-08-15"
+                  ]
+                },
+                {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$",
+                  "examples": [
+                    "2025-08-15T00:00:00Z"
+                  ]
+                }
+              ],
+              "type": [
+                "integer",
+                "string"
+              ]
+            },
+            "limit": {
+              "description": "Maximum number of values to return; with `end` too, the tighter of the two applies. Omitted, the rest of the range.",
+              "type": "integer",
+              "examples": [
+                1
+              ],
+              "minimum": 0
+            },
+            "format": {
+              "description": "How the answer is written: `json` (the default) or `csv`.",
+              "type": "string",
+              "enum": [
+                "json",
+                "csv"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "series",
+            "index"
+          ]
+        }
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/series/{series}/{index}/table",
+        "parameters": [
+          {
+            "name": "series",
+            "argument": "series",
+            "location": "path"
+          },
+          {
+            "name": "index",
+            "argument": "index",
+            "location": "path"
+          },
+          {
+            "name": "start",
+            "argument": "start",
+            "location": "query"
+          },
+          {
+            "name": "end",
+            "argument": "end",
+            "location": "query"
+          },
+          {
+            "name": "limit",
+            "argument": "limit",
+            "location": "query"
+          },
+          {
+            "name": "format",
+            "argument": "format",
+            "location": "query"
           }
         ]
       }
@@ -4220,6 +4926,38 @@
             "name": "index",
             "argument": "index",
             "location": "path"
+          }
+        ]
+      }
+    },
+    {
+      "tool": {
+        "name": "get_txs_outspends",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "txids": {
+              "description": "Transaction IDs, separated by commas: at most `outspends_txids_per_request` of `x-limits`\n(in `/openapi.json`)",
+              "type": "string",
+              "examples": [
+                "4a5e1e4baab89f3a32518a88c31bc87f618f76673e2cc77ab2127b7afdeda33b"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "txids"
+          ]
+        }
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/txs/outspends",
+        "parameters": [
+          {
+            "name": "txids",
+            "argument": "txids",
+            "location": "query"
           }
         ]
       }
@@ -4864,6 +5602,53 @@
     },
     {
       "tool": {
+        "name": "search_series_latest",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "q": {
+              "description": "Words to find in series names and descriptions (`realized price`, `mvrv`), in any order",
+              "type": "string",
+              "examples": [
+                "realized price"
+              ]
+            },
+            "limit": {
+              "description": "Maximum number of results, 1 to 50 (default: 10)",
+              "type": "integer",
+              "examples": [
+                5
+              ],
+              "minimum": 1,
+              "maximum": 50,
+              "default": 10
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "q"
+          ]
+        }
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/series/search/latest",
+        "parameters": [
+          {
+            "name": "q",
+            "argument": "q",
+            "location": "query"
+          },
+          {
+            "name": "limit",
+            "argument": "limit",
+            "location": "query"
+          }
+        ]
+      }
+    },
+    {
+      "tool": {
         "name": "validate_address",
         "inputSchema": {
           "type": "object",
@@ -4896,6 +5681,7 @@
     }
   ],
   "out": {
+    "get_catalog_sheet": "A sheet can be over 500 KB, more than one MCP call returns: `search` finds series by words",
     "get_series_tree": "Its answer, every series in one tree, is about 40 MB, more than one MCP call returns: `search` finds series by words, and read_api's `list_series` lists them a page at a time"
   }
 }

@@ -1,3 +1,4 @@
+mod also;
 mod band;
 mod block_decay_percentiles;
 mod component;
@@ -45,7 +46,7 @@ fn aliases() -> Vec<SeriesAlias> {
 }
 
 #[derive(Traversable, Plugin)]
-#[plugin(storage = STORAGE, aliases = aliases())]
+#[plugin(storage = STORAGE, sheet = Price, group = Rarity, aliases = aliases(), also = also::ALSO)]
 pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     db: Database,
@@ -57,7 +58,6 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// `sum(creation price squared x unspent sats) / sum(creation price x
     /// unspent sats)`.
     #[traversable(priced)]
-    #[traversable(lead = "Rarity Meter, one reference price at a time.")]
     components: Components<M>,
     #[traversable(priced)]
     extremes: Extremes<M>,
@@ -70,20 +70,22 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// under-six-month cohorts' realized and capitalized prices and the short-term
     /// holders' BTC- and USD-weighted median creation prices.
     #[traversable(priced)]
-    #[traversable(lead = "Local Rarity Meter: how rare the price is against what young coins cost.")]
+    #[traversable(lead = "Rarity Meter, short-term: how rare the price is against what young coins cost, also called the local meter.")]
     local: RarityMeterInner<M>,
     /// Cycle Rarity Meter, long-cycle valuation: the all-chain realized and
     /// capitalized prices, the all-chain and mobile supply's BTC- and USD-weighted median
     /// creation prices, the vaulted price, True Market Mean, and the awake and mobile
     /// realized prices.
     #[traversable(priced)]
-    #[traversable(lead = "Cycle Rarity Meter: how rare the price is against what the whole supply cost, over the cycle.")]
+    #[traversable(lead = "Rarity Meter, long-term: how rare the price is against what the whole supply cost, over the cycle, also called the cycle meter.")]
     cycle: RarityMeterInner<M>,
     /// Pendulum (bitview.space/pendulum): the price against what young and old coins cost.
     #[traversable(priced)]
     #[traversable(lead = "Pendulum: where the price sits against what young and old coins cost.")]
+    #[traversable(group = Pendulum)]
     pendulum: Pendulum<M>,
     // Growth (bitview.space/growth) draws these, over the floor line Bottoms ranks first.
     #[traversable(flatten)]
+    #[traversable(group = LongTermLines)]
     power_law: PowerLaw<M>,
 }

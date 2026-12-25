@@ -10,7 +10,7 @@ use bitview_query::SeriesRegistry;
 use bitview_server::{ApiRoutes, DEFAULT_MAX_UTXOS, DEFAULT_MAX_WEIGHT, finish_openapi};
 use bitview_error::{Error, Result};
 
-use crate::{Imported, Snapshot, errors::render_errors};
+use crate::{Imported, Snapshot, catalog::render_catalog, errors::render_errors};
 
 /// The series tree as clients see it: one line per leaf (with a schema id), descriptions,
 /// accumulations and value schemas; the typed path of every leaf in each generated client; the OpenAPI document;
@@ -101,6 +101,7 @@ pub fn render_api(imported: &Imported) -> Result<Vec<Snapshot>> {
             file: "openapi.json",
             contents: openapi,
         },
+        render_catalog(&registry)?,
         render_errors(plugins, &imported.dir)?,
     ])
 }

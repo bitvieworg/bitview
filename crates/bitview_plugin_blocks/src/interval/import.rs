@@ -16,7 +16,8 @@ impl Vecs {
         let interval = PerBlockCumulativeAverage::import(
             db,
             "block_interval",
-            version,
+            // ONE: the total is the time that passed; a clock's step back used to stay in it.
+            version + Version::ONE,
             mappings,
             window_starts,
         )?;

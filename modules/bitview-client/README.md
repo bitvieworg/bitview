@@ -58,6 +58,17 @@ Series endpoints support `first(n)`, `last(n)`, `slice(start, end)`, `get(i)`,
 `skip(n).take(m)`, `fetchCsv()`, `len()`, and `version()`. They are also
 thenable, so `await endpoint.last(30)` is equivalent to calling `.fetch()`.
 
+`slice` takes dates too, in UTC, and leaves out the end's own row. It works by day,
+week and so on, and by block, with the series at `height`:
+
+```javascript
+// The blocks of 1 January 2024: the fees each one collected, in BTC.
+const blocks = await client
+  .seriesEndpoint('fees', 'height')
+  .slice(new Date('2024-01-01'), new Date('2024-01-02'));
+// blocks.start is 823786, the first block's height
+```
+
 The server sends values without their dates. At a calendar index (`minute10` to
 `year10`), an answer works them out for you: `dates()`, `dateEntries()` and
 `toDateMap()`. To get dates from the server, in a CSV file for instance, ask for
@@ -77,6 +88,23 @@ const csv = await client.getSeriesBulk({
 
 `date` is served at `day1` and longer periods; `timestamp` (Unix seconds) also
 at `height` and at periods shorter than a day.
+
+The server works numbers out too, so a record, an average, a count or a ratio
+takes one small answer instead of every day's value. `computeSeries` takes a
+[formula](https://bitview.space/api/#tag/series/GET/api/series/compute) over series names: `argmax` is the
+highest value and its day, `mean(price_close)` an average, `market_cap / realized_cap`
+a ratio for every day.
+
+```javascript
+// The day of 2024 whose transactions paid the most fees, and how much, in BTC.
+const record = await client.computeSeries({
+  formula: 'argmax(fees)',
+  index: 'day1',
+  start: '2024-01-01',
+  end: '2025-01-01',
+});
+// { value: 1257.71544525, row: 5588, date: '2024-04-20' }
+```
 
 Every answer also has `indexes()`, `entries()` and `toMap()`, and iterates as
 `[position, value]` pairs. `client.indexToDate(index, i)` and

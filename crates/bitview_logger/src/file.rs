@@ -12,7 +12,7 @@ use tracing::Level;
 const MAX_WRITES_PER_SEC: u32 = 1_000;
 const LEVELS: usize = 5;
 /// Level names, as log lines show them.
-pub const LEVEL_NAMES: [&str; LEVELS] = ["error", "warn", "info", "debug", "trace"];
+const LEVEL_NAMES: [&str; LEVELS] = ["error", "warn", "info", "debug", "trace"];
 
 const fn level_index(level: Level) -> usize {
     match level {
@@ -24,17 +24,18 @@ const fn level_index(level: Level) -> usize {
     }
 }
 
-/// The day of a file this logger wrote: `YYYY-MM-DD.txt`, or `YYYY-MM-DD_<level>.txt`, the per-level
+/// Whether this logger wrote the file: `YYYY-MM-DD.txt`, or `YYYY-MM-DD_<level>.txt`, the per-level
 /// copies it wrote until they were dropped (still named here so the week's cleanup deletes them).
-/// `Some("YYYY-MM-DD")`, `None` for any other name.
-pub fn log_file_date(name: &str) -> Option<&str> {
-    let (date, rest) = name.strip_suffix(".txt")?.split_at_checked(10)?;
-    date.parse::<Date>().ok()?;
-    (rest.is_empty()
-        || rest
-            .strip_prefix('_')
-            .is_some_and(|level| LEVEL_NAMES.contains(&level)))
-    .then_some(date)
+pub fn is_log_file(name: &str) -> bool {
+    name.strip_suffix(".txt")
+        .and_then(|name| name.split_at_checked(10))
+        .is_some_and(|(date, rest)| {
+            date.parse::<Date>().is_ok()
+                && (rest.is_empty()
+                    || rest
+                        .strip_prefix('_')
+                        .is_some_and(|level| LEVEL_NAMES.contains(&level)))
+        })
 }
 
 fn open_append(path: &Path) -> io::Result<File> {

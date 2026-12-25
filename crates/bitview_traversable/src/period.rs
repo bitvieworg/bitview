@@ -18,6 +18,13 @@ pub struct PeriodRule {
     pub sentence: &'static str,
 }
 
+impl PeriodRule {
+    /// Its sentence, beside rows that are periods: `Each row: the total over the period.`
+    pub fn row_sentence(&self) -> String {
+        self.sentence.replacen("At time-period indexes, ", "Each row: ", 1)
+    }
+}
+
 /// Which of its blocks a period's value is of.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Blocks {
@@ -52,22 +59,22 @@ macro_rules! words {
 
 words! {
     /// Amounts that add up: a period is the sum of its blocks.
-    Total: Flow, All, "At time-period indexes, the total over the period.";
+    Total: Flow, All, "A day, a week or any other period has its total.";
     /// Something that holds at each block (a price, a supply, a ratio, a trailing window): a period
     /// is its last block. Never a figure of one block's own contents: the last block's median isn't
     /// the day's.
-    State: Level, Last, "At time-period indexes, the value at the last block at or before the period's end.";
+    State: Level, Last, "A day, a week or any other period has the value at its end.";
     /// A running total since the start of the chain: a state whose differences are amounts.
-    RunningTotal: Cumulative, Last, "At time-period indexes, the value at the last block at or before the period's end.";
+    RunningTotal: Cumulative, Last, "A day, a week or any other period has the value at its end.";
     /// A period is the highest of its blocks.
-    Highest: Level, Highest, "At time-period indexes, the highest of the period's blocks.";
+    Highest: Level, Highest, "A day, a week or any other period has the highest of its blocks.";
     /// A period is the lowest of its blocks.
-    Lowest: Level, Lowest, "At time-period indexes, the lowest of the period's blocks.";
+    Lowest: Level, Lowest, "A day, a week or any other period has the lowest of its blocks.";
     /// Where a period begins: its opening price, its date, its first block.
-    Start: Level, First, "At time-period indexes, the value at the period's start.";
+    Start: Level, First, "A day, a week or any other period has the value at its start.";
     /// What the blocks' values don't give (a median, different addresses): each period is worked out
     /// over everything in it, and only the periods worked out are published.
-    Whole: Level, All, "At time-period indexes, worked out over the whole period.";
+    Whole: Level, All, "A day, a week or any other period is worked out over all of it.";
 }
 
 impl AtLastBlock for State {}

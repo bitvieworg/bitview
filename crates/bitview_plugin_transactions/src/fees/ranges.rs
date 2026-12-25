@@ -9,11 +9,15 @@ use bitview_primitives::{FeeRate, Sats, VSize, Version};
 use vecdb::{AnyStoredVec, Database, Rw, StorageMode};
 
 macro_rules! define_ranges {
-    ($($field:ident,)+) => {
+    ($($field:ident = $range:literal, $lead:literal;)+) => {
         /// One value per fee-rate range, in sat/vB: each range holds its lower edge.
         #[derive(Traversable)]
+        #[traversable(choice = "Fee rate", opens = _1_to_2_sat_vb)]
         pub struct ByRange<T> {
-            $(pub $field: T,)+
+            $(
+                #[traversable(lead = $lead, choice = $range)]
+                pub $field: T,
+            )+
         }
 
         impl<T> ByRange<T> {
@@ -31,20 +35,20 @@ macro_rules! define_ranges {
 }
 
 define_ranges! {
-    under_0p1_sat_vb,
-    _0p1_to_0p25_sat_vb,
-    _0p25_to_0p5_sat_vb,
-    _0p5_to_1_sat_vb,
-    _1_to_2_sat_vb,
-    _2_to_5_sat_vb,
-    _5_to_10_sat_vb,
-    _10_to_25_sat_vb,
-    _25_to_50_sat_vb,
-    _50_to_100_sat_vb,
-    _100_to_250_sat_vb,
-    _250_to_500_sat_vb,
-    _500_to_1k_sat_vb,
-    over_1k_sat_vb,
+    under_0p1_sat_vb = "under 0.1 sat/vB", "This range is under 0.1 sat/vB.";
+    _0p1_to_0p25_sat_vb = "0.1 to 0.25 sat/vB", "This range is 0.1 to 0.25 sat/vB.";
+    _0p25_to_0p5_sat_vb = "0.25 to 0.5 sat/vB", "This range is 0.25 to 0.5 sat/vB.";
+    _0p5_to_1_sat_vb = "0.5 to 1 sat/vB", "This range is 0.5 to 1 sat/vB.";
+    _1_to_2_sat_vb = "1 to 2 sat/vB", "This range is 1 to 2 sat/vB.";
+    _2_to_5_sat_vb = "2 to 5 sat/vB", "This range is 2 to 5 sat/vB.";
+    _5_to_10_sat_vb = "5 to 10 sat/vB", "This range is 5 to 10 sat/vB.";
+    _10_to_25_sat_vb = "10 to 25 sat/vB", "This range is 10 to 25 sat/vB.";
+    _25_to_50_sat_vb = "25 to 50 sat/vB", "This range is 25 to 50 sat/vB.";
+    _50_to_100_sat_vb = "50 to 100 sat/vB", "This range is 50 to 100 sat/vB.";
+    _100_to_250_sat_vb = "100 to 250 sat/vB", "This range is 100 to 250 sat/vB.";
+    _250_to_500_sat_vb = "250 to 500 sat/vB", "This range is 250 to 500 sat/vB.";
+    _500_to_1k_sat_vb = "500 to 1,000 sat/vB", "This range is 500 to 1,000 sat/vB.";
+    over_1k_sat_vb = "1,000 sat/vB or more", "This range is 1,000 sat/vB or more.";
 }
 
 const RANGES: usize = 14;
@@ -103,12 +107,14 @@ pub struct Ranges<M: StorageMode = Rw> {
     #[traversable(
         wrap = "zero_fee",
         rename = "tx_count",
-        lead = "Zero-fee transactions."
+        lead = "Transactions with no fee: ones that paid miners nothing.",
+        unit = "Transactions."
     )]
     pub zero_fee: PerBlockCumulativeRolling<Count, M>,
     /// Non-coinbase transactions paying a fee whose own fee divided by their virtual size falls in
     /// each range (zero-fee ones are counted apart).
     #[traversable(lead = "Transactions by fee rate: how many transactions paid a fee rate within one range. The fee rate is the fee for each unit of size, in sats per virtual byte.")]
+    #[traversable(unit = "Transactions.")]
     pub tx_count_by_fee_rate: ByRange<PerBlockCumulativeRolling<Count, M>>,
     /// The virtual size of non-coinbase transactions whose effective fee rate falls in each range,
     /// the lowest range holding those at zero.

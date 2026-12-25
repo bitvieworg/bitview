@@ -32,46 +32,47 @@ pub const VINTAGE_NAMES: Vintage<CohortName> = Vintage {
 
 #[derive(Debug, Default, Clone, Serialize, Deserialize, JsonSchema)]
 #[cfg_attr(feature = "storage", derive(Traversable))]
+#[cfg_attr(feature = "storage", traversable(choice = bitview_primitives::choices::YEAR, opens = _2009))]
 pub struct Vintage<T> {
-    #[cfg_attr(feature = "storage", traversable(lead = "2009."))]
+    #[cfg_attr(feature = "storage", traversable(lead = "2009.", choice = VINTAGE_NAMES._2009.short))]
     _2009: T,
-    #[cfg_attr(feature = "storage", traversable(lead = "2010."))]
+    #[cfg_attr(feature = "storage", traversable(lead = "2010.", choice = VINTAGE_NAMES._2010.short))]
     _2010: T,
-    #[cfg_attr(feature = "storage", traversable(lead = "2011."))]
+    #[cfg_attr(feature = "storage", traversable(lead = "2011.", choice = VINTAGE_NAMES._2011.short))]
     _2011: T,
-    #[cfg_attr(feature = "storage", traversable(lead = "2012."))]
+    #[cfg_attr(feature = "storage", traversable(lead = "2012.", choice = VINTAGE_NAMES._2012.short))]
     _2012: T,
-    #[cfg_attr(feature = "storage", traversable(lead = "2013."))]
+    #[cfg_attr(feature = "storage", traversable(lead = "2013.", choice = VINTAGE_NAMES._2013.short))]
     _2013: T,
-    #[cfg_attr(feature = "storage", traversable(lead = "2014."))]
+    #[cfg_attr(feature = "storage", traversable(lead = "2014.", choice = VINTAGE_NAMES._2014.short))]
     _2014: T,
-    #[cfg_attr(feature = "storage", traversable(lead = "2015."))]
+    #[cfg_attr(feature = "storage", traversable(lead = "2015.", choice = VINTAGE_NAMES._2015.short))]
     _2015: T,
-    #[cfg_attr(feature = "storage", traversable(lead = "2016."))]
+    #[cfg_attr(feature = "storage", traversable(lead = "2016.", choice = VINTAGE_NAMES._2016.short))]
     _2016: T,
-    #[cfg_attr(feature = "storage", traversable(lead = "2017."))]
+    #[cfg_attr(feature = "storage", traversable(lead = "2017.", choice = VINTAGE_NAMES._2017.short))]
     _2017: T,
-    #[cfg_attr(feature = "storage", traversable(lead = "2018."))]
+    #[cfg_attr(feature = "storage", traversable(lead = "2018.", choice = VINTAGE_NAMES._2018.short))]
     _2018: T,
-    #[cfg_attr(feature = "storage", traversable(lead = "2019."))]
+    #[cfg_attr(feature = "storage", traversable(lead = "2019.", choice = VINTAGE_NAMES._2019.short))]
     _2019: T,
-    #[cfg_attr(feature = "storage", traversable(lead = "2020."))]
+    #[cfg_attr(feature = "storage", traversable(lead = "2020.", choice = VINTAGE_NAMES._2020.short))]
     _2020: T,
-    #[cfg_attr(feature = "storage", traversable(lead = "2021."))]
+    #[cfg_attr(feature = "storage", traversable(lead = "2021.", choice = VINTAGE_NAMES._2021.short))]
     _2021: T,
-    #[cfg_attr(feature = "storage", traversable(lead = "2022."))]
+    #[cfg_attr(feature = "storage", traversable(lead = "2022.", choice = VINTAGE_NAMES._2022.short))]
     _2022: T,
-    #[cfg_attr(feature = "storage", traversable(lead = "2023."))]
+    #[cfg_attr(feature = "storage", traversable(lead = "2023.", choice = VINTAGE_NAMES._2023.short))]
     _2023: T,
-    #[cfg_attr(feature = "storage", traversable(lead = "2024."))]
+    #[cfg_attr(feature = "storage", traversable(lead = "2024.", choice = VINTAGE_NAMES._2024.short))]
     _2024: T,
-    #[cfg_attr(feature = "storage", traversable(lead = "2025."))]
+    #[cfg_attr(feature = "storage", traversable(lead = "2025.", choice = VINTAGE_NAMES._2025.short))]
     _2025: T,
-    #[cfg_attr(feature = "storage", traversable(lead = "2026."))]
+    #[cfg_attr(feature = "storage", traversable(lead = "2026.", choice = VINTAGE_NAMES._2026.short))]
     _2026: T,
-    #[cfg_attr(feature = "storage", traversable(lead = "2027."))]
+    #[cfg_attr(feature = "storage", traversable(lead = "2027.", choice = VINTAGE_NAMES._2027.short))]
     _2027: T,
-    #[cfg_attr(feature = "storage", traversable(lead = "2028."))]
+    #[cfg_attr(feature = "storage", traversable(lead = "2028.", choice = VINTAGE_NAMES._2028.short))]
     _2028: T,
 }
 

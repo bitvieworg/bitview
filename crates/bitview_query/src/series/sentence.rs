@@ -2,7 +2,7 @@
 
 use std::{
     borrow::Cow,
-    fmt::{self, Display, Formatter},
+    fmt::{self, Display, Formatter, Write},
     sync::Arc,
 };
 
@@ -15,7 +15,7 @@ use jiff::Timestamp as JiffTimestamp;
 use serde_json::{Number, Value};
 use vecdb::{ReadableVec, i64_to_usize};
 
-use super::SeriesRead;
+use super::{SeriesRead, table::hours_or_minutes};
 use crate::{Error, Query, Result, check_bound};
 
 /// One value of a series, with all it takes to repeat it rightly. `Display` says it: the value and its unit, the day
@@ -28,7 +28,7 @@ pub struct Figure {
     /// The last block it holds data of.
     pub height: Height,
     /// What it is: the first paragraph of the series' description.
-    meaning: Option<Arc<str>>,
+    pub(super) meaning: Option<Arc<str>>,
     parsed: Value,
     value_type: Cow<'static, str>,
     unit: Option<Arc<str>>,
@@ -50,19 +50,49 @@ pub struct Figure {
 }
 
 impl Query {
+    /// `price, mvrv: made with Bitview's own price, …`: how far off those of `series` that rest on the price can be, from
+    /// row `start` of `index` to block `height`, and where they have no price yet; `None` when none does, or on
+    /// exchanges' own prices alone.
+    pub(super) fn price_note(
+        &self,
+        series: &[SeriesName],
+        index: Index,
+        start: usize,
+        height: Height,
+    ) -> Option<String> {
+        let priced = series
+            .iter()
+            .filter(|name| self.resolve_series_info(name).is_some_and(|info| info.is_priced()))
+            .map(|name| name.as_str())
+            .collect::<Vec<_>>();
+        if priced.is_empty() {
+            return None;
+        }
+        let mappings = self.plugins().series_mappings?;
+        let time = mappings.timestamp.monotonic.collect_one(height)?;
+        let from = if index == Index::Height { Some(Height::from(start)) } else { mappings.first_height_at(index, start) };
+        Some(format!("{}: {}", priced.join(", "), price_words(from, height, time)?))
+    }
+
     /// The value of `series` in the row of `index` that `at` names.
     pub fn figure(&self, series: &SeriesName, index: Index, at: RangeIndex) -> Result<Figure> {
-        let entry = self.get_entry(series, index)?;
+        let read = SeriesRead::new(self, vec![self.get_entry(series, index)?])?;
+        let total = read.rows()?;
+        let row = i64_to_usize(self.range_index_to_i64(at, index, read.pin())?.0, total);
+        check_bound(read.pin(), row, total)?;
+        self.figure_in(&read, series, index, row)
+    }
+
+    /// The value of `series` in `row` of `index`, in a read of it alone.
+    pub(super) fn figure_in(&self, read: &SeriesRead, series: &SeriesName, index: Index, row: usize) -> Result<Figure> {
+        let total = read.rows()?;
+        let null_rows = self.get_entry(series, index)?.null_rows;
         let resolved = self.resolve_series_info(series).ok_or_else(|| self.missing_series_error(series))?;
         let (is_priced, blocks) = (resolved.is_priced(), resolved.blocks());
         let (window, statistic) = (resolved.window(), resolved.statistic());
+        let measure = resolved.measure().cloned();
         let info = resolved.into_info();
-        let null_rows = entry.null_rows;
 
-        let read = SeriesRead::new(self, vec![entry])?;
-        let total = read.rows()?;
-        let row = i64_to_usize(self.range_index_to_i64(at, index, &read)?.0, total);
-        check_bound(read.pin(), row, total)?;
         if row >= total {
             return Err(Error::NoData);
         }
@@ -71,7 +101,7 @@ impl Query {
         if value.is_empty() {
             return Err(Error::NoData);
         }
-        let height = self.as_of(&read, index, row, row + 1, total).ok_or(Error::NoData)?;
+        let height = self.as_of(read, index, row, row + 1, total).ok_or(Error::NoData)?;
         let time_of = |height| self.plugins().series_mappings?.timestamp.monotonic.collect_one(height);
         let time = time_of(height);
         // Whether the row, from the last block before it, is at least that long.
@@ -94,7 +124,7 @@ impl Query {
             height,
             meaning: info.description.map(|text| text.split("\n\n").next().unwrap_or_default().into()),
             value_type: info.value_type,
-            unit: info.unit,
+            unit: measure,
             index,
             row,
             time,
@@ -110,27 +140,70 @@ impl Query {
 
 impl Display for Figure {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-        let height = usize::from(self.height);
-        // (On a chain without a price, it never starts.)
-        let first_price = first_price_height().filter(|_| self.is_early);
-        let written = (!self.parsed.is_null()).then(|| worded(&self.parsed, &self.value_type));
         f.write_str(&self.series)?;
-        match &written {
-            Some((value, _)) => write!(f, " was {value}")?,
-            None => f.write_str(if first_price.is_some() { " had no value yet" } else { " had no value" })?,
+        if self.parsed.is_null() {
+            f.write_str(if self.first_price().is_some() { " had no value yet" } else { " had no value" })?;
+        } else {
+            f.write_str(" was ")?;
+            self.write_value(f)?;
         }
-        if written.is_some()
-            && let Some(statistic) = self.statistic
-        {
+        self.write_when(f)?;
+        f.write_str(".")?;
+        self.write_notes(f)
+    }
+}
+
+/// What to know of the prices from block `from` to block `height`, at `time`: how far off they can be, and where there
+/// are none yet; `None` when they are all exchanges' own.
+pub(crate) fn price_words(from: Option<Height>, height: Height, time: Timestamp) -> Option<String> {
+    let accuracy = price_accuracy(usize::from(height), time).map(|accuracy| format!("made with {accuracy}"));
+    let early = first_price_height()
+        .filter(|&first| from.is_some_and(|from| usize::from(from) < first))
+        .map(|first| format!("There is no price before block {}, in August 2010.", grouped(first)));
+    let said = [accuracy, early].into_iter().flatten().collect::<Vec<_>>();
+    (!said.is_empty()).then(|| said.join(" "))
+}
+
+/// `Bitview's own price, estimated from the chain since 2015. At its worst block…`: how far off exchanges' the prices
+/// that a figure of block `height`, at `time`, rests on can be; `None` where they are exchanges' own.
+fn price_accuracy(height: usize, time: Timestamp) -> Option<String> {
+    let [worst, latest] = worst_errors(height, Date::from(time).year())?;
+    let mut text = format!(
+        "Bitview's own price, estimated from the chain since 2015. At its worst block that price was {}% off \
+         exchanges', in {}",
+        worst.percent, worst.year
+    );
+    if latest != worst {
+        text.push_str(&format!("; in {}, {}%", latest.year, latest.percent));
+    }
+    if height > MEASURED_TO {
+        text.push_str(&format!(" (checked up to block {})", grouped(MEASURED_TO)));
+    }
+    text.push('.');
+    Some(text)
+}
+
+impl Figure {
+    /// The first priced block, where the row ends before it. (On a chain without a price, it never starts.)
+    fn first_price(&self) -> Option<usize> {
+        first_price_height().filter(|_| self.is_early)
+    }
+
+    /// `1,204 sats for the median block`: the value, and which figure of its blocks it is.
+    pub(super) fn write_value(&self, f: &mut impl Write) -> fmt::Result {
+        f.write_str(&worded(&self.parsed, &self.value_type).0)?;
+        if let Some(statistic) = self.statistic {
             match statistic {
                 Statistic::Lowest => f.write_str(" per block at its lowest"),
                 Statistic::Highest => f.write_str(" per block at its highest"),
                 Statistic::Median => f.write_str(" for the median block"),
                 Statistic::Percentile(percent) => write!(f, " for the block at the {percent}th percentile"),
                 Statistic::Average => f.write_str(" per block on average"),
+                // (Its meaning says so.)
+                Statistic::Change | Statistic::Said(_) => Ok(()),
             }?;
         }
-        if written.is_some() && self.window.is_none() && self.index.is_period() {
+        if self.window.is_none() && self.index.is_period() {
             f.write_str(match self.blocks {
                 Blocks::Highest => " at its highest",
                 Blocks::Lowest => " at its lowest",
@@ -140,38 +213,33 @@ impl Display for Figure {
                 f.write_str(" so far")?;
             }
         }
-        self.write_when(f)?;
-        f.write_str(".")?;
+        Ok(())
+    }
+
+    /// What it means and, when it rests on the price, how far off that can be: sentences, each after a space.
+    pub(super) fn write_notes(&self, f: &mut impl Write) -> fmt::Result {
+        let height = usize::from(self.height);
         if let Some(meaning) = &self.meaning {
             write!(f, " {meaning}")?;
         }
-        if let Some((_, false)) = written
+        if !self.parsed.is_null()
+            && !worded(&self.parsed, &self.value_type).1
             && let Some(unit) = &self.unit
         {
             write!(f, " Unit: {unit}")?;
         }
-        if let Some(first) = first_price {
+        if let Some(first) = self.first_price() {
             write!(f, " Bitview's price starts at block {}, in August 2010.", grouped(first))?;
-        } else if written.is_some()
+        } else if !self.parsed.is_null()
             && self.is_priced
             && let Some(time) = self.time
-            && let Some([worst, latest]) = worst_errors(height, Date::from(time).year())
+            && let Some(accuracy) = price_accuracy(height, time)
         {
-            f.write_str(" Made with Bitview's own price, estimated from the chain since 2015.")?;
-            write!(f, " At its worst block that price was {}% off exchanges', in {}", worst.percent, worst.year)?;
-            if latest != worst {
-                write!(f, "; in {}, {}%", latest.year, latest.percent)?;
-            }
-            if height > MEASURED_TO {
-                write!(f, " (checked up to block {})", grouped(MEASURED_TO))?;
-            }
-            f.write_str(".")?;
+            write!(f, " Made with {accuracy}")?;
         }
         Ok(())
     }
-}
 
-impl Figure {
     /// Whether every block of its row counts, so that the next one can still change it.
     fn is_of_all_blocks(&self) -> bool {
         !matches!(self.blocks, Blocks::First | Blocks::Last)
@@ -207,11 +275,7 @@ impl Figure {
         let from = self.index.index_to_timestamp(self.row).map(JiffTimestamp::from);
         match (self.index.calendar(), from) {
             (Some(Calendar::Seconds(seconds)), Some(from)) => {
-                let length = match seconds / 60 {
-                    60 => "hour".to_owned(),
-                    minutes @ ..60 => format!("{minutes} minutes"),
-                    minutes => format!("{} hours", minutes / 60),
-                };
+                let length = if seconds == 3600 { "hour".to_owned() } else { hours_or_minutes(seconds) };
                 write!(f, " {within} the {length} from {} UTC on {}", from.strftime("%H:%M"), day(from))?;
             }
             (Some(Calendar::Days { size: 1, .. }), Some(from)) => write!(f, " {on} {}", day(from))?,
@@ -247,13 +311,13 @@ fn is_within_a_day(index: Index) -> bool {
 }
 
 /// `22 December 2026`.
-fn day(time: JiffTimestamp) -> String {
+pub(super) fn day(time: JiffTimestamp) -> String {
     time.strftime("%-d %B %Y").to_string()
 }
 
 /// A value of `value_type` as a sentence writes it, and whether that says what the number measures: the unit's own words
 /// are for one left as the API writes it.
-fn worded(value: &Value, value_type: &str) -> (String, bool) {
+pub(super) fn worded(value: &Value, value_type: &str) -> (String, bool) {
     let written = match (value_type, value) {
         ("Date", Value::String(date)) => {
             date.parse::<Date>().map_or_else(|_| date.clone(), |date| day(Timestamp::from(date).into()))
@@ -307,7 +371,7 @@ fn affixes(value_type: &str) -> Option<(&'static str, &'static str)> {
         "Dollars" => ("$", ""),
         "Percent" => ("", "%"),
         "Bitcoin" => ("", " BTC"),
-        "Sats" => ("", " sats"),
+        "Sats" | "SatsFract" => ("", " sats"),
         "FeeRate" => ("", " sat/vB"),
         "Bytes" | "BytesFract" => ("", " bytes"),
         "VSize" => ("", " vbytes"),

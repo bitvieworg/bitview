@@ -1,5 +1,8 @@
 use bitview_cohort::{AgeAggregate, AgeAggregateId};
-use bitview_distribution::{WeightedCohortSources, metrics::WeightedCohort};
+use bitview_distribution::{
+    GroupTotals, WeightedCohortSources,
+    metrics::{WeightedCohort, derived::remainder},
+};
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_vecs::{LazySpotValuePerBlock, LazyWindowStartVec, shapes::Windows};
 use bitview_error::Result;
@@ -9,16 +12,16 @@ use vecdb::{Database, ReadableBoxedVec};
 use super::{CohortVecs, ImmobileVecs, Vecs};
 
 impl Vecs {
-    /// `group_caps`: each holder group's realized cap, its mobile coins' capital share's whole.
+    /// `groups`: each holder group's supply and realized cap, of which its mobile coins are a part.
     pub(crate) fn import(
         db: &Database,
         version: Version,
         mappings: &MappingsVecs,
         window_starts: &Windows<&LazyWindowStartVec>,
         spot_price: &ReadableBoxedVec<Height, Cents>,
-        group_caps: &AgeAggregate<ReadableBoxedVec<Height, Cents>>,
+        groups: &AgeAggregate<GroupTotals>,
     ) -> Result<Self> {
-        let sources = WeightedCohortSources::import(db, "mobile", "immobile", version, mappings)?;
+        let sources = WeightedCohortSources::import(db, "mobile", version, mappings)?;
         let cohorts = AgeAggregate::try_from_fn(|id| {
             CohortVecs::new(
                 db,
@@ -28,7 +31,7 @@ impl Vecs {
                 mappings,
                 window_starts,
                 spot_price,
-                id.select(group_caps),
+                id.select(groups),
             )
         })?;
         Ok(Vecs { cohorts, sources })
@@ -45,7 +48,7 @@ impl CohortVecs {
         mappings: &MappingsVecs,
         window_starts: &Windows<&LazyWindowStartVec>,
         spot_price: &ReadableBoxedVec<Height, Cents>,
-        group_cap: &ReadableBoxedVec<Height, Cents>,
+        group: &GroupTotals,
     ) -> Result<Self> {
         Ok(Self {
             mobile: WeightedCohort::import(
@@ -57,13 +60,15 @@ impl CohortVecs {
                 mappings,
                 window_starts,
                 spot_price,
-                group_cap,
+                group,
             )?,
             immobile: ImmobileVecs {
-                supply: LazySpotValuePerBlock::from_sats_source(
+                supply: LazySpotValuePerBlock::from_combined(
                     &id.metric_name("immobile_supply"),
                     version,
-                    id.select(&sources.complement_supply),
+                    &group.supply,
+                    id.select(&sources.weighted_supply),
+                    remainder,
                     mappings,
                     spot_price,
                 ),

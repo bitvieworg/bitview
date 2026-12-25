@@ -47,7 +47,7 @@ fn published_rate(fee: impl Into<i128>, weight: Weight) -> FeeRate {
 const EXACT_MAX: usize = 64;
 
 /// Members a component may have for the ancestor-set heuristic.
-const ANCESTOR_MAX: usize = 4_096;
+pub const ANCESTOR_MAX: usize = 4_096;
 
 /// Buffers reused across linearizations.
 #[derive(Default)]

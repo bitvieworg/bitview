@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use bitview_primitives::{Accumulation, Index, SeriesName};
-use bitview_traversable::{PeriodRule, Statistic, Window};
+use bitview_traversable::{Blocks, PeriodRule, Statistic, Window};
 
 use super::SeriesEntry;
 
@@ -12,7 +12,7 @@ pub(super) struct Series<'a> {
     pub(super) accumulation: Accumulation,
     /// Its metadata's ([`ResolvedSeriesInfo::blocks`](super::ResolvedSeriesInfo::blocks)).
     pub(super) period: Option<PeriodRule>,
-    /// Its metadata's unit, in place of its value type's.
+    /// What its metadata says is measured, in place of its value type's.
     pub(super) unit: Option<Arc<str>>,
     /// Its metadata's ([`ResolvedSeriesInfo::window`](super::ResolvedSeriesInfo::window)).
     pub(super) window: Option<Window>,
@@ -53,6 +53,46 @@ impl<'a> Series<'a> {
             entry.index
         );
         self.entries.insert(position, entry);
+    }
+
+    /// What each value is taken over; `None` for one that its row's blocks alone say.
+    pub(super) fn window(&self) -> Option<Window> {
+        let is_total = self.accumulation == Accumulation::Cumulative;
+        self.window.or(is_total.then_some(Window::Chain))
+    }
+
+    /// `measure`, then which figure of which blocks each value is, for one that isn't its row's blocks' alone.
+    pub(super) fn unit(&self, measure: &str) -> String {
+        let figure = match self.statistic {
+            None => String::new(),
+            Some(Statistic::Change) => " Change".to_owned(),
+            Some(Statistic::Average) => " Average per block".to_owned(),
+            Some(Statistic::Median) => " The median block's".to_owned(),
+            Some(Statistic::Lowest) => " The lowest block's".to_owned(),
+            Some(Statistic::Highest) => " The highest block's".to_owned(),
+            Some(Statistic::Percentile(percent)) => format!(" The {percent}th-percentile block's"),
+            Some(Statistic::Said(figure)) => format!(" {figure}"),
+        };
+        let over = match self.window() {
+            None if figure.is_empty() => return measure.to_owned(),
+            None => String::new(),
+            Some(Window::Chain) => {
+                let since = if figure.is_empty() { " Since" } else { " since" };
+                format!("{since} the first {}", if self.is_priced() { "price" } else { "block" })
+            }
+            Some(Window::Days(days)) => {
+                let over = if figure.is_empty() { " Over" } else { " over" };
+                if days == 1 { format!("{over} 24 hours") } else { format!("{over} {days} days") }
+            }
+        };
+        // A period's own blocks take the window's place once there are more of them.
+        let is_whole = self.period.is_some_and(|rule| rule.blocks == Blocks::All);
+        let or_row = if is_whole && matches!(self.window(), Some(Window::Days(_))) {
+            ", or the whole period where that is longer"
+        } else {
+            ""
+        };
+        format!("{measure}{figure}{over}{or_row}.")
     }
 
     /// Whether its values rest on the BTC/USD price: a dollar type's do and no other's, unless its metadata says

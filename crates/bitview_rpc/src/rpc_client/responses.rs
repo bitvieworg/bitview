@@ -49,9 +49,6 @@ pub struct GetMempoolInfo {
     /// Whether the node finished loading its saved mempool (false while it reloads after a
     /// restart: the listing then lacks what it hasn't read back yet).
     pub loaded: bool,
-    /// The bytes it may take in memory.
-    #[serde(rename = "maxmempool")]
-    pub max_mempool: u64,
 }
 
 impl GetMempoolInfo {

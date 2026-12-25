@@ -1,5 +1,5 @@
 use bitview_cohort::AgeAggregate;
-use bitview_distribution::AllChainSources;
+use bitview_distribution::{AllChainSources, GroupTotals};
 use bitview_plugin::ImportContext;
 use bitview_plugin_age::Vecs as Age;
 use bitview_plugin_mappings::Vecs as Mappings;
@@ -10,7 +10,7 @@ use bitview_error::Result;
 use bitview_primitives::{Cents, Height, Sats};
 use vecdb::{ReadableBoxedVec, ReadableCloneableVec};
 
-use crate::{STORAGE, Vecs, columns::Columns, day_models::DayModels, section::Imports};
+use crate::{STORAGE, Vecs, columns::Columns, day_models::DayModels, realized_to_market_cap::RealizedToMarketCap, section::Imports};
 
 impl Vecs {
     #[allow(clippy::too_many_arguments)]
@@ -56,12 +56,16 @@ impl Vecs {
             mappings.day1.first_height.read_only_boxed_clone(),
             open_days,
         )?;
+        let realized_to_market_cap = RealizedToMarketCap::new(
+            version, &columns.all.profit, &columns.all.loss, &all_market_cap, mappings,
+        );
         STORAGE.finalize_database(&db)?;
         Ok(Self {
             db,
             cohorts,
             columns,
             day_models,
+            realized_to_market_cap,
             all_supply: supply.read_only_boxed_clone(),
             all_market_cap,
         })
@@ -73,9 +77,15 @@ impl Vecs {
             &self.cohorts.all.capital.total.cents.height,
         )
     }
-    /// Each group's realized cap in cents, the whole its weighted coins' capital share divides.
-    pub fn realized_caps(&self) -> AgeAggregate<ReadableBoxedVec<Height, Cents>> {
-        AgeAggregate::from_fn(|id| id.select(&self.columns).cap.read_only_boxed_clone())
+    /// Each group's supply and realized cap, the wholes its weighted coins are a part of.
+    pub fn group_totals(&self) -> AgeAggregate<GroupTotals> {
+        AgeAggregate::from_fn(|id| {
+            let columns = id.select(&self.columns);
+            GroupTotals {
+                supply: columns.supply.read_only_boxed_clone(),
+                realized_cap: columns.cap.read_only_boxed_clone(),
+            }
+        })
     }
     pub fn all_market_cap(&self) -> &ReadableBoxedVec<Height, Cents> {
         &self.all_market_cap

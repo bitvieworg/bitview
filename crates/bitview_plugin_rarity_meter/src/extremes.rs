@@ -1,7 +1,7 @@
 use bitview_plugin_holders::Vecs as HoldersVecs;
 use bitview_plugin_indexer::Indexer;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
-use bitview_primitives::Ratio;
+use bitview_primitives::{Ratio, leads};
 use bitview_traversable::Traversable;
 use bitview_error::Result;
 use bitview_exit::Exit;
@@ -13,29 +13,30 @@ use super::extreme::{Extreme, REALIZED, SELL_SIDE_RISK, SUPPLY_IN_LOSS};
 const VERSION: Version = Version::new(9);
 
 #[derive(Traversable)]
+#[traversable(choice = "Which measure", opens = supply_in_loss)]
 pub struct Extremes<M: StorageMode = Rw> {
     /// All-chain supply in loss (BTC whose creation price exceeds spot), against all its prior
     /// positive observations, from 210,000 of them.
-    #[traversable(lead = "Supply in loss, against its history: how rare it is.")]
+    #[traversable(choice, lead = leads::SUPPLY_IN_LOSS)]
     pub supply_in_loss: Extreme<Bitcoin, M>,
     /// Trailing-24-hour all-chain realized profit, in USD, against all its prior finite
     /// observations, from 210,000 of them.
-    #[traversable(lead = "A day's realized profit, against its history: how rare it is.")]
+    #[traversable(choice, lead = "A day's realized profit: the total gain on coins spent for more than was paid for them.")]
     pub realized_profit_sum_24h: Extreme<Dollars, M>,
     /// Trailing-24-hour all-chain realized loss, in USD, against all its prior finite
     /// observations, from 210,000 of them.
-    #[traversable(lead = "A day's realized loss, against its history: how rare it is.")]
+    #[traversable(choice, lead = "A day's realized loss: the total loss on coins spent for less than was paid for them.")]
     pub realized_loss_sum_24h: Extreme<Dollars, M>,
     /// Trailing-24-hour all-chain realized peak regret, in USD, against all its prior finite
     /// observations, from 210,000 of them. Peak regret is how much more each spent output was
     /// worth at its highest spot price from its creation block through its spending block than
     /// when it was spent.
-    #[traversable(lead = "A day's peak regret, against its history: how rare it is.")]
+    #[traversable(choice, lead = "A day's peak regret: how much more spent coins were worth at their highest price while held than when spent.")]
     pub realized_peak_regret_sum_24h: Extreme<Dollars, M>,
     /// The trailing-24-hour all-chain sell-side risk ratio (gross realized profit and loss
     /// divided by realized capitalization), against its most recent 210,000 positive
     /// observations. Low values mean little realized profit or loss relative to the realized cap.
-    #[traversable(lead = "A day's sell-side risk, against its history: how rare it is.")]
+    #[traversable(choice, lead = "A day's sell-side risk: the gains plus the losses on spent coins, divided by what all coins held cost.")]
     pub sell_side_risk_ratio_24h: Extreme<Ratio, M>,
 }
 

@@ -1,7 +1,7 @@
 use bitview_compute::{NumericValue, Quantity};
 use bitview_traversable::Traversable;
 use bitview_error::Result;
-use bitview_primitives::{Height, Version};
+use bitview_primitives::{Height, Version, choices};
 use derive_more::{Deref, DerefMut};
 use schemars::JsonSchema;
 use vecdb::{Database, ReadableCloneableVec, Rw, StorageMode};
@@ -15,18 +15,19 @@ use crate::{
 /// quantity whose average answers the question of a period: its total says nothing (a day's block
 /// intervals add up to the day), so the per-block value is by block only.
 #[derive(Deref, DerefMut, Traversable)]
-#[traversable(client = "Averaged")]
+#[traversable(client = "Averaged", choice = choices::SHOWN)]
 pub struct PerBlockCumulativeAverage<T, M: StorageMode = Rw>
 where
     T: NumericValue + JsonSchema + Quantity<Sum = T>,
 {
-    #[traversable(accumulation = Flow)]
+    #[traversable(accumulation = Flow, choice = "each one")]
     block: LazyPreviousDeltaVec<Height, T>,
     #[deref]
     #[deref_mut]
-    #[traversable(flatten)]
+    #[traversable(flatten, choice = "added up")]
     running: PerBlockCumulative<T, M>,
     /// Exact total over each trailing window, from the same source as the averages.
+    #[traversable(choice = "added up")]
     sum: LazyRollingSumsFromHeight<T>,
     avg: LazyRollingAvgsFromHeight<T>,
 }

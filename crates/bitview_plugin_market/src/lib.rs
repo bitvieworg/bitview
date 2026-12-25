@@ -1,3 +1,4 @@
+mod also;
 mod ath;
 mod compute;
 mod dependencies;
@@ -24,10 +25,11 @@ const STORAGE: PluginStorage = PluginStorage::new(PluginId::new("market"), Versi
 pub const ID: PluginId = STORAGE.id();
 
 #[derive(Traversable, Plugin)]
-#[plugin(storage = STORAGE)]
+#[plugin(storage = STORAGE, sheet = Price, also = also::ALSO)]
 pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     db: Database,
+    #[traversable(group = Extremes)]
     #[traversable(priced)]
     ath: AthVecs<M>,
     /// Bitcoin spot-price return over a trailing monotonic-time window: the
@@ -36,12 +38,17 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// it decreased. Null when that price is zero (before the first price) or
     /// the window starts at genesis.
     #[traversable(priced)]
-    #[traversable(lead = "Price return: how much the price changed over the period, in percent.")]
+    #[traversable(lead = "Price change: how much the price rose or fell over the period, in percent, also called its return.")]
+    #[traversable(group = Returns)]
     returns: Returns,
+    #[traversable(group = Extremes)]
+    #[traversable(lead = "Range: how low and how high the price went within a period.")]
     range: RangeVecs<M>,
     #[traversable(priced)]
     #[traversable(flatten)]
+    #[traversable(group = Averages)]
     moving_average: MovingAverageVecs<M>,
-    #[traversable(lead = "Power-law floors: published long-term lines of the price, and Sminston With's refit each day.")]
+    #[traversable(lead = "Power laws: published long-term lines of the price against Bitcoin's age, and Sminston With's refit each day.")]
+    #[traversable(group = LongTermLines)]
     power_law: PowerLawVecs<M>,
 }

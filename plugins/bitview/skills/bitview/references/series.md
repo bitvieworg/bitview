@@ -1,6 +1,6 @@
 # Bitview series by topic
 
-34204 series. Find one with `GET https://bitview.space/api/series/search?q=<plain words>`; this map is for browsing. Each branch lists its series count and first ids; a family's later members are left out of the branches, as they repeat the first one's series.
+34444 series. Find one with `GET https://bitview.space/api/series/search?q=<plain words>`; this map is for browsing. Each branch lists its series count and first ids; a family's later members are left out of the branches, as they repeat the first one's series.
 
 ## Branches
 
@@ -78,6 +78,8 @@
 - `inputs.opcodes` (60): `op_checksig_in_input_count`, `op_checksig_in_input_count_cumulative`, `op_checksig_in_input_count_sum_24h`, `op_checksig_in_input_count_sum_1w`, `op_checksig_in_input_count_sum_1m`
 - `inputs.p2tr_script_path` (6): `p2tr_script_path_input_count`, `p2tr_script_path_input_count_cumulative`, `p2tr_script_path_input_count_sum_24h`, `p2tr_script_path_input_count_sum_1w`, `p2tr_script_path_input_count_sum_1m`
 - `inputs.spent_within` (24): `within_1_block_spent_utxo_count`, `within_1_block_spent_utxo_count_cumulative`, `within_1_block_spent_utxo_count_sum_24h`, `within_1_block_spent_utxo_count_sum_1w`, `within_1_block_spent_utxo_count_sum_1m`
+- `inputs.oldest_output` (1): `oldest_spent_txout_index`
+- `inputs.oldest_output_height` (1): `oldest_spent_txout_height`
 - `inputs.coinbase_witness` (6): `coinbase_witness_block_count`, `coinbase_witness_block_count_cumulative`, `coinbase_witness_block_count_sum_24h`, `coinbase_witness_block_count_sum_1w`, `coinbase_witness_block_count_sum_1m`
 - `inputs.spent_txout_height` (1): `spent_txout_height`
 
@@ -96,9 +98,10 @@
 ### transactions
 
 - `transactions.count` (38): `tx_count`, `tx_count_cumulative`, `tx_count_sum_24h`, `tx_count_sum_1w`, `tx_count_sum_1m`
+- `transactions.plain` (28): `plain_tx_count`, `plain_tx_count_cumulative`, `plain_tx_count_sum_24h`, `plain_tx_count_sum_1w`, `plain_tx_count_sum_1m`
 - `transactions.features` (746): `one_input_one_output_tx_count`, `one_input_one_output_tx_count_cumulative`, `one_input_one_output_tx_count_sum_24h`, `one_input_one_output_tx_count_sum_1w`, `one_input_one_output_tx_count_sum_1m`
 - `transactions.vsize` (14): `tx_vsize`, `tx_vsize_min`, `tx_vsize_max`, `tx_vsize_p10`, `tx_vsize_p25`
-- `transactions.fees` (249): `tx_fee`, `tx_fee_min`, `tx_fee_max`, `tx_fee_p10`, `tx_fee_p25`
+- `transactions.fees` (266): `tx_fee`, `tx_fee_min`, `tx_fee_max`, `tx_fee_p10`, `tx_fee_p25`
 - `transactions.inscription` (46): `has_inscription`, `inscription_tx_count`, `inscription_tx_count_cumulative`, `inscription_tx_count_sum_24h`, `inscription_tx_count_sum_1w`
 - `transactions.patterns` (87): `is_coinjoin`, `coinjoin_tx_count`, `coinjoin_tx_count_cumulative`, `coinjoin_tx_count_sum_24h`, `coinjoin_tx_count_sum_1w`
 - `transactions.nonstandard` (29): `is_nonstandard`, `nonstandard_tx_count`, `nonstandard_tx_count_cumulative`, `nonstandard_tx_count_sum_24h`, `nonstandard_tx_count_sum_1w`
@@ -113,7 +116,7 @@
 
 ### mining
 
-- `mining.rewards` (125): `coinbase`, `coinbase_usd`, `coinbase_cumulative`, `coinbase_cumulative_usd`, `coinbase_sum_24h`
+- `mining.rewards` (135): `coinbase`, `coinbase_usd`, `coinbase_cumulative`, `coinbase_cumulative_usd`, `coinbase_sum_24h`
 - `mining.hashrate` (7): `hashrate`, `hashrate_sma_1w`, `hashrate_sma_1m`, `hashrate_sma_2m`, `hashrate_sma_1y`
 - `mining.hash_price` (3): `hash_price`, `hash_price_atl`, `hash_price_rebound`
 - `mining.hash_value` (3): `hash_value`, `hash_value_atl`, `hash_value_rebound`
@@ -164,6 +167,8 @@
 ### age
 
 - `age.ranges` (3105): `age_under_1h_supply`, `age_under_1h_supply_usd`, `age_under_1h_market_cap`, `age_under_1h_supply_delta_24h`, `age_under_1h_supply_delta_1w`
+- `age.unmoved` (150): `age_over_1y_supply`, `age_over_1y_supply_usd`, `age_over_2y_supply`, `age_over_2y_supply_usd`, `age_over_3y_supply`
+- `age.unspent` (22): `received_unspent_after_1h_share`, `received_unspent_after_1d_share`, `received_unspent_after_1w_share`, `received_unspent_after_1m_share`, `received_unspent_after_2m_share`
 - `age.rhodl_ratio` (1): `rhodl_ratio`
 - `age.halving_epochs` (558): `halving_epoch_0_supply`, `halving_epoch_0_supply_usd`, `halving_epoch_0_market_cap`, `halving_epoch_0_supply_delta_24h`, `halving_epoch_0_supply_delta_1w`
 - `age.vintages` (1860): `vintage_2009_supply`, `vintage_2009_supply_usd`, `vintage_2009_market_cap`, `vintage_2009_supply_delta_24h`, `vintage_2009_supply_delta_1w`
@@ -191,6 +196,7 @@
 - `addresses.types` (1422): `p2pk_funded_address_count`, `p2pk_funded_address_count_delta_24h`, `p2pk_funded_address_count_delta_1w`, `p2pk_funded_address_count_delta_1m`, `p2pk_funded_address_count_delta_1y`
 - `addresses.hidden` (12): `hidden_address_outflow`, `hidden_address_outflow_usd`, `hidden_address_outflow_cumulative`, `hidden_address_outflow_cumulative_usd`, `hidden_address_outflow_sum_24h`
 - `addresses.balances` (999): `balance_0_sats_address_count`, `balance_0_sats_address_count_delta_24h`, `balance_0_sats_address_count_delta_1w`, `balance_0_sats_address_count_delta_1m`, `balance_0_sats_address_count_delta_1y`
+- `addresses.holding` (7): `balance_over_1m_sats_address_count`, `balance_over_10m_sats_address_count`, `balance_over_1_btc_address_count`, `balance_over_10_btc_address_count`, `balance_over_100_btc_address_count`
 
 ### holders
 
@@ -198,6 +204,7 @@
 - `holders.sth` (220): `sth_supply`, `sth_supply_usd`, `sth_market_cap`, `sth_supply_in_profit`, `sth_supply_in_profit_usd`
 - `holders.mvrv_z` (1): `mvrv_z`
 - `holders.seller_exhaustion` (1): `seller_exhaustion`
+- `holders.realized_to_market_cap` (2): `realized_profit_to_market_cap`, `realized_loss_to_market_cap`
 
 ### entry
 
@@ -212,6 +219,7 @@
 
 - `supply.circulating` (1): `circulating_supply`
 - `supply.burned` (12): `burned`, `burned_usd`, `burned_cumulative`, `burned_cumulative_usd`, `burned_sum_24h`
+- `supply.unspendable_script` (2): `unspendable_script_supply`, `unspendable_script_supply_usd`
 - `supply.inflation_rate` (1): `inflation_rate`
 - `supply.unmined` (1): `unmined_supply`
 - `supply.velocity` (2): `velocity_btc`, `velocity_usd`
@@ -245,7 +253,7 @@
 - `rarity_meter.components` (3548): `realized_price_ratio_rarity_p0_1`, `realized_price_rarity_p0_1`, `realized_price_ratio_rarity_p0_5`, `realized_price_rarity_p0_5`, `realized_price_ratio_rarity_p1`
 - `rarity_meter.extremes` (100): `supply_in_loss`, `supply_in_loss_rarity_p0_1`, `supply_in_loss_rarity_p0_5`, `supply_in_loss_rarity_p1`, `supply_in_loss_rarity_p2`
 - `rarity_meter.full` (21): `rarity_meter_p0_1`, `rarity_meter_p0_5`, `rarity_meter_p1`, `rarity_meter_p2`, `rarity_meter_p5`
-- `rarity_meter.pendulum` (28): `mobile_pendulum_index`, `mobile_pendulum_short_term_cloud_position`, `mobile_pendulum_long_term_cloud_position`, `mobile_pendulum_short_term_cloud_low_price`, `mobile_pendulum_short_term_cloud_high_price`
+- `rarity_meter.pendulum` (28): `mobile_pendulum_index`, `mobile_pendulum_index_at_extreme_low`, `mobile_pendulum_index_at_extreme_high`, `mobile_pendulum_short_term_cloud_position`, `mobile_pendulum_long_term_cloud_position`
 - `rarity_meter.trend` (1): `active_price_rarity_p5_power_law`
 - `rarity_meter.low` (1): `active_price_rarity_p5_power_law_low`
 - `rarity_meter.high` (1): `active_price_rarity_p5_power_law_high`
@@ -267,6 +275,8 @@ Each member holds the family's series, its ids built on the member's base (`key 
 - `addresses.types` (237 series each): `p2pk` → `p2pk`, `p2pkh` → `p2pkh`, `p2sh` → `p2sh`, `p2wpkh` → `p2wpkh`, `p2wsh` → `p2wsh`, `p2tr` → `p2tr`
 - `age.halving_epochs` (93 series each): `0` → `halving_epoch_0`, `1` → `halving_epoch_1`, `2` → `halving_epoch_2`, `3` → `halving_epoch_3`, `4` → `halving_epoch_4`, `5` → `halving_epoch_5`
 - `age.ranges` (135 series each): `under_1h` → `age_under_1h`, `1h_to_1d` → `age_1h_to_1d`, `1d_to_1w` → `age_1d_to_1w`, `1w_to_1m` → `age_1w_to_1m`, `1m_to_2m` → `age_1m_to_2m`, `2m_to_3m` → `age_2m_to_3m`, `3m_to_4m` → `age_3m_to_4m`, `4m_to_5m` → `age_4m_to_5m`, `5m_to_6m` → `age_5m_to_6m`, `6m_to_9m` → `age_6m_to_9m`, `9m_to_1y` → `age_9m_to_1y`, `1y_to_18m` → `age_1y_to_18m`, `18m_to_2y` → `age_18m_to_2y`, `2y_to_3y` → `age_2y_to_3y`, `3y_to_4y` → `age_3y_to_4y`, `4y_to_5y` → `age_4y_to_5y`, `5y_to_6y` → `age_5y_to_6y`, `6y_to_7y` → `age_6y_to_7y`, `7y_to_8y` → `age_7y_to_8y`, `8y_to_10y` → `age_8y_to_10y`, `10y_to_12y` → `age_10y_to_12y`, `12y_to_15y` → `age_12y_to_15y`, `over_15y` → `age_over_15y`
+- `age.unmoved.supply` (2 series each): `1y` → `age_over_1y_supply`, `2y` → `age_over_2y_supply`, `3y` → `age_over_3y_supply`, `4y` → `age_over_4y_supply`, `5y` → `age_over_5y_supply`, `6y` → `age_over_6y_supply`, `7y` → `age_over_7y_supply`, `8y` → `age_over_8y_supply`, `10y` → `age_over_10y_supply`, `12y` → `age_over_12y_supply`
+- `age.unmoved.transfer_volume` (12 series each): `1y` → `age_over_1y_transfer_volume`, `2y` → `age_over_2y_transfer_volume`, `3y` → `age_over_3y_transfer_volume`, `4y` → `age_over_4y_transfer_volume`, `5y` → `age_over_5y_transfer_volume`, `6y` → `age_over_6y_transfer_volume`, `7y` → `age_over_7y_transfer_volume`, `8y` → `age_over_8y_transfer_volume`, `10y` → `age_over_10y_transfer_volume`, `12y` → `age_over_12y_transfer_volume`
 - `age.vintages` (93 series each): `2009` → `vintage_2009`, `2010` → `vintage_2010`, `2011` → `vintage_2011`, `2012` → `vintage_2012`, `2013` → `vintage_2013`, `2014` → `vintage_2014`, `2015` → `vintage_2015`, `2016` → `vintage_2016`, `2017` → `vintage_2017`, `2018` → `vintage_2018`, `2019` → `vintage_2019`, `2020` → `vintage_2020`, `2021` → `vintage_2021`, `2022` → `vintage_2022`, `2023` → `vintage_2023`, `2024` → `vintage_2024`, `2025` → `vintage_2025`, `2026` → `vintage_2026`, `2027` → `vintage_2027`, `2028` → `vintage_2028`
 - `bedrock` (193 series each): `awake` → `bedrock_awake`, `mobile` → `bedrock_mobile`, `unweighted` → `bedrock_unweighted`
 - `blocks.fullness` (4 series each): `avg` → `block_fullness_avg`, `min` → `block_fullness_min`, `max` → `block_fullness_max`, `p10` → `block_fullness_p10`, `p25` → `block_fullness_p25`, `median` → `block_fullness_median`, `p75` → `block_fullness_p75`, `p90` → `block_fullness_p90`
@@ -307,6 +317,7 @@ Each member holds the family's series, its ids built on the member's base (`key 
 - `market.sma` (2 series each): `1w` → `price_sma_1w`, `8d` → `price_sma_8d`, `13d` → `price_sma_13d`, `21d` → `price_sma_21d`, `1m` → `price_sma_1m`, `34d` → `price_sma_34d`, `50d` → `price_sma_50d`, `55d` → `price_sma_55d`, `89d` → `price_sma_89d`, `144d` → `price_sma_144d`, `1y` → `price_sma_1y`, `2y` → `price_sma_2y`, `200w` → `price_sma_200w`, `4y` → `price_sma_4y`
 - `mining.rewards.coinbase.sum` (2 series each): `24h` → `coinbase_sum_24h`, `1w` → `coinbase_sum_1w`, `1m` → `coinbase_sum_1m`, `1y` → `coinbase_sum_1y`
 - `mining.rewards.fees` (8 series each): `sum` → `fees_sum`, `avg` → `fees_avg`, `min` → `fees_min`, `max` → `fees_max`, `p10` → `fees_p10`, `p25` → `fees_p25`, `median` → `fees_median`, `p75` → `fees_p75`, `p90` → `fees_p90`
+- `mining.rewards.fees.per_transaction` (2 series each): `24h` → `tx_fee_avg_24h`, `1w` → `tx_fee_avg_1w`, `1m` → `tx_fee_avg_1m`, `1y` → `tx_fee_avg_1y`
 - `mining.rewards.subsidy.sum` (2 series each): `24h` → `subsidy_sum_24h`, `1w` → `subsidy_sum_1w`, `1m` → `subsidy_sum_1m`, `1y` → `subsidy_sum_1y`
 - `mining.rewards.unclaimed.sum` (2 series each): `24h` → `unclaimed_rewards_sum_24h`, `1w` → `unclaimed_rewards_sum_1w`, `1m` → `unclaimed_rewards_sum_1m`, `1y` → `unclaimed_rewards_sum_1y`
 - `op_return` (6 series each): `output_count` → `op_return_output_count`, `tx_count` → `op_return_tx_count`, `tx_vsize` → `op_return_tx_vsize`
@@ -335,6 +346,7 @@ Each member holds the family's series, its ids built on the member's base (`key 
 - `transactions.features.rbf_signaling.value.sum` (2 series each): `24h` → `rbf_signaling_tx_value_sum_24h`, `1w` → `rbf_signaling_tx_value_sum_1w`, `1m` → `rbf_signaling_tx_value_sum_1m`, `1y` → `rbf_signaling_tx_value_sum_1y`
 - `transactions.features.scripts` (29 series each): `p2pk` → `p2pk`, `p2pkh` → `p2pkh`, `p2ms` → `p2ms`, `p2sh` → `p2sh`, `p2wpkh` → `p2wpkh`, `p2wsh` → `p2wsh`, `p2tr` → `p2tr`, `p2a` → `p2a`, `empty_script` → `empty_script`, `unknown_script` → `unknown_script`, `post_quantum_script` → `post_quantum_script`, `fake_pubkey` → `fake_pubkey`, `fake_scripthash` → `fake_scripthash`
 - `transactions.features.signatures` (29 series each): `annex` → `annex`, `sighash_all` → `sighash_all`, `sighash_none` → `sighash_none`, `sighash_single` → `sighash_single`, `sighash_default` → `sighash_default`, `sighash_anyone_can_pay` → `sighash_anyone_can_pay`
+- `transactions.fees.above_cheapest_rate.sum` (2 series each): `24h` → `fees_above_cheapest_rate_sum_24h`, `1w` → `fees_above_cheapest_rate_sum_1w`, `1m` → `fees_above_cheapest_rate_sum_1m`, `1y` → `fees_above_cheapest_rate_sum_1y`
 - `transactions.fees.cpfp_child.value.sum` (2 series each): `24h` → `cpfp_child_tx_value_sum_24h`, `1w` → `cpfp_child_tx_value_sum_1w`, `1m` → `cpfp_child_tx_value_sum_1m`, `1y` → `cpfp_child_tx_value_sum_1y`
 - `transactions.fees.cpfp_parent.value.sum` (2 series each): `24h` → `cpfp_parent_tx_value_sum_24h`, `1w` → `cpfp_parent_tx_value_sum_1w`, `1m` → `cpfp_parent_tx_value_sum_1m`, `1y` → `cpfp_parent_tx_value_sum_1y`
 - `transactions.fees.tx_count_by_fee_rate` (6 series each): `under_0p1_sat_vb` → `fee_rate_under_0p1_sat_vb_tx_count`, `0p1_to_0p25_sat_vb` → `fee_rate_0p1_to_0p25_sat_vb_tx_count`, `0p25_to_0p5_sat_vb` → `fee_rate_0p25_to_0p5_sat_vb_tx_count`, `0p5_to_1_sat_vb` → `fee_rate_0p5_to_1_sat_vb_tx_count`, `1_to_2_sat_vb` → `fee_rate_1_to_2_sat_vb_tx_count`, `2_to_5_sat_vb` → `fee_rate_2_to_5_sat_vb_tx_count`, `5_to_10_sat_vb` → `fee_rate_5_to_10_sat_vb_tx_count`, `10_to_25_sat_vb` → `fee_rate_10_to_25_sat_vb_tx_count`, `25_to_50_sat_vb` → `fee_rate_25_to_50_sat_vb_tx_count`, `50_to_100_sat_vb` → `fee_rate_50_to_100_sat_vb_tx_count`, `100_to_250_sat_vb` → `fee_rate_100_to_250_sat_vb_tx_count`, `250_to_500_sat_vb` → `fee_rate_250_to_500_sat_vb_tx_count`, `500_to_1k_sat_vb` → `fee_rate_500_to_1k_sat_vb_tx_count`, `over_1k_sat_vb` → `fee_rate_over_1k_sat_vb_tx_count`
@@ -344,6 +356,7 @@ Each member holds the family's series, its ids built on the member's base (`key 
 - `transactions.nonstandard.value.sum` (2 series each): `24h` → `nonstandard_tx_value_sum_24h`, `1w` → `nonstandard_tx_value_sum_1w`, `1m` → `nonstandard_tx_value_sum_1m`, `1y` → `nonstandard_tx_value_sum_1y`
 - `transactions.patterns` (29 series each): `coinjoin` → `coinjoin`, `consolidation` → `consolidation`, `batch_payout` → `batch_payout`
 - `transactions.payments` (6 series each): `count` → `payment_count`, `segwit_spending` → `segwit_spending_payment_count`, `rbf_signaling` → `rbf_signaling_payment_count`
+- `transactions.plain.value.sum` (2 series each): `24h` → `plain_tx_value_sum_24h`, `1w` → `plain_tx_value_sum_1w`, `1m` → `plain_tx_value_sum_1m`, `1y` → `plain_tx_value_sum_1y`
 - `transactions.spending` (6 series each): `only_segwit` → `only_segwit_spending_tx_count`, `only_legacy` → `only_legacy_spending_tx_count`, `segwit_and_legacy` → `segwit_and_legacy_spending_tx_count`
 - `transactions.timelocks` (6 series each): `height` → `height_locktime_tx_count`, `time` → `time_locktime_tx_count`, `unenforced` → `unenforced_locktime_tx_count`, `relative_height` → `relative_height_locktime_tx_count`, `relative_time` → `relative_time_locktime_tx_count`
 - `transactions.transfer_volume.sum` (2 series each): `24h` → `transfer_volume_sum_24h`, `1w` → `transfer_volume_sum_1w`, `1m` → `transfer_volume_sum_1m`, `1y` → `transfer_volume_sum_1y`

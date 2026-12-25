@@ -16,17 +16,7 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// block's price. Null until every day of the window closes at or after the first exchange
     /// price (block 74,641).
     #[traversable(
-        lead = "Simple moving average: the plain average of the price's daily closes over the period."
-    )]
-    #[traversable(
-        also(
-            "price_sma_200w",
-            "The average here is the 200-week moving average; the 200-week moving average heatmap colors the price by how fast that average rises."
-        ),
-        also(
-            "price_sma_2y",
-            "The 2-year MA multiplier compares the price with its 2-year average and with five times that average."
-        )
+        lead = "Average price: the plain average of the price's daily closes over the period, also called a simple moving average (SMA)."
     )]
     pub(crate) sma: SmaVecs<M>,
     /// Philip Swift's Pi cycle top (2019), from two more simple moving averages computed as
@@ -39,9 +29,9 @@ pub struct Vecs<M: StorageMode = Rw> {
     /// times the previous day's. At a block, the block's own price stands in for its day's close.
     /// It starts at the first exchange price (block 74,641), at that price; null before.
     #[traversable(
-        lead = "Exponential moving average: an average of past daily closes in which recent ones count the most."
+        lead = "Average, recent days first: an average of past daily closes in which recent ones count the most, also called an exponential moving average (EMA)."
     )]
-    #[traversable(client = "Ema")]
+    #[traversable(client = "Ema", statistic = Said("The exponential average of the daily closes"))]
     pub(crate) ema: Periods<StoredAverage<M>>,
 }
 

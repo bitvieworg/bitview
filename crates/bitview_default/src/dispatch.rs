@@ -18,7 +18,8 @@ pub type Failed = Mutex<Option<Error>>;
 /// may end the process before the error returned gets anywhere.
 fn record(failed: &Failed, result: Result<()>) {
     if let Err(err) = result {
-        if !err.is_shutdown() {
+        // (Where the disk lacks room the process doesn't end: the start waits, and says so.)
+        if !err.is_shutdown() && err.no_room().is_none() {
             error!("Compute failed, the process ends once the plugins still running do: {err}");
         }
         let mut slot = failed.lock().unwrap();

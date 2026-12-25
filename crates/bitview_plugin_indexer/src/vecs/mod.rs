@@ -38,11 +38,13 @@ pub use transactions::*;
 pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     db: Database,
+    #[traversable(sheet = Mining, group = OneByOne)]
     pub blocks: BlocksVecs<M>,
     pub transactions: TransactionsVecs<M>,
     pub inputs: InputsVecs<M>,
     pub outputs: OutputsVecs<M>,
     #[traversable(rename = "addresses")]
+    #[traversable(sheet = Addresses, group = OneByOne)]
     pub addrs: AddrsVecs<M>,
     pub scripts: ScriptsVecs<M>,
     pub op_return: OpReturnVecs<M>,

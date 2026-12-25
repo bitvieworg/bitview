@@ -58,6 +58,10 @@ pub struct TipPin {
 
 #[cfg(feature = "full-api")]
 impl TipPin {
+    pub fn height(&self) -> Height {
+        self.height
+    }
+
     pub fn hash(&self) -> BlockHash {
         self.pin.tip()
     }

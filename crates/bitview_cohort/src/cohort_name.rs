@@ -4,7 +4,7 @@ use serde::Serialize;
 #[derive(Clone, Copy, Serialize)]
 pub struct CohortName {
     pub id: &'static str,
-    short: &'static str,
+    pub(crate) short: &'static str,
     long: &'static str,
 }
 

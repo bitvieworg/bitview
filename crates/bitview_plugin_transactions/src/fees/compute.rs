@@ -11,16 +11,17 @@ use bitview_compute::{try_join, write_locked};
 use bitview_plugin_indexer::{Indexer, InputRow};
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_primitives::{Boolean, Count, ExpectedCount, TxInIndex, TxOutIndex, TypeIndex};
-use bitview_vecs::{BlockSeries, CachedSeries};
+use bitview_vecs::{BlockSeries, CachedSeries, LazyIndexedVec, LazyPreviousDeltaVec};
 use bitview_error::{OptionData, Result};
 use bitview_exit::Exit;
-use bitview_primitives::{FeeRate, Height, OutputType, Sats, SigOps, TxIndex, VSize};
+use bitview_primitives::{
+    Cents, CheckedSub, FeeRate, Height, OutputType, Sats, SigOps, TxIndex, VSize, Version,
+};
 use rayon::prelude::*;
 use tracing::info;
 use vecdb::{
-    AnyStoredVec, AnyVec, BytesVecReader, ComputeVec, Cursor, PcoVec, PcoVecValue, ReadableVec,
-    VecIndex,
-    WritableVec,
+    AnyStoredVec, AnyVec, BytesVecReader, ComputeVec, Cursor, PcoVec, PcoVecValue,
+    ReadableCloneableVec, ReadableVec, VecIndex, WritableVec,
 };
 
 use super::Vecs;
@@ -30,10 +31,11 @@ use crate::{
     patterns::Candidate,
     resume::prepare_blocks,
 };
-use block::{Block, Components, is};
+pub use block::BlockComponents;
+use block::{Block, is};
 use kinds::{
     BATCH_PAYOUT, COINJOIN, CONSOLIDATION, CPFP_CHILD, CPFP_PARENT, Columns, INSCRIPTION,
-    NONSTANDARD, ONE_INPUT, ONE_OUTPUT, READ, SEGWIT, Tally, VERSIONS,
+    NONSTANDARD, ONE_INPUT, ONE_OUTPUT, PLAIN, READ, SEGWIT, Tally, VERSIONS,
 };
 pub(crate) use kinds::{Tallied, Valued};
 
@@ -153,7 +155,7 @@ struct ComputedBlock {
 }
 
 /// Reads and computes `heights` independently on one worker thread, keeping one reused `Block` and
-/// `Components` scratch across the task and dropping transient buffers before returning.
+/// `BlockComponents` scratch across the task and dropping transient buffers before returning.
 fn compute_task(
     indexer: &Indexer,
     tx_counts_vec: &impl ReadableVec<Height, Count>,
@@ -241,7 +243,7 @@ fn compute_task(
 
     let mut block = Block::default();
     let mut block_txin_starts = Vec::new();
-    let mut components = Components::default();
+    let mut components = BlockComponents::default();
     let mut coinjoin_reader = None;
     let mut computed = Vec::with_capacity(task_len);
     let mut first_tx = task_first_tx;
@@ -330,14 +332,15 @@ fn compute_task(
                 .payments
                 .push((paying - usize::from(paying > 1)) as u32);
             let has_op_return = paying < tx_outputs;
+            let plain = tx != 0 && !has_op_return && !bit_set(&bits[INSCRIPTION], idx);
+            block.tally.plain += u64::from(plain);
             let consolidation = tx_inputs >= tx_outputs * 5;
             let batch_payout = tx != 0 && tx_outputs >= tx_inputs * 5;
             let coinjoin = tx_inputs >= 5
                 && tx_outputs >= 5
                 && tx_inputs < tx_outputs * 5
                 && tx_outputs < tx_inputs * 5
-                && !has_op_return
-                && !bit_set(&bits[INSCRIPTION], idx)
+                && plain
                 && coinjoin_reader
                     .get_or_insert_with(|| CoinjoinReader::new(indexer))
                     .is_coinjoin(first_input, tx_in_rows, first_output, tx_out_values);
@@ -345,7 +348,8 @@ fn compute_task(
                 | (u64::from(tx_outputs == 1) << ONE_OUTPUT)
                 | (u64::from(coinjoin) << COINJOIN)
                 | (u64::from(consolidation) << CONSOLIDATION)
-                | (u64::from(batch_payout) << BATCH_PAYOUT);
+                | (u64::from(batch_payout) << BATCH_PAYOUT)
+                | (u64::from(plain) << PLAIN);
             block.masks.push(mask);
         }
 
@@ -396,8 +400,8 @@ impl Vecs {
     /// them is computed in it: the per-block fee, effective fee rate and `vsize` distributions,
     /// every kind's value (`valued`, and its CPFP roles'), the counts it tallies (payments,
     /// transaction shapes, ephemeral dust), BIP-69's chance matches, nonstandard transactions,
-    /// structural patterns (CoinJoin, consolidation, batch payout) and inscriptions' fees; then
-    /// the cumulative fee total.
+    /// structural patterns (CoinJoin, consolidation, batch payout), plain transactions and
+    /// inscriptions' fees; then the cumulative fee total.
     pub(crate) fn compute(
         &mut self,
         indexer: &Indexer,
@@ -449,6 +453,33 @@ impl Vecs {
                     .distribution
                     .compute_periods(&rows, mappings, blocks, exit)
             },
+        )
+    }
+
+    /// What each block's fees were beyond its cheapest rate, then in dollars. Apart from the fee
+    /// pass, whose outputs restart together: one more there would compute them all again.
+    pub(crate) fn compute_above_cheapest_rate(
+        &mut self,
+        start: Height,
+        price: &impl ReadableVec<Height, Cents>,
+        vsize_cumulative: &impl ReadableCloneableVec<Height, VSize>,
+        exit: &Exit,
+    ) -> Result<()> {
+        let at_cheapest = LazyIndexedVec::new(
+            "fees_at_cheapest_rate",
+            Version::ZERO,
+            &self.effective_fee_rate.distribution.min,
+            &LazyPreviousDeltaVec::new("tx_vsize", Version::ZERO, vsize_cumulative),
+            // No rate where only the coinbase is: no fee either.
+            |_, cheapest: FeeRate, vsize| cheapest.or_zero().fee_for_vsize(vsize),
+        );
+        self.above_cheapest_rate.compute_from_pair(
+            start,
+            price,
+            &self.total,
+            &at_cheapest,
+            |_, fees, at_cheapest| fees.checked_sub(at_cheapest).unwrap_or_default(),
+            exit,
         )
     }
 

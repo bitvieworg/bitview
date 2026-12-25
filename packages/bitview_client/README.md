@@ -52,6 +52,18 @@ same_prices = client.series_endpoint("price_close", "day1").tail(30).fetch()
 Series endpoints support integer and date slices, `head(n)`, `tail(n)`,
 `skip(n).take(m)`, `fetch_csv()`, `len()`, and `version()`.
 
+A slice between two dates, in UTC, leaves out the end's own row. It works by day,
+week and so on, and by block, with the series at `height`:
+
+```python
+from datetime import date
+
+# The blocks of 1 January 2024: the fees each one collected, in BTC.
+fees = client.series_endpoint("fees", "height")
+blocks = fees[date(2024, 1, 1):date(2024, 1, 2)].fetch()
+# blocks.start is 823786, the first block's height
+```
+
 The server sends values without their dates. At a calendar index (`minute10` to
 `year10`), an answer works them out for you: `dates()`, `date_items()`,
 `to_date_dict()`, and a `date` column from `to_pandas()` and `to_polars()`. To
@@ -70,6 +82,20 @@ print(csv)
 
 `date` is served at `day1` and longer periods; `timestamp` (Unix seconds) also
 at `height` and at periods shorter than a day.
+
+The server works numbers out too, so a record, an average, a count or a ratio
+takes one small answer instead of every day's value. `compute_series` takes a
+[formula](https://bitview.space/api/#tag/series/GET/api/series/compute) over series names: `argmax` is the
+highest value and its day, `mean(price_close)` an average, `market_cap / realized_cap`
+a ratio for every day.
+
+```python
+# The day of 2024 whose transactions paid the most fees, and how much, in BTC.
+record = client.compute_series(
+    formula="argmax(fees)", index="day1", start="2024-01-01", end="2025-01-01"
+)
+# {'value': 1257.71544525, 'row': 5588, 'date': '2024-04-20'}
+```
 
 Every answer also has `indexes()`, `items()` and `to_dict()`, iterates as
 `(position, value)` pairs, and converts with `to_pandas()` or `to_polars()`.

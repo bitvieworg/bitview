@@ -1,6 +1,6 @@
 use std::{fs, path::Path, thread, time::Duration};
 
-use crate::file::log_file_date;
+use crate::file::is_log_file;
 
 const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 /// How long a log file is kept, from its last write.
@@ -30,7 +30,7 @@ fn delete_old(dir: &Path) {
         return;
     };
     for entry in entries.flatten() {
-        if entry.file_name().to_str().is_some_and(|name| log_file_date(name).is_some())
+        if entry.file_name().to_str().is_some_and(is_log_file)
             && let Ok(meta) = entry.metadata()
             && let Ok(modified) = meta.modified()
             && modified.elapsed().is_ok_and(|age| age > MAX_AGE)

@@ -21,6 +21,8 @@ Linearization and chunking of child-pays-for-parent transaction clusters.
   One `Cluster` reused across components keeps all its buffers.
 - `Cluster::project` turns it into the served `CpfpCluster` for one member, with that member's effective feerate
   (its chunk's): members' fees, parents and chunks come from the graph, txids and weights from the caller.
+- `role` says whether a chunk's member was paid for by the others or paid for them: whether it paid less or more than its
+  share, by weight, of the chunk's fee, by at least a satoshi and a virtual byte at the chunk's feerate.
 - `Cluster::shortfall` is what to add for one member to be mined at a given feerate, by replacement or by a child.
 
 The same graph and linearization serve live mempool clusters (`bitview_mempool`), confirmed clusters (`bitview_query`)

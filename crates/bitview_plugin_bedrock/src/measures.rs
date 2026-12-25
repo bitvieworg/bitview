@@ -6,16 +6,16 @@ use super::{ModeId, Modes};
 /// supply, or its weighted realized capital (each coin at the price it last moved at).
 // The clients' type of a mode's node, as released.
 #[derive(Clone, Copy, Default, Traversable)]
-#[traversable(client = "Mode")]
+#[traversable(client = "Mode", choice = "Counted", opens = supply)]
 pub struct Measures<T> {
     /// The supply version ranks the share of the mode's weighted supply in loss and splits that
     /// supply: its cost-basis levels are by coin.
-    #[traversable(lead = "By coins: Bedrock's floors, shares and marks go by the number of coins, not by the money paid for them.")]
+    #[traversable(choice, lead = "By coins: Bedrock's floors, shares and marks go by the number of coins, not by the money paid for them.")]
     pub supply: T,
     /// The capital version ranks the share of the mode's weighted realized capital in loss (what
     /// was paid for the coins now worth less than they cost, each at the price it last moved at)
     /// and splits that capital: its cost-basis levels are by dollar.
-    #[traversable(lead = "By money paid: Bedrock's floors, shares and marks go by the money paid for coins, not by the number of coins.")]
+    #[traversable(choice, lead = "By money paid: Bedrock's floors, shares and marks go by the money paid for coins, not by the number of coins.")]
     pub capital: T,
 }
 

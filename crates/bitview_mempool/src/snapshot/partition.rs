@@ -66,11 +66,6 @@ impl Chunks {
         start..end
     }
 
-    /// Chunk `c`'s feerate.
-    pub fn rate(&self, c: usize) -> FeeRate {
-        self.chunks[c].1
-    }
-
     /// Chunk `c`'s members.
     pub fn members(&self, c: usize) -> &[TxIndex] {
         let start = c.checked_sub(1).map_or(0, |p| self.chunks[p].0 as usize);

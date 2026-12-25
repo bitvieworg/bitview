@@ -1,6 +1,6 @@
 use bitcoin::ScriptBuf;
 use bitview_primitives::{
-    AddrHash, P2AAddressIndex, P2PK33AddressIndex, P2PK65AddressIndex, P2PKHAddressIndex,
+    leads, AddrHash, P2AAddressIndex, P2PK33AddressIndex, P2PK65AddressIndex, P2PKHAddressIndex,
     P2SHAddressIndex, P2TRAddressIndex, P2WPKHAddressIndex, P2WSHAddressIndex, TxOutIndex,
     TypeIndex,
 };
@@ -55,24 +55,33 @@ impl PendingLazyBytes {
 }
 
 #[derive(Traversable)]
+#[traversable(choice = "Kind of address", opens = p2wpkh)]
 pub struct AddrsVecs<M: StorageMode = Rw> {
     /// P2PK outputs with a 65-byte key (first byte 0x04, 0x06 or 0x07), which need not be a
     /// point on the curve.
+    #[traversable(lead = leads::P2PK65_ADDRESSES, choice = "P2PK, 65-byte key")]
     pub p2pk65: AddrTypeVecs<P2PK65AddressIndex, P2PK65Bytes, M>,
     /// P2PK outputs with a 33-byte key (first byte 0x02 or 0x03), which need not be a point on
     /// the curve.
+    #[traversable(lead = leads::P2PK33_ADDRESSES, choice = "P2PK, 33-byte key")]
     pub p2pk33: AddrTypeVecs<P2PK33AddressIndex, P2PK33Bytes, M>,
     /// Pay-to-public-key-hash outputs.
+    #[traversable(lead = leads::P2PKH_ADDRESSES, choice = "P2PKH")]
     pub p2pkh: LazyAddrTypeVecs<P2PKHAddressIndex, P2PKHBytes, M>,
     /// Pay-to-script-hash outputs.
+    #[traversable(lead = leads::P2SH_ADDRESSES, choice = "P2SH")]
     pub p2sh: LazyAddrTypeVecs<P2SHAddressIndex, P2SHBytes, M>,
     /// Version-0 pay-to-witness-public-key-hash outputs.
+    #[traversable(lead = leads::P2WPKH_ADDRESSES, choice = "P2WPKH")]
     pub p2wpkh: LazyAddrTypeVecs<P2WPKHAddressIndex, P2WPKHBytes, M>,
     /// Version-0 pay-to-witness-script-hash outputs.
+    #[traversable(lead = leads::P2WSH_ADDRESSES, choice = "P2WSH")]
     pub p2wsh: LazyAddrTypeVecs<P2WSHAddressIndex, P2WSHBytes, M>,
     /// Pay-to-Taproot outputs.
+    #[traversable(lead = leads::P2TR_ADDRESSES, choice = "P2TR")]
     pub p2tr: AddrTypeVecs<P2TRAddressIndex, P2TRBytes, M>,
     /// Pay-to-Anchor outputs matching `OP_1 PUSHBYTES_2 0x4e73`.
+    #[traversable(lead = leads::P2A_ADDRESSES, choice = "P2A")]
     pub p2a: AddrTypeVecs<P2AAddressIndex, P2ABytes, M>,
     pending_lazy_bytes: M::WriteOnly<PendingLazyBytes>,
 }

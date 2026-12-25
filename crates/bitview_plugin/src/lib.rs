@@ -14,7 +14,7 @@ mod update_context;
 pub use bitview_plugin_derive::{Plugin, PluginSet};
 pub use compute_plugin::ComputePlugin;
 pub use import_context::ImportContext;
-pub use bitview_traversable::{Retired, SeriesAlias};
+pub use bitview_traversable::{Group, MetadataFragment, Retired, SeriesAlias, Sheet};
 pub use plugin::Plugin;
 pub use plugin_data::PluginData;
 pub use plugin_id::PluginId;

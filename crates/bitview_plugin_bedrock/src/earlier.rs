@@ -34,20 +34,20 @@ pub struct Earlier {
     /// 99.9th-percentile threshold, less what has been spent since, each age range of it weighted
     /// as the mode weighs it: the supply version's three deepest rock bands together. Null until a
     /// coin can be placed in them.
-    #[traversable(
-        wrap = "entry_supply",
-        rename = "below_p99_9_floor",
-        lead = "Entry supply: bitcoin held that last moved at a block with the price below Bedrock's 99.9% floor."
-    )]
-    pub entry_supply_below_p99_9_floor: LazySpotValuePerBlock,
+    #[traversable(lead = "Bitcoin by layer: bitcoin held, by where the price stood among Bedrock's floors when it last moved. This part last moved at a block")]
+    pub entry_supply: BelowP99_9Floor<LazySpotValuePerBlock>,
     /// Capital of that supply: each unspent output at its creation price, each age range of it
     /// weighted as the mode weighs it. Null until a coin can be placed in the bands.
-    #[traversable(
-        wrap = "entry_capital",
-        rename = "below_p99_9_floor",
-        lead = "Entry capital: what was paid for bitcoin held that last moved at a block with the price below Bedrock's 99.9% floor."
-    )]
-    pub entry_capital_below_p99_9_floor: LazyFiatPerBlock<Cents, State>,
+    #[traversable(lead = "Capital by layer: what was paid for bitcoin held, by where the price stood among Bedrock's floors when it last moved. This part last moved at a block")]
+    pub entry_capital: BelowP99_9Floor<LazyFiatPerBlock<Cents, State>>,
+}
+
+/// The one layer of [`Earlier`], beside those of [`super::EntryLayers`].
+#[derive(Clone, Traversable)]
+#[traversable(choice = "The price when it last moved")]
+pub struct BelowP99_9Floor<T> {
+    #[traversable(lead = "with the price below Bedrock's 99.9% floor.", choice = "below the 99.9% floor")]
+    pub below_p99_9_floor: T,
 }
 
 impl Earlier {
@@ -60,7 +60,7 @@ impl Earlier {
         mappings: &IndexSources,
         spot_price: &ReadableBoxedVec<Height, Cents>,
     ) -> Self {
-        let (entry_supply_below_p99_9_floor, entry_capital_below_p99_9_floor) = supply.sum(
+        let (entry_supply, entry_capital) = supply.sum(
             &format!("bedrock_{}", released_word(mode)),
             BELOW_P99_9_FLOOR,
             &[
@@ -73,8 +73,8 @@ impl Earlier {
             spot_price,
         );
         Self {
-            entry_supply_below_p99_9_floor,
-            entry_capital_below_p99_9_floor,
+            entry_supply: BelowP99_9Floor { below_p99_9_floor: entry_supply },
+            entry_capital: BelowP99_9Floor { below_p99_9_floor: entry_capital },
         }
     }
 }

@@ -36,16 +36,16 @@ pub(crate) struct SplitPrice {
     /// Opening price for each supported period. A populated period uses its
     /// first priced block-level price (null before the first price, block
     /// 74,641); an empty period carries the previous close.
-    #[traversable(lead = "Opening price: the price at the start of each period.", period = Start)]
+    #[traversable(group = DayPrices, lead = "Opening price: the price at the start of each period.", period = Start)]
     open: EndpointPrice<false>,
     /// Highest price for each supported period. A populated period uses its
     /// maximum block-level price; an empty period carries the previous close.
-    #[traversable(lead = "Highest price in each period.", period = Highest)]
+    #[traversable(group = DayPrices, lead = "Highest price: the most one bitcoin cost in each period.", period = Highest)]
     high: ExtremePrice,
     /// Lowest price for each supported period. A populated period uses its
     /// minimum priced block-level price (null before the first price, block
     /// 74,641); an empty period carries the previous close.
-    #[traversable(lead = "Lowest price in each period.", period = Lowest)]
+    #[traversable(group = DayPrices, lead = "Lowest price: the least one bitcoin cost in each period.", period = Lowest)]
     low: ExtremePrice,
     /// Closing price for each supported period. A populated period uses its
     /// final block-level price; an empty period carries the previous close.

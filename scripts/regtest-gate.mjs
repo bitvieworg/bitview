@@ -437,9 +437,9 @@ async function settleWallet() {
 /**
  * Values from this chain for a parameter, by the schema it names (its `$ref`, or its items'), else by its own name.
  * They come before the schema's enum or examples, which are mainnet's; a parameter with none of these fails the gate,
- * so a new route gets its values here rather than going unasked.
+ * so a new route gets its values here rather than going unasked. One path's own, by name, come before all of them.
  * @typedef {Record<string, (string | number)[]>} Values
- * @typedef {{ byType: Values, byName: Values, times: { genesis: string, first: string } }} ChainValues
+ * @typedef {{ byType: Values, byName: Values, byPath: Record<string, Values>, times: { genesis: string, first: string } }} ChainValues
  * @typedef {[path: string, url: string, sure: boolean]} Request
  */
 
@@ -462,6 +462,8 @@ const NO_DATA_OFF_MAINNET = new Set([
   "/api/oracle/payments/{start}",
   // A block's line comes 42 blocks after it: the only block audited here is the tip.
   "/api/server/audits/{start}",
+  // Patoshi's blocks are told apart once mainnet's first 70,000 are all there.
+  "/api/blocks/patoshi",
 ]);
 
 /** Paths whose 2xx counts as an answer only with what it must find; every other 2xx counts as found. */
@@ -601,7 +603,7 @@ async function bulkRequests(leaves, { genesis, first }) {
  * @param {ChainValues} values
  * @returns {Promise<Request[]>}
  */
-async function plan({ spec, leaves }, { byType, byName, times }) {
+async function plan({ spec, leaves }, { byType, byName, byPath, times }) {
   const schemas = spec.components?.schemas ?? {};
   /** @param {any} param */
   const resolve = (param) => (param.$ref ? spec.components.parameters[refName(param)] : param);
@@ -621,7 +623,7 @@ async function plan({ spec, leaves }, { byType, byName, times }) {
       path === "/api/series/bulk" ? (await bulkRequests(leaves, times)).map((url) => /** @type {const} */ ([url, true]))
       : path.includes("{series}")
         ? kinds.flatMap((leaf) => requests(operation, { series: [leaf.name], index: leaf.indexes })).map(([url]) => /** @type {const} */ ([url, false]))
-      : requests(operation);
+      : requests(operation, byPath[path]);
     for (const [url, sure] of made) urls.push([path, url, sure && !NO_DATA_OFF_MAINNET.has(path)]);
   }
   if (missing.size) return fail(`no value for:\n  ${[...missing].join("\n  ")}\n(add each to the values in scripts/regtest-gate.mjs)`);
@@ -859,6 +861,7 @@ async function run() {
       Txid: [paid.txid, tipBlock.tx[0].txid, pending],
       Height: [0, tipHeight, tipHeight - 150, tipHeight + 1],
       HeightOrDate: [0, tipHeight, day, "2020-01-01"],
+      Date: [day, "2020-01-01"],
       RangeIndex: [0, -10, times.first],
       Timestamp: [tipBlock.time - 86400, tipBlock.time],
       Address: addresses,
@@ -873,13 +876,34 @@ async function run() {
       prefix: [..."0123456789abcdef"],
       block_count: [1, 144],
       max_txs: [1, 100],
+      // Several at once: spent and unspent, pending, unknown, and not a txid.
+      txids: [[paid.txid, tipBlock.tx[0].txid, pending, tip, "nonsense"].join(",")],
+      // On the chain, pending, unknown, and not a txid.
+      last_seen_txid: [paid.txid, pending, tip, "nonsense"],
       q: ["price", "fee rate"],
+      // Every coin, those still for ten years, and no age.
+      age: ["0", "10y", "nonsense"],
+      // Every sheet the Catalog's front lists, and one it doesn't.
+      sheet: [...((await json("/api/catalog"))?.sheets ?? []).map((/** @type {any} */ { name }) => name.toLowerCase()), "nonsense"],
       kind: ["p2pk", "coinjoin", "post_quantum_script", "nonsense"],
       // /api/txs/kind/{kind}'s positions; negative ones count from the end.
       start: [0, -5],
       end: [5, -1],
       // A `next` this process gave: any other value is a 400 by design.
       after: [await logsCursor()],
+      limit: [100, 1],
+    },
+    byPath: {
+      // The most it takes, and one.
+      "/api/series/search/latest": { limit: [50, 1] },
+      // Its example's series rest on the price, which a test chain hasn't. A figure of the reader's own: one a series can
+      // have, and one none here ever reached.
+      "/api/series/last-time": { series: ["supply,tx_count"], value: [1, 1e15] },
+      // Asked without a limit, a history has to fit in one answer, and it goes on from the address's own payments alone.
+      "/api/address/{address}/history": {
+        address: reuseAddresses,
+        after_txid: ((await json(`/api/address/${reuseSingle}/txs/chain`)) ?? []).slice(0, 1).map((/** @type {any} */ tx) => tx.txid),
+      },
     },
   });
 

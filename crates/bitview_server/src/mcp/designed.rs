@@ -11,16 +11,13 @@ use std::{
 };
 
 use axum::http::StatusCode;
-use bitview_primitives::{Date, Index};
-use bitview_query::{Figure, Formula, grouped};
-use bitview_api::SeriesData;
+use bitview_primitives::{Date, Height, Index};
+use bitview_query::{ADDRESS_HISTORY_ROWS, Figure, Formula, grouped, row_key, row_key_name};
+use bitview_api::{Match, RangeIndex, SearchLatest, UnfinishedRow};
 use bitview_primitives::{Timestamp, chain};
 use futures_util::future::try_join_all;
 use indexmap::IndexMap;
-use serde::{
-    Deserialize, Serialize, Serializer,
-    ser::{SerializeMap, SerializeSeq},
-};
+use serde::{Deserialize, Serialize, Serializer};
 use serde_json::{
     Map, Value, from_str, json,
     value::{RawValue, to_raw_value},
@@ -192,8 +189,9 @@ const TX: [Part; 8] = [
     Part { name: "first_seen", operation: "get_transaction_times", read: Read::Asked },
 ];
 
-const ADDRESS: [Part; 5] = [
+const ADDRESS: [Part; 6] = [
     Part { name: "address", operation: "get_address", read: Read::Always },
+    Part { name: "history", operation: "get_address_history", read: Read::Asked },
     Part { name: "txs", operation: "get_address_txs", read: Read::Asked },
     Part { name: "utxos", operation: "get_address_utxos", read: Read::Asked },
     Part { name: "mempool", operation: "get_address_mempool_txs", read: Read::Asked },
@@ -236,8 +234,10 @@ pub static TOOLS: [Tool; 11] = [
         title: "Search Bitview",
         description: "Bitcoin: Find on-chain metrics by plain words (MVRV, realized price, supply held by long-term \
                       holders, hashrate, fees), or a block, transaction, address or mining pool by its height, hash, \
-                      txid, address or name. Each result has an id, a title (a series' id, value type and meaning) \
-                      and a bitview.space `url` to cite. Pass a series id to `get_series`, or any id to `fetch`.",
+                      txid, address or name. Each result has an id, a title (a series' id and meaning) and \
+                      a bitview.space `url` to cite; a series also has its latest `value` with its `unit`, as of the \
+                      block at `height`, and says in `match` whether its name or one sentence about it says every \
+                      word asked (`full`) or it is only the `closest` there is. Pass a series id to `get_series`, or any id to `fetch`.",
         arguments: &[&[
             optional(
                 "query",
@@ -277,7 +277,8 @@ pub static TOOLS: [Tool; 11] = [
         description: "Bitcoin: Values of one or more on-chain metrics by their ids from `search`, on one index: the \
                       row `at` a block or date, a `start`/`end` range, the `last` N rows, or the latest row when none \
                       is given. Returns columns and rows, one row per block, period or epoch, keyed by its date or \
-                      height, with each series' unit, the block the values are as of and a chart link. The latest \
+                      height, with what each series measures, the last row when it isn't over yet (`unfinished`), the block \
+                      the values are as of and a chart link. The latest \
                       `price` follows payments on the chain and can trail the exchanges after a sudden jump.",
         arguments: &[
             &[
@@ -344,13 +345,21 @@ pub static TOOLS: [Tool; 11] = [
         name: "get_address",
         title: "Get an address",
         description: "Bitcoin: One address (or a P2PK output's hex public key): its funded and spent totals and \
-                      counts, confirmed and in the mempool. `include` adds its transactions newest first (50, then \
-                      from `after_txid`), its unspent outputs, its mempool transactions, or whether and why its \
+                      counts, confirmed and in the mempool. `include` adds its `history` (a row per payment, newest \
+                      first: when, the change, the balance after it, dollars by Bitview's own estimate), its whole \
+                      transactions newest first (50, then from `after_txid`), its unspent outputs, its mempool transactions, or whether and why its \
                       public key is exposed (when it isn't, `unchecked` names where it could still be on show).",
         arguments: &[&[
             optional("address", Shape::Text, "").required(),
             optional("include", Shape::Include(&[&ADDRESS]), ""),
-            optional("after_txid", Shape::Txid, "With `txs`: continue after this transaction.").passed_as("after_txid"),
+            optional("after_txid", Shape::Txid, "With `history` or `txs`: continue after this transaction.")
+                .passed_as("after_txid"),
+            optional("start", Shape::Point, "With `history`: from this block on, a height or a date `YYYY-MM-DD`.")
+                .passed_as("start"),
+            optional("end", Shape::Point, "With `history`: up to this block or date, not included.").passed_as("end"),
+            optional("limit", Shape::Count(1, Some(ADDRESS_HISTORY_ROWS as i64)), "With `history`: how many rows, beside payments not in a block yet.")
+                .with_default("100")
+                .passed_as("limit"),
         ], &SKIP],
         example: r#"{"address": "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh"}"#,
         kind: Kind::Address,
@@ -395,9 +404,9 @@ pub static TOOLS: [Tool; 11] = [
                       last moved at, for an age `cohort`, in price buckets), `utxo_diff` (what a block or day changed \
                       in the UTXO set, by creation height), `balances` (how many addresses hold 1 BTC or more, or any \
                       power of ten, and their share of the supply; an address isn't a person), `address_breakdown` \
-                      (funded addresses and their BTC by type, exposure and year last signed; each group's table by \
-                      balance is `read_api`'s `get_address_breakdown`) or `exposed` (BTC at addresses whose public key \
-                      the chain shows, by balance).",
+                      (funded addresses, their BTC and unspent outputs by type, exposure and year last signed; each \
+                      group's table by balance is `read_api`'s `get_address_breakdown`) or `exposed` (BTC at addresses \
+                      whose public key the chain shows, by balance).",
         arguments: &[&[
             optional("kind", Shape::Choice(&["urpd", "utxo_diff", "balances", "address_breakdown", "exposed"]), "")
                 .required(),
@@ -490,7 +499,7 @@ const SEARCH_IDS: [(&str, &str); 5] =
     [("series", "series"), ("block", "block"), ("tx", "txid"), ("address", "address"), ("pool", "pool")];
 /// The series a word search returns, unless `limit` says otherwise.
 const SERIES_RESULTS: usize = 8;
-/// The most series a word search returns: each result costs a series info read.
+/// The most series a word search returns: `search_series_latest`'s own top, as each result is a read.
 const MAX_SERIES_RESULTS: usize = 50;
 /// The most of a caller's value an error repeats.
 const MAX_ECHO_CHARS: usize = 160;
@@ -912,7 +921,7 @@ impl Point<'_> {
 /// (a table, a bundle).
 struct Answer<A = Box<RawValue>> {
     answer: A,
-    /// Each series' value type, by its id.
+    /// What each column of a table holds, by its name.
     unit: Option<Map<String, Value>>,
     /// The rows `compute` read, in words.
     range: Option<String>,
@@ -952,7 +961,7 @@ impl<A: Serialize> Answer<A> {
     async fn render(self, state: &Call<'_>) -> Result<String, Failure> {
         let height = match self.height {
             Some(height) => height,
-            None => state.tip_height().await?,
+            None => state.tip()?.1,
         };
         let series = self.subject.contains_key("series");
         let cite = match &self.figure {
@@ -1065,41 +1074,62 @@ impl AsOf {
     }
 }
 
-/// `{results: [{id, title, url}]}`: the block, transaction, address or pool `query` names, else the series its words
+/// `{results: [{id, title, url}]}`, a series' with its value: the block, transaction, address or pool `query` names, else the series its words
 /// find.
 async fn search(state: &Call<'_>, query: &str, limit: usize) -> Result<String, Failure> {
     if let Some(result) = on_chain(state, query).await? {
         return Ok(json!({ "results": [result] }).to_string());
     }
-    let (_, ids) = state
-        .read("search_series", &object([("q", query.into()), ("limit", limit.into())]))
+    let (_, got) = state
+        .reply("search_series_latest", &object([("q", query.into()), ("limit", limit.into())]))
         .await?;
-    let ids = ids
-        .as_array()
-        .map(Vec::as_slice)
-        .unwrap_or_default()
+    // As written, so every digit stays.
+    let found = serde_json::from_slice::<SearchLatest<&RawValue>>(&got.body).map_err(invalid_json)?;
+    let results = found
+        .series
         .iter()
-        .filter_map(Value::as_str)
-        .collect::<Vec<_>>();
-    let infos = try_join_all(ids.iter().map(|&id| async move {
-        let (_, info) = state.read("get_series_info", &object([("series", id.into())])).await?;
-        Ok::<_, Failure>(info)
-    }))
-    .await?;
-    let results = ids
-        .iter()
-        .zip(infos)
-        .map(|(id, info)| {
-            let kind = info["type"].as_str().unwrap_or("");
-            let description = info["description"].as_str().unwrap_or("");
-            json!({
-                "id": format!("series:{id}"),
-                "title": series_title(id, kind, description),
-                "url": chart_url(&state.site_url, &[(*id).to_owned()]),
-            })
+        .map(|series| Found {
+            id: format!("series:{}", series.id),
+            title: series_title(&series.id, series.summary.as_deref().unwrap_or("")),
+            matched: series.matched,
+            met: series.met,
+            url: chart_url(&state.site_url, &[series.id.to_string()]),
+            value: series.value,
+            unit: series.unit.as_deref(),
+            index: series.index,
+            row: &series.row,
+            unfinished: series.unfinished.as_ref(),
         })
-        .collect::<Vec<_>>();
-    Ok(json!({ "results": results }).to_string())
+        .collect();
+    let searched_for = found.searched_for.as_deref();
+    let answer = FoundSeries { results, searched_for, height: found.height, time: &found.time };
+    Ok(serde_json::to_string(&answer).expect("JSON serializes"))
+}
+
+/// The series `search` finds, every value as of the block at `height`.
+#[derive(Serialize)]
+struct FoundSeries<'a> {
+    results: Vec<Found<'a>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    searched_for: Option<&'a str>,
+    height: Height,
+    time: &'a str,
+}
+
+#[derive(Serialize)]
+struct Found<'a> {
+    id: String,
+    title: String,
+    #[serde(rename = "match")]
+    matched: Match,
+    met: f32,
+    url: String,
+    value: &'a RawValue,
+    unit: Option<&'a str>,
+    index: Index,
+    row: &'a Value,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    unfinished: Option<&'a UnfinishedRow>,
 }
 
 /// The search result for the block (by height or hash), transaction, mining pool (by slug or name) or address
@@ -1198,7 +1228,7 @@ async fn fetch(state: &Call<'_>, id: &str) -> Result<String, Failure> {
                 "accumulation": accumulation,
             });
             let latest = match Index::try_from(index) {
-                Ok(index) => state.figure(key, index, -1).await,
+                Ok(index) => state.figure(key, index, RangeIndex::Int(-1)).await,
                 Err(error) => Err(error.to_string()),
             };
             let (text, cite) = match &latest {
@@ -1217,7 +1247,7 @@ async fn fetch(state: &Call<'_>, id: &str) -> Result<String, Failure> {
                 ),
             };
             let text = format!("{}\n\nAccumulation: {accumulation}", text.trim_end());
-            let title = series_title(key, kind, description);
+            let title = series_title(key, description.split("\n\n").next().unwrap_or(""));
             (title, text, chart_url(site, &[key.to_owned()]), metadata, cite)
         }
         "block" => {
@@ -1298,25 +1328,22 @@ async fn get_series(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
     let mut query = selection(state, args, index, Some(MAX_ROWS)).await?;
     query.insert("series".to_owned(), ids.join(",").into());
     query.insert("index".to_owned(), index.name().into());
-    let (path, got) = state.reply("get_series_bulk", &query).await?;
+    let (path, got) = state.reply("get_series_table", &query).await?;
     let height = got.as_of;
     let data = got.canonical.clone().unwrap_or(path);
-    let answers = serde_json::from_slice::<Vec<SeriesData<&RawValue>>>(&got.body).map_err(invalid_json)?;
-    let (start, end) = answers.first().map_or((0, 0), |answer| (answer.start, answer.end));
-    capped(args.tool, index, start, end)?;
-    let unit = ids
-        .iter()
-        .zip(&answers)
-        .map(|(id, answer)| (id.clone(), Value::from(answer.value_type.clone())))
-        .collect::<Map<_, _>>();
-    let figure = match ids.as_slice() {
+    let mut table = serde_json::from_slice::<Table>(&got.body).map_err(invalid_json)?;
+    capped(args.tool, index, table.rows.len())?;
+    let figure = match (ids.as_slice(), table.rows.as_slice()) {
         // The call itself answered, so a failed read only leaves the cite without the value's sentence.
-        [id] if end - start == 1 => state.figure(id, index, start as i64).await.ok(),
+        ([id], [row]) => match first_cell(row) {
+            Some(at) => state.figure(id, index, at).await.ok(),
+            None => None,
+        },
         _ => None,
     };
-    let columns = answers.into_iter().map(|answer| answer.data).collect();
+    let unit = mem::take(&mut table.unit);
     Answer {
-        answer: table(index, start, &ids, columns),
+        answer: table,
         unit: Some(unit),
         range: None,
         height,
@@ -1353,12 +1380,12 @@ async fn compute(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
     let (path, got) = state.reply("compute_series", &query).await?;
     let height = got.as_of;
     let data = got.canonical.clone().unwrap_or(path);
-    let names = ["value".to_owned()];
     let (answer, value) = match index.filter(|_| formula.is_column()) {
         Some(index) => {
             let column = serde_json::from_slice::<Column>(&got.body).map_err(invalid_json)?;
-            capped(args.tool, index, column.start, column.end)?;
-            (Computed::Column(table(index, column.start, &names, vec![column.data])), None)
+            capped(args.tool, index, column.data.len())?;
+            let rows = (column.start..).map(|row| row_key(index, row)).zip(column.data).collect();
+            (Computed::Column { columns: [row_key_name(index), "value"], rows }, None)
         }
         None => {
             let answer = got.json()?;
@@ -1399,11 +1426,30 @@ fn rows_asked(args: &Args, unasked: &str) -> String {
     }
 }
 
+/// The table the API answers, passed on but for its `unit`, which the envelope carries.
+#[derive(Deserialize, Serialize)]
+struct Table<'a> {
+    #[serde(borrow)]
+    columns: &'a RawValue,
+    rows: Vec<&'a RawValue>,
+    #[serde(skip_serializing)]
+    unit: Map<String, Value>,
+    unfinished: &'a RawValue,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    note: Option<String>,
+}
+
+/// The point a table's row is named by.
+fn first_cell(row: &RawValue) -> Option<RangeIndex> {
+    let cells = from_str::<Vec<&RawValue>>(row.get()).ok()?;
+    let name = cells.first()?.get().trim_matches('"');
+    serde_json::from_value(name.into()).ok()
+}
+
 /// A row-by-row formula's answer, `{index, start, end, data}`.
 #[derive(Deserialize)]
 struct Column<'a> {
     start: usize,
-    end: usize,
     #[serde(borrow)]
     data: Vec<&'a RawValue>,
 }
@@ -1419,13 +1465,13 @@ struct Single<'a> {
 #[derive(Serialize)]
 #[serde(untagged)]
 enum Computed<'a> {
-    Column(Table<'a>),
+    Column { columns: [&'static str; 2], rows: Vec<(Value, &'a RawValue)> },
     Whole(Box<RawValue>),
 }
 
-/// Refuses rows `start..end` past [`MAX_ROWS`], which a capped [`selection`] shows by reading one row more.
-fn capped(tool: &Tool, index: Index, start: usize, end: usize) -> Result<(), Failure> {
-    if end.saturating_sub(start) <= MAX_ROWS {
+/// Refuses more than [`MAX_ROWS`] rows, which a capped [`selection`] shows by reading one more.
+fn capped(tool: &Tool, index: Index, rows: usize) -> Result<(), Failure> {
+    if rows <= MAX_ROWS {
         return Ok(());
     }
     let reduce = if matches!(tool.kind, Kind::Compute) { "reduce it (count, max, mean, last, ...), " } else { "" };
@@ -1469,76 +1515,6 @@ async fn selection(
     } else {
         Map::new()
     })
-}
-
-/// `{columns: [key, ...names], rows: [[key, ...values]]}`: `columns` from row `start`, each row keyed by its date or
-/// number on `index`.
-fn table<'a>(index: Index, start: usize, names: &'a [String], columns: Vec<Vec<&'a RawValue>>) -> Table<'a> {
-    Table { index, start, names, columns }
-}
-
-/// [`table`]'s answer, written straight from the API's cells.
-struct Table<'a> {
-    index: Index,
-    start: usize,
-    names: &'a [String],
-    columns: Vec<Vec<&'a RawValue>>,
-}
-
-impl Serialize for Table<'_> {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut header = vec![key_name(self.index)];
-        header.extend(self.names.iter().map(String::as_str));
-        let mut table = serializer.serialize_map(Some(2))?;
-        table.serialize_entry("columns", &header)?;
-        table.serialize_entry("rows", &Rows(self))?;
-        table.end()
-    }
-}
-
-struct Rows<'a>(&'a Table<'a>);
-
-impl Serialize for Rows<'_> {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let table = self.0;
-        let count = table.columns.first().map_or(0, Vec::len);
-        serializer.collect_seq((0..count).map(|row| Row(table, row)))
-    }
-}
-
-/// `[key, ...values]`, a missing cell `null`.
-struct Row<'a>(&'a Table<'a>, usize);
-
-impl Serialize for Row<'_> {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let Row(table, row) = *self;
-        let mut cells = serializer.serialize_seq(Some(1 + table.columns.len()))?;
-        cells.serialize_element(&row_key(table.index, table.start + row))?;
-        for column in &table.columns {
-            cells.serialize_element(&column.get(row))?;
-        }
-        cells.end()
-    }
-}
-
-/// A row's date on a calendar index (its UTC time on one finer than a day), else its number.
-fn row_key(index: Index, row: usize) -> Value {
-    if let Some(date) = index.index_to_date(row) {
-        return date.to_string().into();
-    }
-    if let Some(time) = index.index_to_timestamp(row) {
-        return time.to_iso8601().into();
-    }
-    row.into()
-}
-
-fn key_name(index: Index) -> &'static str {
-    match index {
-        Index::Height => "height",
-        Index::HalvingEpoch | Index::DifficultyEpoch => "epoch",
-        _ if index.is_date_based() => "date",
-        _ => "row",
-    }
 }
 
 async fn get_block(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
@@ -1603,8 +1579,9 @@ async fn get_transaction(state: &Call<'_>, args: &Args) -> Result<String, Failur
         }
         args.read_by(state, &["get_kind_txs"], false)?;
         arguments.insert("kind".to_owned(), kind.into());
-        let (path, answer) = state.read_raw("get_kind_txs", &arguments).await?;
+        let ((path, answer), height) = state.at_one_tip(|| state.read_raw("get_kind_txs", &arguments), |_| None).await?;
         return Answer {
+            height: Some(height),
             page: Some("/explorer/"),
             source: vec![path.clone()],
             data: path,
@@ -1740,12 +1717,11 @@ async fn read_api(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
         example: Some(api_example(id, operation)),
     };
     let path = tools::api_path(id, &operation.http, &arguments).map_err(explained)?;
-    let got = state.got(&path).await?;
+    let (got, height) = state.at_one_tip(|| state.got(&path), |got| got.as_of).await?;
     if !got.status.is_success() {
         let failure = refused(got);
         return Err(if failure.fix { explained(failure.message) } else { failure });
     }
-    let height = got.as_of;
     // A series asked by an earlier id cites its current path.
     let data = got.canonical.clone().unwrap_or(path);
     let answer = got.json()?;
@@ -1753,7 +1729,7 @@ async fn read_api(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
     let value = cited(&answer)
         .filter(|value| value.len() <= MAX_CITED_VALUE_BYTES && !answer.get().starts_with(['{', '[']));
     Answer {
-        height,
+        height: Some(height),
         source: vec![data.clone()],
         data,
         subject: arguments,
@@ -1843,9 +1819,12 @@ async fn bundle(
         .collect::<Vec<_>>();
     let operations = parts.iter().map(|part| part.operation).collect::<Vec<_>>();
     args.read_by(state, &operations, true)?;
-    let reads = try_join_all(parts.iter().map(|part| state.read_raw(part.operation, arguments))).await?;
+    let (reads, height) = state
+        .at_one_tip(|| try_join_all(parts.iter().map(|part| state.read_raw(part.operation, arguments))), |_| None)
+        .await?;
     let (source, answers) = reads.into_iter().unzip::<_, _, Vec<String>, Vec<_>>();
     Ok(Answer {
+        height: Some(height),
         data: source.first().cloned().unwrap_or_default(),
         source,
         ..Answer::new(Parts(parts.iter().map(|part| part.name).zip(answers).collect()))
@@ -1911,12 +1890,15 @@ fn clipped(value: &str) -> String {
     }
 }
 
-/// A series' id, value type and its description's first paragraph: what the number is, then whose
+/// A series' id and its description's first paragraph: what the number is, then whose
 /// (a group of coins, a pool), which one sentence alone can leave out.
-fn series_title(id: &str, kind: &str, description: &str) -> String {
-    let gist = description.split("\n\n").next().unwrap_or("");
-    format!("{id} ({kind}): {gist}")
+fn series_title(id: &str, summary: &str) -> String {
+    format!("{id}: {summary}")
 }
+
+/// How often an answer's reads are made again for blocks that came in between: with one every ten minutes, the second time
+/// is as good as always the last.
+const ROUNDS: usize = 5;
 
 /// One designed call: the API reads it makes take their bytes from one budget.
 struct Call<'a> {
@@ -2014,10 +1996,36 @@ impl Call<'_> {
         Ok(Some(got.value()?))
     }
 
-    async fn tip_height(&self) -> Result<u32, Failure> {
-        let text = self.text("get_block_tip_height", &Map::new()).await?;
-        text.parse()
-            .map_err(|_| Failure::from(format!("Bitview API returned a tip height that isn't a number: {text}")))
+    /// What `reads` answers, and the height of the one published chain it was read from: the one the answer names (`own`),
+    /// or else read again when a block came in between, or a reorg took one back.
+    async fn at_one_tip<T, F>(&self, reads: impl Fn() -> F, own: impl Fn(&T) -> Option<u32>) -> Result<(T, u32), Failure>
+    where
+        F: Future<Output = Result<T, Failure>>,
+    {
+        let budget = self.budget.load(Relaxed);
+        let mut tip = self.tip()?;
+        for _ in 0..ROUNDS {
+            let answer = reads().await;
+            if let Some(height) = answer.as_ref().ok().and_then(&own) {
+                return Ok((answer?, height));
+            }
+            let (revision, height) = mem::replace(&mut tip, self.tip()?);
+            if revision == tip.0 {
+                return Ok((answer?, height));
+            }
+            self.budget.store(budget, Relaxed);
+        }
+        Err(Failure::from(
+            "Blocks are coming in faster than this answer can be read, as when the server catches up with the chain: ask again \
+             in a moment"
+                .to_owned(),
+        ))
+    }
+
+    /// The published chain's revision and height, from memory (the first call after a block reads one row).
+    fn tip(&self) -> Result<(u64, u32), Failure> {
+        let tip = self.server.query.sync(|query| query.pin_tip().map(|tip| (tip.revision(), *tip.height())));
+        tip.map_err(|error| Failure::from(error.to_string()))
     }
 
     /// A row point as the API takes it. An integer is a block height: the row holding that block, and as an

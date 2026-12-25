@@ -1,4 +1,4 @@
-use std::ops::{Add, AddAssign, Sub, SubAssign};
+use derive_more::{Add, AddAssign, From, Into, Sub, SubAssign};
 
 use crate::{Cents, CentsSats, PriceRatio};
 #[cfg(feature = "schemars")]
@@ -12,7 +12,22 @@ use vecdb::Bytes;
 /// Used for precise accumulation of capitalized cap values: Σ(price² × sats).
 /// capitalized_price = capitalized_cap_raw / realized_cap_raw
 #[derive(
-    Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize,
+    Debug,
+    Default,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Serialize,
+    Deserialize,
+    Add,
+    AddAssign,
+    Sub,
+    SubAssign,
+    From,
+    Into,
 )]
 #[cfg_attr(feature = "schemars", derive(JsonSchema))]
 #[cfg_attr(feature = "storage", derive(Bytes))]
@@ -51,71 +66,6 @@ impl CentsSquaredSats {
     #[inline(always)]
     pub fn spot_ratio(self, cap: CentsSats, spot: Cents) -> PriceRatio {
         PriceRatio::from(f64::from(spot) * cap.inner() as f64 / self.0 as f64)
-    }
-}
-
-impl AddAssign<u128> for CentsSquaredSats {
-    #[inline(always)]
-    fn add_assign(&mut self, rhs: u128) {
-        self.0 += rhs;
-    }
-}
-
-impl SubAssign<u128> for CentsSquaredSats {
-    #[inline(always)]
-    fn sub_assign(&mut self, rhs: u128) {
-        self.0 -= rhs;
-    }
-}
-
-impl Add for CentsSquaredSats {
-    type Output = Self;
-    #[inline(always)]
-    fn add(self, rhs: Self) -> Self {
-        Self(self.0 + rhs.0)
-    }
-}
-
-impl AddAssign for CentsSquaredSats {
-    #[inline(always)]
-    fn add_assign(&mut self, rhs: Self) {
-        self.0 += rhs.0;
-    }
-}
-
-impl Sub for CentsSquaredSats {
-    type Output = Self;
-    #[inline(always)]
-    fn sub(self, rhs: Self) -> Self {
-        Self(self.0 - rhs.0)
-    }
-}
-
-impl SubAssign for CentsSquaredSats {
-    #[inline(always)]
-    fn sub_assign(&mut self, rhs: Self) {
-        self.0 -= rhs.0;
-    }
-}
-
-impl From<u128> for CentsSquaredSats {
-    #[inline(always)]
-    fn from(value: u128) -> Self {
-        Self(value)
-    }
-}
-
-impl From<CentsSquaredSats> for u128 {
-    #[inline(always)]
-    fn from(value: CentsSquaredSats) -> Self {
-        value.0
-    }
-}
-
-impl From<usize> for CentsSquaredSats {
-    #[inline(always)]
-    fn from(value: usize) -> Self {
-        Self(value as u128)
     }
 }
 
