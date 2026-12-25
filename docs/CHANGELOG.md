@@ -23,6 +23,9 @@ All notable changes to Bitview will be documented in this file.
   15 years, as a field of coins that turn from copper to green the longer they lie, with one of them gold. Below it, a
   coin's life: how bitcoin is born, when it first moves, what a payment does to it, its weekends, how much of it rests,
   what moved after 15 years, and how much has lain untouched for longer.
+- Tide, a new page (`/tide/`): the payments waiting for a block, live, as stones on a beach. A stone is as large as the amount
+  it moves, a block is a wave, and the wet stones stand to go with the next one. The orange stone is yours: drag it to see
+  what each place costs, or tap it for how often that is enough. Tap any stone, or find a payment by its transaction ID.
 
 ## [v2026.12.3](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.3) - 2026-12-24
 
