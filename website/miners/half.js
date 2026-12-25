@@ -2,6 +2,7 @@
 // Who finds the blocks: every pool a band as long as its share of them, largest first. The bands it takes to reach half stand in
 // full colour, the rest dimmed, and the sentence above says how many that is. (Every mark tried at half itself was read as a glitch or a scrollbar.)
 import { el, grouped, logo, NUMBER_WORDS, pct, plural, poolHref, tint } from "./kit.js";
+import { reach } from "./reach.js";
 
 /** @typedef {import("./data.js").Pool} Pool */
 /** @typedef {import("./data.js").Frame} Frame */
@@ -12,11 +13,6 @@ const ROW = 440, COLUMN = 940;
 const list = new Intl.ListFormat("en-GB");
 export const word = (/** @type {number} */ n) => NUMBER_WORDS[n] ?? grouped(n);
 
-/** The fewest pools that together have half of `total`, the largest ones; none when all the named ones together don't. */
-export function reach(/** @type {{ slug: string, blocks: number }[]} */ pools, /** @type {number} */ total) {
-  const named = pools.filter((p) => p.slug !== "unknown").sort((a, b) => b.blocks - a.blocks);
-  for (let n = 1, sum = 0; n <= named.length; n++) if ((sum += named[n - 1].blocks) * 2 >= total) return { count: n, sum };
-}
 /** The page's sentence for a count of pools. */
 export const verdict = (/** @type {{ count: number } | undefined} */ half, /** @type {Pool[]} */ named) =>
   !half ? ["No pool has half.", "Too many blocks name no pool to say who does."] : half.count === 1 ? [`${named[0].name} alone has half.`] : ["No pool has half.", `${word(half.count)} together do.`];

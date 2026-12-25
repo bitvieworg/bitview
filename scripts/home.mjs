@@ -1,28 +1,25 @@
-// The front page, kept in step with the apps it opens: each app's name and words read from its own page and written
-// into the front page's FROM_APPS (its title before " · Bitview", else its launch tag's data-app; its meta
-// description) and its footer's app links, and what it can't take from them checked: every app in the repository on
-// it, every Studio chart and section it or another page links to among Studio's addresses (its facts), every series it draws on the server, the pool logos' list
+// Home and what hangs on the list of apps. Home is written here (website/index.html: its <main> and the lists at its end, from
+// assets/home/page.js, lines.js, apps.json and foot.js, so the page is whole before any script), and what it says is checked:
+// each app's name against its own page's title, every page in the repository on it, its pictures, titles and films there, and each
+// line's figure read from the server as a visitor's browser reads it; every Studio address any page links to (Studio's facts), the pool logos' list
 // every page draws from (assets/pools/logos.js) against that folder's files; who sponsors Bitview
 // (assets/sponsors/list.js) and who uses it (assets/used-by/list.js) against their logos, and written where they're
-// shown (docs/README.md, /api's lines, /support's for its sponsors, and /sponsors' wall for its users). With --pictures, its pictures made
-// again from the apps as they are now (each from its app's own screen, cut where PICTURES says): after an app's
-// redesign, as well as its words; its share card (assets/home/og.jpg, 1200×630, as links to it show it), the first
-// featured app's banner with Bitview's mark and name; Bitview's icon (the touch icons at /apple-touch-icon.png and its
-// -precomposed twin, the installed app's, and the MCP server's) and the favicon at /favicon.ico; and every page's share card (assets/cards/NAME.jpg, as website/assets/cards.json makes it). Each
+// shown (docs/README.md, /api's lines, /support's for its sponsors, and /sponsors' wall for its users). With --pictures, every page's
+// share card (assets/cards/NAME.jpg, as website/assets/cards.json makes it) and Home's own (assets/home/og.jpg, 1200×630: the first big
+// picture with Bitview's mark and name); Bitview's icon (the touch icons at /apple-touch-icon.png and its
+// -precomposed twin, the installed app's, and the MCP server's) and the favicon at /favicon.ico. Each
 // page's head checked as a link to it previews and a search engine reads it, the sitemap (sitemap.xml) written from
-// the rows, every preloaded file there, every module a page's scripts import preloaded in its head (none twice), fallback fonts kept inline in every page that uses them and the craft rules (balanced headings, pretty text, equal-width digits, a place kept while it builds) in every page, the motion curves in every page that moves on one, the reader's place put right once built in every page that builds after it loads, the stars on GitHub written into every page that counts them, and /about/'s rows of how Bitview grew written from the changelog, as is /self-host/'s and the READMEs' install command, and Terms' and Privacy's numbers, contents and what changed (legal.mjs says how to change a clause). Run it after changing an app, and
+// Home's lists, every preloaded file there, every module a page's scripts import preloaded in its head (none twice), fallback fonts kept inline in every page that uses them and the craft rules (balanced headings, pretty text, equal-width digits, a place kept while it builds) in every page, the motion curves in every page that moves on one, the reader's place put right once built in every page that builds after it loads, the stars on GitHub written into every page that counts them, and /about/'s rows of how Bitview grew written from the changelog, as is /self-host/'s and the READMEs' install command, and Terms' and Privacy's numbers, contents and what changed (legal.mjs says how to change a clause). Run it after changing an app, and
 // before a release:
 //
-//   bun scripts/home.mjs [server]              writes FROM_APPS, Bottoms' stored ranking and Exposed's Who'd be first room (by the server's data), then checks
-//   bun scripts/home.mjs --check [server]      fails if FROM_APPS isn't what it'd be now, the stored ranking reads other
+//   bun scripts/home.mjs [server]              writes Home, Bottoms' stored ranking and Exposed's Who'd be first room (by the server's data), then checks
+//   bun scripts/home.mjs --check [server]      fails if Home isn't what it'd be now, the stored ranking reads other
 //                                                than the code makes it of that server's data to its day, the room can't
 //                                                be made (its markers or its words), or a check fails
-//   bun scripts/home.mjs --pictures [server]   also makes its pictures again (a Chromium 136 or newer, for a safe area's override: CHROMIUM=path, if not found), shot from this checkout's pages with bitview.space's data (server serves only the series check); an API answer that fails, fails the run
+//   bun scripts/home.mjs --pictures [server]   also makes the share cards again (a Chromium: CHROMIUM=path, if not found), shot from this checkout's pages with bitview.space's data (server serves only the figures' check); an API answer that fails, fails the run
 //   ... --pictures --data URL                    shot with that server's data instead (a page reading what bitview.space doesn't serve yet)
-//   bun scripts/home.mjs --icons [server]      also makes Bitview's icon and the favicon again, its pictures left
-//   ... --page FILE                              another page than website/index.html (a draft of it)
-//   ... --pictures --only ID                     that app's pictures and card alone (a new app's), the front
-//                                                page's share card too if it's its picture
+//   bun scripts/home.mjs --icons [server]      also makes Bitview's icon and the favicon again, the cards left
+//   ... --pictures --only ID                     that page's card alone; home: Home's own
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, posix, relative, resolve } from "node:path";
@@ -41,13 +38,21 @@ import { LEGAL, withLegal } from "./legal.mjs";
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SITE = join(REPO, "website");
 const PROD = "https://bitview.space";
+const OPTIONS = ["--check", "--icons", "--pictures", "--only", "--data", "--help"];
 const args = process.argv.slice(2), flag = (/** @type {string} */ name) => args.includes(name);
+// (Before anything is read or written: `--help` once ran the generator over a shared checkout, 25 December 2026.)
+if (flag("--help")) {
+  console.log(readFileSync(fileURLToPath(import.meta.url), "utf8").split("\n").filter((line) => line.startsWith("//   ")).map((line) => line.slice(5)).join("\n"));
+  process.exit();
+}
+const unknown = args.find((arg) => arg.startsWith("-") && !OPTIONS.includes(arg));
+if (unknown) throw new Error(`${unknown}: not an option (${OPTIONS.join(", ")})`);
 const check = flag("--check"), icons = flag("--icons"), pictures = flag("--pictures") && !icons;
-const pageAt = args.indexOf("--page"), PAGE = pageAt >= 0 ? args[pageAt + 1] : join(SITE, "index.html");
+const PAGE = join(SITE, "index.html"), HOME = join(SITE, "assets", "home");
 const onlyAt = args.indexOf("--only"), ONLY = onlyAt >= 0 ? args[onlyAt + 1] : null;
 const dataAt = args.indexOf("--data"), DATA = dataAt >= 0 ? args[dataAt + 1] : PROD;
 if (!/^https?:\/\//.test(DATA ?? "")) throw new Error(`--data ${DATA ?? ""}: not a server's address`);
-const SERVER = args.find((arg, i) => !arg.startsWith("--") && !["--page", "--only", "--data"].includes(args[i - 1])) ?? "http://127.0.0.1:3110";
+const SERVER = args.find((arg, i) => !arg.startsWith("--") && !["--only", "--data"].includes(args[i - 1])) ?? "http://127.0.0.1:3110";
 
 let html = readFileSync(PAGE, "utf8");
 /** How long a shot waits for its page to say drawn, and for one that threw to say it anyway (from its load). */
@@ -56,7 +61,7 @@ const DRAW_LIMIT = 60_000, DRAW_GRACE = 5_000;
 /** What's wrong, all of it, said at the end. @type {string[]} */
 const problems = [];
 
-// ── Each app's name and words, from its own page ──
+// ── Home, written from its lists ──
 
 const named = /** @type {Record<string, string>} */ ({ amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", copy: "©", hellip: "…", mdash: "—", ndash: "–", rsquo: "’", lsquo: "‘", rdquo: "”", ldquo: "“" });
 /** Text as a reader sees it: its entities, named or numbered, as characters; its spaces one. An entity it doesn't know, said. */
@@ -69,53 +74,65 @@ const plain = (/** @type {string} */ text, /** @type {string} */ where) =>
   }).replace(/\s+/g, " ").trim();
 /** Text for HTML, an attribute's too. */
 const escape = (/** @type {string} */ text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
-/** An app's own page, by its address on the front page ("/oracle/"): its name and its words. */
-function own(/** @type {string} */ href) {
-  const file = join(SITE, href, "index.html");
-  if (!existsSync(file)) return problems.push(`${href}: no such app (no ${file})`), null;
-  const page = readFileSync(file, "utf8");
-  const title = plain(/<title>([^<]*)<\/title>/i.exec(page)?.[1] ?? "", href);
-  const app = launchOf(page)?.tag["data-app"];
-  const name = title.endsWith(" · Bitview") ? title.slice(0, -" · Bitview".length) : app && plain(app, href);
-  const about = tags(page, "meta").find((tag) => tag.name?.toLowerCase() === "description")?.content;
-  if (!name) problems.push(`${href}: no name (neither a title "… · Bitview" nor a data-app on its launch tag)`);
-  if (!about) problems.push(`${href}: no meta description, its words on the front page`);
-  return { name: name ?? "", about: plain(about ?? "", href) };
-}
-/** A list of the page's titles (APPS, DEV): each one's address. */
-const hrefsOf = (/** @type {string} */ list) => [...(new RegExp(`const ${list} = [^\\[]*\\[([\\s\\S]*?)\\n      \\]`).exec(html)?.[1] ?? "").matchAll(/href: "(\/[a-z0-9-]+\/)"/g)].map(([, href]) => href);
-const apps = hrefsOf("APPS"), dev = hrefsOf("DEV");
-if (!apps.length) throw new Error(`No APPS in ${PAGE}: is it the front page?`);
-// (An app's name and words; a developer's title named by the page, its words its page's.)
-const from = Object.fromEntries([...apps.map((href) => [href, own(href)]), ...dev.map((href) => [href, { about: own(href)?.about ?? "" }])]);
-// (Each value as JSON, its "<" escaped: no text of an app's can close the page's script.)
-const literal = (/** @type {unknown} */ value) => JSON.stringify(value).replaceAll("<", "\\u003c");
-const block = `/* from the apps */\n      const FROM_APPS = {\n${Object.entries(from).map(([href, said]) => `        ${literal(href)}: { ${Object.entries(/** @type {object} */ (said ?? {})).map(([key, value]) => `${literal(key)}: ${literal(value)}`).join(", ")} },`).join("\n")}\n      };\n      /* /from the apps */`;
-const marked = /\/\* from the apps \*\/[\s\S]*?\/\* \/from the apps \*\//;
-if (!marked.test(html)) throw new Error(`No "/* from the apps */" block in ${PAGE}`);
-// (The footer's apps too, as links in the HTML: a crawler that runs no script still finds every app from the front page.)
-const footerApps = `<div id="footer-apps">\n          <h3>Apps</h3>\n          ${apps.map((href) => `<a href="${href}">${escape(from[href]?.name ?? "")}</a>`).join("")}\n        </div>`;
-const footerMarked = /<div id="footer-apps">[\s\S]*?<\/div>/;
-if (!footerMarked.test(html)) throw new Error(`No <div id="footer-apps"> in ${PAGE}`);
-const written = html.replace(marked, () => block).replace(footerMarked, () => footerApps);
-if (written !== html) {
-  if (check) problems.push(`FROM_APPS or the footer's apps aren't what the apps say now: run bun scripts/home.mjs`);
-  else (writeFileSync(PAGE, written), (html = written), console.log(`FROM_APPS and the footer's apps written: ${apps.length + dev.length} pages read`));
+// (Home's modules import as the browser does, from the site's root.)
+Bun.plugin({ name: "site", setup(build) { build.onResolve({ filter: /^\// }, ({ path }) => (path.startsWith(REPO) || !existsSync(join(SITE, path)) ? undefined : { path: join(SITE, path) })); } });
+const { APPS, BIG, SUBJECTS, main, still } = /** @type {typeof import("../website/assets/home/page.js")} */ (await import(join(HOME, "page.js")));
+const { GROUPS, foot } = /** @type {typeof import("../website/assets/home/foot.js")} */ (await import(join(HOME, "foot.js")));
+const { LINES, readAll } = /** @type {typeof import("../website/assets/home/lines.js")} */ (await import(join(HOME, "lines.js")));
+const appNames = Object.keys(APPS), apps = appNames.map((app) => `/${app}/`);
+{
+  const missing = BIG.filter((app) => !APPS[app]).map((app) => `apps.json: no ${app}, which page.js has in the big place`);
+  for (const app of appNames) {
+    const it = APPS[app], big = BIG.includes(app);
+    for (const key of ["name", "subjects", "why", "foot", "still", ...(big ? ["glow"] : [])]) if (!it[key]) missing.push(`apps.json: ${app} has no "${key}"`);
+    for (const one of it.subjects ?? []) if (!SUBJECTS[one]) missing.push(`apps.json: ${app} is of "${one}", no subject in page.js`);
+    if (!LINES[app]) missing.push(`lines.js: no line for ${app}`);
+    if (!existsSync(join(HOME, "titles", `${app}.svg`))) missing.push(`titles/${app}.svg: no such file`);
+  }
+  if (missing.length) throw new Error(`Home can't be written, assets/home/ lacks:\n  - ${missing.join("\n  - ")}`);
+  const art = Object.fromEntries(BIG.map((app) => [app, readFileSync(join(HOME, "titles", `${app}.svg`), "utf8").trim()]));
+  const parts = /** @type {[RegExp, string][]} */ ([[/<main>[\s\S]*<\/main>/, `<main>${main(art)}</main>`], [/<nav class="ends"[\s\S]*?<\/nav>/, foot()]]);
+  let now = html;
+  for (const [place, text] of parts) {
+    if (!place.test(now)) throw new Error(`No ${place} in ${PAGE}: is it Home?`);
+    now = now.replace(place, () => text);
+  }
+  if (now !== html) {
+    if (check) problems.push("index.html isn't what Home's lists say now: run bun scripts/home.mjs");
+    else (writeFileSync(PAGE, now), (html = now), console.log(`index.html written: ${appNames.length} apps`));
+  }
+  for (const app of appNames) {
+    const page = join(SITE, app, "index.html");
+    if (!existsSync(page)) { problems.push(`assets/home/apps.json: no page /${app}/`); continue; }
+    const text = readFileSync(page, "utf8"), title = plain(/<title>([^<]*)<\/title>/i.exec(text)?.[1] ?? "", app), launch = launchOf(text)?.tag["data-app"] ?? "", name = APPS[app].name;
+    // (Its title before " · Bitview", else its launch tag's app: Studio's title is of all its places.)
+    if ((title.endsWith(" · Bitview") ? title.slice(0, -" · Bitview".length) : plain(launch, app)) !== name) problems.push(`assets/home/apps.json: ${app} is "${name}", its page's title "${title}"`);
+  }
+  // Every file Home asks for is there: those the page names, and those a card asks for by itself (its name's drawing, its big picture, the small poster of "Go back to" and
+  // "More like this", its film). And nothing beside them that no visitor is ever sent.
+  const names = (/** @type {string} */ text) => [...text.matchAll(/\/assets\/home\/((?:posters|hero)\/[^" ]+)/g)].map(([, file]) => file);
+  const asked = new Set([...names(html), ...appNames.flatMap((app) => {
+    const looks = Array.isArray(APPS[app].foot) ? ["-light", "-dark"] : [""];
+    // (Where an app's picture goes by what its sentence says, one of each, and its own for when it says nothing: that one has no film.)
+    const views = Object.values(APPS[app].views ?? {}), filmed = views.length ? views : [app];
+    return [`titles/${app}.svg`, `posters/${app}-small.webp`, ...("day" in APPS[app] ? [`posters/${app}-day-small.webp`] : []), ...[app, ...views].flatMap((view) => names(still(app, false, view))), ...("film" in APPS[app] ? filmed.flatMap((view) => ["tall", "wide"].flatMap((shape) => looks.map((look) => `films/${view}-${shape}${look}.bin`))) : [])];
+  })]);
+  for (const file of asked) if (!existsSync(join(HOME, file))) problems.push(`Home asks for assets/home/${file}: no such file`);
+  for (const folder of ["posters", "hero", "titles", "films"]) for (const file of readdirSync(join(HOME, folder))) if (!asked.has(`${folder}/${file}`)) problems.push(`assets/home/${folder}/${file}: no screen asks for it`);
 }
 
-// ── The sitemap: every public page (the front page, its rows and every page its footer links to), and the pool pages
+// ── The sitemap: every public page (Home, its apps and every page of ours its end links to), and the pool pages
 // Miners keeps a profile for (miners/pools.json: its keys); Studio's places in
 // its own, made by the server from studio/studio-facts.json.gz ──
 
 const ORIGIN = "https://bitview.space";
 const SITEMAP = join(SITE, "sitemap.xml");
 const poolPages = Object.keys(JSON.parse(readFileSync(join(SITE, "miners", "pools.json"), "utf8"))).filter((slug) => slug !== "unknown").map((slug) => `/miners/${slug}/`);
-// (On it: in its rows, APPS or DEV, or linked from its footer; or unlisted, in UNLISTED: served at its address,
-// with its icon, but off the front page and the sitemap, until it's ready to be listed.)
-const footer = tags(/<footer\b[^>]*>([\s\S]*?)<\/footer>/i.exec(html)?.[1] ?? "", "a").map((tag) => tag.href);
-const footerPages = footer.filter((href) => /^\/[\w-]+\/$/.test(href) && existsSync(join(SITE, href, "index.html")));
+// (Or unlisted, in UNLISTED: served at its address, with its icon, but off Home and the sitemap, until it's ready to be listed.)
+const footer = GROUPS.flatMap(([, links]) => links.map(([address]) => address));
+const footerPages = footer.filter((href) => /^\/[\w-]+\/$/.test(href));
 // (And /mcp, a page the server renders, with no folder here.)
-const sitemapPages = [...new Set(["/", ...apps, ...dev, ...footerPages]), "/mcp", ...poolPages];
+const sitemapPages = [...new Set(["/", ...apps, ...footerPages]), "/mcp", ...poolPages];
 const sitemapXml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${sitemapPages.map((href) => `<url><loc>${ORIGIN}${href}</loc></url>\n`).join("")}</urlset>\n`;
 if ((existsSync(SITEMAP) ? readFileSync(SITEMAP, "utf8") : "") !== sitemapXml) {
   if (check) problems.push("sitemap.xml isn't the public pages and Miners' pool pages now: run bun scripts/home.mjs");
@@ -301,7 +318,7 @@ if (!pictures && !icons) {
 
 // (An app: a folder of the repository's with a page, its name not starting with "_", an unlisted one's.)
 const git = Bun.spawnSync(["git", "ls-files", "--cached", "--others", "--exclude-standard", "*/index.html"], { cwd: SITE });
-if (git.exitCode !== 0) problems.push(`git ls-files failed (${new TextDecoder().decode(git.stderr).trim()}): the apps on the front page unchecked`);
+if (git.exitCode !== 0) problems.push(`git ls-files failed (${new TextDecoder().decode(git.stderr).trim()}): the apps on Home unchecked`);
 // (Every page git knows or would take, new ones not yet committed included, but one deleted and not yet committed as such.)
 const pages = new TextDecoder().decode(git.stdout).split("\n").filter((file) => file && existsSync(join(SITE, file)));
 
@@ -471,15 +488,15 @@ const write = (marker, source, blocks) => {
   }
 }
 
-// ── Every page, read once: the front page (or its --page draft), every app's page and the 404 (a write below keeps its text current) ──
+// ── Every page, read once: Home, every app's page and the 404 (a write below keeps its text current) ──
 
 /** Absolute path → text. */
 const sources = new Map();
-for (const at of new Set([resolve(PAGE), join(SITE, "index.html"), join(SITE, "404.html"), ...pages.map((file) => join(SITE, file))]))
-  if (existsSync(at)) sources.set(at, at === resolve(PAGE) ? html : readFileSync(at, "utf8"));
+for (const at of new Set([PAGE, join(SITE, "404.html"), ...pages.map((file) => join(SITE, file))]))
+  if (existsSync(at)) sources.set(at, at === PAGE ? html : readFileSync(at, "utf8"));
 /** Whether a path is in the website folder (not in a sibling that starts with its name). */
 const inSite = (/** @type {string} */ at) => at === SITE || at.startsWith(SITE + "/");
-const label = (/** @type {string} */ at) => (inSite(at) ? relative(SITE, at) : at);
+const label = (/** @type {string} */ at) => relative(SITE, at);
 
 // ── Every file a page preloads, there (a font or module renamed would leave the hint asking for nothing) ──
 
@@ -511,7 +528,7 @@ for (const [at, was] of sources) {
   problems.push(...stopped.map((what) => `${label(at)}: ${what}`));
   if (now === was) continue;
   if (check) problems.push(`${label(at)}: its inline blocks (${BLOCK_NAMES.join(", ")}) are stale: run bun scripts/home.mjs`);
-  else (writeFileSync(at, now), sources.set(at, now), at === resolve(PAGE) && (html = now), console.log(`${label(at)}: inline blocks written`));
+  else (writeFileSync(at, now), sources.set(at, now), at === PAGE && (html = now), console.log(`${label(at)}: inline blocks written`));
 }
 // ── Each page's sections at addresses of their own, /<page>/<name>/ (page-blocks.mjs's sectionsOf): its page info
 // (page-info.json.gz beside it), the head the server writes at each, from the page's own head and headings: the
@@ -611,11 +628,11 @@ for (const [at, page] of sources)
     if (hash && !target.names.has(hash) && !target.moved.has(`/${hash}/`) && !new RegExp(`\\sid="${hash}"`).test(target.page)) problems.push(`${label(at)}: links ${href}, nothing on ${base}`);
   }
 const folders = pages.map((file) => file.split("/")[0]).filter((name) => !name.startsWith("_"));
-const UNLISTED = ["/ledger/", "/lost/"];
-for (const href of UNLISTED) if ([...apps, ...dev, ...footer].includes(href)) problems.push(`${href}: on the front page and in UNLISTED (take it out of UNLISTED)`);
+const UNLISTED = ["/ledger/"];
+for (const href of UNLISTED) if ([...apps, ...footer].includes(href)) problems.push(`${href}: on Home and in UNLISTED (take it out of UNLISTED)`);
 for (const name of folders)
-  if (![...apps, ...dev, ...footer, ...UNLISTED].includes(`/${name}/`))
-    problems.push(`/${name}/: a page not on the front page (add it to APPS or DEV, link it in the footer, add it to UNLISTED, or name its folder _${name} to keep it off)`);
+  if (![...apps, ...footer, ...UNLISTED].includes(`/${name}/`))
+    problems.push(`/${name}/: a page not on Home (an app: a row of its own in assets/home/apps.json; another page: GROUPS in assets/home/foot.js; or add it to UNLISTED, or name its folder _${name} to keep it off)`);
 
 // ── The stars on GitHub ──
 
@@ -640,7 +657,7 @@ if (!check) {
     const shown = atLeast(stars), count = `<b class="stars-count">${shown}</b>`, written = [];
     for (const [at, was] of sources) {
       const now = was.replace(/<b class="stars-count">[^<]*<\/b>/g, count);
-      if (now !== was) (writeFileSync(at, now), sources.set(at, now), written.push(label(at)), at === resolve(PAGE) && (html = now));
+      if (now !== was) (writeFileSync(at, now), sources.set(at, now), written.push(label(at)), at === PAGE && (html = now));
     }
     console.log(`The stars on GitHub: ${stars}, written as ${shown}${written.length ? ` into ${written.join(", ")}` : ", as every page has it"}`);
   }
@@ -718,15 +735,9 @@ const descriptions = [
 ];
 for (const [where, description] of descriptions)
   if (PLACEHOLDER.test(description)) problems.push(`${where}: its description holds a placeholder, "${description}"`);
-const topics = [...html.matchAll(/\["([a-z0-9-]+)", "[^"]+", "#[0-9a-f]{6}"(?:, "([a-z0-9_]+)")?\]/g)];
 // (Each address whole, to its quote, space, a sentence's comma or semicolon, or the view after its "#": a chart renamed by a
-// suffix isn't taken for its former self; one made in the page from a template, as the topics' are, read from TOPICS
-// instead.)
-const studioPaths = [...new Set([
-  ...[...sources.values()].flatMap((page) => [...page.matchAll(/\/studio\/presets\/([^"'`\s<>),;#]*)/g)].map(([, path]) => path)).filter((path) => !path.includes("${")),
-  ...topics.map(([, slug]) => `${slug}/`),
-])];
-if (!topics.length) problems.push("No TOPICS rows found: the page changed? (this script reads them)");
+// suffix isn't taken for its former self; one made in the page from a template isn't read.)
+const studioPaths = [...new Set([...sources.values()].flatMap((page) => [...page.matchAll(/\/studio\/presets\/([^"'`\s<>),;#]*)/g)].map(([, path]) => path)).filter((path) => !path.includes("${")))];
 for (const path of studioPaths) if (!studioAddresses.has(path)) problems.push(`/studio/presets/${path}: not one of Studio's addresses, exactly (a chart or section renamed?)`);
 
 // ── The pool logos every page draws from (assets/pools/logos.js, written by crates/bitview_primitives/pools.sh), the folder's ──
@@ -765,111 +776,39 @@ for (const path of studioPaths) if (!studioAddresses.has(path)) problems.push(`/
   if (!grantEnd || TODAY > grantEnd || grantEnd >= END) problems.push(`${at}: this month, ${TODAY}, must be at most the last grant's end, ${grantEnd}, and that before END, ${END}`);
 }
 
-// ── Every series it draws, on the server ──
+// ── Each line's figure, read as the page reads it, from the server ──
 
-const ids = new Set([
-  ...[...html.matchAll(/series: \[([^\]]*)\]/g)].flatMap(([, list]) => [...list.matchAll(/"([a-z0-9_]+)"/g)].map(([, id]) => id)),
-  ...topics.flatMap(([, , id]) => (id ? [id] : [])),
-  ...[...html.matchAll(/series=([a-z0-9_,]+)/g)].flatMap(([, list]) => list.split(",")),
-]);
-if (!ids.size) problems.push("No series found: the page changed? (this script reads its CHARTS, TOPICS and series= reads)");
-const answers = await Promise.all([...ids].map((id) => fetch(`${SERVER}/api/series/${id}/month1?start=-1`, { signal: AbortSignal.timeout(10_000) }).then((r) => [id, r.status], () => [id, 0])));
-if (answers.every(([, status]) => status === 0)) problems.push(`${SERVER} isn't answering: series unchecked (is it running?)`);
-else for (const [id, status] of answers) if (status !== 200) problems.push(`series ${id}: the server answers ${status} (renamed?)`);
-
-// ── Its pictures, made again from the apps ──
-
-/** Each format's quality, Chromium's own encoders: the lowest that shows no loss at twice the density of a phone, in the
- * hardest pictures (Studio's gradients mottle at 30, Oracle's dark cells go muddy at 50 in a JPEG and 60 in a WebP). The
- * share cards stay JPEG (links to them are read by X, which takes no WebP); the pictures our own pages show are WebP. */
-const QUALITY = { jpeg: RECIPE.quality, webp: 70 };
-
-/** What a tile crops and covers, read from website/index.html's own tile CSS (measured by `tileGeometry`), and the two rules here that
- * aren't: the about sheet shows a cover at 16:9 (its `.shot`), so a 16:10 cover loses 5% of its height at each end; and a kept part's left
- * edge lies within `ALIGN` pt of the name's (it may not drift right of it any more than left). */
-const ABOUT_ASPECT = 16 / 9, ALIGN = 2;
-
-/** Each picture's making: its app's address (its screen's size, if not 1440×900), what's hidden ("text": a canvas's words, "scene":
- * everything but its canvas, and its tags), what's kept (`keep`: selectors for the page's own parts the picture shows, every other
- * element out of the layout, so a post's words, nav and rule never sit under a tile's name; each must match; the page is padded
- * above them to centre them between the about sheet's crop and the top of the tile's name, and the run fails if they don't fit
- * there or leave the sides a tile crops and the tile's name's side room), its screen's safe area left and right (`inset: true`: that
- * room, for a page that runs edge to edge, so its parts' left edge lines up with the name's at the narrowest tile), and where its
- * cover and its banner are cut, in its screen's points: [x, y, width, height] (a `keep` recipe has a cover only). A cover 960×600
- * and 720 wide (@720, the apps' grid's, from phones to a 1440 desk at 2×); a banner 1,900 wide and 2,880 (@2x). A part of the page
- * left out of the shot, its room kept (`blank`: a selector, which must match). `figures: true`: the cover carries numbers, so each
- * release makes it again with the share cards (brain's cards.sh reads these lines).
- * @typedef {{ url: string, screen?: number[], hide?: "text" | "scene", blank?: string, keep?: string[], inset?: boolean, cover: number[], banner?: number[], figures?: boolean }} Recipe */
-/** @type {Record<string, Recipe>} */
-const PICTURES = {
-  studio: { url: "/studio/presets/holders/age-bands/compare/realized-cap-share", screen: [2600, 1150], cover: [682, 70, 1488, 930], banner: [270, 70, 1900, 930] },
-  oracle: { url: "/oracle/", cover: [0, 228, 928, 580], banner: [0, 244, 1440, 628] },
-  rate: { url: "/rate/", cover: [312, 196, 816, 510], figures: true },
-  explorer: { url: "/explorer/", cover: [8, 60, 1344, 840], figures: true },
-  globe: { url: "/globe/", hide: "scene", cover: [620, 18, 820, 512], banner: [474, 18, 966, 450] },
-  trail: { url: "/trail/", hide: "scene", blank: "#ink", cover: [230, 130, 960, 600], banner: [60, 80, 1360, 640] },
-  vintages: { url: "/vintages/", screen: [1440, 696], cover: [474, 48, 966, 604], banner: [474, 48, 966, 387], figures: true },
-  size: { url: "/size/", blank: "#here", cover: [200, 172, 1040, 650], banner: [43, 172, 1397, 650] },
-  "patina": { url: "/patina/", blank: "header, .life .said", cover: [605, 344, 835, 522] },
-  oops: { url: "/oops/", cover: [240, 0, 960, 600], banner: [0, 0, 1440, 650] },
-  hourglass: { url: "/hourglass/", cover: [134, 20, 1120, 700], banner: [0, 68, 1440, 650], figures: true },
-  satoshi: { url: "/satoshi/", blank: "header, .far, .say p", cover: [0, 0, 1440, 900], banner: [100, 330, 1240, 560] },
-  "any-second-now": { url: "/any-second-now/", screen: [1000, 900], hide: "text", cover: [60, 46, 880, 550], banner: [20, 60, 960, 446] },
-  // A day long over, huge both ways: its picture never ages.
-  "gain-loss": { url: "/gain-loss/?day=2025-11-22", blank: ".bar, .pick, .told, .view p, .outline, .week", cover: [408, 20, 1032, 645], banner: [0, 60, 1440, 650] },
-  stack: { url: "/stack/", cover: [192, 336, 640, 400], banner: [192, 341, 648, 300] },
-  pendulum: { url: "/pendulum/", cover: [130, 60, 1088, 680], figures: true },
-  bedrock: { url: "/bedrock/", cover: [660, 110, 768, 480] },
-  bottoms: { url: "/bottoms/", cover: [44, 186, 992, 620] },
-  midlines: { url: "/midlines/", screen: [752, 662], hide: "text", cover: [0, 211, 632, 395] },
-  growth: { url: "/growth/", cover: [528, 190, 912, 570], figures: true },
-  never: { url: "/never/", cover: [360, 366, 816, 510], figures: true },
-  calendar: { url: "/calendar/", cover: [513, 47, 927, 579], banner: [513, 47, 927, 430] },
-  miners: { url: "/miners/", cover: [68, 44, 960, 600], figures: true },
-  exposed: { url: "/exposed/", blank: ".herokey", cover: [66, 0, 1200, 750], figures: true },
-  // The newest post's chart (the pane's layer; the stream opens on a month's divider), on the page's own narrow layout (under 900 px: its chart 190 pt tall).
-  blog: { url: "/blog/", screen: [800, 900], inset: true, keep: [".stream > .month:first-child + .lead .plot > canvas[data-layer=pane]"], cover: [0, 0, 800, 500], figures: true },
-};
-if (onlyAt >= 0 && !(ONLY && (ONLY === "bitview" || Object.hasOwn(PICTURES, ONLY) || Object.hasOwn(CARDS, ONLY)))) throw new Error(`--only ${ONLY ?? ""}: not an app (${[...new Set(["bitview", ...Object.keys(PICTURES), ...Object.keys(CARDS)])].join(", ")})`);
-const featured = [...(/const FEATURED = \[([^\]]*)\]/.exec(html)?.[1] ?? "").matchAll(/"([a-z-]+)"/g)].map(([, id]) => id);
-const appIds = [...(/const APPS = [^\[]*\[([\s\S]*?)\n      \]/.exec(html)?.[1] ?? "").matchAll(/id: "([a-z-]+)"/g)].map(([, id]) => id);
-for (const id of appIds) if (!(id in PICTURES)) problems.push(`${id}: no cover's making in PICTURES`);
-for (const id of featured) if (!PICTURES[id]?.banner) problems.push(`${id}: featured, but no banner's making in PICTURES`);
-
-// ── The first title, in the page itself: FEATURED's first, as its own page names it and as APPS says it ──
-
-const first = featured[0], entry = new RegExp(`\\{ id: "${first}", kind: "([^"]*)", line: "([^"]*)", href: "([^"]*)"`).exec(html);
-const shown = {
-  name: plain(/id="bb-title"[^>]*>([^<]*)</.exec(html)?.[1] ?? "", "the billboard"),
-  kind: /id="bb-kind">([^<]*)</.exec(html)?.[1],
-  line: /id="bb-blurb">([^<]*)</.exec(html)?.[1],
-  href: /id="bb-open" href="([^"]*)"/.exec(html)?.[1],
-  picture: /<div class="art"[^>]*><img[^>]* src="\/assets\/home\/banners\/([a-z-]+)\.webp"/.exec(html)?.[1],
-};
-if (!entry) problems.push(`FEATURED's first, ${first}: not in APPS as this script reads it`);
-else {
-  const want = { name: from[entry[3]]?.name, kind: entry[1], line: entry[2], href: entry[3], picture: first };
-  for (const [key, value] of Object.entries(want)) if (shown[/** @type {keyof typeof shown} */ (key)] !== value) problems.push(`The billboard's first title in the page: its ${key} is ${JSON.stringify(shown[/** @type {keyof typeof shown} */ (key)])}, not ${JSON.stringify(value)} (${first}'s)`);
+{
+  const real = globalThis.fetch, missed = /** @type {string[]} */ ([]), warn = console.warn;
+  globalThis.fetch = Object.assign((/** @type {any} */ url, /** @type {any} */ init) => {
+    if (typeof url !== "string" || !url.startsWith("/")) return real(url, init);
+    const file = join(SITE, url);
+    return existsSync(file) ? Promise.resolve(new Response(Bun.file(file))) : real(SERVER + url, init);
+  }, real);
+  console.warn = (/** @type {string} */ what, /** @type {Error} */ error) => void missed.push(`Home's line, ${what} (${SERVER}): ${error?.message ?? ""}`);
+  await readAll(() => {});
+  (globalThis.fetch = real), (console.warn = warn);
+  problems.push(...missed);
 }
 
-// (Inter as the front page splits it, each file for its unicode-range there, every weight.)
-const interFaces = [...html.matchAll(/@font-face \{\s*font-family: Inter;\s*src: (url\("[^"]+"\) format\("woff2"\));\s*unicode-range: ([^;]+);/g)]
-  .map(([, src, range]) => `@font-face { font-family: Inter; src: ${src}; unicode-range: ${range}; font-weight: 100 900; }`);
-const interDeclared = html.match(/@font-face \{\s*font-family: Inter;/g)?.length ?? 0;
-if (!interFaces.length || interFaces.length !== interDeclared) problems.push(`The front page declares ${interDeclared} Inter faces, ${interFaces.length} as this script reads them (src, then unicode-range), for the share card`);
-/** The share card's page: the app's banner full bleed, darkened left, where Bitview's mark, name and line sit. */
-const SHARE_CARD = (/** @type {string} */ id) => `<!doctype html><meta charset="utf-8"><style>
-  ${interFaces.join("\n  ")}
-  html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; background: #0d0c0b; }
-  body { position: relative; font-family: Inter, sans-serif; color: #f6f3ee; -webkit-font-smoothing: antialiased; }
+/** The cards' quality, Chromium's own encoder (JPEG: links to them are read by X, which takes no WebP). */
+const QUALITY = RECIPE.quality;
+if (onlyAt >= 0 && !(ONLY && ["bitview", "home", ...Object.keys(CARDS)].includes(ONLY))) throw new Error(`--only ${ONLY ?? ""}: not a page (${["bitview", "home", ...Object.keys(CARDS)].join(", ")})`);
+
+/** Home's own share card's page: its first big picture full bleed, darkened left, where Bitview's mark, name and line sit. */
+const SHARE_CARD = `<!doctype html><meta charset="utf-8"><style>
+  @font-face { font-family: Home; src: url(/assets/home/fonts/strong.woff2); font-weight: 650; }
+  @font-face { font-family: Home; src: url(/assets/home/fonts/text.woff2); font-weight: 400; }
+  html, body { margin: 0; width: ${RECIPE.width}px; height: ${RECIPE.height}px; overflow: hidden; background: #000; }
+  body { position: relative; font: 400 34px/1.35 Home, sans-serif; color: #fff; -webkit-font-smoothing: antialiased; }
   img.art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 70% 0; }
-  .shade { position: absolute; inset: 0; background: linear-gradient(to right, #0d0c0b 0, rgb(13 12 11 / 0.92) 34%, rgb(13 12 11 / 0.35) 62%, transparent 82%), linear-gradient(to top, rgb(13 12 11 / 0.7), transparent 40%); }
-  .words { position: absolute; left: 72px; bottom: 76px; width: 560px; }
-  .brand { display: flex; align-items: center; gap: 22px; font-size: 76px; font-weight: 750; letter-spacing: -0.04em; }
-  .brand img { width: 68px; height: 79px; }
-  p { margin: 22px 0 0; color: #d6cfc4; font-size: 28px; line-height: 1.35; letter-spacing: -0.01em; }
-</style><img class="art" src="/assets/home/banners/${id}@2x.webp"><div class="shade"></div>
-<div class="words"><div class="brand"><img src="/assets/logo/logo.svg">Bitview</div><p>Bitcoin's chain, read and measured: live apps, thousands of charts, and every series as data.</p></div>`;
+  .shade { position: absolute; inset: 0; background: linear-gradient(to right, #000 0, rgb(0 0 0 / 0.8) 30%, transparent 62%); }
+  .words { position: absolute; left: 72px; bottom: 72px; width: 560px; }
+  .brand { display: flex; align-items: center; gap: 22px; font-size: 92px; font-weight: 650; line-height: 1; letter-spacing: -0.03em; }
+  .brand img { width: 74px; height: 86px; }
+  p { margin: 20px 0 0; }
+</style><img class="art" src="/assets/home/hero/${BIG[0]}-wide-dark.webp"><div class="shade"></div>
+<div class="words"><div class="brand"><img src="/assets/logo/logo.svg">Bitview</div><p>Bitcoin’s numbers, drawn</p></div>`;
 
 // ── Any second now's longest waits: a row for every finished year ──
 
@@ -881,7 +820,7 @@ const SHARE_CARD = (/** @type {string} */ id) => `<!doctype html><meta charset="
 // ── Its share card, named in its head ──
 
 if (!/<meta property="og:image" content="https:\/\/bitview\.space\/assets\/home\/og\.jpg"/.test(html)) problems.push("The page's og:image isn't its share card, /assets/home/og.jpg");
-if (!existsSync(join(SITE, "assets", "home", "og.jpg"))) problems.push("No share card, assets/home/og.jpg: run with --pictures");
+if (!existsSync(join(SITE, "assets", "home", "og.jpg"))) problems.push("No share card, assets/home/og.jpg: run with --pictures --only home");
 
 if (pictures || icons) await makePictures();
 // (Bitview's icon, the favicon, and every card, once any were made.)
@@ -892,7 +831,7 @@ if (problems.length) {
   console.error(`${problems.length} to see to:\n${problems.map((p) => `  - ${p}`).join("\n")}`);
   process.exit(1);
 }
-console.log(`In step: ${apps.length} apps and ${dev.length} developers' pages, ${studioPaths.length} ways into Studio, ${ids.size} series.`);
+console.log(`In step: ${apps.length} apps and ${footerPages.length} other pages, ${studioPaths.length} ways into Studio, ${Object.values(LINES).filter(({ read }) => read).length} figures read.`);
 
 /** This checkout's website on a free port, the way bitviewd serves it (a folder's index.html; an app's own address with no
  * file, as /studio/presets/…, its nearest folder's page), and every other path (the API, /version) from DATA, prod unless
@@ -927,34 +866,7 @@ function serveSite(/** @type {Map<string, string>} */ own) {
   } });
 }
 
-/** What a tile of the app `id` takes from and covers of a cover `[width, height]` points, as website/index.html lays it out from 360 px (the
- * narrowest a phone's) to a 1440 desk, in the page itself: `side`, the most, at any one tile width, that it takes from the cover's left
- * (what its fit crops, and the room its name keeps from its edge: cover points), and `nameTop`, the highest its name's top is, as a part
- * of the tile's height. */
-async function tileGeometry(/** @type {string} */ port, /** @type {string} */ origin, /** @type {string} */ id, /** @type {number[]} */ [coverW, coverH]) {
-  const home = await screen(port, `${origin}/`, [1440, 900], 1);
-  try {
-    let side = 0, nameTop = Infinity;
-    for (let width = 360; width <= 1440; width += 6) {
-      await home.send("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: false });
-      const read = await home.send("Runtime.evaluate", { awaitPromise: true, returnByValue: true, expression: `new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => {
-        const tile = document.querySelector('a.tile[data-open="${id}"]'), name = tile?.querySelector(".name");
-        if (!name) return done(null);
-        const t = tile.getBoundingClientRect(), n = name.getBoundingClientRect();
-        done([t.width, t.height, n.left - t.left, (n.top - t.top) / t.height]);
-      })))` });
-      if (!read.result.value) throw new Error(`no tile named ${id} at ${width} px`);
-      const [tileW, tileH, room, top] = read.result.value, scale = Math.max(tileW / coverW, tileH / coverH);
-      side = Math.max(side, (coverW - tileW / scale) / 2 + room / scale), nameTop = Math.min(nameTop, top);
-    }
-    return { side, nameTop };
-  } finally {
-    await home.close();
-  }
-}
-
-/** The pictures: a Chromium, headless, each app's screen as a dark one with less motion, each picture cut from it at the
- * density its size needs. */
+/** The cards and icons: a Chromium, headless, each page's screen as a dark one with less motion. */
 async function makePictures() {
   const binary = process.env.CHROMIUM ?? ["/Applications/Chromium.app/Contents/MacOS/Chromium", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/chromium", "/usr/bin/google-chrome"].find(existsSync);
   if (!binary) return void problems.push("No Chromium for --pictures or --icons: set CHROMIUM to one");
@@ -964,7 +876,7 @@ async function makePictures() {
   const own = new Map([
     ["/_pictures/icon.html", `<!doctype html><style>body { margin: 0 } svg { display: block }</style>${icon}`],
     ...sizes.map((size) => [`/_pictures/favicon-${size}.html`, `<!doctype html><style>html, body { margin: 0; background: transparent } svg { display: block }</style>${favicon.replace("<svg", `<svg width="${size}" height="${size}"`)}`]),
-    ["/_pictures/share-card.html", SHARE_CARD(featured[0])],
+    ["/_pictures/share-card.html", SHARE_CARD],
   ]);
   const site = serveSite(/** @type {Map<string, string>} */ (own)), origin = String(site.url).replace(/\/$/, "");
   const profile = mkdtempSync(join(tmpdir(), "home-pictures-"));
@@ -978,50 +890,6 @@ async function makePictures() {
       if (existsSync(join(profile, "DevToolsActivePort"))) port = readFileSync(join(profile, "DevToolsActivePort"), "utf8").split("\n")[0];
     }
     if (!port) return void problems.push("The Chromium for --pictures didn't start");
-    const out = join(SITE, "assets", "home");
-    for (const [id, recipe] of Object.entries(pictures ? PICTURES : {})) {
-      if (ONLY && id !== ONLY) continue;
-      const wanted = /** @type {[string, number[], number][]} */ ([
-        ...(appIds.includes(id) ? [[`covers/${id}.webp`, recipe.cover, 960], [`covers/${id}@720.webp`, recipe.cover, 720]] : []),
-        ...(featured.includes(id) && "banner" in recipe ? [[`banners/${id}.webp`, recipe.banner, 1900], [`banners/${id}@2x.webp`, recipe.banner, 2880]] : []),
-      ]);
-      if (!wanted.length) continue;
-      // (One screen at the density the largest cut needs.)
-      const density = Math.max(...wanted.map(([, box, width]) => Math.ceil((width / box[2]) * 10) / 10), 1);
-      // (A kept page: what its tiles crop from the cover's sides and cover with the name, as their CSS has them, for its safe area and its bounds.)
-      const tile = recipe.keep ? await tileGeometry(port, origin, id, recipe.cover.slice(2)).catch((error) => (problems.push(`${id}'s tiles: ${error.message}`), null)) : null;
-      if (recipe.keep && !tile) continue;
-      // (An app that fails: said, its pictures kept as they were, the others made.)
-      const tab = await screen(port, `${origin}${recipe.url}`, recipe.screen ?? [1440, 900], density, { hide: recipe.hide, blank: recipe.blank, keep: recipe.keep, inset: recipe.inset && tile ? Math.ceil(tile.side) : 0 }).catch((error) => (problems.push(`${id}'s pictures: ${error.message}`), null));
-      if (!tab) continue;
-      try {
-        if (tile) {
-          if (!tab.kept) throw new Error(`${id}'s keep named nothing it could measure`);
-          const [x, y, w, h] = recipe.cover, measure = () => inDrawn(tab.send, `(${rectOf})(${JSON.stringify(recipe.keep)})`);
-          // (The safe area widened by what hangs out of the page's column, so the parts' edge, not the column's, meets the name's.)
-          await safeArea(tab.send, Math.ceil(tile.side + Math.max(0, tab.kept.column - tab.kept.left)));
-          let kept = await measure();
-          // (What's kept sits centred between the about sheet's crop at the top and the tile's name at the bottom, the page padded above it: a
-          // page's top is as far up as a cut can go. Then measured again: what's checked is the page as it is shot.)
-          const band = [y + (h - w / ABOUT_ASPECT) / 2, y + h * tile.nameTop];
-          const pad = Math.max(0, Math.round(band[0] + (band[1] - band[0] - (kept.bottom - kept.top)) / 2 - kept.top));
-          await inDrawn(tab.send, `void (document.documentElement.style.paddingTop = "${pad}px")`);
-          kept = await measure();
-          const { left, top, right, bottom } = kept, sides = [x + tile.side, x + w - tile.side];
-          if (left < sides[0] || left > sides[0] + ALIGN || right > sides[1] || top < band[0] || bottom > band[1])
-            throw new Error(`${id}'s kept parts (x ${Math.round(left)}–${Math.round(right)}, y ${Math.round(top)}–${Math.round(bottom)}) leave their room on the cover (left edge x ${sides[0].toFixed(1)}–${(sides[0] + ALIGN).toFixed(1)}, the tile's name's edge and a crop's; right edge by x ${sides[1].toFixed(1)}; y ${Math.round(band[0])}–${Math.round(band[1])}: the about sheet's crop at the top, the tile's name at the bottom): the page changed?`);
-        }
-        for (const [file, [x, y, w, h], width] of wanted) {
-          const shot = await tab.send("Page.captureScreenshot", { format: "webp", quality: QUALITY.webp, clip: { x, y, width: w, height: h, scale: width / (w * density) } });
-          writeFileSync(join(out, file), Buffer.from(shot.data, "base64"));
-          console.log(`made ${file}`);
-        }
-      } catch (error) {
-        problems.push(`${id}'s pictures: ${/** @type {Error} */ (error).message}`);
-      } finally {
-        await tab.close();
-      }
-    }
     // (Bitview's icon, at 512 px: a home screen's 180, a manifest's 512.)
     if (!ONLY || ONLY === "bitview") {
       const tab = await screen(port, `${origin}/_pictures/icon.html`, [512, 512], 1);
@@ -1062,12 +930,12 @@ async function makePictures() {
       }
     }
     if (shot.length) console.log(`cards: ${shot.length - missed.length} of ${shot.length} made in ${((performance.now() - started) / 1000).toFixed(1)} s${missed.length ? `; NOT made, their old picture kept: ${missed.join(", ")}` : ""}`);
-    // (The share card: the billboard's first picture, Bitview's mark and name over it, set as the page is.)
-    if (!pictures || (ONLY && ONLY !== featured[0])) return;
-    const card = await screen(port, `${origin}/_pictures/share-card.html`, [1200, 630], 2);
+    // (Home's own share card.)
+    if (!pictures || (ONLY && ONLY !== "home")) return;
+    const card = await screen(port, `${origin}/_pictures/share-card.html`, [RECIPE.width, RECIPE.height], 2);
     try {
-      const shot = await card.send("Page.captureScreenshot", { format: "jpeg", quality: QUALITY.jpeg, clip: { x: 0, y: 0, width: 1200, height: 630, scale: 0.5 } });
-      writeFileSync(join(out, "og.jpg"), Buffer.from(shot.data, "base64"));
+      const shot = await card.send("Page.captureScreenshot", { format: "jpeg", quality: QUALITY, clip: { x: 0, y: 0, width: RECIPE.width, height: RECIPE.height, scale: 0.5 } });
+      writeFileSync(join(HOME, "og.jpg"), Buffer.from(shot.data, "base64"));
       console.log("made og.jpg");
     } finally {
       await card.close();
@@ -1124,49 +992,6 @@ function ico(/** @type {number[]} */ sizes, /** @type {Buffer[]} */ pngs) {
   return Buffer.concat([head, ...pngs]);
 }
 
-/** In a page: every element out of its layout (`display: none`) but those `selectors` name, what's in them and what they sit in (the
- * pseudo-elements of those: the page's own rules and rails, gone too), so what a cover shows is only what it keeps, and a page whose parts
- * change (a longer headline, a new post) can't put words where the cover's tile lays its name. Runs in the page. */
-function keepOnly(/** @type {string[]} */ selectors) {
-  const kept = selectors.flatMap((selector) => {
-    const found = [...document.querySelectorAll(selector)];
-    if (!found.length) throw new Error(`keep ${selector} matches nothing`);
-    return found;
-  });
-  const around = new Set(kept.flatMap((element) => { const up = []; for (let a = element.parentElement; a; a = a.parentElement) up.push(a); return up; }));
-  for (const element of document.body.querySelectorAll("*")) if (!around.has(element) && !kept.some((k) => k.contains(element))) /** @type {HTMLElement} */ (element).style.display = "none";
-  for (const element of around) /** @type {HTMLElement} */ (element).dataset.coverFrame = "";
-  document.head.append(Object.assign(document.createElement("style"), { textContent: "[data-cover-frame]::before, [data-cover-frame]::after { content: none !important }" }));
-}
-
-/** In a page: the box round what `selectors` name, as the page is scrolled (its page's points), and `column`, the left of the content box
- * of the nearest element round them all (where they'd sit but for what hangs out of it). Runs in the page. */
-function rectOf(/** @type {string[]} */ selectors) {
-  const found = selectors.flatMap((selector) => [...document.querySelectorAll(selector)]);
-  const boxes = found.map((element) => element.getBoundingClientRect());
-  let around = found[0].parentElement;
-  while (around && !found.every((element) => around?.contains(element))) around = around.parentElement;
-  if (!around) throw new Error("what's kept has no element round it");
-  const style = getComputedStyle(around);
-  return {
-    left: Math.min(...boxes.map((b) => b.left)) + scrollX, top: Math.min(...boxes.map((b) => b.top)) + scrollY,
-    right: Math.max(...boxes.map((b) => b.right)) + scrollX, bottom: Math.max(...boxes.map((b) => b.bottom)) + scrollY,
-    column: around.getBoundingClientRect().left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft) + scrollX,
-  };
-}
-
-/** `px` points of safe area, left and right, in the tab whose commands `send` is (a Chromium from 136 on). */
-function safeArea(/** @type {(method: string, params?: object) => Promise<any>} */ send, /** @type {number} */ px) {
-  return send("Emulation.setSafeAreaInsetsOverride", { insets: { left: px, right: px } }).catch((error) => { throw new Error(`${error.message} (a safe-area inset needs a Chromium 136 or newer)`); });
-}
-
-/** What `expression` gives in the tab whose commands `send` is, once its page is drawn again (a layout change redraws a canvas); a throw fails. */
-async function inDrawn(/** @type {(method: string, params?: object) => Promise<any>} */ send, /** @type {string} */ expression) {
-  const done = await send("Runtime.evaluate", { awaitPromise: true, returnByValue: true, expression: `import("/assets/card.js").then((card) => card.drawn()).then(() => ${expression})` });
-  if (done.exceptionDetails) throw new Error(thrownBy(done.exceptionDetails));
-  return done.result.value;
-}
-
 /** What a page threw, as the inspector says it (`Runtime.exceptionThrown`, or a failed evaluate): its description, or the value thrown if it
  * wasn't an Error, and where. */
 function thrownBy(/** @type {{ exception?: { description?: string, value?: unknown }, text: string, url?: string, lineNumber?: number }} */ { exception, text, url, lineNumber }) {
@@ -1178,14 +1003,11 @@ function giveUp(/** @type {number} */ ms, /** @type {() => Error} */ error) {
   return new Promise((_, no) => setTimeout(() => no(error()), ms).unref());
 }
 
-/** A page in a new tab, as a phone-free desk sees it, dark, less motion; its words or all but its scene hidden (a
- * canvas's, `hide`; a page's own parts, `keep`: the elements those selectors name, and what's in them, kept, every other
- * one out of the layout, and `kept`, where they ended up, handed back; a selector that names nothing fails), and
- * `inset` points of safe area (what a phone's notch or a tile's crop leaves, left and right: a Chromium from 136 on). Handed
+/** A page in a new tab, as a phone-free desk sees it, dark, less motion. Handed
  * over as it's drawn, a frame later: loaded, then its root without `data-drawing` (which a page that builds after it
  * loads has from its markup until all it shows is final, as the network's quiet doesn't see what a worker reads or a
  * page computes; one without it is drawn as it loads), then its fonts in. One not there after a minute, or five seconds after it threw, fails, loudly, with what it threw. */
-async function screen(/** @type {string} */ port, /** @type {string} */ url, /** @type {number[]} */ [width, height], /** @type {number} */ density, /** @type {{ hide?: string, blank?: string, keep?: string[], inset?: number, card?: boolean }} */ { hide, blank, keep, inset, card = false } = {}) {
+async function screen(/** @type {string} */ port, /** @type {string} */ url, /** @type {number[]} */ [width, height], /** @type {number} */ density, /** @type {{ card?: boolean }} */ { card = false } = {}) {
   const target = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: "PUT" })).json();
   const ws = new WebSocket(target.webSocketDebuggerUrl);
   const close = () => (ws.close(), fetch(`http://127.0.0.1:${port}/json/close/${target.id}`));
@@ -1221,12 +1043,9 @@ async function screen(/** @type {string} */ port, /** @type {string} */ url, /**
     }), method, ms);
     await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: density, mobile: false });
     await send("Emulation.setTimezoneOverride", { timezoneId: "UTC" });
-    if (inset) await safeArea(send, inset);
     await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: card ? RECIPE.theme : "dark" }, { name: "prefers-reduced-motion", value: "reduce" }] });
     await send("Page.enable");
     await send("Runtime.enable");
-    // (A canvas's words: not drawn; a scene's tags, its rounded boxes, too.)
-    if (hide) await send("Page.addScriptToEvaluateOnNewDocument", { source: `const P = CanvasRenderingContext2D.prototype; P.fillText = P.strokeText = ${hide === "scene" ? "P.roundRect = " : ""}function () {};` });
     // (A card: data-card on its root as the parser makes it, before the page's first script or paint.)
     if (card) await send("Page.addScriptToEvaluateOnNewDocument", { source: RECIPE.mark });
     const went = await send("Page.navigate", { url });
@@ -1235,17 +1054,12 @@ async function screen(/** @type {string} */ port, /** @type {string} */ url, /**
     let stage = "load";
     const why = (/** @type {string} */ what) => new Error(`${url}: ${what}${thrown.length ? `; its page threw: ${thrown[0]}${thrown.length > 1 ? ` (and ${thrown.length - 1} more)` : ""}` : ""}`);
     const drawn = await Promise.race([
-      loaded.promise.then(() => (stage = "draw", send("Runtime.evaluate", { awaitPromise: true, returnByValue: true, expression: `import("/assets/card.js").then(async (card) => {
-      ${hide === "scene" ? `await card.drawn(); for (const e of document.querySelectorAll("body *")) e.style.visibility = "hidden"; for (const c of document.querySelectorAll("canvas")) c.style.visibility = "visible";` : ""}
-      await card.drawn();
-      ${blank ? `const gone = document.querySelectorAll(${JSON.stringify(blank)}); if (!gone.length) throw new Error("its blank matches nothing: the page changed?"); for (const e of gone) e.style.visibility = "hidden";` : ""}
-      ${keep ? `(${keepOnly})(${JSON.stringify(keep)}); await card.drawn(); return (${rectOf})(${JSON.stringify(keep)});` : ""}
-    })` }, DRAW_LIMIT + 1000))),
+      loaded.promise.then(() => (stage = "draw", send("Runtime.evaluate", { awaitPromise: true, returnByValue: true, expression: `import("/assets/card.js").then((card) => card.drawn())` }, DRAW_LIMIT + 1000))),
       giveUp(DRAW_LIMIT, () => why(`not drawn in ${DRAW_LIMIT / 1000} s (${stage === "load" ? "its load never finished" : "its drawn check never finished"})`)),
       Promise.all([loaded.promise, crashed.promise]).then(() => giveUp(DRAW_GRACE, () => why(`not drawn ${DRAW_GRACE / 1000} s after it threw`))),
     ]);
     if (drawn.exceptionDetails) throw why(`its drawn check failed: ${thrownBy(drawn.exceptionDetails)}`);
-    return { send, close, kept: /** @type {{ left: number, top: number, right: number, bottom: number } | undefined} */ (drawn.result.value) };
+    return { send, close };
   } catch (error) {
     await close().catch(() => {});
     throw error;

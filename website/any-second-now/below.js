@@ -1,17 +1,16 @@
 // @ts-check
-// The parts below the timer: its rays side by side, a die that nobody keeps count of, yesterday as a ring to land on and listen to, and a year of long waits.
+// The parts below the timer: a hundred earlier waits side by side, a die that nobody keeps count of, and yesterday as a ring to land on and listen to.
 import * as waits from "./waits.js";
-import { dated, monthName } from "/modules/bitview-charts/dates.js";
-import { $, clamp, colour, dark, drawings, keep, light, minutes, plate, play, sheet, TURN, whole } from "./draw.js";
+import { $, clamp, colour, dark, drawings, figures, keep, light, middle as disc, minutes, play, sheet, TURN, whole } from "./draw.js";
 import { more } from "./more.js";
 import * as sounds from "./sound.js";
 
-// ---- the rays
+// ---- a hundred waits
 
-/** The timer's rays, unrolled: each stands over the minutes it had left. */
+/** A hundred waits that got as far as this one: each stands over the minutes it had left. */
 /** @type {number[]} */ let ahead = [];
 export function fan(/** @type {number[]} */ minutes) { ahead = minutes; drawings.get($("#fan"))?.(); word(); }
-/** The last word of the page, made of the same rays: bright where one stands, dimmer between them. */
+/** The last word of the page, made of the same lines: bright where one stands, dimmer between them. */
 function word() {
   const svg = $("svg.bitview-word"), END = 45, [, , wide] = svg.getAttribute("viewBox").split(" ").map(Number); if (!ahead.length) return svg.style.removeProperty("fill");
   /** @type {[at: number, strong: number][]} */ const stops = Array.from({ length: END / 3 + 1 }, (_, i) => [i * 3, 0.62]); for (const at of ahead) if (at < END) stops.push([at - 0.18, 0.62], [at, 1], [at + 0.18, 0.62]);
@@ -93,7 +92,7 @@ function dice() {
   };
   /** A throw that is over, small and from above. */
   function flat(/** @type {CanvasRenderingContext2D} */ c, /** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ half, /** @type {number} */ n) {
-    c.fillStyle = n === 6 ? "#ff9d2e" : dark.matches ? "#e4e1d5" : "#fff"; c.beginPath(); c.roundRect(x - half, y - half, half * 2, half * 2, half * 0.42); c.fill();
+    c.fillStyle = n === 6 ? "#ff9d2e" : dark.matches ? "#e4e1d5" : "#fff"; c.beginPath(); c.roundRect(x - half, y - half, half * 2, half * 2, half * 0.42); c.fill(); if (!dark.matches) { c.strokeStyle = "#14161b40"; c.lineWidth = 1; c.stroke(); } // (white on a ground that's nearly white)
     c.fillStyle = "#17181d"; for (const [i, j] of PIPS[n]) { c.beginPath(); c.arc(x + i * half * 0.52, y + j * half * 0.52, half * 0.18, 0, TURN); c.fill(); }
   }
   const roll = async () => {
@@ -108,9 +107,6 @@ function dice() {
   };
   $("#throw").addEventListener("click", roll); canvas.addEventListener("click", roll);
   keep(canvas, () => draw());
-  const left = (/** @type {number} */ from) => Math.round((1 - waits.reached(from + 10) / waits.reached(from)) * 100);
-  const fresh = left(0), old = left(30);
-  $("#same").textContent = `Blocks are made the same way. Computers everywhere guess number after number until one is right, and a wrong guess brings the right one no closer. In the past year, ${fresh}\u00a0of\u00a0100 waits were over within ten minutes. After half an hour of waiting, it was ${fresh === old ? "still " : ""}${old}\u00a0of\u00a0100 within the next ten.`;
 }
 
 // ---- yesterday, a ring to land on and to listen to
@@ -126,17 +122,17 @@ function yesterday() {
 }
 function ring() {
   const canvas = $("#day"), listen = $("#listen");
-  let day = yesterday(); listen.hidden = !sounds.audible;
+  let day = yesterday();
   /** @type {number | undefined} */ let here; /** @type {number[]} */ let tries = [];
   const angle = (/** @type {number} */ s) => ((s - day.from) / (day.end - day.from)) * TURN - TURN / 4, at = (/** @type {number} */ s) => day.arcs.find((arc) => arc.start <= s && s < arc.end);
   /** @param {number} p how far the ball has fallen  @param {number} [heard] the moment the sound is at */
   const draw = (p = 1, heard) => {
     const [c, w, h] = sheet(canvas), r = Math.min(w, h) / 2 - 25, now = heard ?? here, inside = now === undefined ? undefined : at(now), pale = dark.matches ? "#fffdf6" : "#14161b";
-    c.translate(w / 2, h / 2); plate(c, r);
+    c.translate(w / 2, h / 2); c.fillStyle = disc(colour("--ground")); c.beginPath(); c.arc(0, 0, r, 0, TURN); c.fill();
     for (const arc of day.arcs) {
       const s = angle(Math.max(day.from, arc.start)), e = angle(Math.min(day.end, arc.end)), slit = Math.min(0.0045, (e - s) * 0.3);
       c.globalAlpha = inside && arc !== inside ? 0.28 : 1; c.fillStyle = light(arc.long);
-      c.beginPath(); c.arc(0, 0, r * 0.9, s + slit, e - slit); c.arc(0, 0, r * 0.58, e - slit, s + slit, true); c.closePath(); c.fill();
+      c.beginPath(); c.arc(0, 0, r, s + slit, e - slit); c.arc(0, 0, r * 0.64, e - slit, s + slit, true); c.closePath(); c.fill();
     }
     c.globalAlpha = 1; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = colour("--soft"); c.font = "500 15px Jost";
     for (const [text, s] of day.hours) c.fillText(text, Math.cos(angle(s)) * (r + 14), Math.sin(angle(s)) * (r + 14));
@@ -146,12 +142,12 @@ function ring() {
       c.font = `500 ${Math.max(14, r * 0.092)}px Jost`; small.forEach((text, i) => c.fillText(text, 0, top + size * 0.5 + step * (i + 0.6)));
     };
     if (heard !== undefined) {
-      c.save(); c.rotate(angle(heard)); c.shadowColor = "#0008"; c.shadowBlur = 10; c.fillStyle = pale; c.beginPath(); c.roundRect(r * 0.54, -r * 0.012, r * 0.4, r * 0.024, r * 0.012); c.fill(); c.restore();
+      c.save(); c.rotate(angle(heard)); c.shadowColor = "#0008"; c.shadowBlur = 10; c.fillStyle = pale; c.beginPath(); c.roundRect(r * 0.62, -r * 0.012, r * 0.4, r * 0.024, r * 0.012); c.fill(); c.restore();
       const n = day.arcs.filter((arc) => arc.end <= heard).length;
       middle(`${String(new Date(heard * 1000).getHours()).padStart(2, "0")}:00`, r * 0.2, `${n} block${n === 1 ? "" : "s"}`);
     } else if (inside && here !== undefined) {
       const t = angle(here), gone = Math.round((here - inside.start) / 60), all = Math.max(gone, Math.round(inside.long));
-      c.save(); c.globalAlpha = p; c.shadowColor = "#0008"; c.shadowBlur = 14; c.shadowOffsetY = 6; c.fillStyle = pale; c.beginPath(); c.arc(Math.cos(t) * r * 0.74, Math.sin(t) * r * 0.74 - (1 - p) * 60, r * 0.065, 0, TURN); c.fill(); c.restore();
+      c.save(); c.globalAlpha = p; c.shadowColor = "#0008"; c.shadowBlur = 14; c.shadowOffsetY = 6; c.fillStyle = pale; c.beginPath(); c.arc(Math.cos(t) * r * 0.82, Math.sin(t) * r * 0.82 - (1 - p) * 60, r * 0.065, 0, TURN); c.fill(); c.restore();
       middle(String(all), r * 0.27, `minute${all === 1 ? "" : "s"} in all:`, `${gone} gone, ${all - gone} to come`);
     } else middle("Yesterday", r * 0.17, "orange: short waits", "violet: long waits");
   };
@@ -185,9 +181,8 @@ function ring() {
   // Out of sight, by scrolling or by leaving the page, it ends: its button is gone with it.
   new IntersectionObserver(([entry]) => entry.isIntersecting || quiet()).observe(canvas);
 
-  const half = Math.round(waits.met() / 2);
-  $("#walk").textContent = `The average wait is ${Math.round(waits.mean())} minutes. But look at yesterday: the waits longer than that fill most of the ring. So that’s where you usually land. The wait you walk into lasts about ${half * 2} minutes: ${half}\u00a0already gone, ${half}\u00a0still to come.`;
-  const tell = () => { $("#tries").textContent = `Or press the ring anywhere.${sounds.audible ? " The day’s sound is a click for each block." : ""}`; $("#that").textContent = `is the last whole day by your own clock. It had ${day.blocks} blocks; a day has ${Math.round(waits.count() / 365)} on average.`; };
+  const half = Math.round(waits.met() / 2), first = [...$("#tries").childNodes];
+  const tell = () => { const usual = Math.round(waits.count() / 365); figures("#walk", Math.round(waits.mean()), day.blocks, usual, half * 2, half, half); figures("#that", day.blocks, usual); $("#tries").replaceChildren(...first); };
   tell();
   keep(canvas, () => draw());
   document.addEventListener("visibilitychange", () => document.hidden && quiet());
@@ -197,77 +192,21 @@ function ring() {
 
 // ---- the year's long waits
 
-function year() {
-  const canvas = $("#year"), long = waits.hours(), stamps = waits.blocks(), first = stamps[0], last = stamps[stamps.length - 1], top = long.reduce((a, b) => (b.minutes > a.minutes ? b : a)), high = top.minutes + 6;
-  const LEFT = 58, FOOT = 30, HEAD = 32; // room for the hour's name, the months and the highest head
-  let picked = top;
-  canvas.ariaValueMin = "1"; canvas.ariaValueMax = String(long.length);
-  const tell = () => { canvas.ariaValueNow = String(long.length - long.indexOf(picked)); canvas.ariaValueText = `${minutes(picked.minutes)}, on ${dated(picked.at * 1000)}`; $("#read").textContent = `${picked === top ? "The longest: " : ""}${canvas.ariaValueText}. Press or slide to see another wait.`; };
-  const place = (/** @type {number} */ w, /** @type {number} */ s) => LEFT + 6 + ((s - first) / (last - first)) * (w - LEFT - 14), rise = (/** @type {number} */ h, /** @type {number} */ m) => h - FOOT - (m / high) * (h - FOOT - HEAD);
-  const draw = () => {
-    const [c, w, h] = sheet(canvas), foot = h - FOOT, hour = rise(h, 60);
-    c.lineCap = "round"; c.textBaseline = "middle"; c.font = "500 15px Jost";
-    const stem = (/** @type {number} */ x, /** @type {number} */ from, /** @type {number} */ to) => { c.beginPath(); c.moveTo(x, from); c.lineTo(x, to); c.stroke(); }, head = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ r) => { c.beginPath(); c.arc(x, y, r, 0, TURN); c.fill(); };
-    c.strokeStyle = c.fillStyle = light(60); c.lineWidth = Math.max(1.4, w / 480);
-    for (const wait of long) { // (faint up to the hour, bright past it)
-      const x = place(w, wait.at), t = rise(h, wait.minutes);
-      c.globalAlpha = 0.3; stem(x, foot, hour); c.globalAlpha = 1; stem(x, hour, t); head(x, t, Math.max(2.6, w / 330));
-    }
-    const x = place(w, picked.at), t = rise(h, picked.minutes);
-    c.strokeStyle = c.fillStyle = colour("--ground"); c.lineWidth = 9; stem(x, foot, t); head(x, t, 11);
-    c.strokeStyle = c.fillStyle = colour("--next"); c.lineWidth = 4; stem(x, foot, t); head(x, t, 7.5);
-    c.fillStyle = colour("--soft"); c.fillRect(LEFT, foot, w - LEFT, 1.5); c.textAlign = "left"; c.fillText("0", 0, foot);
-    c.fillStyle = colour("--ink"); c.fillRect(LEFT, hour - 0.75, w - LEFT, 1.5); c.fillText("an hour", 0, hour);
-    c.fillStyle = colour("--soft"); c.textAlign = "center";
-    let from = 0;
-    for (const at = new Date(first * 1000); at.getTime() / 1000 < last; at.setUTCMonth(at.getUTCMonth() + 1, 1)) {
-      const s = at.getTime() / 1000, x = place(w, s);
-      if (x < from || x > w - 14 || s === first) continue;
-      c.fillText(monthName(s * 1000), x, foot + 19); from = x + 60;
-    }
-    c.font = "600 16px Jost"; c.fillStyle = colour("--ink"); const text = `${Math.round(picked.minutes)} min`, wide = c.measureText(text).width, middle = Math.min(w - wide / 2 - 5, Math.max(LEFT + wide / 2 + 5, x)), y = t - 22;
-    c.save(); c.fillStyle = colour("--ground"); c.beginPath(); c.roundRect(middle - wide / 2 - 5, y - 11, wide + 10, 22, 6); c.fill(); c.restore(); c.fillText(text, middle, y);
-  };
-  /** The head under the finger, within 22 px of it, or else the nearest stem. */
-  const pick = (/** @type {PointerEvent} */ event) => {
-    const box = canvas.getBoundingClientRect(), x = event.clientX - box.left, y = event.clientY - box.top;
-    const far = (/** @type {typeof top} */ wait) => { const dx = Math.abs(place(box.width, wait.at) - x), d = Math.hypot(dx, rise(box.height, wait.minutes) - y); return d <= 22 ? d - 22 : dx; };
-    const near = long.reduce((a, b) => (far(b) < far(a) ? b : a));
-    if (near !== picked) { picked = near; draw(); tell(); }
-  };
-  canvas.addEventListener("keydown", (/** @type {KeyboardEvent} */ event) => {
-    const next = long[long.indexOf(picked) + ({ ArrowLeft: 1, ArrowDown: 1, ArrowRight: -1, ArrowUp: -1 }[event.key] ?? 0)]; // (the latest is first)
-    if (next && next !== picked) { event.preventDefault(); picked = next; draw(); tell(); }
-  });
-  canvas.addEventListener("pointerdown", pick); canvas.addEventListener("pointermove", pick);
-  const every = 365 / long.length, quick = Math.round((waits.count() - waits.reached(1)) / 365);
-  $("#hours").textContent = `In the past year ${long.length} waits lasted an hour or more, one every ${every < 1.75 ? "day or two" : `${Math.round(every * 10) / 10} days`}. Others are very short: about ${quick} times a day, the next block comes within a minute.`;
-  tell();
-  keep(canvas, draw);
-}
-
-/** Everything below the first screen, once the waits are here. @returns what to call after each reading */
-export function below() {
-  /** @type {[string, string, string?][]} */ const pieces = [
-    ["A block", "is a batch of payments, added to Bitcoin all at once."],
-    ["The past year", `is the 365 days up to the last block: ${whole(waits.count())} waits, about ${Math.round(waits.mean())} minutes each. The timer shows 100 of them at a time.`],
-    ["Yesterday", "", "that"],
-    ["The times", "are written on the blocks by those who make them, and can be off by a minute or two."],
-    ["The longest waits", "of each year leave out two gaps in Bitcoin’s records: the five days before the first block after the very first, and nearly seven hours on August 15, 2010. That day blocks did come, as those who were there tell it, but hours of them were replaced to undo a mistake."],
-    ["A usual payment", "spends one coin and makes two, the paid one and the change: 141 vbytes, the size a fee is counted by. What the coming blocks hold is worked out from the payments our node knows of; another node may know a few others."],
-    ["The lamps", "are lit by chance, one in as many as a wait has seconds on average."],
-    ["The die", "is thrown by chance alone. Only the first nine throws were put there, as an example."],
-    ["The numbers", "come live from Bitview’s own Bitcoin node."],
-  ];
-  $("#counted").replaceChildren(...pieces.map(([name, text, id]) => { const p = document.createElement("p"), b = document.createElement("b"), span = document.createElement("span"); b.textContent = name; span.textContent = text; if (id) span.id = id; p.append(b, " ", span); return p; }));
-  rays(); dice(); year();
-  const renew = ring(), again = more();
+/** Everything below the first screen. @returns what to call once the waits are read; that returns what to call after each reading */
+export function below(/** @type {import("./pay.js").Bell} */ bell) {
+  $("#listen").hidden = $("#click").hidden = !bell.audible;
+  dice(); const rest = more(bell);
   const all = () => drawings.forEach((draw) => draw());
   document.fonts.load("600 20px Jost").then(all);
   dark.addEventListener("change", () => { all(); word(); });
-  // (WebKit can empty every canvas without a word: the middle of the ring's plate tells.)
+  // (WebKit can empty every canvas without a word: the middle of the ring's disc tells.)
   const lost = () => { const c = $("#day"); return c.clientWidth > 0 && !c.getContext("2d").getImageData(c.width >> 1, c.height >> 1, 1, 1).data[3]; };
   const mend = () => { if (!document.hidden && lost()) all(); };
   document.addEventListener("visibilitychange", mend); for (const seen of ["pointerdown", "scrollend"]) addEventListener(seen, mend, { passive: true });
-  return () => { renew(); again(); };
+  return () => {
+    const left = (/** @type {number} */ from) => Math.round((1 - waits.reached(from + 10) / waits.reached(from)) * 100), fresh = left(0), old = left(30);
+    figures("#same", fresh, `${fresh === old ? "again " : ""}${old}`); figures("#year", whole(waits.count()), Math.round(waits.mean()));
+    rays(); const day = ring(), again = rest();
+    return () => { day(); again(); };
+  };
 }

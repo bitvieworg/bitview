@@ -2,7 +2,7 @@
 import { clock, monthYear } from "/modules/bitview-charts/dates.js";
 import { reduced } from "/modules/bitview-motion/reduced.js";
 import { calendar } from "/gain-loss/calendar.js";
-import { DAY, FIRST, iso, larger, latest, newest, read, share, together, usual, yearOf } from "/gain-loss/data.js";
+import { DAY, FIRST, iso, larger, latest, newest, read, together, usual, yearOf } from "/gain-loss/data.js";
 import { theDay } from "/gain-loss/day.js";
 import { drawAfter } from "/gain-loss/long.js";
 import { around, compared, reach, rise, terraces } from "/gain-loss/marks.js";
