@@ -11,11 +11,11 @@ All notable changes to Bitview will be documented in this file.
 In short, since v2026.12.3:
 
 - **If you run Bitview:** the first start works out the data of every address again, and a few other series named below,
-  once: about @FIRST_START_MINUTES@ minutes on an Apple M6. The price stays as it is. Have 50 GB of free disk before you
-  upgrade (December 2026; it grows with the chain); with 90 GB it is quickest, with 50 it takes about @LITTLE_ROOM_MINUTES@
-  minutes. With less it changes nothing, says how much is missing and waits: make room and it goes on by itself, or start
-  v2026.12.3 again, which still runs on the same data. Until it is ready every request gets 503, and `localhost:3110` says
-  how far it is: a script or a load balancer waits for `/health` to answer 200.
+  once: about 4 minutes on an Apple M6, with up to 5.4 GB of memory. The price stays as it is. Have 50 GB of free disk
+  before you upgrade (December 2026; it grows with the chain); with 90 GB it is quickest, with 50 it takes about 5
+  minutes. With less it changes nothing, says how much is missing and waits: make room and it goes on by itself, or
+  start v2026.12.3 again, which still runs on the same data. Until it is ready every request gets 503, and
+  `localhost:3110` says how far it is: a script or a load balancer waits for `/health` to answer 200.
 - **Before bitcoin had a price,** at the blocks up to 74,640 (16 August 2010), the price and what is worked out from it are
   now empty (`null`). It read 0 dollars, or a profit nobody had.
 
