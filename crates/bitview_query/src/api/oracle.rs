@@ -222,6 +222,9 @@ impl Query {
     fn tip_oracle(&self, pin: &ReadPin) -> Result<(usize, Oracle)> {
         let safe = pin.lengths();
         let height = safe.height.to_usize();
+        if bitview_vecs::first_price_height().is_none() {
+            return Err(Error::NotFound("this chain has no prices".to_string()));
+        }
         if height == 0 {
             return Err(no_oracle_prices());
         }
