@@ -73,6 +73,10 @@ All notable changes to Bitview will be documented in this file.
 
 ### Website
 
+- Distribution, a new page (`/distribution/`): all bitcoin since 2009, split 24 ways, one under the other: how long it has sat
+  still, whether it is in use, what was paid for it, how much is ahead or at a loss, how much lies in one place, at what kind
+  of address, whether its key shows, and who made it. Any day can be opened, and all of it counted in bitcoin, at what it cost
+  or at what it was worth. Each of the 24 has an address of its own.
 - The front page is new. Twelve apps pass one after the other, each with its picture or a short film and today's figure in
   a line; a swipe or a tap on the pause button takes over. Below, every app stands in rows by what it answers. A line opens
   a card that says what its app is for, and the picture opens the app itself.

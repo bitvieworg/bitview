@@ -1,0 +1,537 @@
+<!doctype html>
+<!-- (data-drawing until the first picture is drawn: shots wait on it.) -->
+<html lang="en" data-drawing>
+  <head>
+    <meta charset="utf-8" />
+    <script src="/assets/launch/launch.js" data-app="Distribution"></script>
+    <!-- launch -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="apple-mobile-web-app-title" content="Bitview" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <!-- /launch -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="routes" content="listed" />
+    <!-- page-info-head -->
+    <title>Distribution · Bitview</title>
+    <meta name="description" content="All bitcoin, split 24 ways: how long it has sat still, what was paid for it, how much is at a loss, what kind of address holds it, and who made it. On any day since 2009." />
+    <link rel="canonical" href="https://bitview.space/distribution/" />
+    <meta property="og:url" content="https://bitview.space/distribution/" />
+    <meta property="og:title" content="Distribution · Bitview" />
+    <meta property="og:description" content="All bitcoin, split 24 ways: how long it has sat still, what was paid for it, how much is at a loss, what kind of address holds it, and who made it. On any day since 2009." />
+    <!-- /page-info-head -->
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a0a0b" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Bitview" />
+    <meta property="og:image" content="https://bitview.space/assets/cards/distribution.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:alt" content="All bitcoin since 2009 as one white shape, steep at first and then flatter, with thin lines through it where its ages part" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/svg+xml" href="/assets/favicon/favicon.svg" />
+    <link rel="stylesheet" href="/distribution/page.css" />
+    <link rel="preload" as="font" type="font/woff2" href="/assets/fonts/InterVariable.core.woff2" crossorigin />
+    <!-- modules -->
+    <link rel="modulepreload" fetchpriority="low" href="/assets/read.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/dates.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-motion/clock.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-motion/reduced.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/distribution/data.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/distribution/cuts.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/distribution/days.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/distribution/hill.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/distribution/forms.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/distribution/look.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/distribution/words.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/distribution/bar.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-motion/physics.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/distribution/grip.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/distribution/shares.js" />
+    <!-- /modules -->
+    <style>
+      /* craft rules */
+      /* Written into every page by home.mjs: headings balance their lines and text pretties its last, so no one-word last
+         lines (zero specificity, a page's own text-wrap wins); digits are equal width, so a number that changes never
+         shifts what sits beside it (a face without equal-width digits, like Instrument Serif, can't: its box is fixed). */
+      :where(h1, h2, h3, h4, h5, h6) {
+        text-wrap: balance;
+      }
+      :where(p, li, dd, blockquote, figcaption) {
+        text-wrap: pretty;
+      }
+      html body {
+        font-variant-numeric: tabular-nums;
+      }
+      :where(button, [role="button"], [role="tab"], [role="slider"], [role="switch"], summary, select) {
+        -webkit-user-select: none;
+        user-select: none;
+      }
+      /* While a page builds (data-drawing on its root, until what it reads is drawn), the place put back on a reload or a
+         Back holds by the pixel: what lands above it a moment later would carry it down the page through scroll anchoring,
+         and the built page is laid out as the one the reader left, so the same pixel is the same place. */
+      html[data-drawing] {
+        overflow-anchor: none;
+      }
+      /* /craft rules */
+      /* fallback fonts */
+      /* Written by home.mjs from scripts/fallback-fonts.json: local faces given each web face's room while it loads, digits their own. */
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("ArialMT"), local("Arial");
+        font-weight: 400 425;
+        size-adjust: 107.08%;
+        ascent-override: 90.47%;
+        descent-override: 22.53%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("ArialMT"), local("Arial");
+        font-weight: 400 425;
+        unicode-range: U+30-39;
+        size-adjust: 116.59%;
+        ascent-override: 83.09%;
+        descent-override: 20.69%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("ArialMT"), local("Arial");
+        font-weight: 426 475;
+        size-adjust: 107.63%;
+        ascent-override: 90.01%;
+        descent-override: 22.41%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("ArialMT"), local("Arial");
+        font-weight: 426 475;
+        unicode-range: U+30-39;
+        size-adjust: 116.53%;
+        ascent-override: 83.13%;
+        descent-override: 20.70%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("ArialMT"), local("Arial");
+        font-weight: 476 525;
+        size-adjust: 108.19%;
+        ascent-override: 89.54%;
+        descent-override: 22.30%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("ArialMT"), local("Arial");
+        font-weight: 476 525;
+        unicode-range: U+30-39;
+        size-adjust: 116.47%;
+        ascent-override: 83.18%;
+        descent-override: 20.71%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("ArialMT"), local("Arial");
+        font-weight: 526 575;
+        size-adjust: 108.74%;
+        ascent-override: 89.09%;
+        descent-override: 22.18%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("ArialMT"), local("Arial");
+        font-weight: 526 575;
+        unicode-range: U+30-39;
+        size-adjust: 116.40%;
+        ascent-override: 83.22%;
+        descent-override: 20.72%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("Arial-BoldMT"), local("Arial Bold");
+        font-weight: 576 625;
+        size-adjust: 101.39%;
+        ascent-override: 95.54%;
+        descent-override: 23.79%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("Arial-BoldMT"), local("Arial Bold");
+        font-weight: 576 625;
+        unicode-range: U+30-39;
+        size-adjust: 116.34%;
+        ascent-override: 83.27%;
+        descent-override: 20.73%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("Arial-BoldMT"), local("Arial Bold");
+        font-weight: 626 675;
+        size-adjust: 101.91%;
+        ascent-override: 95.06%;
+        descent-override: 23.67%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("Arial-BoldMT"), local("Arial Bold");
+        font-weight: 626 675;
+        unicode-range: U+30-39;
+        size-adjust: 116.28%;
+        ascent-override: 83.31%;
+        descent-override: 20.74%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("Arial-BoldMT"), local("Arial Bold");
+        font-weight: 676 725;
+        size-adjust: 102.42%;
+        ascent-override: 94.58%;
+        descent-override: 23.55%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("Arial-BoldMT"), local("Arial Bold");
+        font-weight: 676 725;
+        unicode-range: U+30-39;
+        size-adjust: 116.21%;
+        ascent-override: 83.36%;
+        descent-override: 20.76%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("Arial-BoldMT"), local("Arial Bold");
+        font-weight: 726 775;
+        size-adjust: 103.05%;
+        ascent-override: 94.01%;
+        descent-override: 23.41%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("Arial-BoldMT"), local("Arial Bold");
+        font-weight: 726 775;
+        unicode-range: U+30-39;
+        size-adjust: 116.14%;
+        ascent-override: 83.41%;
+        descent-override: 20.77%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("Arial-BoldMT"), local("Arial Bold");
+        font-weight: 776 825;
+        size-adjust: 103.68%;
+        ascent-override: 93.44%;
+        descent-override: 23.27%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("Arial-BoldMT"), local("Arial Bold");
+        font-weight: 776 825;
+        unicode-range: U+30-39;
+        size-adjust: 116.06%;
+        ascent-override: 83.47%;
+        descent-override: 20.78%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("Arial-BoldMT"), local("Arial Bold");
+        font-weight: 826 875;
+        size-adjust: 104.36%;
+        ascent-override: 92.83%;
+        descent-override: 23.11%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("Arial-BoldMT"), local("Arial Bold");
+        font-weight: 826 875;
+        unicode-range: U+30-39;
+        size-adjust: 115.98%;
+        ascent-override: 83.53%;
+        descent-override: 20.80%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("Arial-BoldMT"), local("Arial Bold");
+        font-weight: 876 900;
+        size-adjust: 105.05%;
+        ascent-override: 92.22%;
+        descent-override: 22.96%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("Arial-BoldMT"), local("Arial Bold");
+        font-weight: 876 900;
+        unicode-range: U+30-39;
+        size-adjust: 115.89%;
+        ascent-override: 83.59%;
+        descent-override: 20.81%;
+        line-gap-override: 0.00%;
+      }
+      /* /fallback fonts */
+    </style>
+    <!-- place -->
+    <script>
+      // Written into the page by home.mjs. The page puts the reader's place back itself, kept for each history entry as a
+      // scroll ends and as the page is hidden. While it builds it holds that place (else the section its address names) on
+      // each change of its size, until the reader moves or the page, built, has stood still.
+      {
+        // (Storage refused, as Chromium does when site data is blocked: the place is kept in the entry's own state, and the
+        // browser's own restore stays on beside the hold, for a Back WebKit gives no state at first.)
+        let store;
+        try { store = sessionStorage; history.scrollRestoration = "manual"; } catch {}
+        const root = document.documentElement, building = () => root.hasAttribute("data-drawing"), nav = window.navigation;
+        const newKey = () => String(Math.random()), keyInState = !store || !nav;
+        // The page's sections, in its order, each at base + its name + "/" (home.mjs reads them from the page), and the
+        // names they had once, by the old one ("" for the page itself).
+        const base = "/distribution/", names = ["term","age","year","awake","stirs","mobile","prices","entry","profit","steps","losing","both","bedrock","size","few","piece","kind","again","key","keykind","keysize","come","satoshi","pools"], were = new Map([]), ownHash = false;
+        // A hash the page doesn't own leaves the address while the page is still read, before the browser would scroll to
+        // it on its own: one naming a section, or a name a section had (a link from before sections had addresses), for
+        // the section's address; any other for the address alone, the page then going to the point it named itself.
+        // (Compared as written: a name is lowercase words, which no escape spells.)
+        const hashed = ownHash ? "" : location.hash.slice(1), was = names.includes(hashed) ? hashed : were.get(hashed);
+        let point;
+        if (hashed) {
+          if (was === undefined) point = hashed;
+          history.replaceState(history.state, "", (was === undefined ? location.pathname : base + (was && was + "/")) + location.search);
+        }
+        // The section the address names, if one; and what the page goes to with no place kept: the point, else that section.
+        const addressed = () => names.find((name) => location.pathname === base + name + "/"), named = () => point ?? addressed();
+        const entryKey = () => (!keyInState && nav.currentEntry?.key) || history.state?.placeKey || (history.replaceState({ ...history.state, placeKey: newKey() }, ""), history.state.placeKey);
+        // (The entry last arrived at, not the one current when hidden: WebKit hides a page a Back leaves with the next one current.)
+        let key = entryKey(), heldAt, holding, placed, quiet, width;
+        const kept = () => { const n = store ? store.getItem("place " + key) : history.state?.place; return n == null ? undefined : +n; };
+        const keep = (top) => (store ? store.setItem("place " + key, top) : history.state?.place === top || history.replaceState({ ...history.state, place: top }, ""));
+        const target = () => document.querySelector(":target") ?? (named() && document.getElementById(named()));
+        // What is read, by entry: the part a third of the way down the window, how far into it, and all it lies in, for a part
+        // a turn hides or draws anew. (Marked at each scroll, 0.1 ms at most: Safari ends a script's scroll with no scrollend.)
+        const reads = new Map(), turning = () => holding && typeof heldAt === "object";
+        const mark = () => {
+          const last = reads.get(key), line = innerHeight / 3, path = [];
+          // (Not what a turn holds, nor a place the page is still too short for; a mark that still says here stays, so
+          // that turning back is exact.)
+          if (turning() || (holding && heldAt !== undefined && Math.abs(scrollY - heldAt) >= 1) || (last && Math.abs(topOf(last) - scrollY) < 1)) return;
+          // (The top of the page stays its top.)
+          if (scrollY < 1) return reads.set(key, { path: [{ part: root, into: 0, below: 1 }], width, line });
+          let part = document.elementFromPoint(width / 2, line);
+          part = part?.closest("svg") ?? part;
+          // (Between two parts, the next one down.)
+          for (let next = part; next; next = part.localName !== "svg" && [...part.children].find((child) => { const { bottom, height } = child.getBoundingClientRect(); return height && bottom > line; })) part = next;
+          // (Not a part that sticks, or one in it: its box stays as the page scrolls, and says nothing of the place.)
+          for (let n = part; n; n = n.parentElement) /sticky|fixed/.test(getComputedStyle(n).position) && (part = n.parentElement);
+          for (; part; part = part.parentElement) {
+            const box = part.getBoundingClientRect(), into = Math.min(1, Math.max(0, (line - box.top) / box.height)) || 0;
+            path.push({ part, into, below: (line - box.top - into * box.height) / line });
+          }
+          reads.set(key, { path, width, line });
+        };
+        const topOf = (read) => {
+          // (At the width it was marked at, to the pixel: Safari's bars come and go, and a third with them.)
+          const line = width === read.width ? read.line : innerHeight / 3;
+          const { part, into, below } = read.path.find(({ part }) => part.getClientRects().length), box = part.getBoundingClientRect();
+          return scrollY + box.top + into * box.height + (below - 1) * line;
+        };
+        const heldTop = () => (typeof heldAt === "object" ? topOf(heldAt) : heldAt);
+        const aim = () => { heldAt === undefined ? target()?.scrollIntoView({ behavior: "instant" }) : scrollTo({ top: heldTop(), behavior: "instant" }); placed = scrollY; };
+        const release = () => { holding?.abort(); holding = undefined; clearTimeout(quiet); };
+        // (Let go once built and a second at its place with no change of size, or 30 s short of it: a read that's slow. A
+        // turn that holds the page up for that second can have a scroll of its own still to tell: put right first.)
+        const settle = () => { clearTimeout(quiet); quiet = setTimeout(() => (building() ? settle() : turning() && scrollY !== placed ? put() : release()), typeof heldAt !== "number" || Math.abs(scrollY - heldAt) < 1 ? 1000 : 30_000); };
+        const put = () => (aim(), settle());
+        const hold = (at) => {
+          release();
+          heldAt = at;
+          if (at === undefined && !location.hash && !named()) return;
+          holding = new AbortController();
+          for (const type of ["wheel", "touchstart", "keydown", "pointerdown"]) addEventListener(type, release, { passive: true, signal: holding.signal });
+        };
+        // A new width: what is read is held. (Asked at each event, as any can be the first at it, and of the width laid out:
+        // innerWidth is for a moment another as a phone turns.)
+        const turned = () => {
+          if (root.clientWidth === width) return;
+          width = root.clientWidth;
+          if (reads.has(key)) hold(reads.get(key));
+        };
+        // (A link to the address the page has, or to the section it names already, replaces its entry and keeps its key and
+        // state: the place kept is the replaced one's.)
+        const forget = () => (store ? store.removeItem("place " + key) : history.replaceState({ ...history.state, place: undefined }, ""));
+        if (nav?.activation?.navigationType === "replace") forget();
+        hold(kept());
+        new ResizeObserver(() => { turned(); holding && put(); mark(); }).observe(root);
+        // (Safari's own scrolls as it turns are put right as they come.)
+        addEventListener("scroll", () => { turned(); turning() && Math.abs(heldTop() - scrollY) >= 1 ? aim() : mark(); }, { passive: true });
+        // An entry arrived at, by a step or a link of the page's own (popstate is fired for both): its place, else its section,
+        // else its top (nothing kept: it was never scrolled). Held while the page builds; else put back once, in the frame after
+        // its listeners drew it, as the browser would, so a page's own frame after that still wins (choice.js).
+        addEventListener("popstate", () => {
+          // (The same key: a replace, as above. A step always arrives at another entry, and the point was the first one's.)
+          const left = key;
+          point = undefined;
+          key = entryKey();
+          if (key === left) forget();
+          // (Turned since it was left, and its view still in the page: what was read there says where it is now.)
+          const was = reads.get(key), at = was && was.width !== width && was.path[0].part.isConnected ? was : kept() ?? (location.hash || addressed() ? undefined : 0);
+          building() ? hold(at) : (heldAt = at);
+          requestAnimationFrame(() => (holding ? put() : aim()));
+        });
+        // (Shown again from the back-forward cache: held too, so the scroll end iOS fires then, reading 0 for a moment, keeps nothing.)
+        addEventListener("pageshow", (event) => event.persisted && ((width = root.clientWidth), hold(reads.get(key) ?? kept()), put()));
+        // (Not while it holds: what it holds is the place. Nor hidden while it builds: WebKit hides it after failing its cancelled
+        // reads; nor, storage refused, into the next entry's state, current in WebKit's hide above.)
+        // The address follows the section read, as a scroll ends: the first whose top sits at its scroll-margin-top (within
+        // 1 px), where a link or a scroll to it lands it (a short one leaves the next heading in the top third); else the
+        // last whose heading is in the window's top third or above (at the page's end, anywhere in the window: a short last
+        // section's never reaches the top third); else the page's own, above the first. Its limit: a section the page ends
+        // before it reaches its margin is named by the second rule, so a link to it can show one below. A section not shown
+        // (hidden, so no box) is none. Written only when it changes (Safari limits how often), into the same entry: its key
+        // and state, so its kept place, stay.
+        const follow = () => {
+          const line = scrollY + innerHeight < root.scrollHeight - 1 ? innerHeight / 3 : innerHeight;
+          let at = base;
+          for (const name of names) {
+            const element = document.getElementById(name), top = element?.getClientRects()[0]?.top;
+            if (top > line) break;
+            if (top === undefined) continue;
+            at = base + name + "/";
+            // (Its style read only from the window's top down: a section above it can't sit at a margin of 0 or more, and
+            // reading every one took follow() 1.3 to 1.7 times as long.)
+            if (top >= -1 && Math.abs(top - parseFloat(getComputedStyle(element).scrollMarginTop)) <= 1) break;
+          }
+          if (at !== location.pathname) history.replaceState(history.state, "", at + location.search);
+        };
+        addEventListener("scrollend", () => { turned(); holding || (keep(scrollY), names.length && follow()); });
+        document.addEventListener("visibilitychange", () => document.hidden && !holding && !building() && (store || history.state?.placeKey === key) && keep(scrollY));
+        // A link to one of the page's sections, or to the page, from the page: a step within it, as a hash link's was, with
+        // no load; to the address it has, no step. A link to a point in it that's no section (#id) is the browser's, its
+        // hash then taken off the address, unless the page owns it.
+        addEventListener("click", (event) => {
+          const link = event.target.closest?.("a[href]");
+          if (!names.length || !link || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || ![null, "", "_self"].includes(link.getAttribute("target"))) return;
+          // (Its attributes: an SVG link's href and target are no strings.)
+          const url = new URL(link.getAttribute("href"), location.href), name = names.find((name) => url.pathname === base + name + "/");
+          if (url.origin !== location.origin || url.search !== location.search || url.hash || (url.pathname !== base && !name)) return;
+          event.preventDefault();
+          const section = name && document.getElementById(name);
+          if (url.pathname !== location.pathname) window.entryPlace.start(url.pathname + url.search, section ? Math.round(section.getBoundingClientRect().top + scrollY) : 0);
+          section ? section.scrollIntoView() : scrollTo({ top: 0 });
+        });
+        addEventListener("hashchange", () => ownHash || history.replaceState(history.state, "", location.pathname + location.search));
+        window.entryPlace = {
+          // An entry the page makes (at url, else the address it has) that starts at the place top, pushed, or with replace the
+          // current one, its state kept, and state added.
+          start(url, top, { replace = false, state = {} } = {}) {
+            // (The entry left keeps where the reader is: a scroll stopped by the page's end can end with no scrollend.)
+            if (!replace && !holding) keep(scrollY);
+            release();
+            // (Storage refused, the place goes in the state the one write makes.)
+            history[replace ? "replaceState" : "pushState"]({ ...(replace && history.state), ...state, ...(keyInState && !replace && { placeKey: newKey() }), ...(!store && { place: top }) }, "", url);
+            key = entryKey();
+            store?.setItem("place " + key, top);
+            mark();
+          },
+          // A step Back to a view the page draws again, called from its popstate listener: the page is building again, held at
+          // the entry's place as on a first build until the page takes data-drawing off. The place, 0 for an entry never
+          // scrolled, or undefined for the section its address names.
+          back() {
+            hold(heldAt);
+            if (heldAt !== undefined) root.setAttribute("data-drawing", "");
+            return heldTop();
+          },
+        };
+      }
+    </script>
+    <!-- /place -->
+  </head>
+  <body>
+    <main>
+      <section id="all" class="first waiting">
+        <div class="top"><a class="brand" href="/"><img src="/assets/logo/logo.svg" alt="">Bitview</a></div>
+        <div class="words"><h1>Distribution of bitcoin</h1><p>The lower, the longer it hasn’t moved. Below, split by <a href="#prices">what was paid for it</a> and <a href="#questions">23 other ways</a>.</p></div>
+        <div class="chart">
+          <svg class="under" aria-hidden="true"></svg>
+          <canvas></canvas>
+          <svg class="over" aria-hidden="true"></svg>
+          <div class="slab" role="slider" tabindex="0" aria-label="Day"></div>
+          <div class="meant" hidden></div>
+          <div class="pointer" hidden><span></span></div>
+          <div class="grip" inert>
+            <button aria-label="A day earlier"><svg viewBox="0 0 24 24"><path d="M14.5 6 8.5 12l6 6"/></svg></button>
+            <label class="date"><span></span><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 3.2 5 6.8l3.5-3.6"/></svg><input type="date" aria-label="Pick a day"></label>
+            <button aria-label="A day later"><svg viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6"/></svg></button>
+          </div>
+          <button class="today" hidden>Today</button>
+        </div>
+      </section>
+      <nav id="questions" aria-label="The questions">
+        <a href="/distribution/term/">How long has it sat still?</a>
+        <a href="/distribution/awake/">Is it in use?</a>
+        <a href="/distribution/prices/">What was paid for it?</a>
+        <a href="/distribution/profit/">Is it ahead or at a loss?</a>
+        <a href="/distribution/bedrock/">Did it move near the bottom?</a>
+        <a href="/distribution/size/">How much in one place?</a>
+        <a href="/distribution/kind/">What kind of address?</a>
+        <a href="/distribution/key/">Is its key in the open?</a>
+        <a href="/distribution/come/">Who made it, and when?</a>
+      </nav>
+      <!-- In the order they stand in: no two that follow each other are the same picture in the same colors. What they say here stands from the first paint, before any figure is there. -->
+      <section id="term" class="waiting"><div class="words"><div class="ask">How long has it sat still?</div><h2>Long or short term</h2><p>Long term: not moved for 150 days or more. The deeper the blue, the longer.</p></div><div class="chart"></div></section>
+      <section id="age" class="waiting"><div class="words"><h2>Not moved in 10 years</h2><p>Some of it is lost, some of it is saved. Nobody can tell which.</p></div><div class="chart"></div></section>
+      <section id="year" class="waiting"><div class="words"><h2>Not moved since 2009</h2><p>A layer for each year: the bitcoin that last moved in it. Once the year is over, its layer can only get thinner.</p></div><div class="chart"></div></section>
+      <section id="awake" class="waiting"><div class="words"><div class="ask">Is it in use?</div><h2>In use or at rest</h2><p>An estimate, from how often coins of each age move. The gray is at rest, not lost: it could still move any day.</p></div><div class="chart"></div></section>
+      <section id="stirs" class="waiting"><div class="words"><h2>Each age, in use or not</h2><p>Each row is an age, as tall as its bitcoin. The blue is the part likely in use.</p></div><div class="chart"></div></section>
+      <section id="mobile" class="waiting"><div class="words"><h2>What would move again</h2><p>“In use” looks back. This looks ahead, if each age goes on moving as so far. The deeper, the longer it has sat still. Each square is 1%.</p></div><div class="chart"></div></section>
+      <section id="prices" class="waiting"><div class="words"><div class="ask">What was paid for it?</div><h2>The price it last moved at</h2><p>Each coin reaches as far right as its price when it last moved. What is past the line, today’s price, is at a loss.</p></div><div class="chart"></div></section>
+      <section id="entry" class="waiting"><div class="words"><h2>Moved cheap or expensive</h2><p>Expensive: above the average price paid for bitcoin up to that day. The rest moved at or below it, or before there was a price.</p></div><div class="chart"></div></section>
+      <section id="profit" class="waiting"><div class="words"><div class="ask">Is it ahead or at a loss?</div><h2>Ahead or at a loss</h2><p>At a loss: last sent above today’s price. The deeper the color, the further off.</p></div><div class="chart"></div></section>
+      <section id="steps" class="waiting"><div class="words"><h2>How far ahead or at a loss</h2><p>Each bar is a step of gain or loss, as long as its bitcoin. The line is today’s price: above it is ahead, below it at a loss.</p></div><div class="chart"></div></section>
+      <section id="losing" class="waiting"><div class="words"><h2>Who is at a loss</h2><p>Each row is an age, as tall as its bitcoin. Red is the part of it that last moved above today’s price.</p></div><div class="chart"></div></section>
+      <section id="both" class="waiting"><div class="words"><h2>Long and short term at a loss</h2><p>Left the long term, right the short, each as wide as its bitcoin. Red last moved above today’s price.</p></div><div class="chart"></div></section>
+      <section id="bedrock" class="waiting"><div class="words"><div class="ask">Did it move near the bottom?</div><h2>Moved in bedrock</h2><p>Bedrock: a day with more bitcoin at a loss than on 95 of every 100 days before it. From red to violet, the lower the price was.</p></div><div class="chart"></div></section>
+      <section id="size" class="waiting"><div class="words"><div class="ask">How much in one place?</div><h2>What big addresses hold</h2><p>Over 1,000 bitcoin each: the two darkest layers. One address isn’t one person: exchanges keep many people’s coins in one.</p></div><div class="chart"></div></section>
+      <section id="few" class="waiting"><div class="words"><h2>Addresses with a bitcoin</h2><p>Each tile stands for as many addresses. One person can have many.</p></div><div class="chart"></div></section>
+      <section id="piece" class="waiting"><div class="words"><h2>The size of each piece</h2><p>Bitcoin lies in pieces, each spent whole, like a banknote. The tiny ones hold under 0.00001 bitcoin.</p></div><div class="chart"></div></section>
+      <section id="kind" class="waiting"><div class="words"><div class="ask">What kind of address?</div><h2>Kinds of address</h2><p>How an address starts tells its kind. bc1 is the newest, since August 2017. The gray has no address, as the first bitcoin had none.</p></div><div class="chart"></div></section>
+      <section id="again" class="waiting"><div class="words"><h2>At addresses used again</h2><p>Paid to more than once, or even spent from more than once. A new address each time tells others less about you.</p></div><div class="chart"></div></section>
+      <section id="key" class="waiting"><div class="words"><div class="ask">Is its key in the open?</div><h2>Bitcoin that shows its key</h2><p>It lets anyone check a payment. A strong quantum computer could one day turn it into the secret key that spends. None can today.</p></div><div class="chart"></div></section>
+      <section id="keykind" class="waiting"><div class="words"><h2>Which kinds show their key</h2><p>Each row is a kind of address, as tall as its bitcoin. Orange is the part whose public key shows.</p></div><div class="chart"></div></section>
+      <section id="keysize" class="waiting"><div class="words"><h2>Big addresses and their keys</h2><p>Each row is a size of address, as tall as its bitcoin. Orange is the part whose public key shows.</p></div><div class="chart"></div></section>
+      <section id="come" class="waiting"><div class="words"><div class="ask">Who made it, and when?</div><h2>Still to come</h2><p>Each four years make half of what was left. The last is due around 2140.</p></div><div class="chart"></div></section>
+      <section id="satoshi" class="waiting"><div class="words"><h2>What Bitcoin’s maker has</h2><p>Satoshi mined about a million in the first year. Hardly any ever moved, and the share shrinks as more is made.</p></div><div class="chart"></div></section>
+      <section id="pools" class="waiting"><div class="words"><h2>Which pool made it</h2><p>Miners share the work and the reward in pools. This is all bitcoin ever made, by who made it. The gray left no known name.</p></div><div class="chart"></div></section>
+      <footer class="end">
+        <p>Bitview counts every coin on Bitcoin’s own chain, block by block. A day runs from midnight to midnight UTC, so today’s figures still change.</p>
+        <p>A coin moves when it is sent. That isn’t always a sale: it can go from one pocket to another of the same person.</p>
+        <p>The average price paid, for cheap or expensive, counts every dollar the same: a large sum weighs more than a small one.</p>
+        <a class="next" href="/patina/">How often does each age move?</a>
+        <a class="sign" href="/" aria-label="Bitview"><svg viewBox="0 0 1000 184" aria-hidden="true"><text x="496" y="182" text-anchor="middle" textLength="1008" lengthAdjust="spacingAndGlyphs">BITVIEW</text></svg></a>
+      </footer>
+      <div class="foot">
+        <div class="switch glass" role="radiogroup" aria-label="Count in">
+          <div class="pill" aria-hidden="true"></div>
+          <button role="radio" aria-checked="true">Bitcoin</button><button role="radio" aria-checked="false" tabindex="-1">$ cost</button><button role="radio" aria-checked="false" tabindex="-1">$ worth</button>
+        </div>
+        <button class="share glass" aria-pressed="false" aria-label="As shares of the whole" inert>%</button>
+      </div>
+    </main>
+    <script type="module" src="/distribution/page.js"></script>
+    <noscript><!-- page-info-body --><!-- /page-info-body --></noscript>
+  </body>
+</html>
