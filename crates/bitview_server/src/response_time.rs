@@ -25,7 +25,7 @@ pub(crate) async fn respond(
     let latency = start.elapsed();
     let status_code = response.status();
     let status = status_code.as_u16();
-    answers.count(latency, status_code.is_server_error());
+    answers.count(status_code.is_server_error());
 
     // A client's mistake (4xx) is no fault of ours: at error, a client sending bad requests would use up the error
     // lines' per-second cap in the log file and drop the server's own faults.

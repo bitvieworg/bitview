@@ -324,8 +324,8 @@ Eternity Wall say so in their first line.
   (its `tx_effective_fee_rate_low_estimate`), in bitcoin and in dollars, added up over any period, with its share of all
   fees (`fees_above_cheapest_rate_share_24h` to `_1y`). Over the 52,560 blocks to 981,359, about 60 cents of every
   dollar paid in fees were above the cheapest rate in the same block.
-- `GET /health` says what the server answered since it started: `served.answers`, `served.failed` (a status of 500 or more)
-  and `served.median_ms`, the middle answering time of the last minute. All three are kept in memory and start again at a restart.
+- `GET /health` says what the server answered since it started: `served.answers` and, of them, `served.failed` (a status of
+  500 or more). Both are kept in memory and start again at a restart.
 - `GET /api/address/breakdown` says how many unspent outputs the addresses hold: `outputs`, beside `count` and `supply`,
   for all of them, in each group and in each of its `bins`. Times the size of an input of that type, it says how much
   block space moving their bitcoin takes, such as all that sits at exposed addresses.

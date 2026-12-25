@@ -175,7 +175,7 @@ pub async fn app(query: &AsyncQuery, config: ServerConfig) -> Result<Router> {
         query.sync(|query| query.all_pools()),
     ));
 
-    let answers = Answers::start();
+    let answers = Arc::new(Answers::default());
     let cores = thread::available_parallelism().map_or(4, NonZero::get);
     let shared = SharedState {
         chain_query: Arc::new(Semaphore::new(cores)),
