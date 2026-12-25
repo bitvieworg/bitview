@@ -68,7 +68,7 @@ const plain = (/** @type {string} */ text, /** @type {string} */ where) =>
 const escape = (/** @type {string} */ text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 // (Home's modules import as the browser does, from the site's root.)
 Bun.plugin({ name: "site", setup(build) { build.onResolve({ filter: /^\// }, ({ path }) => (path.startsWith(REPO) || !existsSync(join(SITE, path)) ? undefined : { path: join(SITE, path) })); } });
-const { APPS, BIG, SUBJECTS, main, still } = /** @type {typeof import("../website/assets/home/page.js")} */ (await import(join(HOME, "page.js")));
+const { APPS, BIG, SUBJECTS, logo, main, still } = /** @type {typeof import("../website/assets/home/page.js")} */ (await import(join(HOME, "page.js")));
 const { GROUPS, foot } = /** @type {typeof import("../website/assets/home/foot.js")} */ (await import(join(HOME, "foot.js")));
 const { LINES, readAll } = /** @type {typeof import("../website/assets/home/lines.js")} */ (await import(join(HOME, "lines.js")));
 const appNames = Object.keys(APPS), apps = appNames.map((app) => `/${app}/`);
@@ -83,7 +83,7 @@ const appNames = Object.keys(APPS), apps = appNames.map((app) => `/${app}/`);
   }
   if (missing.length) throw new Error(`Home can't be written, assets/home/ lacks:\n  - ${missing.join("\n  - ")}`);
   const art = Object.fromEntries(BIG.map((app) => [app, readFileSync(join(HOME, "titles", `${app}.svg`), "utf8").trim()]));
-  const parts = /** @type {[RegExp, string][]} */ ([[/<main>[\s\S]*<\/main>/, `<main>${main(art)}</main>`], [/<nav class="ends"[\s\S]*?<\/nav>/, foot()]]);
+  const parts = /** @type {[RegExp, string][]} */ ([[/<header class="top">[\s\S]*?<\/header>/, `<header class="top">${logo("a")}</header>`], [/<main>[\s\S]*<\/main>/, `<main>${main(art)}</main>`], [/<nav class="ends"[\s\S]*?<\/nav>/, foot()]]);
   let now = html;
   for (const [place, text] of parts) {
     if (!place.test(now)) throw new Error(`No ${place} in ${PAGE}: is it Home?`);
