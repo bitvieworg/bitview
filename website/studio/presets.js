@@ -100,8 +100,6 @@ const PRICE_NAMES = /** @type {Readonly<Record<string, string>>} */ (Object.free
 /** A count summed since the start: its month's color, not gray, which reads as off. */
 const SUM_COLOR = "blue";
 const PER_BLOCK_COLOR = "sky";
-/** OP_RETURN protocols whose counts are wrong until the blocks are read again, what's off said after their name. */
-const MISCOUNTED = /** @type {Readonly<Record<string, string>>} */ (Object.freeze({ bitproof: "all false matches", blockstack: "too high lately", eternityWall: "too high lately", memo: "mostly chance" }));
 /** @param {number} far @param {boolean} good */
 const polarLook = (far, good) => ((t) => ({ color: good ? wheelColor(t, 101, 120, 183) : wheelColor(t, 101, 85, 22) }))(Math.round(100 * Math.max(0, Math.min(1, far))));
 /** @param {string} key */
@@ -1300,7 +1298,7 @@ export function studioPresets(client, facts, report = (problem) => console.error
             ...parts(["Outputs", "Number of OP_RETURN outputs by protocol"], ["Output share", "Share of OP_RETURN outputs by protocol"], entries(t.opReturn.protocols).map(([key, node], i, all) => series(node.outputCount.sum._1m, protocolName(key), { color: ramp(all.length)[i] })), "_1m"),
             chart("Transaction share", "Share of transactions by OP_RETURN protocol", entries(t.opReturn.protocols).map(([key, node], i, all) => series(node.txShare._1m, protocolName(key), { color: ramp(all.length)[i] })), { window: "_1m" }),
           ]),
-          ...entries(t.opReturn.protocols).map(([key, node]) => section(shownAs(client.OP_RETURN_KIND_NAMES[key], protocolName(key)), opReturnCharts(node, (what) => `OP_RETURN ${what}: ${protocolName(key)}`))),
+          ...entries(t.opReturn.protocols).map(([key, node]) => section(protocolName(key), opReturnCharts(node, (what) => `OP_RETURN ${what}: ${protocolName(key)}`))),
         ]),
         section("Policies", [
           section("Compare", [
@@ -1396,8 +1394,7 @@ export function studioPresets(client, facts, report = (problem) => console.error
   }
   /** @param {string} key */
   function protocolName(key) {
-    const name = client.OP_RETURN_KIND_NAMES[key], off = MISCOUNTED[key];
-    return off ? `${name} (${off})` : name;
+    return client.OP_RETURN_KIND_NAMES[key];
   }
   /** @param {string} key */
   function versionName(key) {
