@@ -35,10 +35,10 @@ const ANSWERS = [
   ["circulating_supply", 120_000, 120_000 * 50 - 100, "arithmetic: the same"],
   ["realized_cap", 100_000, 415_871.93, PRICED],
   ["realized_cap", 120_000, 2_245_668.71, PRICED],
-  ["realized_cap", 840_000, 561_460_609_967.06, REGRESSION],
-  ["realized_cap", 965_000, 1_065_123_242_132.62, REGRESSION],
-  ["mvrv", 840_000, 2.236218, REGRESSION],
-  ["mvrv", 965_000, 1.4860474, REGRESSION],
+  ["realized_cap", 840_000, 562_043_031_600.81, REGRESSION],
+  ["realized_cap", 965_000, 1_066_050_035_899.68, REGRESSION],
+  ["mvrv", 840_000, 2.2343833, REGRESSION],
+  ["mvrv", 965_000, 1.4862148, REGRESSION],
 ];
 /** Blocks replayed: past the repeated coinbases and the first real prices, and about 20 s of work. */
 const REPLAYED = 120_000;

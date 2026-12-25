@@ -10,9 +10,12 @@ All notable changes to Bitview will be documented in this file.
 
 In short, since v2026.12.3:
 
-- **If you run Bitview:** the first start computes a part of the series again, once: about @FIRST_START_MINUTES@ minutes on an
-  Apple M6. It needs 49 GB of free disk for that time, and about 80 GB is quickest. Until it is ready every request gets
-  503, and `localhost:3110` says how far it is: a script or a load balancer waits for `/health` to answer 200.
+- **If you run Bitview:** the first start works out the data of every address and everything in dollars again, once: about
+  @FIRST_START_MINUTES@ minutes on an Apple M6. Have 50 GB of free disk before you upgrade (December 2026; it grows with
+  the chain); with 90 GB it is quickest, with 50 it takes about @LITTLE_ROOM_MINUTES@ minutes. With less it changes nothing,
+  says how much is missing and waits: make room and it goes on by itself, or start v2026.12.3 again, which still runs on the
+  same data. Until it is ready every request gets 503, and `localhost:3110` says how far it is: a script or a load balancer
+  waits for `/health` to answer 200.
 
 ### Known faults in this release
 
@@ -27,13 +30,6 @@ Eternity Wall say so in their first line.
   match. Some readable text counts as a bare hash, Komodo or VeriBlock, whose outputs are told by their length.
 
 ### Breaking Changes
-
-#### API
-
-- `/api/oracle/blocks/{height}` and `/api/oracle/live` keep their fields, and some hold another number, as the price is read
-  by a new rule: `fit` is the scores of the 200 bins of a decade around the last answer (it was 241 around this one), `scores`
-  the 24 of them nearest to it, both in points from the lowest, and `histogram` weighs each block half the one after it. Both
-  answer from block 340,001 on, and `/api/oracle/payments/{start}` from 340,128, not from block 508,000.
 
 #### Crates
 
@@ -113,19 +109,20 @@ Eternity Wall say so in their first line.
     - 24 August 2015: 5,265,795 BTC were in profit, not 7,479,805.
     - 20 November 2018: the price is $4,363, not $5,026, and that day's net realized loss $660 million, not $499.
   - The realized price moves by 1.3% at most, on 28 May 2017: $717, not $727.
-  - The first start after the upgrade works all of it out again, once: 8 minutes and 17 seconds on an Apple M6, for the
-    price alone, with 83 GB written. While it runs it needs about 62 GiB of free disk, and every request gets 503.
+  - The entries below leave the new price aside: what they call unchanged, and how far they say something moves, is without
+    it. Only the discount group's new figures include it.
 - Changed definition: before bitcoin's first price (block 74,641, 16 August 2010) a series that rests on the price has no
   value, null, or an empty cell in CSV. It read 0 dollars, or all coins for `supply_in_profit`, which passed for a price
-  and a profit nobody had. The bitcoin spent in profit or in loss over 1, 7, 30 or 365 days starts with the first block
-  whose days are all priced, as sums in dollars did. Rows stay where they were, and `version` moves by one for each of
-  these series. `price_ohlc`, whose type had no null, now has one in the clients. In `/api/series/compute` those days
-  are a gap: `mean(price)` by day over 2009 and 2010 is 0.156, not 0.030.
+  and a profit nobody had. The bitcoin spent in profit or in loss over 1, 7, 30 or 365 days
+  (`*transfer_volume_in_{profit,loss}_sum_{24h,1w,1m,1y}`) starts with the first block whose days are all priced, as sums
+  in dollars did. Rows stay where they were, and `version` moves by one for each of these series. `price_ohlc`, whose type
+  had no null, now has one in the clients. In `/api/series/compute` those days are a gap: `mean(price)` by day over 2009
+  and 2010 is 0.156, not 0.030.
 - Before the first price, `/api/urpd/{cohort}/{point}` answers 404 `no_data` and says where the price starts, and the
   `USD` of `/api/v1/mining/blocks/fees` and `/api/v1/mining/blocks/rewards` is null, or the mean over the priced blocks
   of a stretch that holds some. A block's `extras.price` (`/api/v1/blocks`, `/api/v1/block/{hash}`) is null too. They
   read 0.
-- Changed definition: bitcoin spent in profit (`transfer_volume_in_profit`, and each group's) is counted from the
+- Changed definition: bitcoin spent in profit (`*transfer_volume_in_profit`, each group's too) is counted from the
   first price on. What moved before it, 7,689,008.79 BTC, counted as in profit, so the running totals in bitcoin
   (`*transfer_volume_in_profit_cumulative`) were that much too high at every block, 0.12% of all holders' today, and
   the year 2010 read 18,098,484 BTC, not 10,762,108. The totals in profit and in loss together are now that much less
@@ -144,40 +141,38 @@ Eternity Wall say so in their first line.
   block. On Bedrock, with Mobile, "In November 2012, 3 of 100 did" now reads "No coin was that old in November 2012."
 - Changed definition: the time between blocks (`block_interval`) is counted from the latest time any block before it gave,
   so that the times add up to the time that passed. A miner's clock can put a block before the one it follows: that step
-  back counted as 0 and was never taken off, so `block_interval_avg_*`, `_sum_*` and `_cumulative` read too high, by
-  0.65% over a year, on average. The blocks of 2014 were 549.6 seconds apart and are 535.7, as Bitcoin Core's times give.
-  A block's own value changes on 20,447 blocks, 2% of them, while clocks catch up after such a step; it is 0 for a block
-  whose time is no later than one already seen. The first start after the upgrade works out this one column again.
+  back counted as 0 and was never taken off, so `block_interval_avg_*`, `block_interval_sum_*` and
+  `block_interval_cumulative` read too high, by 0.65% over a year, on average. The blocks of 2014 were 549.6 seconds apart
+  and are 535.7, as Bitcoin Core's times give. A block's own value changes on 20,447 blocks, 2% of them, while clocks
+  catch up after such a step; it is 0 for a block whose time is no later than one already seen. The first start after the
+  upgrade works out this one column again.
 - The price's ratio to its averages and to six reference prices divides by the exact average or price, not by the one
   rounded to the cent. While prices were a few cents, that rounding put the ratios off by up to a half: at block 77,777
   the ratio to the Vaulted Price was 6.0 and is 11.08, at block 90,000 the ratio to the Balanced Price was 9.33 and is
   8.12, and at block 110,000 the ratio to CVDD was 45 and is 48.72. The six are `active_price_ratio`,
-  `vaulted_price_ratio`, `cointime_price_ratio`, `cvdd_ratio`, `balanced_price_ratio` and `delta_price_ratio`; none was
-  more than 1% off at any block after 9 June 2011. The averages are `price_sma_*_ratio` and `price_ema_*_ratio` (up to
-  8.3% off at a day's close, over 1% at some block until 31 May 2011), with the Mayer Multiple among them (up to 1.3%).
-  Where a price rounded to zero cents there was no ratio, and there is one now; it stops at 4,294.967, the most the type
-  holds, on 523 blocks up to April 2011. The prices themselves are unchanged.
+  `vaulted_price_ratio`, `cointime_price_ratio`, `cvdd_ratio`, `balanced_price_ratio` and `delta_price_ratio` (the first
+  three are also served as `active_mvrv`, `vaulted_mvrv` and `cointime_mvrv`); none was more than 1% off at any block
+  after 9 June 2011. The averages are `price_sma_*_ratio` and `price_ema_*_ratio` (up to 8.3% off at a day's close, over
+  1% at some block until 31 May 2011), with the Mayer Multiple (`mayer_multiple`) among them (up to 1.3%). Where a price
+  rounded to zero cents there was no ratio, and there is one now; it stops at 4,294.967, the most the type holds, on 523
+  blocks up to April 2011. The prices themselves are unchanged.
 - **Rarity Meter's bands move, up to today,** as they rank every ratio since block 210,000, and some of those were still
-  off, by 0.21% at most: a band of these six prices by at most 0.29% at a day's close, and with them the meters of the
-  whole cycle and of everything together. The power law moves by at most 0.0005%, its edges by 0.044%. The first start
-  after the upgrade works these out again.
-- Changed definition: a transaction counts as paid for (`cpfp_parent_tx_*`) when it paid less than its share, by weight, of
-  its group's fee, and as paying for others (`cpfp_child_tx_*`) when it paid more: by at least one satoshi, and at least the
-  price of one vbyte at the group's rate. Before, it was enough that its own fee rate and its group's, each rounded up to a
-  thousandth of a sat/vB, came out different, so many counted where nothing had been paid for another. One can count without
-  the other: nine transactions each helped by less than a satoshi, and one that gave seven. Over the whole history there are
-  PARENTS_AFTER parents, not PARENTS_BEFORE, and CHILDREN_AFTER children, not CHILDREN_BEFORE. A block's transaction
+  off, by 0.21% at most: a band of these six prices
+  (`{active_price,vaulted_price,cointime_price,cvdd,balanced_price,delta_price}_*rarity_*`) by at most 0.29% at a day's
+  close, and with them the meters of the whole cycle and of everything together (`cycle_rarity_*`, `rarity_meter_*`). The
+  power law moves by at most 0.0005%, its edges by 0.044%. The first start after the upgrade works these out again.
+- Changed definition: a transaction counts as paid for (`cpfp_parent_tx_*`) when it paid less than its share, by weight,
+  of its group's fee, and as paying for others (`cpfp_child_tx_*`) when it paid more: by at least one satoshi, and at
+  least the price of one vbyte at the group's rate. Before, it was enough that its own fee rate and its group's, each
+  rounded up to a thousandth of a sat/vB, came out different, so many counted where nothing had been paid for another. One
+  can count without the other: nine transactions each helped by less than a satoshi, and one that gave seven. Up to block
+  981,304 there are 173,037,395 parents, not 258,171,823, and 88,028,755 children, not 161,672,506. A block's transaction
   summaries mark the same ones, and `rate` there is the group's exact rate even where it differs by less.
-
-#### API
-
-- A block's average fee rate (`extras.avgFeeRate`) is a whole number of sat/vB, rounded down, as Bitcoin Core's
-  `getblockstats` and mempool.space give it: 10 for block 709,632, where it was 10.702. If you need the decimals, divide
-  `extras.totalFees` by the virtual size of the block's transactions but its coinbase: their weight / 4.
-- `GET /api/v1/cpfp/{txid}` no longer rounds its fee rates, `effectiveFeePerVsize` and each chunk's `feerate`: they are the
-  fee over the weight / 4, such as 0.22838871759, where the answer was 0.229. mempool.space gives the same for waiting and
-  recent payments, and six digits for older ones. The `rate` of a replaced or replacing payment
-  (`GET /api/v1/replacements`, `GET /api/v1/tx/{txid}/rbf`) is still rounded up to a thousandth.
+- `tx_effective_fee_rate_low_estimate`, and with it `feeRange[0]` on the block routes and `avgFee_0` in the block fee
+  rates, leaves free transactions out: one of them over 1% of a block's vsize, a pool's own payout, made it 0. Block
+  980112 goes from 0 to 0.152 sat/vB. It is 0 only when nobody paid: 3 of the last 52,560 blocks, was 377. The other
+  fee statistics, by block and by period, count free transactions as before. The first start after the upgrade works out
+  the fee statistics and the stored block rows again, within the time given at the top.
 - The bitcoin spent by addresses of each balance, and the realized profit and loss beside it
   (`balance_{range}_{transfer_volume,realized_profit,realized_loss}`, and over time
   `balance_{range}_{transfer_volume,realized_profit,realized_loss}_*`), was wrong whenever an address received and spent
@@ -195,6 +190,20 @@ Eternity Wall say so in their first line.
   `output_back_to_input_address_count_{cumulative,sum_24h,sum_1w,sum_1m,sum_1y}`), counted pay-to-anchor outputs too.
   They have no address type, anyone can spend them, and every other address count leaves them out. It mattered from July
   2026 on: 20 December has 422,152, not 577,216. Every past value is corrected.
+
+#### API
+
+- `/api/oracle/blocks/{height}` and `/api/oracle/live` keep their fields, and some hold another number, as the price is read
+  by a new rule: `fit` is the scores of the 200 bins of a decade around the last answer (it was 241 around this one), `scores`
+  the 24 of them nearest to it, both in points from the lowest, and `histogram` weighs each block half the one after it. Both
+  answer from block 340,001 on, not 508,001, and `/api/oracle/payments/{start}` from 340,128, not 508,032.
+- A block's average fee rate (`extras.avgFeeRate`) is a whole number of sat/vB, rounded down, as Bitcoin Core's
+  `getblockstats` and mempool.space give it: 10 for block 709,632, where it was 10.702. If you need the decimals, divide
+  `extras.totalFees` by the virtual size of the block's transactions but its coinbase: their weight / 4.
+- `GET /api/v1/cpfp/{txid}` no longer rounds its fee rates, `effectiveFeePerVsize` and each chunk's `feerate`: they are the
+  fee over the weight / 4, such as 0.22838871759, where the answer was 0.229. mempool.space gives the same for waiting and
+  recent payments, and six digits for older ones. The `rate` of a replaced or replacing payment
+  (`GET /api/v1/replacements`, `GET /api/v1/tx/{txid}/rbf`) is still rounded up to a thousandth.
 
 ### Website
 
@@ -409,7 +418,7 @@ Eternity Wall say so in their first line.
   the renamed series' own, its header `Link: <...>; rel="canonical"` gives today's id, and `/api/series/{series}` lists
   the former ones in `aliases`. The same calculation can still give another number than v0.12.2 did:
   - Dollar values follow today's block prices. Those from August 2010 to the end of 2011 were corrected since v0.12.2, and
-    every one from January 2015 on is read by a new rule (Series values, below). Where a price
+    every one from January 2015 on is read by a new rule (Series values, above). Where a price
     decides which coins count (entry groups, in profit or in loss), bitcoin amounts and counts move with it too.
   - They are rounded to the nearest cent, where v0.12.2 cut them: one can be a cent higher, and a sum up to a cent for
     each block in it, which shows where the value is only a few cents itself, as in the first years.
@@ -492,7 +501,7 @@ Eternity Wall say so in their first line.
   to a fresh address can't be told apart and counts as sent. The field is left out while an output the transaction
   spends isn't known yet.
 - `tx_fee_avg` and `tx_fee_avg_usd`: the average transaction fee, also called the fee per transaction. All the fees of a
-  block, a day or a year divided by its transactions, coinbases left out: 199,362 sats, or $127.58, on 20 April 2024.
+  block, a day or a year divided by its transactions, coinbases left out: 199,362 sats, or $127.65, on 20 April 2024.
   A few high fees pull it up: `tx_fee_median` is what a usual payment paid. Over the last 24 hours, week, month and year
   too: `tx_fee_avg_24h` moves with each block, where `tx_fee_avg` by day is the UTC day's own. All in dollars as well.
 - `received_unspent_after_1y_share`, for 22 times from an hour to 15 years: of 100 bitcoin received, how many would stay
@@ -550,11 +559,14 @@ Eternity Wall say so in their first line.
 - **If you upgrade:** a finished index is taken as it is, and the changes to the first sync have nothing computed again. A
   first sync that an older version left unfinished starts again from the first block, unless what it had read ends 72 to 10,000 blocks before
   the chain's end: then it goes on from there.
-- **If you go back to v2026.12.3:** a finished index is taken as it is, and the series this release computed again are
-  computed once more. A first sync stopped while it was still reading the chain starts again from the first block.
+- **If you go back to v2026.12.3:** a finished index is taken as it is, and the data of every address and everything in
+  dollars is worked out once more. Have 90 GB of free disk first: v2026.12.3 doesn't look, and with too little it fills the
+  disk, Bitcoin Core's too. A first sync stopped while it was still reading the chain starts again from the first block.
 
 ### Fixes
 
+- An upgrade that works out every address's data again asks for the room on the disk before it replaces anything. Versions
+  before this one didn't look: with too little room they filled the disk, Bitcoin Core's too.
 - On a Mac, a copy of the data folder made on the same disk just after Bitview stopped (Finder's Duplicate, `cp -c`) could
   be damaged: opened with it, Bitview didn't start, or threw the data of `addresses` or `indexer` away and worked it out
   again. The table of what a plugin's file holds was longer than its content, and macOS could leave a piece of another
@@ -573,11 +585,6 @@ Eternity Wall say so in their first line.
 - Before a long step that logged nothing until its end, the log says what is computed and for how many blocks ("Ages:
   computing 981262 blocks"): on a first sync, and on a start that computes something again after an upgrade. The longest
   silent one, Silent payments, took 12 minutes on a laptop. A normal update adds no line.
-- `tx_effective_fee_rate_low_estimate`, and with it `feeRange[0]` on the block routes and `avgFee_0` in the block fee
-  rates, leaves free transactions out: one of them over 1% of a block's vsize, a pool's own payout, made it 0. Block
-  980112 goes from 0 to 0.152 sat/vB. It is 0 only when nobody paid: 3 of the last 52,560 blocks, was 377. The other
-  fee statistics, by block and by period, count free transactions as before. The first start after the upgrade works out
-  the fee statistics and the stored block rows again, about a minute and a half on an M6.
 - After a reorg, a stop during the next update could leave the replaced block's rows in the series for good: they were cut
   in memory, and the next start no longer knew to work them out again. On a test chain 266 of 115,760 series reads were
   wrong, one showing 300 BTC moved in a block that moved none.
@@ -605,7 +612,7 @@ Eternity Wall say so in their first line.
 - Bedrock's 10-year cut left out 148,000 coins on the deepest day of the 2018–19 visit, counted by coins, not 168,000:
   the page read the end of that week. Most of the loss on paper sits in coins that moved in the last three years, not
   "lately".
-- Stack names its $124,672 the record close: the all-time high, $125,651, was reached within a day. A first day too early
+- Stack names its $124,963 the record close: the all-time high, $125,612, was reached within a day. A first day too early
   is told the earliest day for a plan, not that prices begin there.
 - A run that ended by an error lost what left the mempool since the last save. It is saved then too.
 - Where a process may open fewer than 2,048 files, Bitview kept more block files open than that left room for. It keeps
