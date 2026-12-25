@@ -2368,7 +2368,8 @@
       });
       // By hash, so a block replaced at the same height is seen too.
       const readTip = alone(async () => {
-        if (state.tipHash !== undefined && (await get("/blocks/tip/hash")) === state.tipHash) return;
+        if (state.tipHash !== undefined && (await get("/blocks/tip/hash")) === state.tipHash && (document.hidden || !state.again)) return;
+        const { again } = state;
         const was = { hash: state.tipHash, tip: state.tip };
         const shot = state.tipHash === undefined ? null : snapshot();
         const latest = await get("/v1/blocks");
@@ -2378,7 +2379,9 @@
         if (!state.booted) return;
         memo.clear();
         readProjected().catch(() => {});
-        await render();
+        await render(true);
+        // (A first drawing that failed left the page marked as building.)
+        if (again && !state.again) document.documentElement.removeAttribute("data-drawing");
         if (latest[0].previousblockhash === was.hash && latest[0].height === was.tip + 1) fly(shot, latest[0]);
       });
       let flight = null;
@@ -3483,8 +3486,15 @@
         const place = inNext ? 0 : Math.max(1, Math.floor(aheadOf(k.effective) / 1e6));
         const [rbf, cpfp] = await Promise.all([`/v1/tx/${k.txid}/rbf`, `/v1/cpfp/${k.txid}`].map((path) => get(path).catch(() => null)));
         const root = rbf?.replacements?.tx.txid;
-        if (state.view === v && (inNext !== k.inNext || place !== k.place || (cpfp?.feeShortfall ?? k.bump) !== k.bump || (root && root !== k.txid))) render();
+        if (state.view === v && (inNext !== k.inNext || place !== k.place || (cpfp?.feeShortfall ?? k.bump) !== k.bump || (root && root !== k.txid))) render(true);
       }
+      // An open address is asked for while it can be seen, and drawn again once what waits to confirm there has changed.
+      const recheckAddress = alone(async () => {
+        const v = state.view;
+        if (document.hidden || !v?.waiting) return;
+        const { mempool_stats } = await get(`/address/${v.address}`);
+        if (state.view === v && JSON.stringify(mempool_stats) !== v.waiting) await render(true);
+      });
       async function viewTx(txid) {
         const v = state.view;
         const tx = await get(`/tx/${txid}`).catch((e) => (e.status === 404 ? null : Promise.reject(e)));
@@ -3722,7 +3732,7 @@
 
       // An address's kind in people's words: one for every type of output that has an address.
       const SCRIPTS = { p2pk65: "Public key", p2pk33: "Public key", p2pkh: "Legacy", p2sh: "Script hash", p2wpkh: "SegWit", p2wsh: "SegWit script", p2tr: "Taproot", p2a: "Anchor" };
-      async function viewAddress(address) {
+      async function viewAddress(address, refresh) {
         const v = state.view;
         const [a, key, txs, listed] = await Promise.all([
           get(`/address/${address}`),
@@ -3792,7 +3802,7 @@
             })
             .join("")}<rect x="${left}" y="${middle - 1}" width="${right - left}" height="2" style="fill:var(--faint)"/></svg></figure>`;
         };
-        $("view").innerHTML = `
+        const html = `
           <div class="focus address">
             <div class="lead">
               <p class="lead-kicker"><span class="chip">${SCRIPTS[a.address_type] ?? a.address_type}</span>${key.exposed ? `<a class="chip" href="/exposed/">Key exposed</a>` : ""}${copyPill(address, "Copy")}</p>
@@ -3824,6 +3834,36 @@
               .join("")}</ul>${coins.length > 100 ? `<p class="more">The oldest 100 of ${int(coins.length)} listed.</p>` : ""}${listed ? "" : `<p class="more">More coins than the server lists one by one.</p>`}</div></section>`
               : ""
           }`;
+        if (refresh) {
+          // (What is at the window's top stays there as a line comes in above it, in Safari too, whose scroll anchoring missed
+          // it. The highest one in sight, not the first: that's the left column, stuck where it is.)
+          const topOf = (n) => n.getBoundingClientRect().top;
+          const inSight = scrollY ? [...$("view").querySelectorAll("li, p, h2, dl")].filter((n) => n.getBoundingClientRect().bottom > 0) : [];
+          const [top] = inSight.sort((a, b) => topOf(a) - topOf(b));
+          const y = top && topOf(top);
+          redraw($("view"), Object.assign($("view").cloneNode(), { innerHTML: html }));
+          if (top?.isConnected) scrollBy({ top: topOf(top) - y, behavior: "instant" });
+        } else $("view").innerHTML = html;
+        v.waiting = JSON.stringify(a.mempool_stats);
+      }
+      // Draws `now` over `was`, and what was there stays the same node, with its focus and selection. A part is known by its
+      // tag and first class, a listed row by its link too.
+      const partOf = (n) => `${n.nodeName} ${n.classList?.[0]} ${n.nodeName === "LI" && n.querySelector("a")?.href}`;
+      function redraw(was, now) {
+        if (was.isEqualNode(now)) return;
+        if (!now.attributes) return void (was.data = now.data);
+        for (const { name, value } of now.attributes) was.setAttribute(name, value);
+        const left = [...was.childNodes];
+        for (const part of [...now.childNodes]) {
+          const i = left.findIndex((n) => partOf(n) === partOf(part));
+          if (i < 0) {
+            was.insertBefore(part, left[0] ?? null);
+            continue;
+          }
+          for (const gone of left.splice(0, i)) gone.remove();
+          redraw(left.shift(), part);
+        }
+        for (const gone of left) gone.remove();
       }
       function addressRows(rows) {
         return rows
@@ -3849,17 +3889,25 @@
         return { kind: "missing" };
       }
       const isHeight = (r) => /^\d{1,7}$/.test(r);
+      const isMiss = (e) => e?.status === 404 || e?.status === 400;
       const fail = (e) =>
         ($("view").innerHTML =
-          e?.status === 404 || e?.status === 400
+          isMiss(e)
             ? `<div class="wait"><p>${e.code === "unsupported_type" ? "This address is valid, but Bitcoin has no use for its type yet, so Bitview keeps no history for it." : "No block, transaction or address by that."}</p><a href="${BASE}">Back to the block forming now</a></div>`
-            : `<div class="wait"><p>The server didn't answer. It will be tried again as the chain moves.</p></div>`);
-      async function render() {
+            : `<div class="wait"><p>The server didn't answer. This page keeps asking until it does.</p></div>`);
+      // A `refresh` draws the open view again, unasked: it isn't faded, and one the server doesn't answer leaves it as it is.
+      // Whatever wasn't answered is asked again at the next look at the tip while the page can be seen (`state.again`).
+      // One that overtakes another starts from what that one was to draw over (`v.over`), the view still on screen.
+      async function render(refresh = false) {
         flight?.cancel();
-        const was = state.view;
+        const was = state.view?.over ?? state.view;
         const v = (state.view = parse());
-        if (v.kind !== "tx" || (was?.kind !== "address" && was?.txid !== v.txid)) state.alike = new Map();
-        const slow = setTimeout(() => state.view === v && $("view").classList.add("busy"), 250);
+        refresh &&= was.done;
+        if (refresh) v.over = was;
+        state.again = false;
+        const drawn = $("view").firstElementChild;
+        if (!refresh && (v.kind !== "tx" || (was?.kind !== "address" && was?.txid !== v.txid))) state.alike = new Map();
+        const slow = refresh || setTimeout(() => state.view === v && $("view").classList.add("busy"), 250);
         v.painted = () => {
           clearTimeout(slow);
           if (state.view === v) $("view").classList.remove("busy");
@@ -3870,13 +3918,18 @@
           if (v.kind === "missing") throw Object.assign(new Error("No such address"), { status: 404 });
           if (v.kind === "home") await viewHome();
           else if (v.kind === "tx") await viewTx(v.txid);
-          else if (v.kind === "address") await viewAddress(v.address);
+          else if (v.kind === "address") await viewAddress(v.address, refresh);
           else if (/^next-\d+$/.test(v.ref)) await viewQueued(Number(v.ref.slice(5)));
           else await viewBlock(v.ref);
         } catch (e) {
-          if (state.view === v) (v.failed = true), fail(e);
+          if (state.view !== v) return;
+          v.failed = true;
+          state.again = !isMiss(e);
+          if (!refresh || !state.again) fail(e);
+          else if ($("view").firstElementChild === drawn) state.view = was;
         } finally {
           v.done = true;
+          v.over = null;
           v.painted();
         }
       }
@@ -3996,7 +4049,7 @@
       const placeholder = () => ($("find").q.placeholder = narrowBar.matches ? "Height, txid or address" : "Search a block, transaction or address");
       narrowBar.addEventListener("change", placeholder);
       placeholder();
-      lightScheme.addEventListener("change", () => (thumbs.clear(), render()));
+      lightScheme.addEventListener("change", () => (thumbs.clear(), render(true)));
 
       const tipKnown = readTip().catch(() => {});
       const ready = Promise.allSettled([tipKnown, readProjected(), readPrice()]);
@@ -4029,7 +4082,10 @@
       const follow = () => !document.hidden && showsNext() && readNext().catch(() => {});
       setInterval(follow, 4000);
       document.addEventListener("visibilitychange", follow);
-      setInterval(() => readTip().catch(() => {}), 10000);
+      // The address after the tip: a payment that's in the new block is drawn once.
+      const look = () => readTip().catch(() => {}).then(recheckAddress).catch(() => {});
+      setInterval(look, 10000);
+      document.addEventListener("visibilitychange", () => document.hidden || look());
       setInterval(() => readProjected().catch(() => {}), 10000);
       setInterval(() => readPrice().catch(() => {}), 30000);
       setInterval(() => readDifficulty().catch(() => {}), 120000);
