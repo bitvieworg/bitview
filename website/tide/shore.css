@@ -1,0 +1,77 @@
+@font-face { font-family: Gabarito; src: url(/tide/gabarito-500.woff2) format("woff2"); }
+:root { --ink: #04323b; --paper: #f7faf9; --paper-ink: #12282c; --sand: #dedbd1; --sea: #57afb9; --wet: rgb(58 84 92 / .72); --film: rgb(38 62 66 / .34); --mark: #26393c; --grain: #fbf9f2; --shade: rgb(60 62 58 / .34); }
+@media (prefers-color-scheme: dark) { :root { --ink: #eefafa; --paper: #0b2a33; --paper-ink: #eefafa; --sand: #3a414a; --sea: #133849; --wet: rgb(3 8 13 / .86); --film: rgb(0 6 10 / .5); --mark: #e2ebef; --grain: #c3ccd4; --shade: rgb(0 3 8 / .5); } }
+* { box-sizing: border-box; margin: 0; }
+html { background: var(--sea); -webkit-text-size-adjust: 100%; overscroll-behavior-y: none; overflow-anchor: none; scrollbar-width: none; }
+html.ashore { background: var(--sand); }
+body { font: 15px/1.3 Gabarito, "Gabarito Fallback", system-ui, sans-serif; color: var(--ink); -webkit-tap-highlight-color: transparent; }
+/* (clip, not hidden: a hidden box can still be scrolled, by a search in the page or by focus, and then ends in a strip without sand) */
+#beach { position: relative; overflow: clip; user-select: none; -webkit-user-select: none; cursor: default; }
+#beach > div { position: absolute; left: 0; right: 0; pointer-events: none; }
+#sand { inset: 0; background: url(/tide/sand-light.webp) 0 0 / 256px; }
+#stones canvas { position: absolute; left: 0; display: block; }
+#stones::before { content: ""; position: absolute; inset: auto 0 100%; height: 300px; background: var(--wet); }
+#drops canvas, #one canvas { position: absolute; left: 0; top: 0; }
+#loose div { position: absolute; left: 0; right: 0; background: url(/tide/grains-light.webp); -webkit-mask: linear-gradient(transparent, #000 44px, #000 calc(100% - 22px), transparent); mask: linear-gradient(transparent, #000 44px, #000 calc(100% - 22px), transparent); }
+#loose i { position: absolute; background: url(/tide/rock-light.webp) center / 100% 100%; }
+#loose b { position: absolute; left: 18px; width: 28px; height: 26px; background: radial-gradient(circle at 50% 50%, var(--grain) 1.8px, transparent 2.6px), radial-gradient(circle at 57% 60%, var(--shade) 2px, transparent 4px), radial-gradient(closest-side, var(--shade), transparent); }
+#amounts span { position: absolute; translate: -50% -50%; line-height: 1; white-space: nowrap; color: rgb(14 24 28); text-shadow: 1px 1px rgb(255 255 255 / .75), 0 0 4px rgb(255 255 255 / .5); } #amounts .pale { color: #fff; text-shadow: -1px -1px rgb(0 0 0 / .8), 0 0 4px rgb(0 0 0 / .8); }
+#film { background: linear-gradient(transparent, var(--film) 40px); opacity: 0; }
+#marks p { position: absolute; left: 20px; color: var(--mark); font-size: 15px; white-space: nowrap; }
+/* The sea is one painted sheet with its shore at the bottom: at rest most of it lies above the page, and a block pulls it down over the beach. */
+#sea, #sea canvas, #wash { will-change: transform; } #sea canvas, #wash canvas { position: absolute; left: 0; bottom: 0; }
+@media (prefers-color-scheme: dark) { #sand { background-image: url(/tide/sand-dark.webp); } #loose div { background-image: url(/tide/grains-dark.webp); } #loose i { background-image: url(/tide/rock-dark.webp); } }
+@media (prefers-reduced-motion: no-preference) {
+  #sea canvas { animation: swash 5.2s cubic-bezier(.45, 0, .4, 1) infinite alternate; }
+}
+@keyframes swash { from { transform: translateY(-9px); } to { transform: translateY(9px); } }
+
+header { position: absolute; top: 14px; left: 20px; }
+header a { display: flex; align-items: center; gap: 8px; height: 44px; margin: -10px 0; color: inherit; text-decoration: none; font-size: 17px; }
+header i { width: 18px; height: 21px; background: currentColor; -webkit-mask: url(/assets/logo/logo.svg) center / contain no-repeat; mask: url(/assets/logo/logo.svg) center / contain no-repeat; }
+#line { position: absolute; top: 56px; left: 20px; width: min(340px, calc(100% - 40px)); font: 27px/1.12 Gabarito, "Gabarito Fallback", system-ui, sans-serif; letter-spacing: -.012em; text-wrap: balance; }
+
+#you { position: absolute; left: -36px; top: -36px; width: 72px; height: 72px; padding: 0; border: 0; background: none; font: inherit; touch-action: none; cursor: grab; will-change: transform; outline: none; }
+#you img { position: absolute; left: 50%; top: 50%; width: var(--size); height: var(--size); margin: calc(var(--size) / -2); transition: scale .18s cubic-bezier(.2, .7, .3, 1); pointer-events: none; filter: drop-shadow(1.5px 2.5px 2px rgb(0 0 0 / .45)); }
+#you.held { cursor: grabbing; } #you.held img { scale: 1.22; } #you:focus-visible img { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 50%; }
+#you span, #one p { background: var(--paper); color: var(--paper-ink); border-radius: 15px; white-space: nowrap; box-shadow: 0 1px 1px rgb(0 0 0 / .12), 0 5px 16px rgb(0 0 0 / .22); }
+#you span { position: absolute; left: 50%; top: 50%; translate: var(--lean, -50%) var(--drop, 26px); padding: 5px 11px 6px; font-size: 15px; line-height: 19px; }
+#one { width: 0; height: 0; }
+#one p { position: absolute; padding: 10px 14px; font-size: 15px; line-height: 20px; pointer-events: auto; }
+#one b { display: block; font: 22px/26px Gabarito, "Gabarito Fallback", system-ui, sans-serif; }
+#one button { display: block; height: 44px; margin: 0 0 -8px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; cursor: pointer; }
+#tall { position: fixed; top: 0; width: 4em; padding-right: 10vw; height: 100svh; visibility: hidden; pointer-events: none; } /* its size tells of a turned page and of larger text */
+@media (orientation: landscape) { #line { width: calc(100% - 40px); } }
+#line span, #after:not(.told) :is(#rate, #whole, #extra) { visibility: hidden; } /* figures: their room until the server has said them */
+#marks p { font-size: 15px; line-height: 20px; white-space: normal; max-width: min(620px, calc(100% - 40px)); }
+#marks span, #marks b { display: block; } #marks .stop { translate: 0 -50%; } #marks .low { translate: none; } #marks b { font: 22px/26px Gabarito, "Gabarito Fallback", system-ui, sans-serif; }
+header { right: 20px; display: flex; justify-content: space-between; pointer-events: none; } header > * { pointer-events: auto; }
+#find { display: flex; margin: -10px -12px; } #find button { display: flex; align-items: center; gap: 7px; height: 44px; padding: 0 12px; border: 0; background: none; color: inherit; font: inherit; font-size: 17px; white-space: nowrap; cursor: pointer; } #find.on button { font-size: 0; gap: 0; } #find svg { display: block; width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+#find input { display: none; } #find.on input { display: block; width: min(250px, 60vw); height: 44px; border: 0; border-radius: 15px; padding: 0 14px; margin-right: 12px; background: var(--paper); color: var(--paper-ink); font: 16px Gabarito, "Gabarito Fallback", system-ui, sans-serif; box-shadow: 0 5px 16px rgb(0 0 0 / .22); }
+#you[hidden], #one[hidden] { display: none; }
+#one table { border-spacing: 0; } #one td { padding: 2px 16px 2px 0; } #one td + td { padding-right: 0; }
+#one.lit canvas { border-radius: 50%; box-shadow: 0 0 0 2.5px #fff, 0 0 36px 12px rgb(255 255 255 / .75); }
+/* The beach's whole length, from the first paint on: shore.js draws the stones as large as it takes to fill it. */
+#beach { min-height: calc(130svh + 72em); } html:not([data-ready]) #stones::before { display: none; }
+#after { position: relative; background: linear-gradient(transparent, var(--sand)) 0 100% / 100% 90px no-repeat, url(/tide/sand-light.webp) 0 0 / 256px; color: var(--mark); padding: 40px 20px 0; overflow: hidden; } 
+#after > * { position: relative; } #after section { max-width: 460px; margin-bottom: 34px; } #after h2 { font: 22px/26px Gabarito, "Gabarito Fallback", system-ui, sans-serif; margin-bottom: 6px; } #after p { font-size: 16px; line-height: 23px; }
+#after img { display: block; height: auto; width: calc(100% + 8px); margin: 70px -4px 0; padding-bottom: calc(26px + env(safe-area-inset-bottom)); }
+@media (min-width: 700px) { #after { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 40px; } #after img { grid-column: 1 / -1; } }
+@media (prefers-color-scheme: dark) { #after { background-image: linear-gradient(transparent, var(--sand)), url(/tide/sand-dark.webp); } }
+#marks span, #after p { text-wrap: pretty; } #marks span:first-child:not(:last-child) { text-wrap: balance; }
+#after .next { text-wrap: wrap; grid-column: 1 / -1; margin-top: 6px; } #after .next a { white-space: nowrap; padding: 11px 0; color: inherit; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+#find input:focus { outline: 2px solid var(--ink); outline-offset: 2px; }
+/* the sea stands from the first paint, where the page will paint it */
+html:not([data-sea]) #sand::before { content: ""; position: absolute; inset: 0 0 auto; height: 208px; background: url(/tide/swash-light.webp) -250px 100% / 1200px 300px repeat-x; }
+@media (min-width: 700px) { html:not([data-sea]) #sand::before { background-position-x: 0; } }
+@media (orientation: landscape) { html:not([data-sea]) #sand::before { height: 170px; } }
+@media (prefers-color-scheme: dark) { html:not([data-sea]) #sand::before { background-image: url(/tide/swash-dark.webp); } }
+.night { display: none; } @media (prefers-color-scheme: dark) { .night { display: inline; } .day { display: none; } }
+#marks > p:not([style]) { top: 77svh; } /* until it is known how far the next wave comes */
+/* Its share card (scripts/home.mjs sets data-card): the price over the sea, and the stones of the next wave. */
+[data-card] {
+  --card: own; --card-dated: yes;
+  :is(header, #you, #one, #marks, #amounts, #after) { display: none; }
+  #line { top: 88px; left: 72px; width: 1000px; font-size: 44px; line-height: 1.15; }
+  #line::before { content: "Tide"; display: block; font-size: 112px; line-height: 1; }
+}
