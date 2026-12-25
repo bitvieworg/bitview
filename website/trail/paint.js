@@ -25,7 +25,7 @@ export function paint(/** @type {Pen} */ pen, /** @type {Frame} */ frame) {
   if (its.length === painted.length && its.every((value, i) => value === painted[i])) return;
   painted = its;
   pen.clearRect(0, 0, pen.canvas.width, pen.canvas.height);
-  if (layout.flat) choice.past === "on" && flatPast(pen, frame);
+  if (layout.flat) standPosts(pen, layout), choice.past === "on" && flatPast(pen, frame);
   else deepPast(pen, frame);
   // (A day whose coins aren't here yet stands where it is, on the nearest week's.)
   wall(pen, layout, day, row, layout.flat ? 1 : 0.82);
@@ -398,6 +398,14 @@ function trail(/** @type {Pen} */ pen, /** @type {Layout} */ layout, /** @type {
 // ── The years behind, flat ──
 
 const flat = document.createElement("canvas"), flatPen = /** @type {Pen} */ (flat.getContext("2d"));
+/** The posts of the board, down into the ground: the first thing painted, so all of the land stands before them. */
+function standPosts(/** @type {Pen} */ pen, /** @type {Layout} */ { posts, base }) {
+  pen.save();
+  pen.globalAlpha = 0.3;
+  pen.fillStyle = inks.foreground;
+  for (const { x, y, w } of posts) pen.fillRect(x, y, w, base - y);
+  pen.restore();
+}
 /** The past seen from the front, painted apart, then laid under the day, faint. */
 function flatPast(/** @type {Pen} */ pen, /** @type {Frame} */ frame) {
   if (!frame.past.length) return;
@@ -406,6 +414,14 @@ function flatPast(/** @type {Pen} */ pen, /** @type {Frame} */ frame) {
   paintFlat(flatPen, frame);
   pen.save();
   pen.resetTransform();
+  // (Faint as it is, it hides the posts of the board behind it.)
+  pen.globalCompositeOperation = "destination-out";
+  const ratio = flatPen.getTransform().a;
+  for (const { x, w } of frame.layout.posts) {
+    const left = Math.floor(x * ratio) - 2, wide = Math.ceil(w * ratio) + 4;
+    pen.drawImage(flat, left, 0, wide, flat.height, left, 0, wide, flat.height);
+  }
+  pen.globalCompositeOperation = "source-over";
   pen.globalAlpha = 0.2;
   pen.drawImage(flat, 0, 0);
   pen.restore();

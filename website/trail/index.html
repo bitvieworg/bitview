@@ -542,7 +542,7 @@
         position: absolute;
         z-index: 2;
         left: calc(var(--gutter) - 8px);
-        top: var(--band);
+        top: var(--says);
         padding: 4px 8px 6px;
         font-size: 13px;
         line-height: 17px;
@@ -1051,15 +1051,6 @@
         #reading {
           font-size: 12px;
           line-height: 14px;
-        }
-        /* (Flat, the hills' names need the room under it: it stands in the head's empty row, two lines by two.) */
-        .screen:has(#view-2d:checked) #reading {
-          top: 2px;
-          left: calc(var(--gutter) + 84px);
-          display: grid;
-          grid-template: auto auto / auto auto;
-          grid-auto-flow: column;
-          column-gap: 20px;
         }
       }
       /* With the length for it, the sentence and the figures share a row, the day and the menus another. */
