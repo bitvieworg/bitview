@@ -35,13 +35,9 @@ import { releases } from "../website/changes/changelog.js";
  * @type {{ after: string, rows: [was: string, now: string, todo: string, multiply: string, note: string][], changed: [names: RegExp, note: string][] }}
  */
 const BY_HAND = {
-  after: "2026.12.3",
+  after: "2026.12.4",
   rows: [],
-  changed: [
-    [/^(?!age_(18m|\d+y_to_\d+y|over_15y)_)(\w+_)?transfer_volume_in_profit_cumulative$/, "counted from the first price on, in August 2010, where what moved before it counted as in profit"],
-    [/^entry_discount_(?!capital|realized_cap|(un)?realized_loss|value_destroyed|supply_in_loss|market_cap_in_loss)/, "without the coins that last moved before the first price, in August 2010, which had no price to compare"],
-    [/^age_\w+_mobility$/, "null until the first coin was that old, where it had a weight before there was any"],
-  ],
+  changed: [],
 };
 /**
  * What v0.13.0 did to the numbers of v0.12.2's series, by the names they had: the first record took it from a month's

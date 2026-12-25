@@ -29,27 +29,20 @@ import { releases } from "../website/changes/changelog.js";
  * number of times, something new is wrong; never seen, the fault is gone and its row must go.
  * @type {{ times: number, line: RegExp, why: string }[]}
  */
-const KNOWN = [
-  {
-    times: 10,
-    line: /^GET \/api\/v1\/\S+ answers (\[\] )?\.extras \.avgFeeRate as (integer now, and wasn't|number is gone)/,
-    why: "a block's average fee rate is a whole number, as Bitcoin Core and mempool.space give it: under Breaking Changes, API",
-  },
-];
+const KNOWN = [];
 
 /**
- * Series whose last digits move, each row by this part of it at most: a month's `hashrate` takes its work at its two ends, no
- * longer added up block by block (1.2e-11 at most over 216 months). Goes after v2026.12.4: empty, until another does.
+ * Series whose last digits move in this release, each row by this part of it at most. Empty until one does.
+ * @type {Map<string, number>}
  */
-const LAST_DIGITS = new Map([["hashrate", 1e-10]]);
+const LAST_DIGITS = new Map();
 
 /**
- * Where a row of a series that rests on the price may differ from v2026.12.3: what was a number before the first price,
- * August 2010, is null. The changelog says so of every such series at once, and the server names them. Goes after
- * v2026.12.4: `() => false`, until the price moves again. (By day and by block, only late rows are asked for.)
- * @param {string} index @param {number} row @param {any} is
+ * Where a row of a series that rests on the price may differ from the last release's: nowhere, until the price moves again. The
+ * changelog then says so of every such series at once, and the server names them. (By day and by block, only late rows are asked for.)
+ * @type {(index: string, row: number, is: any) => boolean}
  */
-const PRICE_MOVED = (index, row, is) => index === "month1" && row <= 19 && is === null;
+const PRICE_MOVED = () => false;
 
 const { values: flags, positionals: [SERVER] } = parseArgs({
   allowPositionals: true,
@@ -354,9 +347,7 @@ async function prices() {
     for (let start = 0; start < end; start += rows) {
       const [was, is] = (await Promise.all([LAST, SERVER].map((server) => values(server, [name], index, start, Math.min(start + rows, end))))).map((read) => read.get(name) ?? []);
       if (was.length !== is.length || was.length !== Math.min(rows, end - start)) throw new Error(`${name} by ${index} from ${start} on: ${was.length} rows before, ${is.length} now`);
-      // (Before the first price v2026.12.3 says 0, and null is right. Goes after v2026.12.4.)
-      const right = was.map((value) => ([value].flat().every((price) => price === 0) ? null : value));
-      const differs = right.flatMap((value, n) => (JSON.stringify(value) === JSON.stringify(is[n]) ? [] : [n])), n = differs[0];
+      const differs = was.flatMap((value, n) => (JSON.stringify(value) === JSON.stringify(is[n]) ? [] : [n])), n = differs[0];
       if (differs.length) report(`${name} by ${index}`, `isn't the last release's in ${differs.length} of ${was.length} rows, first ${start + n}: was ${JSON.stringify(was[n])}, is ${JSON.stringify(is[n])}. A new price rule needs the owner's yes, in NEW_PRICE_RULE`);
     }
   }
