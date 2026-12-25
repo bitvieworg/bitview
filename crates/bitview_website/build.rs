@@ -30,6 +30,9 @@ fn main() {
         ("bitview_website_media_2", bitview_website_media_2::WEBSITE),
         ("bitview_website_media_3", bitview_website_media_3::WEBSITE),
         ("bitview_website_media_4", bitview_website_media_4::WEBSITE),
+        ("bitview_website_media_5", bitview_website_media_5::WEBSITE),
+        ("bitview_website_media_6", bitview_website_media_6::WEBSITE),
+        ("bitview_website_media_7", bitview_website_media_7::WEBSITE),
     ]
     .map(|(name, compiled)| {
         let beside = manifest_dir.with_file_name(name).join("website");
@@ -156,21 +159,24 @@ fn takes(globs: &[String], rel: &str) -> bool {
         .is_some_and(|(_, taken)| taken)
 }
 
-/// Whether a file named `name` matches `glob`: `website/**/`, maybe one range of first characters (`[a-g]`, `[!a-v]`),
-/// `*` and an ending.
+/// Whether a file named `name` matches `glob`: `website/**/`, how the name starts (letters, a range as `[a-e]` or
+/// `[!a-v]`, or both: `s[a-p]`), `*` and an ending.
 fn matches(glob: &str, name: &str) -> bool {
-    let (first, ending) = glob
+    let (start, ending) = glob
         .strip_prefix("website/**/")
         .and_then(|rest| rest.split_once('*'))
         .unwrap_or_else(|| panic!("build.rs can't read the glob {glob}"));
-    let initial = name.as_bytes()[0];
-    let starts = match first.as_bytes() {
-        [] => true,
-        [b'[', b'!', from, b'-', to, b']'] => !(*from..=*to).contains(&initial),
-        [b'[', from, b'-', to, b']'] => (*from..=*to).contains(&initial),
-        _ => panic!("build.rs can't read the glob {glob}"),
+    let (letters, range) = start.split_at(start.find('[').unwrap_or(start.len()));
+    let Some(rest) = name.strip_suffix(ending).and_then(|name| name.strip_prefix(letters)) else {
+        return false;
     };
-    starts && name.ends_with(ending)
+    let next = rest.bytes().next();
+    match range.as_bytes() {
+        [] => true,
+        [b'[', b'!', from, b'-', to, b']'] => next.is_some_and(|it| !(*from..=*to).contains(&it)),
+        [b'[', from, b'-', to, b']'] => next.is_some_and(|it| (*from..=*to).contains(&it)),
+        _ => panic!("build.rs can't read the glob {glob}"),
+    }
 }
 
 fn collect(root: &Path, dir: &Path, entries: &mut Vec<(String, PathBuf)>) {

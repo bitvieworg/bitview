@@ -103,6 +103,9 @@ bitview_website_media_1 = { version = "=2026.12.3", path = "crates/bitview_websi
 bitview_website_media_2 = { version = "=2026.12.3", path = "crates/bitview_website_media_2" }
 bitview_website_media_3 = { version = "=2026.12.3", path = "crates/bitview_website_media_3" }
 bitview_website_media_4 = { version = "=2026.12.3", path = "crates/bitview_website_media_4" }
+bitview_website_media_5 = { version = "=2026.12.3", path = "crates/bitview_website_media_5" }
+bitview_website_media_6 = { version = "=2026.12.3", path = "crates/bitview_website_media_6" }
+bitview_website_media_7 = { version = "=2026.12.3", path = "crates/bitview_website_media_7" }
 bitview_alloc = { version = "2026.12.3", path = "crates/bitview_alloc" }
 bitview_cpfp = { version = "2026.12.3", path = "crates/bitview_cpfp" }
 bitview_error = { version = "2026.12.3", path = "crates/bitview_error" }

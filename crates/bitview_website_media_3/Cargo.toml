@@ -7,4 +7,4 @@ license.workspace = true
 homepage.workspace = true
 repository.workspace = true
 # (Which files: bitview_website's README, "The crates the site is packed in".)
-include = ["src/**/*", "website/**/[t-v]*.bin", "website/**/[t-v]*.jpg", "website/**/[t-v]*.png", "website/**/[t-v]*.webp", "Cargo.toml"]
+include = ["src/**/*", "website/**/[h-r]*.bin", "website/**/[h-r]*.jpg", "website/**/[h-r]*.png", "website/**/[h-r]*.webp", "Cargo.toml"]

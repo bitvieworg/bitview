@@ -73,10 +73,11 @@ let app = your_api_router.merge(website_router);
 ## The crates the site is packed in
 
 crates.io takes no crate over 10 MB, so the site's pictures and films (`.bin`, `.jpg`, `.png`, `.webp`) are packed in
-crates of their own, `bitview_website_media_1` and on, and everything else in this one. The first character of a file's
-name says which: each crate's `include` names its range, and the last one's takes all that is left. A new page's files
-find their crate by themselves. All these crates have the same `website` link to the one folder, so nothing is there
-twice, and `build.rs` embeds what is in all of them: the same files from the repository and from crates.io.
+crates of their own, `bitview_website_media_1` and on, and everything else in this one. How a file's name starts says
+which: each crate's `include` names its range (`[a-e]`, or `s[a-p]` where one letter is too much for a crate), and the
+last one's takes all that is left. A new page's files find their crate by themselves. All these crates have the same
+`website` link to the one folder, so nothing is there twice, and `build.rs` embeds what is in all of them: the same
+files from the repository and from crates.io.
 
 The build fails, naming the file or the crate, when a file is in no crate or in two, and when a crate carries over
 9,700,000 bytes. A full crate hands over part of its range: change it in its `include` and in the one that has room, or

@@ -1,0 +1,10 @@
+[package]
+name = "bitview_website_media_5"
+description = "Pictures and films of Bitview's website, part 5: carried for bitview_website, which embeds them"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+# (Which files: bitview_website's README, "The crates the site is packed in".)
+include = ["src/**/*", "website/**/s[!a-p]*.bin", "website/**/s[!a-p]*.jpg", "website/**/s[!a-p]*.png", "website/**/s[!a-p]*.webp", "Cargo.toml"]
