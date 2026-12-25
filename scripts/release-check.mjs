@@ -14,8 +14,8 @@
 // of KNOWN whose fault is gone, to be taken out, and with 1 otherwise.
 //
 // What may differ: a corrected number, when its series is named under "Series values" in the release's part of
-// docs/CHANGELOG.md. A name or an address may go only if asking for it still says what to ask instead. Anything else that
-// goes on purpose needs a row in KNOWN.
+// docs/CHANGELOG.md, or when it rests on the price, in the rows where the price moved (PRICE_MOVED). A name or an address
+// may go only if asking for it still says what to ask instead. Anything else that goes on purpose needs a row in KNOWN.
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { isDeepStrictEqual, parseArgs } from "node:util";
@@ -28,7 +28,32 @@ import { releases } from "../website/changes/changelog.js";
  * number of times, something new is wrong; never seen, the fault is gone and its row must go.
  * @type {{ times: number, line: RegExp, why: string }[]}
  */
-const KNOWN = [];
+const KNOWN = [
+  {
+    times: 10,
+    line: /^GET \/api\/v1\/\S+ answers (\[\] )?\.extras \.avgFeeRate as (integer now, and wasn't|number is gone)/,
+    why: "a block's average fee rate is a whole number, as Bitcoin Core and mempool.space give it: under Breaking Changes, API",
+  },
+];
+
+/**
+ * Series whose last digits move, each row by this part of it at most: a month's `hashrate` takes its work at its two ends, no
+ * longer added up block by block (1.2e-11 at most over 216 months). Goes after v2026.12.4: empty, until another does.
+ */
+const LAST_DIGITS = new Map([["hashrate", 1e-10]]);
+
+/**
+ * Where a row of a series that rests on the price may differ from v2026.12.3: what was a number before the first price,
+ * August 2010, is null, and from block 340,000 on, January 2015, the price is read by a new rule: another value. A value
+ * come or gone is reported, to be looked at: right only where a ratio's divisor, such as a window's losses, came to 0 or left it.
+ * The changelog says so of every such series at once, and the server names them. Goes after v2026.12.4: `() => false`,
+ * until the price moves again. (By day and by block, only late rows are asked for.)
+ * @param {string} index @param {number} row @param {any} was @param {any} is
+ */
+const PRICE_MOVED = (index, row, was, is) => {
+  if (index === "month1" && row < 72) return row <= 19 && is === null;
+  return ["month1", "day1", "height"].includes(index) && (was === null) === (is === null);
+};
 
 const { values: flags, positionals: [SERVER] } = parseArgs({
   allowPositionals: true,
@@ -103,6 +128,17 @@ async function values(server, names, index, start, end) {
     answers.forEach(({ data }, n) => read.set(some[n], data));
   }
   return read;
+}
+
+/** Those of the series that rest on Bitview's price: a table's note begins with their names. @param {string[]} names @param {string} index */
+async function restOnPrice(names, index) {
+  /** @type {Set<string>} */
+  const found = new Set();
+  for (const some of together(names)) {
+    const { note } = await get(`${SERVER}/api/series/${some}/${index}/table?start=-1`);
+    for (const name of note?.split(": ")[0].split(", ") ?? []) found.add(name);
+  }
+  return found;
 }
 
 /** @param {[method: string, ...params: unknown[]][]} calls @returns {Promise<any[]>} */
@@ -215,7 +251,7 @@ async function past() {
   return lines;
 }
 
-/** The series this release says it corrects, as its notes write them: `{a,b}` is either; `{word}`, `*` and `...` any. */
+/** The series this release says it corrects, as its notes write them: `{a,b}` is either; `{word}` and `...` any, `*` any or nothing. */
 function corrected() {
   const all = releases(readFileSync(`${REPO}/docs/CHANGELOG.md`, "utf8")), last = all.findIndex(({ version }) => version === lastTag);
   if (last < 0) throw new Error(`docs/CHANGELOG.md has no ${lastTag}, the last release`);
@@ -223,7 +259,7 @@ function corrected() {
   const names = notes.flatMap(({ html }) => [...html.matchAll(/<code>([\w{},*.]+)<\/code>/g)].map(([, name]) => name));
   return names.flatMap((name) => {
     const [any, said] = [/\{\w+\}|\*|\.{3}/g, name.replace(/\{(\w+(?:,\w+)+)\}/g, (_, words) => `(${words.replaceAll(",", "|")})`)];
-    return /\w/.test(said.replace(any, "")) ? [new RegExp(`^${said.replace(any, "\\w+")}$`)] : [];
+    return /\w/.test(said.replace(any, "")) ? [new RegExp(`^${said.replace(any, (some) => (some === "*" ? "\\w*" : "\\w+"))}$`)] : [];
   });
 }
 
@@ -270,6 +306,8 @@ async function promisesKept(heights) {
     height: (request) => [late[request % late.length], late[request % late.length] + 400],
   };
   const fine = corrected();
+  /** What differs and isn't named, by index: said at the end, unless it is the price that moved. @type {Map<string, { name: string, how: string }[]>} */
+  const priced = new Map();
   const both = [...series.values()].flatMap(({ name, indexes }) => {
     const shared = indexes.filter((index) => last.get(name)?.indexes.includes(index)), rows = shared.filter((index) => ROWS[index]);
     // (A series by transaction or by address has none of the three: its first rows.)
@@ -281,12 +319,23 @@ async function promisesKept(heights) {
       const [start, end] = ROWS[index]?.(request++) ?? [0, 1_000];
       const [before, after] = await Promise.all([values(LAST, names, index, start, end), values(SERVER, names, index, start, end)]);
       for (const [name, was] of before) {
-        const is = after.get(name) ?? [], differs = was.flatMap((value, n) => (JSON.stringify(value) === JSON.stringify(is[n]) ? [] : [n]));
+        const is = after.get(name) ?? [];
+        if (is.length !== was.length) {
+          report(`${name} by ${index}`, `has ${is.length} rows from ${start} on, not ${was.length}`);
+          continue;
+        }
+        const differs = was.flatMap((value, n) => (JSON.stringify(value) === JSON.stringify(is[n]) || Math.abs(is[n] / value - 1) <= (LAST_DIGITS.get(name) ?? NaN) ? [] : [n]));
         if (!differs.length || fine.some((pattern) => pattern.test(name))) continue;
-        const n = differs[0];
-        report(`${name} by ${index}`, `changed in ${differs.length} of ${was.length} rows, first ${start + n}: was ${JSON.stringify(was[n])}, is ${JSON.stringify(is[n])}. The changelog doesn't name it under "Series values"`);
+        const elsewhere = differs.filter((n) => !PRICE_MOVED(index, start + n, was[n], is[n])), n = elsewhere[0] ?? differs[0];
+        const how = `changed in ${differs.length} of ${was.length} rows, first ${start + n}: was ${JSON.stringify(was[n])}, is ${JSON.stringify(is[n])}. The changelog doesn't name it under "Series values"`;
+        if (elsewhere.length) report(`${name} by ${index}`, how);
+        else priced.getOrInsert(index, []).push({ name, how });
       }
     }
+  }
+  for (const [index, some] of priced) {
+    const onPrice = await restOnPrice(some.map(({ name }) => name), index);
+    for (const { name, how } of some) if (!onPrice.has(name)) report(`${name} by ${index}`, how);
   }
   return `${was.union(older).size} promises, and ${new Set(both.map(({ name }) => name)).size} series by month, day and block`;
 }
@@ -485,27 +534,20 @@ async function ends() {
   return "the first block and today's coins";
 }
 
-/** A day whose fees moved, its blocks, and how much of the usual distance is a jump. */
-const JUMPY = { date: "2023-11-23", first: 818_020, last: 818_166, jump: 0.5 };
+/**
+ * A day whose fees moved while the price went one way, its blocks, and how much of the usual distance is a jump. (Where the
+ * price goes to and fro, what rests on it does too: of the days from 2023 to June 2026, it jumps least on this one.)
+ */
+const JUMPY = { date: "2026-01-31", first: 934_404, last: 934_541, jump: 0.5 };
 /** States that jump that day: they hold coins under an hour old, or stand on a price step between two prices. */
 const STATES = new Set([
-  "active_price_ratio_rarity_p80",
-  "age_over_4m_mobile_cost_basis_by_coin_p90",
-  "age_over_6m_cost_basis_by_coin_p40",
-  "age_over_6m_median_realized_price_ratio_rarity_p40",
   "age_under_1h_capital_in_profit",
   "age_under_1h_market_cap_in_profit",
   "age_under_1h_supply_in_profit",
   "age_under_1h_supply_in_profit_usd",
-  "age_under_4m_awake_realized_price_ratio_rarity_p90",
-  "age_under_4m_mobile_cost_basis_by_dollar_p20",
-  "awake_cost_basis_by_coin_p35",
-  "bedrock_awake_capital_floor_p99_5",
-  "cost_basis_by_dollar_p45",
-  "lth_awake_cost_basis_by_dollar_p60",
-  "lth_mobile_median_realized_price_rarity_p40",
-  "lth_mobile_median_realized_price_ratio_rarity_p40",
-  "realized_price_ratio_rarity_p80",
+  "age_under_4m_median_realized_price_ratio_rarity_p99",
+  "lth_awake_median_capitalized_price_ratio_rarity_p80",
+  "lth_mobile_median_capitalized_price_ratio_rarity_median",
 ]);
 /** How far it moves between neighbours, over how far between any two blocks. @param {number[]} row */
 function jump(row) {
