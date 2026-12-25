@@ -211,7 +211,8 @@ fieldset input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: po
 @media (560px <= width < 1000px) and (height < 480px) {
   :root { --words: clamp(270px, 41vw, 356px); }
   .scene { min-height: calc(100svh - 100px); }
-  h1 { font-size: clamp(21px, 2.5vw, 22px); }
+  /* By the column's width: the longest sentences stay three lines in it (measured at 560 to 999 px, in Futura and in the font it falls back to), as a fourth covers the note. */
+  h1 { font-size: min(22px, var(--words) / 13.86); }
   .view .gain { padding-top: 2px; }
   .view .loss { padding-bottom: 2px; }
   .view small { margin-top: 4px; font-size: 14px; }
