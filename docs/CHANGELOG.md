@@ -118,6 +118,10 @@ All notable changes to Bitview will be documented in this file.
 - Any second now, a new page (`/any-second-now/`): how long the latest wait for a block has lasted, and why ten more minutes
   are left on average however long it has been. It can ring when the block comes, or stay on as a clock. Below it, whether
   a payment's fee gets it into the next blocks, and the longest wait of every year.
+- Patina, a new page (`/patina/`): how likely bitcoin is to move on a typical day at every age, from under an hour to over
+  15 years, as a field of coins that turn from copper to green the longer they lie, with one of them gold. Below it, a
+  coin's life: how bitcoin is born, when it first moves, what a payment does to it, its weekends, how much of it rests,
+  what moved after 15 years, and how much has lain untouched for longer.
 - Oops, a new page (`/oops/`): the largest fees ever paid in bitcoin, as receipts as long as the fee, with how it happens
   and the last time it did. Below it, all 205 fees of 1 bitcoin or more that were larger than what they sent, by size or
   by year, each opening in Explorer.
