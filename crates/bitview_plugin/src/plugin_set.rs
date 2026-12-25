@@ -2,6 +2,7 @@ use std::{any::Any, sync::Arc};
 
 use bitview_error::Result;
 use bitview_primitives::Transaction;
+use bitview_traversable::Traversable;
 
 use crate::{Plugin, UpdateContext};
 
@@ -44,7 +45,8 @@ pub trait PluginSet: Send + Sync {
 }
 
 /// Writable plugin composition that participates in Bitview's update loop.
-pub trait ComputePluginSet: PluginSet {
+/// The runner writes the rows its vectors held back (`AnyStoredVec::hold`) after each publication.
+pub trait ComputePluginSet: PluginSet + Traversable {
     /// Performs the complete initial computation before reads are published.
     fn bootstrap_compute(&mut self, context: UpdateContext<'_>) -> Result<BootstrapAction>;
 

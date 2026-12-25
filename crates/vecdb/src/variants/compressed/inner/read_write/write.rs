@@ -11,6 +11,9 @@ use crate::{
     cache::CachePolicy,
 };
 
+/// The most a column holds: a few blocks' rows.
+const HELD_BYTES: usize = 64;
+
 impl<I, T, S, C: CachePolicy> ReadWriteCompressedVec<I, T, S, C>
 where
     I: VecIndex,
@@ -75,7 +78,7 @@ where
         Ok((bytes, layouts))
     }
 
-    /// Rows on disk.
+    /// Rows on disk, and those held to follow them.
     #[inline]
     pub(super) fn written_len(&self) -> usize {
         self.pages
@@ -89,6 +92,51 @@ where
         let result = self.write_slice_inner(&taken, S::compress_chunk);
         self.base.recycle_pushed(taken);
         result
+    }
+
+    /// Holds the pushed values in memory (see [`AnyStoredVec::hold`]) if they are few and the last
+    /// page has room for them.
+    pub(super) fn hold_pushed(&mut self) -> Result<bool> {
+        let taken = mem::take(self.base.mut_pushed());
+        let held = self.hold_rows(&taken, HELD_BYTES)?;
+        if held {
+            self.base.recycle_pushed(taken);
+        } else {
+            *self.base.mut_pushed() = taken;
+        }
+        Ok(held)
+    }
+
+    /// Stores `rows` in memory, after the last page's own, unless that fills the page, more than
+    /// `max` bytes would wait or a truncation is pending. Returns whether it did.
+    fn hold_rows(&mut self, rows: &[T], max: usize) -> Result<bool> {
+        let stored_len = self.stored_len();
+        {
+            let pages = self.pages.read();
+            let held = pages.held().len() + size_of_val(rows);
+            let has_room = pages
+                .last_raw_bytes()
+                .is_some_and(|page| page as usize + held < Self::PER_PAGE * Self::SIZE_OF_T);
+            if !has_room
+                || held > max
+                || stored_len != pages.stored_len(Self::PER_PAGE, Self::SIZE_OF_T)
+            {
+                return Ok(false);
+            }
+        }
+        if rows.is_empty() {
+            return Ok(true);
+        }
+        self.with_cache_update(stored_len, |this| {
+            let mut pages = this.pages.write();
+            pages.hold(&S::values_bytes(rows));
+            this.base.stored_len.set(stored_len + rows.len());
+            drop(pages);
+            if let Some(cache) = C::cache(&this.cache) {
+                cache.extend_tail(stored_len, rows);
+            }
+            Ok(true)
+        })
     }
 
     /// Encodes and appends a slice directly, bypassing the staging `pushed` buffer.
@@ -109,10 +157,19 @@ where
         incoming: &[T],
         compress: fn(&mut S::Encoder, &[T], usize) -> Result<EncodedChunk>,
     ) -> Result<bool> {
+        // Rows the last page has room for go after it, without reading it back. Rows already held
+        // go to disk before anything else.
+        let appended = !incoming.is_empty() && self.hold_rows(incoming, usize::MAX)?;
+        let wrote_held = self.write_held_rows()?;
+        if appended {
+            self.base.write_header_if_needed()?;
+            return Ok(true);
+        }
+
         let stored_len = self.stored_len();
         let incoming_len = incoming.len();
 
-        let (truncate_at, starting_page_index, partial_page) = {
+        let (truncate_at, starting_page_index) = {
             let pages = Pages::read(&self.pages);
 
             let real_stored_len = pages.stored_len(Self::PER_PAGE, Self::SIZE_OF_T);
@@ -125,7 +182,7 @@ where
 
             if incoming_len == 0 && stored_len == real_stored_len {
                 drop(pages);
-                return self.base.write_header_if_needed();
+                return Ok(self.base.write_header_if_needed()? || wrote_held);
             }
 
             let starting_page_index = stored_len / Self::PER_PAGE;
@@ -137,46 +194,15 @@ where
             }
 
             if starting_page_index < pages.len() {
-                let partial_len = stored_len % Self::PER_PAGE;
                 let page = pages.get(starting_page_index).ok_or(Error::MissingPage)?;
                 let rewrite_page_index = page.chunk_start_page;
                 let rewrite_page = pages.get(rewrite_page_index).ok_or(Error::MissingPage)?;
-                (
-                    rewrite_page.header_start,
-                    rewrite_page_index,
-                    if partial_len != 0 {
-                        Some((page, partial_len, starting_page_index))
-                    } else {
-                        None
-                    },
-                )
+                (rewrite_page.header_start, rewrite_page_index)
             } else {
-                (pages.next_start(), starting_page_index, None)
+                (pages.next_start(), starting_page_index)
             }
         };
         // Release the pages lock before accessing the data region.
-
-        // Fast path: append to existing raw page without reading it back.
-        if let Some((page, partial_len, page_index)) = partial_page
-            && page.raw
-            && starting_page_index == page_index
-            && partial_len == page.values_count(Self::PER_PAGE, Self::SIZE_OF_T)
-            && partial_len + incoming_len < Self::PER_PAGE
-        {
-            let raw = S::values_bytes(incoming);
-            let append_at = page.end() as usize;
-            // The grown page stays under a page: under `COMPRESSED_PAGE_SIZE` bytes.
-            let total_bytes = page.bytes + raw.len() as u32;
-            return self.with_cache_update(stored_len, |this| {
-                this.publish(append_at, &raw, stored_len + incoming_len, |pages| {
-                    pages.grow_last_raw(total_bytes)
-                })?;
-                if let Some(cache) = C::cache(&this.cache) {
-                    cache.extend_tail(stored_len, incoming);
-                }
-                Ok(true)
-            });
-        }
 
         // Rebuild only the bounded chunk that contains the truncation point.
         let rewrite_from = starting_page_index * Self::PER_PAGE;

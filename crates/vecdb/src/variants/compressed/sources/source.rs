@@ -36,6 +36,8 @@ where
     decoded_page: usize,
     pos: usize,
     end: usize,
+    /// The first row the pages hold in memory: those before it are on disk.
+    held_from: usize,
 }
 
 impl<'a, T, S, B> CompressedSource<'a, T, S, B>
@@ -61,6 +63,8 @@ where
         let bytes = bytes();
         let stored_len = stored_len.min(pages.stored_len(Self::PER_PAGE, Self::SIZE_OF_T));
         let end = to.min(stored_len);
+        let held_from = pages.stored_len(Self::PER_PAGE, Self::SIZE_OF_T)
+            - pages.held().len() / Self::SIZE_OF_T;
         Self {
             bytes,
             pages,
@@ -69,6 +73,7 @@ where
             decoded_page: Self::NO_PAGE,
             pos: from.min(end),
             end,
+            held_from,
         }
     }
 
@@ -121,7 +126,16 @@ where
                 &mut self.decoded,
             )
             .expect("compressed page decode failed");
-        self.decoded_page = if self.decoded.len() == values_count {
+        let mut whole = values_count;
+        if page_index + 1 == self.pages.len() {
+            let held = self.pages.held().len() / Self::SIZE_OF_T;
+            whole += held;
+            if needed_len > values_count {
+                PageDecoder::<T, S>::raw_range_append(self.pages.held(), 0..held, &mut self.decoded)
+                    .expect("raw page conversion failed");
+            }
+        }
+        self.decoded_page = if self.decoded.len() == whole {
             page_index
         } else {
             Self::NO_PAGE
@@ -135,10 +149,22 @@ where
         if self.pos >= self.end {
             return None;
         }
-        let page_index = self.pos / Self::PER_PAGE;
-        let page_start = page_index * Self::PER_PAGE;
-        let from = self.pos - page_start;
         let at = self.pos;
+        if at >= self.held_from {
+            self.decoded.clear();
+            self.decoded_page = Self::NO_PAGE;
+            PageDecoder::<T, S>::raw_range_append(
+                self.pages.held(),
+                at - self.held_from..self.end - self.held_from,
+                &mut self.decoded,
+            )
+            .expect("raw page conversion failed");
+            self.pos = self.end;
+            return Some((at, &self.decoded));
+        }
+        let page_index = at / Self::PER_PAGE;
+        let page_start = page_index * Self::PER_PAGE;
+        let from = at - page_start;
         let page = self.pages.get(page_index)?;
         let to = (self.end - page_start).min(page.values_count(Self::PER_PAGE, Self::SIZE_OF_T));
         // `pos < end`, and `end` is within the published page table.
@@ -188,7 +214,13 @@ where
         out.reserve(self.end - self.pos);
         let last_page = self.last_page();
         let mut scratch = Vec::new();
-        for page_index in self.pos / Self::PER_PAGE..=last_page {
+        let on_disk = self.pos..self.end.min(self.held_from);
+        let pages = if on_disk.is_empty() {
+            0..0
+        } else {
+            on_disk.start / Self::PER_PAGE..on_disk.end.div_ceil(Self::PER_PAGE)
+        };
+        for page_index in pages {
             let page_start = page_index * Self::PER_PAGE;
             let page = self.pages.get(page_index).expect("missing compressed page");
             let (header, body) = self
@@ -197,7 +229,7 @@ where
                 .expect("unreadable compressed page");
             let values_count = page.values_count(Self::PER_PAGE, Self::SIZE_OF_T);
             let local_from = self.pos.saturating_sub(page_start);
-            let local_to = (self.end - page_start).min(values_count);
+            let local_to = (on_disk.end - page_start).min(values_count);
             self.decoder.decode_range_append(
                 page,
                 header,
@@ -207,6 +239,11 @@ where
                 &mut scratch,
                 out,
             )?;
+        }
+        if self.end > self.held_from {
+            let from = self.pos.max(self.held_from) - self.held_from;
+            let held = from..self.end - self.held_from;
+            PageDecoder::<T, S>::raw_range_append(self.pages.held(), held, out)?;
         }
         Ok(())
     }

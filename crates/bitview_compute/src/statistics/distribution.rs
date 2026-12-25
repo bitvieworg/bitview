@@ -52,7 +52,7 @@ where
     if windowed == end || outputs.min.batch_limit_reached() {
         let _lock = exit.lock();
         for output in outputs.as_mut_array() {
-            output.write()?;
+            output.hold()?;
         }
     }
     let mut window = retained
@@ -78,7 +78,7 @@ where
         if to == end || outputs.min.batch_limit_reached() {
             let _lock = exit.lock();
             for output in outputs.as_mut_array() {
-                output.write()?;
+                output.hold()?;
             }
         }
         exit.check()?;

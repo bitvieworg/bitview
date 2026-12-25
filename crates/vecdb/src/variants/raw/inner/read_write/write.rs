@@ -41,6 +41,15 @@ where
         result
     }
 
+    /// Raw vectors hold nothing back.
+    pub(super) fn hold_pushed(&mut self) -> Result<bool> {
+        Ok(false)
+    }
+
+    pub(super) fn write_held_rows(&mut self) -> Result<bool> {
+        Ok(false)
+    }
+
     fn write_slice_inner(&mut self, incoming: &[T]) -> Result<bool> {
         self.with_cache_update(self.stored_len(), |this| {
             let stored_len = this.stored_len();

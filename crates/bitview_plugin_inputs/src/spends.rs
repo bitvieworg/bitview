@@ -274,7 +274,7 @@ fn flush_checkpoint(
     if (h + 1).is_multiple_of(WRITE_INTERVAL) || h + 1 == end {
         let _lock = exit.lock();
         for column in ages.iter_any_stored_mut() {
-            column.write()?;
+            column.hold()?;
         }
         spends.commit()?;
         if h + 1 < end {

@@ -1,6 +1,7 @@
 /// Implements `AnyStoredVec` and `WritableVec` for the raw and compressed read-write vecs, which
 /// share their base vec, cache updates and change files. Each format supplies `write_pushed`
-/// (persists the pushed values and a pending truncation) and `written_len` (rows on disk).
+/// (persists the pushed values and a pending truncation), `hold_pushed` and `write_held_rows` (for
+/// `hold`) and `written_len` (rows on disk or held for it).
 macro_rules! impl_read_write_storage {
     ($vec:ident, $strategy:ident) => {
         impl<I, T, S, C: $crate::cache::CachePolicy> $crate::AnyStoredVec for $vec<I, T, S, C>
@@ -57,6 +58,25 @@ macro_rules! impl_read_write_storage {
                 let wrote = self.write_pushed()?;
                 self.base.unwritten_baseline = false;
                 Ok(wrote)
+            }
+
+            fn hold(&mut self) -> $crate::Result<bool> {
+                // A rollback's or a reset's state, or a new header, is written with its rows.
+                let held = !self.base.unwritten_baseline
+                    && !self.base.header.modified()
+                    && self.hold_pushed()?;
+                if !held {
+                    self.write()?;
+                }
+                Ok(held)
+            }
+
+            fn write_held(&mut self) -> $crate::Result<bool> {
+                debug_assert!(
+                    ::bitview_exit::Exit::is_locked(),
+                    "vecdb write outside the exit lock"
+                );
+                self.write_held_rows()
             }
 
             fn any_save_changes(&self, stamp: $crate::Stamp) -> $crate::Result<()> {

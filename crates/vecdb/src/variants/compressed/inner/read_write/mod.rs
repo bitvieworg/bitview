@@ -157,6 +157,21 @@ where
         Ok(())
     }
 
+    /// Writes the rows held in memory where they belong, at the end of the last page.
+    fn write_held_rows(&mut self) -> Result<bool> {
+        // Looked at first under the lock reads share: nothing held, nothing to wait for.
+        if self.pages.read().held().is_empty() {
+            return Ok(false);
+        }
+        let mut pages = self.pages.write();
+        self.base
+            .region
+            .truncate_write(pages.next_start() as usize, pages.held())?;
+        pages.place_held()?;
+        pages.flush()?;
+        Ok(true)
+    }
+
     /// The persisted rows `[from, to)`, past the stored length too (a pending truncation).
     fn collect_stored_range(&self, from: usize, to: usize) -> Result<Vec<T>> {
         let mut values = Vec::with_capacity(to - from);

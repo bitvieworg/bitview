@@ -15,8 +15,9 @@ use crate::{
 pub trait ComputeVec: StoredVec {
     /// Validates `version`, truncates to `max_from` (capped at `to`), then computes the missing
     /// values up to `to` in batches as large as the write cache allows, writing after each batch
-    /// (or once, when nothing is missing). The callback must append exactly one value per index
-    /// in its range. A pending shutdown ends it after a write.
+    /// (or once, when nothing is missing) and holding the last one's rows if they are few
+    /// ([`AnyStoredVec::hold`](crate::AnyStoredVec::hold)). The callback must append exactly one
+    /// value per index in its range. A pending shutdown ends it after a write.
     fn compute_to<F>(
         &mut self,
         max_from: Self::I,
@@ -51,7 +52,7 @@ pub trait ComputeVec: StoredVec {
 
             {
                 let _lock = exit.lock();
-                self.write()?;
+                self.hold()?;
             }
             exit.check()?;
             if end >= to {

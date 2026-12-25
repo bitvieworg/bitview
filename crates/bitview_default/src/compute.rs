@@ -43,7 +43,6 @@ use bitview_plugin_supply::Dependencies as SupplyDependencies;
 use bitview_plugin_transactions::{Dependencies as TransactionsDependencies, Vecs as Transactions};
 use bitview_plugin_utxo_set::{Dependencies as UtxoSetDependencies, UrpdConsumer, UrpdHistory};
 use bitview_plugin_utxos::{Dependencies as UtxosDependencies, Vecs as Utxos};
-use bitview_traversable::Traversable;
 use bitview_vecs::CachedSeries;
 use bitview_error::Result;
 use bitview_primitives::{Sats, Timestamp, Transaction};
@@ -707,15 +706,6 @@ impl ComputePluginSet for DefaultPlugins {
         );
         addresses?;
         outputs?;
-        // What the update's writes held back until it was published (a midnight's rows).
-        let start = Instant::now();
-        let mut wrote = false;
-        for vec in self.iter_any_stored_mut() {
-            wrote |= vec.write_held()?;
-        }
-        if wrote {
-            info!("Wrote held rows in {:.2?}", start.elapsed());
-        }
         Ok(())
     }
 

@@ -2,7 +2,7 @@ use parking_lot::{RwLock, RwLockReadGuard};
 use rawdb::{Database, Reader, Region};
 
 use super::Page;
-use crate::{Error, HEADER_OFFSET, Result};
+use crate::{Error, HEADER_OFFSET, Result, base::clear_pushed};
 
 pub const PAGES_PER_BLOCK: usize = 16;
 const BLOCK_BASE_BYTES: usize = size_of::<u64>();
@@ -239,6 +239,11 @@ impl PagesReader<'_> {
         self.pages.next_start()
     }
 
+    /// See [`Pages::held`].
+    pub(crate) fn held(&self) -> &[u8] {
+        &self.pages.held
+    }
+
     pub(crate) fn get(&self, page_index: usize) -> Option<Page> {
         self.pages.get_with(self.reader.as_ref(), page_index)
     }
@@ -275,6 +280,9 @@ pub struct Pages {
     change_at: Option<usize>,
     /// Whether the last page's record changed in place.
     last_grown: bool,
+    /// The bytes of the rows that follow the last page's own, a raw one, and are not on disk yet:
+    /// the records say what is. Readers read them as part of that page.
+    held: Vec<u8>,
 }
 
 impl Pages {
@@ -360,6 +368,7 @@ impl Pages {
             last_raw_bytes,
             change_at: None,
             last_grown: false,
+            held: Vec::new(),
         })
     }
 
@@ -597,21 +606,27 @@ impl Pages {
         Ok(())
     }
 
-    /// Grows the last page, a raw one, to `body_bytes` after an append in place.
-    pub fn grow_last_raw(&mut self, body_bytes: u32) -> Result<()> {
+    pub(crate) fn held(&self) -> &[u8] {
+        &self.held
+    }
+
+    /// Adds rows after the last page's own, a raw one with room for them.
+    pub(crate) fn hold(&mut self, rows: &[u8]) {
+        debug_assert!(self.last_raw_bytes.is_some());
+        self.held.extend_from_slice(rows);
+    }
+
+    /// Grows the last page by the held rows, once they are in its region.
+    pub(crate) fn place_held(&mut self) -> Result<()> {
         let page_index = self.len - 1;
         let (block_index, local_index) =
             (page_index / PAGES_PER_BLOCK, page_index % PAGES_PER_BLOCK);
-        let new_record = PageRecord::new(body_bytes, body_bytes, true, true)?;
         let old_body = self
             .last_raw_bytes
-            .expect("grow_last_raw requires a raw last page");
-        debug_assert!(body_bytes >= old_body);
-        let next_start = self
-            .next_start
-            .checked_sub(old_body as u64)
-            .and_then(|base| base.checked_add(body_bytes as u64))
-            .ok_or(Error::Overflow)?;
+            .expect("held rows follow a raw last page");
+        // The grown page stays under a page: under `COMPRESSED_PAGE_SIZE` bytes.
+        let body_bytes = old_body + self.held.len() as u32;
+        let new_record = PageRecord::new(body_bytes, body_bytes, true, true)?;
         let packed = match &self.blocks {
             PageBlocks::Inline(_) => Some(PackedPageRecord::try_from_record(new_record).ok_or(
                 Error::InvalidArgument("raw page body exceeds 32,767-byte inline packed limit"),
@@ -637,9 +652,10 @@ impl Pages {
                 *slot = new_record;
             }
         }
-        self.next_start = next_start;
+        self.next_start += self.held.len() as u64;
         self.last_raw_bytes = Some(body_bytes);
         self.last_grown = true;
+        clear_pushed(&mut self.held);
         Ok(())
     }
 
@@ -650,6 +666,7 @@ impl Pages {
     }
 
     pub fn truncate(&mut self, page_index: usize) -> Option<Page> {
+        debug_assert!(self.held.is_empty(), "held rows are written before a rewrite");
         let page = self.get(page_index);
         if page_index >= self.len {
             return page;
@@ -694,7 +711,7 @@ impl Pages {
             return 0;
         }
         let last_values = match self.last_raw_bytes {
-            Some(bytes) => bytes as usize / value_size,
+            Some(bytes) => (bytes as usize + self.held.len()) / value_size,
             None => per_page,
         };
         (self.len - 1) * per_page + last_values

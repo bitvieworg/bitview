@@ -62,8 +62,8 @@ impl ComputePlugin for Vecs {
                 Ok(())
             })
             .at(self.db.path())?;
-        self.supply.write()?;
-        self.count.height.write()?;
+        self.supply.hold()?;
+        self.count.height.hold()?;
         Ok(())
     }
 }

@@ -230,8 +230,14 @@ impl<T: PcoVecValue> AnyStoredVec for StoredSeries<T> {
         self.write_with(AnyStoredVec::write)
     }
 
+    fn hold(&mut self) -> vecdb::Result<bool> {
+        self.write_with(AnyStoredVec::hold)
+    }
+
+    /// The blocks first: a stop between the two leaves the day closes short, never ahead.
     fn write_held(&mut self) -> vecdb::Result<bool> {
-        self.write_last_blocks_over(0)
+        let wrote = self.height.write_held()?;
+        Ok(self.write_last_blocks_over(0)? || wrote)
     }
 
     fn any_write_checkpoint(&mut self, stamp: Stamp) -> vecdb::Result<()> {
