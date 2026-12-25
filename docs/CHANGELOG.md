@@ -34,8 +34,8 @@ Eternity Wall say so in their first line.
   read as “how many bitcoins are there”, but gets the day's transactions, marked as a full match. Of 37 such questions
   tried, 6 got a wrong first answer. Spelt right, they get the right one.
 - `minutes` in `GET /api/tx/{txid}/progress` can be far too early for a payment that miners have already passed over for
-  cheaper ones: it says “within the hour” of some that have waited for days. Don't rely on it for one that has waited
-  more than two hours.
+  cheaper ones: it says “within the hour” of some that have waited for days. Don't rely on it for one that pays about
+  the lowest rate recent blocks took, however long it has waited.
 
 If your Bitcoin Core is pruned and Bitview is still running, leave it running and don't upgrade until Core has every block
 again. Bitview reads the chain's first block at each start and ends without it, in this release as in every one before.
@@ -305,7 +305,7 @@ again. Bitview reads the chain's first block at each start and ends without it, 
   would have to pay, at the least and to be near the front of the line. A time is given for the next three blocks' worth
   of the line; further back only the place is told. None is given until the server has followed the mempool for an hour,
   or when it would be over 6 hours wide. In this release that time can be far too early for a payment that miners have
-  already passed over: don't rely on it for one that has waited more than two hours.
+  already passed over: don't rely on it for one that pays about the lowest rate recent blocks took.
 - `GET /api/blocks/patoshi`: the 21,373 blocks likely mined by Satoshi (those `is_patoshi` marks, an estimate by the
   pattern Sergio Lerner found) by UTC day, which of their coins have moved and when (22 blocks, 1,100 BTC, the last in
   2011), and how much never has. Beside them, how many other blocks there were up to the last one (32,944), and how many
