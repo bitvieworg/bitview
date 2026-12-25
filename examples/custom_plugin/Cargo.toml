@@ -6,13 +6,13 @@ license = "MIT"
 publish = false
 
 [dependencies]
-bitview = { version = "2026.12.3", path = "../../crates/bitview", default-features = false, features = ["full-api"] }
-bitview_default = { version = "2026.12.3", path = "../../crates/bitview_default" }
-bitview_plugin = { version = "2026.12.3", path = "../../crates/bitview_plugin", features = ["derive"] }
-bitview_plugin_indexer = { version = "2026.12.3", path = "../../crates/bitview_plugin_indexer" }
-bitview_primitives = { version = "2026.12.3", path = "../../crates/bitview_primitives", features = ["storage"] }
-bitview_traversable = { version = "2026.12.3", path = "../../crates/bitview_traversable", features = ["derive", "pco"] }
-bitview_alloc = { version = "2026.12.3", path = "../../crates/bitview_alloc" }
-bitview_error = { version = "2026.12.3", path = "../../crates/bitview_error" }
-bitview_reader = { version = "2026.12.3", path = "../../crates/bitview_reader" }
-vecdb = { version = "2026.12.3", path = "../../crates/vecdb", features = ["pco", "serde"] }
+bitview = { version = "2026.12.4", path = "../../crates/bitview", default-features = false, features = ["full-api"] }
+bitview_default = { version = "2026.12.4", path = "../../crates/bitview_default" }
+bitview_plugin = { version = "2026.12.4", path = "../../crates/bitview_plugin", features = ["derive"] }
+bitview_plugin_indexer = { version = "2026.12.4", path = "../../crates/bitview_plugin_indexer" }
+bitview_primitives = { version = "2026.12.4", path = "../../crates/bitview_primitives", features = ["storage"] }
+bitview_traversable = { version = "2026.12.4", path = "../../crates/bitview_traversable", features = ["derive", "pco"] }
+bitview_alloc = { version = "2026.12.4", path = "../../crates/bitview_alloc" }
+bitview_error = { version = "2026.12.4", path = "../../crates/bitview_error" }
+bitview_reader = { version = "2026.12.4", path = "../../crates/bitview_reader" }
+vecdb = { version = "2026.12.4", path = "../../crates/vecdb", features = ["pco", "serde"] }
