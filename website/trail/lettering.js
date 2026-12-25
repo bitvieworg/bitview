@@ -219,7 +219,8 @@ export function letter(/** @type {Frame} */ frame, /** @type {Ask | undefined} *
       pen.fillRect(x + 2, last.y, 1, corner.y - last.y);
       ticks.unshift({ text: word(0), y: corner.y });
     }
-    if (!frame.together) {
+    // (Coins that all last moved under $1,000 raise no hill: nothing to colour.)
+    if (highest && !frame.together) {
       const colors = pen.createLinearGradient(0, corner.y, 0, corner.y - highest * layout.tall);
       for (let i = 0; i <= 12; i++) colors.addColorStop(i / 12, landColor(rise(fall((i / 12) * highest) / fall(highest))));
       pen.fillStyle = colors;
