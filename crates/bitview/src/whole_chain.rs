@@ -22,8 +22,8 @@ const SETTLED: f64 = 15.0;
 
 /// Says how far the walk is, then that the rest computes, until the start is over or the run is to end; on mainnet, whose
 /// walks are the recorded ones, with the share of the recorded one behind it and how long it still takes. One that goes
-/// on where an earlier run stopped has the share only: it looks spent outputs up in the store, the recorded one in
-/// memory, so how fast it goes doesn't tell how fast this machine is.
+/// on where an earlier run stopped has the share only: its minutes were up to 55% off while it looked spent outputs up in
+/// the store. It has them in memory since, as the recorded one does, but its minutes were not measured again.
 pub fn tell(progress: &Progress, is_mainnet: bool, over: &Receiver<()>, exit: &Exit) {
     let mut recorded: Vec<(f64, f64)> = RECORDED
         .lines()
