@@ -19,6 +19,7 @@
     "patina": { "url": "/patina/", "own": true },
     "distribution": { "url": "/distribution/", "own": true },
     "lost": { "url": "/lost/", "own": true },
+    "tide": { "url": "/tide/", "own": true },
     "oops": { "url": "/oops/", "own": true },
     "stack": { "url": "/stack/", "own": true },
     "pendulum": { "url": "/pendulum/", "own": true },
