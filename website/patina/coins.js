@@ -20,9 +20,11 @@ const GOLD = { file: "gold", days: 0, edge: [[190, 120, 14], [255, 224, 130]] };
 const tone = (edge) => `color-mix(in srgb, rgb(${edge[0]}) 60%, rgb(${edge[1]}))`;
 
 /** @type {Map<string, HTMLImageElement>} */ const pictures = new Map();
+/** A picture's address: its preload's, where the page has one (the server writes a version into that, and another address would load it a second time). @param {string} file */
+const address = (file) => /** @type {HTMLLinkElement | null} */ (document.querySelector(`link[href*="/coins/${file}.webp"]`))?.href ?? import.meta.resolve(`/patina/coins/${file}.webp`);
 const load = (/** @type {Metal[]} */ metals) => Promise.all(metals.map(async ({ file }) => {
   const image = new Image();
-  image.src = `/patina/coins/${file}.webp`;
+  image.src = address(file);
   try { await image.decode(), pictures.set(file, image); } catch (error) { console.error(image.src, error); }
 }));
 
