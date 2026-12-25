@@ -559,32 +559,24 @@ async function ends() {
 
 /** A day whose fees moved, its blocks, and how much of the usual distance is a jump. */
 const JUMPY = { date: "2023-11-23", first: 818_020, last: 818_166, jump: 0.5 };
-/** States that jump that day: they hold coins under an hour old, or stand on a price step between two prices. */
-const STATES = new Set([
-  "active_price_ratio_rarity_p80",
-  "age_over_4m_mobile_cost_basis_by_coin_p90",
-  "age_over_6m_cost_basis_by_coin_p40",
-  "age_over_6m_median_realized_price_ratio_rarity_p40",
-  "age_under_1h_capital_in_profit",
-  "age_under_1h_market_cap_in_profit",
-  "age_under_1h_supply_in_profit",
-  "age_under_1h_supply_in_profit_usd",
-  "age_under_4m_awake_realized_price_ratio_rarity_p90",
-  "age_under_4m_mobile_cost_basis_by_dollar_p20",
-  "awake_cost_basis_by_coin_p35",
-  "bedrock_awake_capital_floor_p99_5",
-  "cost_basis_by_dollar_p45",
-  "lth_awake_cost_basis_by_dollar_p60",
-  "lth_mobile_median_realized_price_rarity_p40",
-  "lth_mobile_median_realized_price_ratio_rarity_p40",
-  "realized_price_ratio_rarity_p80",
-]);
+/** States that jump that day: they hold coins under an hour old. */
+const STATES = new Set(["age_under_1h_capital_in_profit", "age_under_1h_market_cap_in_profit", "age_under_1h_supply_in_profit", "age_under_1h_supply_in_profit_usd"]);
 /** How far it moves between neighbours, over how far between any two blocks. @param {number[]} row */
 function jump(row) {
   let close = 0, any = 0;
   for (let i = 1; i < row.length; i++) close += Math.abs(row[i] - row[i - 1]);
   for (let i = 0; i < row.length; i++) for (let j = i + 1; j < row.length; j++) any += Math.abs(row[i] - row[j]);
   return any && close / (row.length - 1) / (any / ((row.length * (row.length - 1)) / 2));
+}
+
+/**
+ * Whether it only stands on a step: two values at most, less than a hundredth apart. A price or a ratio on the edge
+ * between two steps of its grid can measure as a jump, whatever the size of the step.
+ * @param {number[]} row
+ */
+function onStep(row) {
+  const low = Math.min(...row), high = Math.max(...row);
+  return new Set(row).size <= 2 && high - low < Math.max(Math.abs(low), Math.abs(high)) / 100;
 }
 
 /**
@@ -598,7 +590,10 @@ async function states() {
   // (A trailing window is left out: it says it ends at the day's last block, and its edge can jump.)
   const levels = [...catalog(await get(`${SERVER}/api/series`)).values()].filter(({ name, accumulation, indexes }) => accumulation === "level" && !/_(24h|1w|1m|1y)(_|$)/.test(name) && indexes.includes("height") && indexes.includes("day1")).map(({ name }) => name);
   const read = await values(SERVER, levels, "height", first, last + 1);
-  const jumps = levels.filter((name) => !STATES.has(name) && jump((read.get(name) ?? []).filter((value) => typeof value === "number")) > JUMPY.jump);
+  const jumps = levels.filter((name) => {
+    const row = (read.get(name) ?? []).filter((value) => typeof value === "number");
+    return !STATES.has(name) && jump(row) > JUMPY.jump && !onStep(row);
+  });
   // (A count over the whole day jumps from block to block too, and rightly: its day isn't its last block.)
   const days = await values(SERVER, jumps, "day1", day, day + 1);
   for (const name of jumps) if (isDeepStrictEqual(read.get(name)?.at(-1), days.get(name)?.[0])) report(`${name} by day1`, `answers ${date} with its last block, and jumps from block to block: say how its blocks make a day, or add it to STATES if it is one`);
