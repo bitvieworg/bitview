@@ -35,7 +35,8 @@ async function start() {
   // (The client asks a failing server again for a minute.)
   const late = setTimeout(() => ($("line").textContent = "Still reading the week’s blocks…"), 4_000);
   const image = new Image();
-  image.src = "/globe/earth.webp";
+  // (Its preload's own address: the server writes a version into that, and the plain one would load the picture a second time.)
+  image.src = /** @type {HTMLLinkElement} */ (document.querySelector('link[href*="/globe/earth.webp"]')).href;
   /** @type {import("./data.js").Years} */
   let years;
   /** @type {import("./data.js").Frame} */
