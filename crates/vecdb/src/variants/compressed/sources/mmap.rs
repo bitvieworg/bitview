@@ -44,7 +44,6 @@ where
         to: usize,
     ) -> Self {
         Self::with_bytes(
-            region,
             pages,
             || Mapped(region.create_reader()),
             stored_len,

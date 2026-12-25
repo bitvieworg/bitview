@@ -48,7 +48,6 @@ where
         include_lone: bool,
     ) {
         let pages = Pages::read(self.pages);
-        let stored = stored.min(pages.paged_len(Self::PER_PAGE, size_of::<T>()));
         let mut last_page = None;
         let mut last_chunk = None;
         let ranges = indices
@@ -81,15 +80,9 @@ where
     /// Decodes each missing physical page once. Adjacent pages become one owned range; the
     /// shared cache decides whether to retain that range or points.
     fn load(&self, stored: usize, missing: &[Range<usize>]) -> Vec<(usize, Vec<T>)> {
-        let paged = self.pages.read_recursive().paged_len(Self::PER_PAGE, size_of::<T>());
         let mut ranges: Vec<Range<usize>> = Vec::new();
         for range in missing {
-            // The tail's rows need no page: a read of the newest value leaves the last one alone.
-            let from = if range.start < paged {
-                range.start / Self::PER_PAGE * Self::PER_PAGE
-            } else {
-                range.start
-            };
+            let from = range.start / Self::PER_PAGE * Self::PER_PAGE;
             let to = range.end.saturating_add(Self::PER_PAGE - 1) / Self::PER_PAGE * Self::PER_PAGE;
             let to = to.min(stored);
             if let Some(last) = ranges.last_mut()

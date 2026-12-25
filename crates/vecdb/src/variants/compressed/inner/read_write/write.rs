@@ -11,12 +11,6 @@ use crate::{
     cache::CachePolicy,
 };
 
-/// Whether a small write may stay in its column's tail. This release only moves tails to their
-/// pages, each as its column opens, so that going back to it from the next one, which writes them,
-/// finds every row: an older release finds columns short and starts from the first block. The next
-/// one turns this on.
-const TAILS: bool = cfg!(test);
-
 impl<I, T, S, C: CachePolicy> ReadWriteCompressedVec<I, T, S, C>
 where
     I: VecIndex,
@@ -110,85 +104,31 @@ where
         self.write_direct(|this| this.write_slice_inner(values, compress))
     }
 
-    pub(super) fn write_slice_inner(
+    fn write_slice_inner(
         &mut self,
         incoming: &[T],
         compress: fn(&mut S::Encoder, &[T], usize) -> Result<EncodedChunk>,
     ) -> Result<bool> {
         let stored_len = self.stored_len();
-        let (paged, written) = {
-            let pages = self.pages.read();
-            (
-                pages.paged_len(Self::PER_PAGE, Self::SIZE_OF_T),
-                pages.stored_len(Self::PER_PAGE, Self::SIZE_OF_T),
-            )
-        };
-        if stored_len > written {
-            return Err(Error::CorruptedRegion {
-                name: self.name().to_string(),
-                region_len: written,
-            });
-        }
-        if incoming.is_empty()
-            && stored_len == written
-            && (paged == written || self.stays_in_tail(paged, written))
-        {
-            return self.base.write_header_if_needed();
-        }
-        if stored_len >= paged && self.stays_in_tail(paged, stored_len + incoming.len()) {
-            return self.write_tail(stored_len - paged, incoming);
-        }
-        if stored_len <= paged {
-            return self.write_pages(stored_len, incoming, compress);
-        }
-        let mut rows = self.collect_stored_range(paged, stored_len)?;
-        rows.extend_from_slice(incoming);
-        self.write_pages(paged, &rows, compress)
-    }
+        let incoming_len = incoming.len();
 
-    /// Whether the rows from `paged`, the pages' count, up to `len` stay in the tail: they do until
-    /// the count crosses a multiple of what a tail holds. So they always fit, a column writes its
-    /// pages once per that many rows, and a large write at once. Each column's multiples are
-    /// shifted by its region's number (a series has four regions), so one block moves a few
-    /// columns' rows, not all.
-    fn stays_in_tail(&self, paged: usize, len: usize) -> bool {
-        let shift = self.region().index() / 4;
-        TAILS && (paged + shift) / Self::TAIL_ROWS == (len + shift) / Self::TAIL_ROWS
-    }
-
-    /// Keeps the tail's first `kept` rows and writes `incoming` after them, leaving the pages,
-    /// their table and both regions' metadata alone.
-    fn write_tail(&mut self, kept: usize, incoming: &[T]) -> Result<bool> {
-        let stored_len = self.stored_len();
-        self.with_cache_update(stored_len, |this| {
-            let mut pages = this.pages.write();
-            this.base.region.write_tail(
-                (stored_len - kept) as u64,
-                kept * Self::SIZE_OF_T,
-                &S::values_bytes(incoming),
-            );
-            pages.tail_rows = kept + incoming.len();
-            this.base.stored_len.set(stored_len + incoming.len());
-            drop(pages);
-            this.base.write_header_if_needed()?;
-            if let Some(cache) = C::cache(&this.cache) {
-                cache.extend_tail(stored_len, incoming);
-            }
-            Ok(true)
-        })
-    }
-
-    /// Cuts the pages to `from` rows and writes `rows` after them: the tail's first, if it has any.
-    fn write_pages(
-        &mut self,
-        from: usize,
-        rows: &[T],
-        compress: fn(&mut S::Encoder, &[T], usize) -> Result<EncodedChunk>,
-    ) -> Result<bool> {
         let (truncate_at, starting_page_index, partial_page) = {
             let pages = Pages::read(&self.pages);
 
-            let starting_page_index = from / Self::PER_PAGE;
+            let real_stored_len = pages.stored_len(Self::PER_PAGE, Self::SIZE_OF_T);
+            if stored_len > real_stored_len {
+                return Err(Error::CorruptedRegion {
+                    name: self.name().to_string(),
+                    region_len: real_stored_len,
+                });
+            }
+
+            if incoming_len == 0 && stored_len == real_stored_len {
+                drop(pages);
+                return self.base.write_header_if_needed();
+            }
+
+            let starting_page_index = stored_len / Self::PER_PAGE;
             if starting_page_index > pages.len() {
                 return Err(Error::CorruptedRegion {
                     name: self.name().to_string(),
@@ -197,7 +137,7 @@ where
             }
 
             if starting_page_index < pages.len() {
-                let partial_len = from % Self::PER_PAGE;
+                let partial_len = stored_len % Self::PER_PAGE;
                 let page = pages.get(starting_page_index).ok_or(Error::MissingPage)?;
                 let rewrite_page_index = page.chunk_start_page;
                 let rewrite_page = pages.get(rewrite_page_index).ok_or(Error::MissingPage)?;
@@ -221,14 +161,20 @@ where
             && page.raw
             && starting_page_index == page_index
             && partial_len == page.values_count(Self::PER_PAGE, Self::SIZE_OF_T)
-            && partial_len + rows.len() < Self::PER_PAGE
+            && partial_len + incoming_len < Self::PER_PAGE
         {
-            let raw = S::values_bytes(rows);
+            let raw = S::values_bytes(incoming);
             let append_at = page.end() as usize;
             // The grown page stays under a page: under `COMPRESSED_PAGE_SIZE` bytes.
             let total_bytes = page.bytes + raw.len() as u32;
-            return self.publish_cached(append_at, &raw, from, rows, |pages| {
-                pages.grow_last_raw(total_bytes)
+            return self.with_cache_update(stored_len, |this| {
+                this.publish(append_at, &raw, stored_len + incoming_len, |pages| {
+                    pages.grow_last_raw(total_bytes)
+                })?;
+                if let Some(cache) = C::cache(&this.cache) {
+                    cache.extend_tail(stored_len, incoming);
+                }
+                Ok(true)
             });
         }
 
@@ -236,43 +182,36 @@ where
         let rewrite_from = starting_page_index * Self::PER_PAGE;
         // Full pages compress; the last partial page is stored raw (avoids recompression on
         // every write).
-        let (buf, page_layouts) = if rewrite_from < from {
-            let mut values = self.collect_stored_range(rewrite_from, from)?;
-            values.extend_from_slice(rows);
+        let (buf, page_layouts) = if rewrite_from < stored_len {
+            let mut values = self.collect_stored_range(rewrite_from, stored_len)?;
+            values.extend_from_slice(incoming);
             self.encode_pages_with(&values, starting_page_index, compress)?
         } else {
-            self.encode_pages_with(rows, starting_page_index, compress)?
+            self.encode_pages_with(incoming, starting_page_index, compress)?
         };
 
-        self.publish_cached(truncate_at as usize, &buf, from, rows, |pages| {
-            pages.truncate(starting_page_index);
-            for &(header_bytes, body_bytes, is_raw) in &page_layouts {
-                if is_raw {
-                    pages.push_raw(body_bytes)?;
-                } else {
-                    pages.push_compressed(header_bytes, body_bytes)?;
-                }
-            }
-            Ok(())
-        })
-    }
-
-    /// [`Self::publish`]es pages that hold `rows` from row `from` on, and gives the cache those it
-    /// hasn't seen: the first ones may have been the tail's.
-    fn publish_cached(
-        &mut self,
-        at: usize,
-        bytes: &[u8],
-        from: usize,
-        rows: &[T],
-        update_pages: impl FnOnce(&mut Pages) -> Result<()>,
-    ) -> Result<bool> {
-        let stored_len = self.stored_len();
         self.with_cache_update(stored_len, |this| {
-            this.publish(at, bytes, from + rows.len(), update_pages)?;
+            this.publish(
+                truncate_at as usize,
+                &buf,
+                stored_len + incoming_len,
+                |pages| {
+                    pages.truncate(starting_page_index);
+                    for &(header_bytes, body_bytes, is_raw) in &page_layouts {
+                        if is_raw {
+                            pages.push_raw(body_bytes)?;
+                        } else {
+                            pages.push_compressed(header_bytes, body_bytes)?;
+                        }
+                    }
+                    Ok(())
+                },
+            )?;
+
             if let Some(cache) = C::cache(&this.cache) {
-                cache.extend_tail(stored_len, &rows[stored_len - from..]);
+                cache.extend_tail(stored_len, incoming);
             }
+
             Ok(true)
         })
     }

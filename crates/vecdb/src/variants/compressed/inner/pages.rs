@@ -234,10 +234,6 @@ impl PagesReader<'_> {
         self.pages.stored_len(per_page, value_size)
     }
 
-    pub(crate) fn paged_len(&self, per_page: usize, value_size: usize) -> usize {
-        self.pages.paged_len(per_page, value_size)
-    }
-
     pub(crate) fn next_start(&self) -> u64 {
         self.pages.next_start()
     }
@@ -278,9 +274,6 @@ pub struct Pages {
     change_at: Option<usize>,
     /// Whether the last page's record changed in place.
     last_grown: bool,
-    /// The newest rows, after the last page's: the data region's tail holds them
-    /// (`Region::write_tail`), under this table's lock as the region is.
-    pub(crate) tail_rows: usize,
 }
 
 impl Pages {
@@ -366,7 +359,6 @@ impl Pages {
             last_raw_bytes,
             change_at: None,
             last_grown: false,
-            tail_rows: 0,
         })
     }
 
@@ -696,13 +688,7 @@ impl Pages {
         self.next_start
     }
 
-    /// Rows written: the pages', then the tail's.
     pub fn stored_len(&self, per_page: usize, value_size: usize) -> usize {
-        self.paged_len(per_page, value_size) + self.tail_rows
-    }
-
-    /// Rows in the pages.
-    pub fn paged_len(&self, per_page: usize, value_size: usize) -> usize {
         if self.len == 0 {
             return 0;
         }

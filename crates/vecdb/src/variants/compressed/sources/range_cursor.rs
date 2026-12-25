@@ -234,9 +234,7 @@ where
     /// buffered pointer survives a decoder refill performed by this method.
     /// Stops at the first index past the published length: a truncation can land after the
     /// caller chose its indices.
-    pub(crate) fn read_sorted_into(mut self, indices: &[usize], out: &mut Vec<T>) {
-        let paged = self.tail().0;
-        let (mut indices, newest) = indices.split_at(indices.partition_point(|&i| i < paged));
+    pub(crate) fn read_sorted_into(mut self, mut indices: &[usize], out: &mut Vec<T>) {
         while let Some(&first) = indices.first() {
             let page_index = first / CursorState::<T>::PER_PAGE;
             let count = indices.partition_point(|&i| i / CursorState::<T>::PER_PAGE == page_index);
@@ -254,15 +252,6 @@ where
                 return;
             }
             indices = &indices[count..];
-        }
-        let (_, tail) = self.tail();
-        out.extend(newest.iter().map_while(|&i| tail.get(i - paged).cloned()));
-    }
-
-    fn tail(&self) -> (usize, &[T]) {
-        match &self.owner {
-            Owner::Mmap(source) => source.tail(),
-            Owner::Io(source) => source.tail(),
         }
     }
 

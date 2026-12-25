@@ -8,7 +8,6 @@ mod metadata_file;
 mod mmap;
 mod owner;
 mod regions;
-pub(crate) mod tails;
 pub(crate) mod weak;
 
 use std::{
@@ -30,7 +29,7 @@ use crate::{Error, PAGE_SIZE, Region, RegionMetadata, Result};
 
 use self::{
     background_tasks::BackgroundTasks, data_file::DataFile, inner::DatabaseInner, layout::Layout,
-    owner::DatabaseOwner, regions::Regions, tails::Tails,
+    owner::DatabaseOwner, regions::Regions,
 };
 
 const COMPACTED_MARKER: &str = ".compacted";
@@ -61,7 +60,6 @@ impl Database {
         fs::create_dir_all(path)?;
         let data = DataFile::open(&path.join("data"))?;
         let mut regions = Regions::open(path)?;
-        let tails = Tails::open(&path.join("tails"))?;
         let current_stamp = [
             regions.content_hash(),
             data.len() as u64,
@@ -81,7 +79,6 @@ impl Database {
                 layout: RwLock::new(Layout::default()),
                 regions: RwLock::new(regions),
                 data,
-                tails,
                 tasks: BackgroundTasks::default(),
                 // Without a matching marker, the file past the layout and its gaps may hold data
                 // from before opening (including after a rollback or a non-sparse copy).

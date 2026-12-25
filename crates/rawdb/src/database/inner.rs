@@ -11,7 +11,7 @@ use parking_lot::{RwLock, RwLockReadGuard, RwLockWriteGuard};
 
 use super::{
     background_tasks::BackgroundTasks, data_file::DataFile, layout::Layout, owner::DatabaseOwner,
-    regions::Regions, tails::Tails,
+    regions::Regions,
 };
 
 /// Shared storage state. Writers take region access (exclusive, or shared plus the region's
@@ -24,7 +24,6 @@ pub(crate) struct DatabaseInner {
     pub(crate) layout: RwLock<Layout>,
     pub(crate) regions: RwLock<Regions>,
     pub(crate) data: DataFile,
-    pub(crate) tails: Tails,
     pub(crate) tasks: BackgroundTasks,
     /// Whether space may await punching: set by every change that frees space (under the
     /// mutation barrier), cleared by compaction (which holds it exclusively).

@@ -520,10 +520,6 @@ Eternity Wall say so in their first line.
 
 ### Performance
 
-- The first half of a change that makes a new block write far fewer pages: every plugin's data folder gains a small file,
-  `tails`, where the next release will keep the newest rows of all its series side by side. This release leaves it without
-  rows and can read it, so that you can come back to it from the next one without a first sync. Copy the file along when you
-  copy a data folder.
 - The pages that follow an address's first (`/txs/chain/{after_txid}`, `/txs?after_txid=`) look its history up once, not
   twice.
 - Large answers of series, formulas and searches share a budget of 64 MiB of their own, where any number could be in

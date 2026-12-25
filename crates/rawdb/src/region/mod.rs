@@ -17,7 +17,7 @@ use std::{
 
 use parking_lot::RwLockReadGuard;
 
-use crate::{Database, Error, PAGE_SIZE, Result, TAIL_BYTES};
+use crate::{Database, Error, PAGE_SIZE, Result};
 
 use self::{
     inner::RegionInner,
@@ -452,41 +452,6 @@ impl Region {
         regions.update_bounds(self.index(), &meta);
     }
 
-    /// How many bytes this region's tail holds, for its owner to ask as it opens the region. A tail
-    /// written at another mark than `mark` doesn't follow what the region holds now: it is emptied.
-    pub fn open_tail(&self, mark: u64) -> usize {
-        let db = self.db();
-        let _access = self.0.access.write();
-        let (written_at, len) = db.inner.tails.header(self.index());
-        if written_at == mark && len <= TAIL_BYTES as u64 {
-            return len as usize;
-        }
-        self.empty_tail(&db);
-        0
-    }
-
-    pub(crate) fn empty_tail(&self, db: &Database) {
-        if db.inner.tails.header(self.index()).1 != 0 {
-            db.inner.tails.write(self.index(), 0, 0, &[]);
-        }
-    }
-
-    /// Runs `f` on the first `len` bytes of this region's tail.
-    pub fn with_tail<R>(&self, len: usize, f: impl FnOnce(&[u8]) -> R) -> R {
-        let db = self.db();
-        let _access = self.read_lock();
-        f(db.inner.tails.read(self.index(), len))
-    }
-
-    /// Keeps the first `keep` bytes of this region's tail and writes `data` after them,
-    /// [`TAIL_BYTES`] at most together. `mark` says what the region holds without them
-    /// ([`Self::open_tail`]).
-    pub fn write_tail(&self, mark: u64, keep: usize, data: &[u8]) {
-        let db = self.db();
-        let _access = self.0.access.write();
-        db.inner.tails.write(self.index(), mark, keep, data);
-    }
-
     /// Removes this region and makes its space reusable. On failure the region
     /// and its allocation are unchanged.
     pub fn remove(self) -> Result<()> {
@@ -511,8 +476,7 @@ impl Region {
         Arc::ptr_eq(&self.0, &other.0)
     }
 
-    /// This region's number among its database's, the lowest free one when it was made.
-    pub fn index(&self) -> usize {
+    pub(crate) fn index(&self) -> usize {
         self.0.index
     }
 
