@@ -259,8 +259,8 @@ again. Bitview reads the chain's first block at each start and ends without it, 
   one. The orange stone is yours: drag it to see what each place costs, or tap it for how often that is enough. Tap any
   stone, or find a payment by its transaction ID.
 - Oops, a new page (`/oops/`): the largest fees ever paid in bitcoin, as receipts as long as the fee, with how it happens
-  and the last time it did. Below it, all 205 fees of 1 bitcoin or more that were larger than what they sent, by size or
-  by year, each opening in Explorer.
+  and the last time it did. Below it, every fee of 1 bitcoin or more that was larger than what was sent, as far as the
+  public record shows, by size or by year, each opening in Explorer.
 - Gain and loss, a new page (`/gain-loss/`): what all bitcoin sent in a day had gained and lost since it last moved, as a
   green hill and a red pit, with a usual day's drawn into them. Open any day since 2010, see which years lost more than
   they gained, and what one bitcoin of your own would gain or lose now.

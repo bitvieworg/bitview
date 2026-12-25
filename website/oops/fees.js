@@ -1,9 +1,12 @@
 // @ts-check
 // Every payment whose fee was 1 bitcoin or more and larger than what it sent, found in Bitview's own series. scripts/home.mjs
 // makes slips.json with it at each release, and the page reads the blocks since then.
+// What it sent is what it paid out but for what came back to a script it spent from: at most that, as change can also go to a
+// new address, which nothing tells from somebody else's.
 
-/** One payment: day, block, fee, sent and the usual fee of its block in bitcoin, the day's price, id, and 1 when all of it went to LOOP.
- * @typedef {[day: string, height: number, fee: number, sent: number, usual: number, price: number, id: string, loop: 0 | 1]} Row */
+/** One payment: day, block, fee, sent (null when all it paid out came back) and the usual fee of its block in bitcoin, the day's
+ * price (null before there was one), id, and 1 when all of it went to LOOP.
+ * @typedef {[day: string, height: number, fee: number, sent: number | null, usual: number, price: number | null, id: string, loop: 0 | 1]} Row */
 /** Counted up to block `to`, of that day. @typedef {{ to: number, day: string, rows: Row[] }} Fees */
 
 const COIN = 1e8, MOST_ROWS = 40_000; // the server's limit for one answer
@@ -31,12 +34,14 @@ export async function feesSince(from, read) {
     const { data: fees } = await read(`/api/series/tx_fee/tx_index?start=${first}${next ? `&end=${next}` : ""}`);
     for (const [i, fee] of fees.entries()) {
       if (!fee || fee < COIN) continue;
-      const id = (await series("txid/tx_index", first + i)).data[0], { vout, status } = await read(`/api/tx/${id}`);
-      const sent = vout.reduce((/** @type {number} */ all, /** @type {{ value: number }} */ out) => all + out.value, 0);
+      const id = (await series("txid/tx_index", first + i)).data[0], { vin, vout, status } = await read(`/api/tx/${id}`);
+      const total = (/** @type {{ value: number }[]} */ outs) => outs.reduce((all, out) => all + out.value, 0);
+      const own = new Set(vin.map((/** @type {{ prevout: { scriptpubkey: string } }} */ spent) => spent.prevout.scriptpubkey));
+      const sent = total(vout.filter((/** @type {{ scriptpubkey: string }} */ out) => !own.has(out.scriptpubkey)));
       if (fee <= sent) continue;
       const day = isoDay(status.block_time), [usual, price] = await Promise.all([series("tx_fee_median/height", height), series("price_close/day1", day)]);
       const loop = vout.every((/** @type {{ scriptpubkey_address?: string }} */ out) => out.scriptpubkey_address === LOOP) ? 1 : 0;
-      rows.push([day, height, fee / COIN, sent / COIN, usual.data[0] / COIN, price.data[0], id, loop]);
+      rows.push([day, height, fee / COIN, sent === 0 && total(vout) > 0 ? null : sent / COIN, usual.data[0] / COIN, price.data[0], id, loop]);
     }
   }
   return { to, day: isoDay((await series("timestamp/height", to)).data[0]), rows };
