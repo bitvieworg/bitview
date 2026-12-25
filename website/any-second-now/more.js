@@ -37,7 +37,7 @@ function ever() {
 function six() {
   const canvas = $("#tracks"), stamps = waits.blocks(), LAST = stamps.length - 7, COUNT = 12;
   /** The first block after a moment. */ const after = (/** @type {number} */ s) => waits.first(stamps, (at) => at > s);
-  const span = stamps[LAST] - stamps[0], took = Array.from({ length: 20_000 }, (_, i) => { const s = stamps[0] + ((i + 0.5) / 20_000) * span; return (stamps[after(s) + 5] - s) / 60; }).sort((a, b) => a - b), part = (/** @type {number} */ p) => Math.round(took[Math.floor(took.length * p)]);
+  const span = stamps[LAST] - stamps[0], took = Float64Array.from({ length: 20_000 }, (_, i) => { const s = stamps[0] + ((i + 0.5) / 20_000) * span; return (stamps[after(s) + 5] - s) / 60; }).sort(), part = (/** @type {number} */ p) => Math.round(took[Math.floor(took.length * p)]);
   figures("#span", part(0.1), part(0.9));
   /** @type {number[][]} */ let tracks = [];
   const choose = () => { tracks = Array.from({ length: COUNT }, () => { const s = stamps[0] + Math.random() * span, k = after(s); return stamps.slice(k, k + 6).map((at) => (at - s) / 60); }); };
@@ -57,11 +57,11 @@ function six() {
 async function million(/** @type {Promise<number[][]>} */ reading) {
   const GOAL = 1_000_000, DAY = 86_400, left = GOAL - waits.tip(); if (($("#the-millionth-block").hidden = left <= 144)) return; // (by then it is no easier to tell than a day's blocks)
   const [data] = await reading, stamps = waits.blocks(), canvas = $("#gather");
-  const stretch = (/** @type {number} */ n) => stamps.slice(n).map((at, i) => at - stamps[i]);
+  const stretch = (/** @type {number} */ n) => Float64Array.from(stamps.slice(n), (at, i) => at - stamps[i]);
   /** The stretch to block 1,000,000 is months long: the past year holds too few of them, four years by the day do. */
-  const long = () => data.flatMap((from, i) => { const k = waits.first(data, (height) => height >= from + left); return k < data.length ? [(k - (data[k] - from - left) / (data[k] - data[k - 1]) - i) * DAY] : []; });
+  const long = () => Float64Array.from(data.flatMap((from, i) => { const k = waits.first(data, (height) => height >= from + left); return k < data.length ? [(k - (data[k] - from - left) / (data[k] - data[k - 1]) - i) * DAY] : []; }));
   const time = (/** @type {number} */ s) => (s < 60 ? `${Math.round(s)} s` : s < 5400 ? `${Math.round(s / 60)} min` : `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)}`), day = (/** @type {number} */ s) => monthDay(waits.now() + s * 1000, true);
-  /** @type {[string, number[], (from: number, to: number) => string][]} */ const kinds = [
+  /** @type {[string, Float64Array, (from: number, to: number) => string][]} */ const kinds = [
     ["The next block", stretch(1), (a, z) => `${time(a)} to ${time(z)}`],
     ["The 6th", stretch(6), (a, z) => `${time(a)} to ${time(z)}`],
     ["The 144th", stretch(144), (a, z) => `${Math.round(a / 3600)} to ${Math.round(z / 3600)} hours`],
@@ -69,7 +69,7 @@ async function million(/** @type {Promise<number[][]>} */ reading) {
     ["Block 1,000,000", long(), (a, z) => `${day(a)} to ${day(z)}`],
   ];
   const LINES = 160, rows = kinds.map(([name, took, said]) => {
-    took.sort((a, b) => a - b); const usual = took.reduce((a, b) => a + b, 0) / took.length, part = (/** @type {number} */ p) => took[Math.floor(took.length * p)];
+    took.sort(); const usual = took.reduce((a, b) => a + b, 0) / took.length, part = (/** @type {number} */ p) => took[Math.floor(took.length * p)];
     return { name, from: part(0.05), to: part(0.95), said: said(part(0.05), part(0.95)), lines: Array.from({ length: LINES }, (_, i) => part((i + 0.5) / LINES) / usual) };
   }), last = rows[rows.length - 1];
   figures("#should", whole(Math.round(left / 100) * 100), day(last.from), dated(waits.now() + last.to * 1000, true));

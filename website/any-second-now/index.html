@@ -32,6 +32,10 @@
     <link rel="icon" type="image/svg+xml" href="/assets/favicon/favicon.svg" />
     <link rel="preload" href="/assets/fonts/Jost-600.any-second-now.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/assets/fonts/Jost-500.any-second-now.woff2" as="font" type="font/woff2" crossorigin />
+    <script>
+      // The last block's own time, which waits.js reads first: asked for with the scripts, not after them. (Not in a tab opened behind: it asks once it's looked at.)
+      if (!document.hidden) { const url = "/api/series/timestamp/height?start=-1"; window.asked = { [url]: fetch(url, { signal: AbortSignal.timeout(30_000) }) }; window.asked[url].catch(() => {}); }
+    </script>
     <!-- modules -->
     <link rel="modulepreload" fetchpriority="low" href="/any-second-now/dial.js" />
     <link rel="modulepreload" fetchpriority="low" href="/any-second-now/below.js" />
@@ -175,7 +179,7 @@
       /* A figure on its way has its room in the sentence, or the sentence the room of the longest it can come to; a picture that can't come says so in its place. */
       i { font-style: normal; } i:not(.in) { visibility: hidden; }
       [data-longest] { display: grid; } [data-longest]::after { content: attr(data-longest); visibility: hidden; } [data-longest] > *, [data-longest]::after { grid-area: 1 / 1; }
-      .picture { position: relative; } :is(.lost:not(.known) .picture:has(#ages, #tracks, #gather, #fan, #day), .picture.lost)::before { content: "Can’t be read right now. Trying again."; position: absolute; inset: 100px 0 auto; text-align: center; }
+      .picture { position: relative; } :is(.lost .picture:has(#ages, #tracks, #gather, #fan, #day), .picture.lost)::before { content: "Can’t be read right now. Trying again."; position: absolute; inset: 100px 0 auto; text-align: center; }
       /* An open phone upright, a tablet: the clock takes what the words leave. */
       @media (min-width: 560px) {
         :root { --side: 32px; }
