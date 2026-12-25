@@ -1,5 +1,6 @@
 // @ts-check
-// The Earth in matter and light, on a plain canvas. Its surface is one picture (earth.webp): rows are heights along the axis
+// The Earth in matter and light, on a plain canvas. Its surface is one picture (earth-first.webp, then earth.webp, the
+// same four times as sharp): rows are heights along the axis
 // the globe turns on, columns how far round it. Seen from the side that turning is two plain stretches, exact to the pixel:
 // every column to where its bearing stands, sin(bearing), then every row to that parallel's width, cos(height). So a frame
 // moves a few hundred strips of a picture and computes no pixel. The light doesn't turn: it's drawn once for a size.
@@ -59,7 +60,7 @@ export function lit(/** @type {Look} */ { sea, glint, sunlight, gloss, night, da
   return { under: under.canvas, over: over.canvas, halo: halo.canvas };
 }
 
-/** The Earth's surface (an image of earth.webp) and the light on it. */
+/** The Earth's surface (an image of earth-first.webp, then of earth.webp) and the light on it. */
 export class Surface {
   drum = made(1, 1);
   look = NIGHT;

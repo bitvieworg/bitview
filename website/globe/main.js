@@ -35,8 +35,9 @@ async function start() {
   // (The client asks a failing server again for a minute.)
   const late = setTimeout(() => ($("line").textContent = "Still reading the week’s blocks…"), 4_000);
   const image = new Image();
+  // (A WebP: Lockdown Mode opens no AVIF, and without this picture there is no page.)
   // (Its preload's own address: the server writes a version into that, and the plain one would load the picture a second time.)
-  image.src = /** @type {HTMLLinkElement} */ (document.querySelector('link[href*="/globe/earth.webp"]')).href;
+  image.src = /** @type {HTMLLinkElement} */ (document.querySelector('link[href*="/globe/earth-first.webp"]')).href;
   /** @type {import("./data.js").Years} */
   let years;
   /** @type {import("./data.js").Frame} */
@@ -73,7 +74,7 @@ async function start() {
   // ── Below ── (each picture drawn once for its size: nothing is drawn while a finger scrolls)
   const week = () => now, day = drawDay($("day"), { line: $("day-line"), steps: $("day-steps"), told: $("day-told"), newest: $("day-newest"), tally: $("day-tally"), fresh: $("fresh") }, blocks, earth), lives = drawLives($("lives"), years, week);
   /** Those that a new block changes. */
-  const pictures = [drawShores($("shores"), years, week), drawPlate($("plate"), years, week), lives, drawFew($("few"), week, earth)];
+  const few = drawFew($("few"), week, earth), pictures = [drawShores($("shores"), years, week), drawPlate($("plate"), years, week), lives, few];
   const still = [drawBan($("ban"), years, plans.stands, earth), drawEarned($("earned"), $("earned-choice"), earned, earth)];
   /** The words that a new block may change. */
   function title() {
@@ -96,6 +97,14 @@ async function start() {
   });
   const all = () => (world.redraw(), redrawCard(), day.draw(), [...pictures, ...still].forEach((draw) => draw()));
   onInks(() => (earth.relight(), all()));
+  // The Earth at its sharpest, eight times the first one's bytes: asked for once the globe stands, so nothing waits for it.
+  const sharp = new Image();
+  sharp.src = import.meta.resolve("/globe/earth.webp");
+  // (Then the pictures with an Earth in them, a moment apart, so that the page answers a finger between two. If it fails, the first one stays.)
+  const sharpened = sharp.decode().then(async () => {
+    (earth.image = sharp), earth.restore(), world.redraw();
+    for (const draw of [day.draw, few, ...still]) await new Promise((next) => setTimeout(next)), draw();
+  }).catch(console.warn);
   // Before anything answers a hand, or is seen again, the pictures must still be there.
   for (const moment of ["pageshow", "focus", "visibilitychange", "scrollend", "pointerdown", "keydown"]) addEventListener(moment, () => void (lost() && (earth.restore(), all())), { capture: true, passive: true });
 
@@ -128,6 +137,7 @@ async function start() {
   const asked = Number(new URLSearchParams(location.search).get("year")) - Number(frames[0].label);
   if (asked >= 0 && asked < frames.length) world.seek(asked);
   await new Promise(requestAnimationFrame);
+  await sharpened;
   await allDrawn();
   document.documentElement.removeAttribute("data-drawing");
 }
