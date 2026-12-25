@@ -907,6 +907,17 @@
           display: inline;
         }
       }
+      /* A desk too low for a page with everything on it (a phone on its side, measure() says): the hint's room and most of the
+         foot's are the book's, the price stands between the date and the folio, and the notes wait for a taller screen. */
+      [data-low] {
+        .hint, .notes, blockquote { display: none; }
+        .price { position: absolute; inset: var(--pad-top) 110px auto 200px; height: auto; line-height: 20px; text-align: center; }
+        .title { padding-bottom: 0; }
+        .title h2 { font-size: 44px; }
+        .title .rule { margin: 10px 0 0; }
+        .foot { gap: 4px; padding: 2px 0 max(4px, env(safe-area-inset-bottom)); }
+        .quiet { height: calc(3 * var(--row)); }
+      }
       @media (width < 640px) {
         .bar {
           grid-template-columns: auto 1fr auto;
@@ -1293,7 +1304,7 @@
       }
 
       const $ = (id) => document.getElementById(id);
-      const mode = { single: false, W: 0, H: 0, rows: 0, columns: [], content: 0 };
+      const mode = { low: false, single: false, W: 0, H: 0, rows: 0, columns: [], content: 0 };
       const COLUMNS = [
         { key: "height", name: "Block", w: 62 },
         { key: "time", name: "Time", w: 46 },
@@ -1309,15 +1320,22 @@
       // card's 1200 px (the CSS's [data-card]), its columns as much wider, as many as fit.)
       const CARD = document.documentElement.hasAttribute("data-card") ? { W: 840, H: 470, wide: 2.5 } : null;
       function measure() {
+        // Low is asked of the desk as it is with the hint; the low style then takes the hint's room.
+        const root = document.documentElement;
+        root.removeAttribute("data-low");
+        const low = !CARD && $("desk").getBoundingClientRect().height < 300;
+        root.toggleAttribute("data-low", low);
         const desk = $("desk").getBoundingClientRect();
-        const single = Boolean(CARD) || desk.width < 900 || desk.width < desk.height * 0.95;
+        const single = Boolean(CARD) || low || desk.width < 900 || desk.width < desk.height * 0.95;
         const W = CARD?.W ?? Math.floor(single ? Math.min(580, desk.width - 16) : Math.min(660, (desk.width - 56) / 2));
-        const H = CARD?.H ?? Math.floor(Math.max(200, desk.height - 18));
+        const H = CARD?.H ?? Math.floor(low ? desk.height : desk.height - 18);
         const s = CARD
           ? { top: 30, left: 56, right: 28, bottom: 16, row: 44, head1: 70, head2: 48, date: 52 }
-          : single
-            ? { top: 26, left: 44, right: 18, bottom: 20, row: 21, head1: 34, head2: 30, date: 22 }
-            : { top: 36, left: 64, right: 32, bottom: 28, row: 22, head1: 44, head2: 36, date: 30 };
+          : low
+            ? { top: 4, left: 44, right: 18, bottom: 10, row: 19, head1: 22, head2: 0, date: 17 } // (bottom: what the head and the total are taller than a row)
+            : single
+              ? { top: 26, left: 44, right: 18, bottom: 20, row: 21, head1: 34, head2: 30, date: 22 }
+              : { top: 36, left: 64, right: 32, bottom: 28, row: 22, head1: 44, head2: 36, date: 30 };
         const content = W - s.left - s.right;
         let used = 0;
         const keep = new Set();
@@ -1327,10 +1345,9 @@
           if (used + c.w <= content) (used += c.w), keep.add(key);
         }
         const rows = Math.max(3, Math.floor((H - s.top - s.head1 - s.head2 - s.row - s.bottom) / s.row));
-        Object.assign(mode, { single, W, H, rows, content, columns: columns.filter((c) => keep.has(c.key)), style: s });
-        const root = document.documentElement.style;
+        Object.assign(mode, { low, single, W, H, rows, content, columns: columns.filter((c) => keep.has(c.key)), style: s });
         for (const [k, v] of Object.entries({ "--pad-top": s.top, "--pad-left": s.left, "--pad-right": s.right, "--row": s.row, "--head-1": s.head1, "--head-2": s.head2, "--date-size": s.date }))
-          root.setProperty(k, `${v}px`);
+          root.style.setProperty(k, `${v}px`);
         const bookW = single ? W : 2 * W;
         const book = $("book");
         book.style.width = `${bookW}px`;
@@ -1354,6 +1371,8 @@
 
       const parts = new Map();
       function tail(day) {
+        // (A low page shows no notes.)
+        if (mode.low) return 1 + (day.isToday ? 1 : 0);
         if (!day.blocks.length) return Math.ceil((day.notes.length * 20 + 40) / mode.style.row) + 2;
         const lines = day.notes.reduce((n, text) => n + Math.ceil((text.length * 6.6) / mode.content), 0);
         return 1 + (day.isToday ? 1 : 0) + Math.ceil((14 + lines * 19.6 + day.notes.length * 4) / mode.style.row);
