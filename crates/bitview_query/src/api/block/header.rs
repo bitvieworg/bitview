@@ -23,20 +23,6 @@ fn parse_header(mut bytes: &[u8]) -> Result<BlockHeader> {
 }
 
 impl Query {
-    /// Refuse a mismatched blocks directory before any stored positions are served.
-    pub fn verify_block_positions(&self) -> Result<()> {
-        let guard = self.pin_safe_lengths()?;
-        if let Some(tip) = guard.lengths().last_height() {
-            // Not the newest, which a node's crash can move: the first update reads them back.
-            for height in [0, *tip / 4, *tip / 2, *tip - *tip / 4] {
-                let height = Height::from(height);
-                let hash = self.block_hash_by_height(height, &guard)?;
-                self.verified_header(height, &hash, &guard)?;
-            }
-        }
-        Ok(())
-    }
-
     /// The header at `height`, checked against its pinned hash like every other header read.
     pub(crate) fn read_block_header_at(
         &self,

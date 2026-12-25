@@ -413,17 +413,19 @@ impl Indexer {
             return Ok(());
         }
 
-        // Below the newest blocks, which a node's crash can move and a resume reads back: a
-        // different block source still shows there.
-        let height = Height::from(blockhash.len().saturating_sub(RECHECKED_BLOCKS + 1));
-        let hash = blockhash.collect_one(height).expect("indexed height");
-        let Some(position) = self.vecs.blocks.position.collect_one(height) else {
-            return Err(Error::InvalidData("Indexer block position is missing"));
-        };
-        if read_block_hash_at(reader, position)? != hash {
-            return Err(Error::InvalidData(
-                "Indexer block positions belong to a different block source",
-            ));
+        // From the first block to the last below the newest, which a node's crash can move and a resume reads back. A
+        // node that downloaded its blocks again has most of them elsewhere, not each: one alone could still be right.
+        let last = blockhash.len().saturating_sub(RECHECKED_BLOCKS + 1);
+        for height in (0..=4).map(|quarter| Height::from(last * quarter / 4)) {
+            let hash = blockhash.collect_one(height).expect("indexed height");
+            let Some(position) = self.vecs.blocks.position.collect_one(height) else {
+                return Err(Error::InvalidData("Indexer block position is missing"));
+            };
+            if !holds_block(reader, position, &hash)? {
+                return Err(Error::InvalidData(
+                    "Indexer block positions belong to a different block source",
+                ));
+            }
         }
 
         Ok(())

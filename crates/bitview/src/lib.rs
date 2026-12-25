@@ -209,9 +209,6 @@ where
     let query = AsyncQuery::build(&plugins, None, former_series());
     info!("Series listed in {:.2?}", start.elapsed());
 
-    #[cfg(feature = "full-api")]
-    query.sync(bitview_query::Query::verify_block_positions)?;
-
     // Beside the rest and done before the server answers: without the orphan list a block says it has none. If it fails,
     // affected rows use live caching until a complete scan is published.
     #[cfg(feature = "full-api")]
@@ -472,11 +469,9 @@ fn connect(exit: &Exit) -> RunConfig {
     let mut told = None::<Instant>;
     loop {
         let ready = Config::import().and_then(|config| config.connect()).and_then(|run| {
+            // (Before the data is opened: without the first block, of a pruned node, every start would end there.)
+            run.reader.read_first_block()?;
             let last = Indexer::last_block(ImportContext::new(&run.server.data_path, exit));
-            // (Without one there is nothing to index; an index that holds blocks can do without.)
-            if last.is_none() {
-                run.reader.read_first_block()?;
-            }
             // The chain on disk is served while the node catches up; any other start measures its backlog against the
             // synced tip.
             let client = run.reader.client();

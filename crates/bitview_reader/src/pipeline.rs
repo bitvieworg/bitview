@@ -150,7 +150,7 @@ fn locate(
     Err(if missing > 0 {
         Error::NotFound(format!("Block {missing} is in none of the blk files"))
     } else if reader.client.is_pruned()? {
-        Error::NotFound("Bitcoin Core is pruned: it has deleted the first blocks, and Bitview needs every one. Turn pruning off, in its app's options or as prune in bitcoin.conf, then start it once with -reindex (the app offers that by itself): it downloads them again".into())
+        Error::NotFound("Bitcoin Core is pruned: it has deleted the first blocks, and Bitview needs every one, in this version as in those before it. Nothing was changed. Turn pruning off, in its app's options or as prune in bitcoin.conf, then start it once with -reindex (the app offers that by itself): it downloads them again, and Bitview starts by itself once it has them all".into())
     } else {
         not_in(&reader.blocks_dir)
     })
