@@ -31,8 +31,6 @@ pub struct TxScan<'a> {
     counters: &'a mut BlockCounters,
     spends_segwit: bool,
     spends_legacy: bool,
-    relative_height_lock: bool,
-    relative_time_lock: bool,
     /// An input's sequence isn't final, so the locktime applies.
     locktime_enabled: bool,
 }
@@ -44,8 +42,6 @@ impl<'a> TxScan<'a> {
             counters,
             spends_segwit: false,
             spends_legacy: false,
-            relative_height_lock: false,
-            relative_time_lock: false,
             locktime_enabled: false,
         }
     }
@@ -65,16 +61,11 @@ impl<'a> TxScan<'a> {
         input: &TxIn,
         output_type: OutputType,
         facts: &input::Facts<'_>,
-        counts_relative_locks: bool,
     ) {
         if spends_segwit(!input.witness.is_empty(), output_type) {
             self.spends_segwit = true;
         } else {
             self.spends_legacy = true;
-        }
-        if counts_relative_locks {
-            self.relative_height_lock |= input.sequence.is_height_locked();
-            self.relative_time_lock |= input.sequence.is_time_locked();
         }
 
         let counters = &mut *self.counters;
@@ -209,8 +200,9 @@ impl<'a> TxScan<'a> {
             u32::from(tx.lock_time.to_consensus_u32() > 0 && !self.locktime_enabled);
 
         if !is_coinbase {
-            counters.relative_height_locktime_tx_count += u32::from(self.relative_height_lock);
-            counters.relative_time_locktime_tx_count += u32::from(self.relative_time_lock);
+            let [height, time] = relative_locks(tx);
+            counters.relative_height_locktime_tx_count += u32::from(height);
+            counters.relative_time_locktime_tx_count += u32::from(time);
             match (self.spends_segwit, self.spends_legacy) {
                 (true, false) => counters.only_segwit_spending_tx_count += 1,
                 (false, _) => counters.only_legacy_spending_tx_count += 1,
@@ -219,6 +211,20 @@ impl<'a> TxScan<'a> {
         }
         self.flags
     }
+}
+
+/// Whether an input locks a transaction, not a coinbase, for some blocks, and whether one does for some time. BIP 68
+/// applies from version 2, read as an unsigned number.
+pub fn relative_locks(tx: &Transaction) -> [bool; 2] {
+    if (tx.version.0 as u32) < 2 {
+        return [false; 2];
+    }
+    tx.input
+        .iter()
+        .map(|input| input.sequence)
+        .fold([false; 2], |[height, time], sequence| {
+            [height | sequence.is_height_locked(), time | sequence.is_time_locked()]
+        })
 }
 
 /// Whether an input spends SegWit, a witness program native or nested: every such spend carries a

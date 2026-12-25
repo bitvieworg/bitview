@@ -60,6 +60,7 @@ pub fn tell(progress: &Progress, is_mainnet: bool, over: &Receiver<()>, exit: &E
                 left(began.elapsed().as_secs_f64() * (1.0 - share) / done)
             };
             let doing = match step {
+                Step::Recount => "Reading every block again, to put OP_RETURN kinds and relative locks right",
                 Step::Addresses => "Working out the data of every address",
             };
             info!(target: NOW, { internal.share = share }, "{doing}{about}, then the charts");

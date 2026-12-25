@@ -54,6 +54,7 @@ mod lengths;
 mod processor;
 mod read_pool;
 mod readers;
+mod recount;
 mod rollback_floor;
 mod safe_lengths;
 mod state;
@@ -449,6 +450,7 @@ impl Indexer {
         };
         if self.stores.is_serving_deferred()
             || self.stores.is_h2i_deferred()
+            || self.vecs.recounted() < self.vecs.blocks.blockhash.len()
             || !client.goes_on_from(last, CATCH_UP_BLOCKS)
             || !client.is_in_best_chain(&self.tip_of(&self.lengths).0)?
         {
@@ -634,6 +636,7 @@ impl Indexer {
         self.roll_back_to(&starting_lengths)?;
         drop(lock);
         self.compute_start = self.floored(starting_lengths);
+        self.recount(context)?;
 
         let remaining = blocks_after(&starting_lengths, end);
         if self.stores.is_h2i_deferred()

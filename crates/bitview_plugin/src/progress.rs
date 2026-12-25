@@ -6,6 +6,8 @@ use std::sync::{
 /// A long step of a start over data that is already there, from the first block on.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Step {
+    /// The index's columns whose rule was put right are filled again.
+    Recount,
     /// Every address's data is worked out.
     Addresses,
 }

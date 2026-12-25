@@ -4,6 +4,8 @@ use bitview_error::Result;
 use bitview_primitives::{Height, TxIndex, Version};
 use vecdb::{Database, ImportableVec, PcoVec, Rw, StorageMode};
 
+use crate::recount;
+
 #[derive(Traversable)]
 pub struct OpReturnVecs<M: StorageMode = Rw> {
     /// Zero-based OP_RETURN-output index at which the indexed block begins,
@@ -35,7 +37,7 @@ impl OpReturnVecs {
         let (first_index, to_tx_index, kind, post_op_return_bytes) = parallel_import! {
             first_index = PcoVec::import(db, "first_op_return_output_index", version),
             to_tx_index = PcoVec::import(db, "op_return_output_tx_index", version),
-            kind = PcoVec::import(db, "op_return_protocol", version),
+            kind = PcoVec::import(db, "op_return_protocol", recount::version("op_return_protocol", version)),
             post_op_return_bytes =
                 PcoVec::import(db, "post_op_return_bytes", version).map(Compact::new),
         };

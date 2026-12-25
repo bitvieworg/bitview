@@ -270,11 +270,16 @@ impl Client {
         out
     }
 
+    /// The block of that hash, wherever the node keeps it.
+    pub fn get_block(&self, hash: &BlockHash) -> Result<bitcoin::Block> {
+        let hash: &BitcoinBlockHash = hash.into();
+        let hex: String = self.0.call_with_retry("getblock", &(hash, 0))?;
+        Ok(encode::deserialize_hex(&hex)?)
+    }
+
     /// Block `hash`'s transactions and what their inputs spend (`getblock` raw, decoded once).
     pub fn get_block_spends(&self, hash: &BlockHash) -> Result<BlockSpends> {
-        let bitcoin_hash: &BitcoinBlockHash = hash.into();
-        let hex: String = self.0.call_with_retry("getblock", &(bitcoin_hash, 0))?;
-        let block: bitcoin::Block = encode::deserialize_hex(&hex)?;
+        let block = self.get_block(hash)?;
         let mut spends = Vec::new();
         let txids = block
             .txdata

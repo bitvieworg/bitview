@@ -8,7 +8,7 @@ use bitview_primitives::{Height, Version};
 use rayon::prelude::*;
 use vecdb::{AnyStoredVec, AnyVec, Database, Rw, Stamp, StorageMode};
 
-use crate::Lengths;
+use crate::{Lengths, recount};
 
 const PAGE_SIZE: usize = 4096;
 /// Maximum stored vecs encoded concurrently in [`Vecs::write_for`]: bounds PCO/PackedVec encode
@@ -109,13 +109,16 @@ impl Vecs {
     }
 
     /// Whether every stored vec holds exactly `lengths`: its index's rows, stamped as of the block
-    /// before them. While `h2i_deferred` is set, the deferred address-index vectors
-    /// (`outputs.type_index`, `inputs.type_index`, `addrs.*`) are expected to remain empty.
+    /// before them. The columns [`recount`] fills may hold fewer. While `h2i_deferred` is set, the
+    /// deferred address-index vectors (`outputs.type_index`, `inputs.type_index`, `addrs.*`) are
+    /// expected to remain empty.
     pub fn holds_for(&self, lengths: &Lengths, h2i_deferred: bool) -> bool {
         let stamp = stamp_of(lengths);
         self.iter_any_stored().all(|vec| {
             if h2i_deferred && is_deferred_h2i_vec(vec) {
                 vec.len() == 0
+            } else if recount::fills(vec.name()) {
+                vec.len() <= len_in(lengths, vec.index_type_name())
             } else {
                 vec.stamp() == stamp && vec.len() == len_in(lengths, vec.index_type_name())
             }
@@ -176,6 +179,7 @@ impl Vecs {
         }
         let min_stamp = self
             .iter_any_stored()
+            .filter(|vec| !recount::fills(vec.name()))
             .map(|vec| vec.stamp())
             .min()
             .unwrap();
