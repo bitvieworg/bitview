@@ -674,19 +674,33 @@ enum Reduction {
 
 /// What an operation costs a row (1 unless listed), in passes of `+` over a row: `^` (powf) ~15,
 /// `exp` ~7, `log` and `log10` ~5, `sma` ~4, `median` (a copy and a selection) ~3, rounded up; the
-/// rest about one. Measured with [`SERIES_READ`]. `mod` (a C remainder), a quarter over `^`, was
-/// timed apart.
+/// rest about one. Measured with [`SERIES_READ`]. `mod` (a division, then a multiplication and an
+/// addition in one), under a third of `^`, was timed apart.
 const ROW_COSTS: &[(&str, usize)] =
-    &[("^", 16), ("mod", 20), ("exp", 8), ("log", 6), ("log10", 6), ("sma", 4), ("median", 4)];
+    &[("^", 16), ("mod", 5), ("exp", 8), ("log", 6), ("log10", 6), ("sma", 4), ("median", 4)];
 
 fn row_cost(name: &str) -> usize {
     ROW_COSTS.iter().find(|(op, _)| *op == name).map_or(1, |&(_, cost)| cost)
 }
 
-/// `a` mod `b`, null where `b` goes into `a` 2^53 times or more: a float has no exact count of them there, and the
-/// remainder's cost, which `ROW_COSTS` sets from ordinary numbers, grows with how far apart the two are.
+/// `a` mod `b`, null where `b` goes into `a` 2^53 times or more: a float has no exact count of them there. The bits of
+/// [`f64::rem_euclid`], whose time grows with how far apart the two are; this one's doesn't. The quotient, rounded, may
+/// count one time too many, never one too few. Either way `rest` is exact, and a negative one takes `b` once more.
 fn modulo(a: f64, b: f64) -> f64 {
-    if (a / b).abs() < 2f64.powi(53) { a.rem_euclid(b) } else { f64::NAN }
+    let times = (a / b).trunc();
+    // (The quotient of 0 by 0 is no number either.)
+    if times.is_nan() || times.abs() >= 2f64.powi(53) {
+        return f64::NAN;
+    }
+    // Zero times an infinite `b` is no number, and `a` is what is left.
+    let rest = if times == 0.0 { a } else { (-times).mul_add(b, a) };
+    if rest < 0.0 {
+        rest + b.abs()
+    } else if rest == 0.0 {
+        rest.copysign(a)
+    } else {
+        rest
+    }
 }
 
 /// As a bound's text lists them.
