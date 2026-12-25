@@ -4,7 +4,8 @@ main.miners {
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   /* The column of words, and how far it stands from the screen's sides: a drawing runs from side to side, its words keep to this. */
   --column: 1240px;
-  --side: max(var(--gutter), (100vw - var(--column)) / 2, env(safe-area-inset-left), env(safe-area-inset-right));
+  --start: max(var(--left), (100vw - var(--column)) / 2);
+  --end: max(var(--right), (100vw - var(--column)) / 2);
   @media (width >= 1900px) {
     --column: 1480px;
   }
@@ -51,7 +52,7 @@ main.miners {
 @media (width >= 1900px) {
   .bar:has(+ main.miners),
   main.miners {
-    max-width: calc(1480px + 2 * var(--gutter));
+    max-width: calc(1480px + var(--left) + var(--right));
   }
 }
 /* The black panel every drawing stands on; its own first line is where a touched mark is read, its room kept. */
@@ -198,8 +199,8 @@ main.miners .panel {
   display: flex;
   gap: var(--space);
   /* (From one edge of the screen to the other, its first card at the column's edge.) */
-  margin-inline: calc(50% - 50vw);
-  padding: 6px max(var(--gutter), 50vw - 50%, env(safe-area-inset-left)) 8px;
+  margin-inline: calc(-1 * var(--start)) calc(-1 * var(--end));
+  padding: 6px var(--end) 8px var(--start);
   overflow-x: auto;
   overscroll-behavior-x: contain;
   /* (The belt holds its blocks in place itself as they come and as they resize.) */
@@ -209,7 +210,7 @@ main.miners .panel {
   @media (width >= 560px) {
     --shown: 3;
     --space: 12px;
-    --wide: calc((100vw - 2 * var(--side) - (var(--shown) - 1) * var(--space)) / var(--shown) - 3px);
+    --wide: calc((100vw - var(--start) - var(--end) - (var(--shown) - 1) * var(--space)) / var(--shown) - 3px);
     --slim: var(--wide);
   }
   @media (width >= 700px) {
@@ -509,7 +510,7 @@ main.miners .panel {
   color-scheme: dark;
   position: relative;
   height: clamp(440px, 46svh, 560px);
-  margin: 16px calc(50% - 50vw) 0;
+  margin: 16px calc(-1 * var(--end)) 0 calc(-1 * var(--start));
   color: var(--tile-ink);
   ol {
     position: relative;
@@ -546,7 +547,7 @@ main.miners .panel {
       grid-template-columns: auto auto auto 1fr;
       align-items: center;
       gap: 0 10px;
-      padding: 0 var(--side);
+      padding: 0 var(--end) 0 var(--start);
       background: var(--bg);
       color: inherit;
       text-decoration: none;
@@ -605,7 +606,7 @@ main.miners .panel {
       inset: 0 0 auto;
       display: flex;
       justify-content: space-between;
-      padding: 2px calc(var(--side) - 7px);
+      padding: 2px calc(var(--end) - 7px) 2px calc(var(--start) - 7px);
       font: 700 13px/16px var(--ui);
       color: var(--tile-ink);
       text-decoration: none;
@@ -659,7 +660,7 @@ main.miners .panel {
       }
       /* (The first one's words start where the page's do.) */
       &:first-child > * {
-        padding-left: clamp(14px, var(--side), max(14px, 100cqw - 100px));
+        padding-left: clamp(14px, var(--start), max(14px, 100cqw - 100px));
       }
       .logo {
         width: clamp(22px, 24cqw, 34px);
@@ -1182,38 +1183,38 @@ main.miners .panel {
 }
 /* Every drawing runs from one side of the screen to the other on a black strip, on every screen, and only words keep a margin. */
 main.miners .panel.edge {
-  margin-inline: calc(50% - 50vw);
+  margin-inline: calc(-1 * var(--start)) calc(-1 * var(--end));
   padding-inline: 0;
   border-radius: 0;
   :is(.reading, .eras) {
-    padding-inline: var(--side);
+    padding-inline: var(--start) var(--end);
   }
   .years i {
-    left: clamp(var(--gutter), var(--at), 100% - 44px);
+    left: clamp(var(--left), var(--at), 100% - 44px);
   }
   .squares > i {
     margin: 1px;
     border-radius: 3px;
   }
   .calls a {
-    padding-inline: var(--side);
+    padding-inline: var(--start) var(--end);
   }
   :is(.calls, .eras) .fill {
     border-radius: 0;
   }
   .eras .fill {
-    margin-inline: calc(-1 * var(--side));
+    margin-inline: calc(-1 * var(--start)) calc(-1 * var(--end));
   }
   .line em {
-    margin-right: var(--side);
+    margin-right: var(--end);
   }
   .calls .line em {
     margin: 0;
   }
   .dots span {
-    padding-right: var(--gutter);
+    padding-right: var(--right);
   }
   .chart .bc-legend {
-    margin-left: var(--side);
+    margin-left: var(--start);
   }
 }

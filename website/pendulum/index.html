@@ -586,7 +586,7 @@
       /* /craft rules */
       :root {
         color-scheme: light dark;
-        --gutter: max(16px, env(safe-area-inset-left));
+        --side: 16px;
       }
 
       *,
@@ -664,8 +664,8 @@
       }
 
       .shell {
-        width: min(100% - 2 * var(--gutter), 1180px);
-        margin-inline: auto;
+        width: min(100% - var(--left) - var(--right), 1180px);
+        margin-inline: max(var(--left), 50% - 590px) auto;
       }
 
       /* An extreme day's words stack on a line the tag's height, on the name's baseline: nothing moves as they come and go. */
@@ -1479,7 +1479,7 @@
         margin: 18px 0 0 var(--cells-left);
 
         @media (pointer: coarse) {
-          --grab: min(44px, 2 * var(--gutter));
+          --grab: min(44px, 2 * var(--side));
           --reach: 44px;
         }
 
@@ -1938,9 +1938,6 @@
         }
       }
 
-      .bitview-word {
-        --side: var(--gutter);
-      }
 
       footer {
         padding: 28px 0 0;

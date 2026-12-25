@@ -368,7 +368,7 @@
         color-scheme: light dark;
         --sans: Inter, "Inter Fallback", -apple-system, system-ui, sans-serif;
         --serif: Fraunces, "Fraunces Fallback", "Iowan Old Style", Georgia, serif;
-        --gutter: max(20px, env(safe-area-inset-left));
+        --side: 20px;
         --column: 680px;
         --paper: light-dark(#faf8f3, #131210);
         --ink: light-dark(#1b1a17, #ece8df);
@@ -405,7 +405,7 @@
       }
 
       .bar {
-        padding: 0 var(--gutter);
+        padding: 0 var(--right) 0 var(--left);
       }
 
       .brand {
@@ -424,13 +424,10 @@
         }
       }
 
-      .bitview-word {
-        --side: var(--gutter);
-      }
       main {
-        max-width: calc(var(--column) + 2 * var(--gutter));
+        max-width: calc(var(--column) + var(--left) + var(--right));
         margin: 0 auto;
-        padding: 0 var(--gutter);
+        padding: 0 var(--right) 0 var(--left);
       }
 
       /* (Held at three lines and one, as the sentence and its note take on a phone and in a desk's column, so nothing
@@ -481,7 +478,7 @@
         gap: 0 28px;
         /* (The figures may run into the right gutter; the window's edge is what they have to fit, and a fraction of a
            pixel past it, which doesn't scroll: WebKit's run 0.3px over at 340.) */
-        margin: 18px calc(-1 * var(--gutter) - 0.4px) 0 0;
+        margin: 18px calc(-1 * var(--side) - 0.4px) 0 0;
 
         dt {
           color: var(--soft);
@@ -542,7 +539,8 @@
       }
 
       figure {
-        margin: 20px calc(-1 * var(--gutter)) 0;
+        /* (To the glass, but its prices at the right clear of what the screen has there.) */
+        margin: 20px calc(env(safe-area-inset-right) - var(--right)) 0 calc(-1 * var(--left));
 
         @media (min-width: 900px) {
           margin-inline: -110px;
@@ -568,7 +566,7 @@
         align-content: flex-start;
         gap: 2px 18px;
         min-height: 2lh;
-        margin: 10px var(--gutter) 0;
+        margin: 10px var(--side) 0 var(--left);
         color: var(--soft);
         font-size: 13px;
 
@@ -644,7 +642,7 @@
           }
 
           figcaption {
-            margin-inline: 0 var(--gutter);
+            margin-inline: 0 var(--side);
           }
         }
 

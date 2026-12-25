@@ -363,7 +363,6 @@
         --text: "Inter", "Inter Fallback", system-ui, sans-serif;
         --cut: "National Park", "National Park Fallback", system-ui, sans-serif;
         --side: 16px;
-        --gutter: max(16px, env(safe-area-inset-left), env(safe-area-inset-right));
         --home: env(safe-area-inset-bottom);
       }
       /* (Opened from the home screen the clock lies over the page. In Safari its inset comes and goes with the bar on an
@@ -431,7 +430,7 @@
         z-index: 3;
         inset: var(--clock, 0px) 0 auto;
         height: 46px;
-        padding: 0 var(--gutter);
+        padding: 0 var(--right) 0 var(--left);
         display: flex;
         align-items: center;
         justify-content: space-between;
@@ -484,8 +483,10 @@
         outline-offset: -4px;
         border-radius: 6px;
       }
+      /* (The board and the scale stand at its right edge.) */
       #app {
         position: relative;
+        margin-right: env(safe-area-inset-right);
         isolation: isolate;
         min-width: 0;
         min-height: 0;
@@ -547,7 +548,7 @@
       #reading {
         position: absolute;
         z-index: 2;
-        left: calc(var(--gutter) - 8px);
+        left: calc(var(--left) - 8px);
         top: var(--says);
         padding: 4px 8px 6px;
         font-size: 13px;
@@ -588,7 +589,7 @@
         inset: auto 0 0;
         margin: auto;
         width: fit-content;
-        max-width: calc(100% - 2 * var(--gutter));
+        max-width: calc(100% - var(--left) - var(--right));
         display: flex;
         flex-wrap: wrap;
         align-items: center;
@@ -609,7 +610,7 @@
       /* Under the land, the same in both views and at every shape: what a hill is, the day's figures, the day, the menus. */
       .controls {
         position: relative;
-        padding: 0 var(--gutter) max(6px, var(--home));
+        padding: 0 var(--right) max(6px, var(--home)) var(--left);
       }
       .caption {
         display: flex;
@@ -911,7 +912,6 @@
       @media (min-width: 600px) and (not ((max-height: 599px) or ((max-height: 660px) and (pointer: coarse)))) {
         :root {
           --side: 28px;
-          --gutter: max(28px, env(safe-area-inset-left), env(safe-area-inset-right));
         }
         .top {
           height: 64px;
@@ -1048,7 +1048,7 @@
         /* (At the end of the sentence's row.) */
         #total {
           position: absolute;
-          right: var(--gutter);
+          right: var(--right);
           top: 3px;
           margin: 0;
         }
@@ -1095,7 +1095,7 @@
       .below {
         max-width: 1160px;
         margin: 0 auto;
-        padding: 0 var(--gutter);
+        padding: 0 var(--right) 0 var(--left);
       }
       section {
         padding-top: 88px;

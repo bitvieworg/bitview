@@ -5,7 +5,7 @@
   --ground: light-dark(#fff, #0a0a0b); --ink: light-dark(#0a0a0b, #f5f5f7); --whole: light-dark(#17171b, #ececf0); --on-whole: light-dark(#fff, #0a0a0b);
   --mark: light-dark(#5c5c63, #a1a1a9); /* Short marks only: years, amounts on the scale. */
   --rule: color-mix(in srgb, var(--ink) 12%, transparent); --quiet: light-dark(#ededf0, #26262a);
-  --edge: max(16px, env(safe-area-inset-left), env(safe-area-inset-right)); --low: max(12px, env(safe-area-inset-bottom)); --bar: 54px;
+  --side: 16px; --low: max(12px, env(safe-area-inset-bottom)); --bar: 54px;
   --say: clamp(20px, 6.45vw, 30px); --tell: 16px; --lines: 3; --name: 15px; --big: 34px; --mid: 21px;
   --ease-out: cubic-bezier(.23, 1, .32, 1);
 }
@@ -20,17 +20,17 @@ button svg { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap
 section { height: 100svh; min-height: 440px; display: flex; flex-direction: column; overflow: clip; padding-top: calc(var(--bar) + var(--low) + 18px); scroll-margin-top: calc(-1 * (var(--bar) + var(--low))); }
 .first { height: calc(100svh - var(--bar) - var(--low)); padding-top: 0; scroll-margin-top: 0; } /* (Under it the next section's empty head: the switch floats on bare ground.) */
 
-.top { flex: none; padding: env(safe-area-inset-top) var(--edge) 0; }
+.top { flex: none; padding: env(safe-area-inset-top) var(--right) 0 var(--left); }
 .brand { display: inline-flex; align-items: center; gap: 7px; height: 46px; font-weight: 600; text-decoration: none; } .brand img { width: 24px; height: 24px; }
-.words { flex: none; padding: 0 var(--edge); }
+.words { flex: none; padding: 0 var(--right) 0 var(--left); }
 .ask { font-size: var(--tell); font-weight: 600; margin-bottom: 4px; }
 /* The questions, large: each leads to its first picture. A screen of their own, in the middle of what the switch leaves free. */
-nav { --free: calc(var(--bar) + var(--low)); display: grid; align-content: center; gap: clamp(10px, 2.2svh, 22px); min-height: calc(100svh + var(--free)); padding: calc(var(--free) + 12px) var(--edge); scroll-margin-top: calc(-1 * var(--free)); font-weight: 700; font-size: clamp(24px, min(7vw, 5.6svh), 52px); line-height: 1.12; letter-spacing: -.03em; } nav a { text-decoration: none; } @media (hover: hover) { nav a:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; } }
+nav { --free: calc(var(--bar) + var(--low)); display: grid; align-content: center; gap: clamp(10px, 2.2svh, 22px); min-height: calc(100svh + var(--free)); padding: calc(var(--free) + 12px) var(--right) calc(var(--free) + 12px) var(--left); scroll-margin-top: calc(-1 * var(--free)); font-weight: 700; font-size: clamp(24px, min(7vw, 5.6svh), 52px); line-height: 1.12; letter-spacing: -.03em; } nav a { text-decoration: none; } @media (hover: hover) { nav a:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; } }
 h1, h2 { font-weight: 700; font-size: var(--say); line-height: 1.12; letter-spacing: -.028em; text-wrap: balance; min-height: 1.12em; }
 .words p { margin-top: 6px; text-wrap: pretty; min-height: calc(var(--lines) * 1.4em); }
 .first p a { white-space: nowrap; } p :is(a, button) { font-weight: 600; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; position: relative; } p :is(a, button)::before { content: ""; position: absolute; inset: -9px -6px; }
 
-.chart { position: relative; flex: 1 1 0; min-height: 150px; margin-top: 4px; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .chart:has([role=slider]) { cursor: ew-resize; }
+.chart { position: relative; flex: 1 1 0; min-height: 150px; margin: 4px env(safe-area-inset-right) 0 0; /* (Its amounts and Today stand at its right edge.) */ touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .chart:has([role=slider]) { cursor: ew-resize; }
 .chart > :is(svg, canvas) { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .chart svg text { font: 500 13px Inter, "Inter Fallback", system-ui, sans-serif; fill: var(--mark); font-variant-numeric: tabular-nums; } .chart svg .bold { font-weight: 600; font-size: 14px; }
 .peaks, .peaks text { transition: opacity .15s ease; } .chart .peaks text { fill: #0a0a0b; font-weight: 600; } .scale rect { fill: var(--ground); }
@@ -64,7 +64,7 @@ h1, h2 { font-weight: 700; font-size: var(--say); line-height: 1.12; letter-spac
 .pointer { position: absolute; top: 14px; bottom: 46px; left: 0; width: 1.5px; background: var(--ink); pointer-events: none; } .pointer span { position: absolute; top: 100%; left: 0; padding: 8px; background: var(--ground); font-size: 14px; font-weight: 600; white-space: nowrap; }
 
 /* The end of the page. */
-.end { display: grid; gap: 14px; align-content: start; padding: 120px var(--edge) calc(20px + env(safe-area-inset-bottom)); background: var(--ground); } .end p { max-width: 60ch; text-wrap: pretty; }
+.end { display: grid; gap: 14px; align-content: start; padding: 120px var(--right) calc(20px + env(safe-area-inset-bottom)) var(--left); background: var(--ground); } .end p { max-width: 60ch; text-wrap: pretty; }
 .next { justify-self: start; margin-top: 44px; font-weight: 700; font-size: clamp(24px, min(7vw, 5.6svh), 52px); line-height: 1.12; letter-spacing: -.03em; text-wrap: balance; text-decoration-thickness: 2px; text-underline-offset: 5px; }
 .sign { display: block; margin-top: 58px; } .sign svg { display: block; width: 100%; overflow: visible; } .sign text { fill: currentColor; font-size: 250px; font-weight: 800; }
 
@@ -83,16 +83,16 @@ h1, h2 { font-weight: 700; font-size: var(--say); line-height: 1.12; letter-spac
 @media (min-width: 560px) { :root { --lines: 2; } }
 /* A computer. */
 @media (min-width: 900px) and (min-height: 600px) {
-  :root { --edge: max(32px, env(safe-area-inset-left), env(safe-area-inset-right)); --say: clamp(36px, 3.1vw, 56px); --tell: 18px; --lines: 2; }
+  :root { --side: 32px; --say: clamp(36px, 3.1vw, 56px); --tell: 18px; --lines: 2; }
   .brand { height: 60px; } .words p { margin-top: 10px; max-width: 100ch; } .chart { margin-top: 12px; }
   .chart svg text { font-size: 14px; } .chart svg .bold { font-size: 16px; }
-  .grip, .today, .pointer span { font-size: 15px; } .date { min-width: 84px; } .grip button { width: 38px; } .today { padding-right: var(--edge); }
+  .grip, .today, .pointer span { font-size: 15px; } .date { min-width: 84px; } .grip button { width: 38px; } .today { padding-right: var(--right); }
   .switch { min-width: 284px; } .switch button { font-size: 16px; }
 }
 /* A phone on its side: the words left, the shape right, the switch under the words. */
 @media (max-height: 599px) and (min-width: 700px) {
   :root { --say: clamp(20px, 2.45vw, 25px); --lines: 4; }
-  section { display: grid; grid: auto auto 1fr / 38% minmax(0, 1fr); min-height: 300px; padding-top: 0; } .words { grid-area: 2 / 1; padding-right: 20px; } .chart { grid-area: 1 / 2 / 4 / 3; margin: 26px 0 max(4px, env(safe-area-inset-bottom)); }
+  section { display: grid; grid: auto auto 1fr / 38% minmax(0, 1fr); min-height: 300px; padding-top: 0; } .words { grid-area: 2 / 1; padding-right: 20px; } .chart { grid-area: 1 / 2 / 4 / 3; margin: 26px env(safe-area-inset-right) max(4px, env(safe-area-inset-bottom)) 0; }
   section:not(.first) .words { padding-top: 46px; } .first { height: 100svh; } section { scroll-margin-top: 0; }
   .foot { left: 19%; }
 }
@@ -104,7 +104,7 @@ h1, h2 { font-weight: 700; font-size: var(--say); line-height: 1.12; letter-spac
 .waiting .chart > * { visibility: hidden; }
 .waiting .chart::before { content: ""; position: absolute; inset: 22px 0 46px; background: var(--quiet); clip-path: polygon(0 100%, 5.6% 92%, 21.7% 48%, 41.8% 22%, 63.2% 9%, 85% 2.2%, 100% 0, 100% 100%); }
 /* Letters at twice their size on a phone: what is left is a very small screen. */
-@media (max-width: 299px) { :root { --tell: 13px; --edge: 10px; --say: 17px; --bar: 40px; } .brand { height: 28px; } .words p { min-height: 0; } .slab .one { height: 15px; line-height: 15px; } .switch { min-width: 0; padding: 3px; } .switch button { font-size: 12px; padding-inline: 7px; } .pill { left: 3px; top: 3px; bottom: 3px; width: calc((100% - 6px) / 3); } .share { margin-left: 5px; font-size: 15px; } }
+@media (max-width: 299px) { :root { --tell: 13px; --side: 10px; --say: 17px; --bar: 40px; } .brand { height: 28px; } .words p { min-height: 0; } .slab .one { height: 15px; line-height: 15px; } .switch { min-width: 0; padding: 3px; } .switch button { font-size: 12px; padding-inline: 7px; } .pill { left: 3px; top: 3px; bottom: 3px; width: calc((100% - 6px) / 3); } .share { margin-left: 5px; font-size: 15px; } }
 main { font-variant-numeric: normal; } /* Its headlines are set in Inter's own digits; those that stand in columns or change under a hand say tabular themselves. */
 /* Its share card (scripts/home.mjs sets data-card): the page's name over the whole, uncut. */
 [data-card] {

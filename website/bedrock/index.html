@@ -393,8 +393,9 @@
            the main pictures run from one edge of the screen to the other. */
         --col: 692px;
         /* (A phone on its side puts its island in the side's inset, and the pictures run under it: words and buttons stay out.) */
-        --edge: max(20px, env(safe-area-inset-left), env(safe-area-inset-right));
-        --side: max(var(--edge), calc(50% - 560px));
+        --side: 20px;
+        --start: max(var(--left), calc(50% - 560px));
+        --end: max(var(--right), calc(50% - 560px));
         /* What scrolls with the page keeps its place when Safari's bar goes or comes: on the open Duo the top inset changes
            with it. From the home screen it's constant, and the clock needs its room. */
         --clock: 0px;
@@ -556,8 +557,8 @@
       .title {
         position: absolute;
         top: calc(48px + var(--clock));
-        left: var(--side);
-        right: var(--edge);
+        left: var(--start);
+        right: var(--right);
         /* Over the chart's one layer (.chart), which comes after it in the page. */
         z-index: 1;
         color: var(--over-water);
@@ -605,7 +606,7 @@
 
       /* The answer: where the price is, for today or for a day read on the chart. */
       .verdict {
-        padding: var(--over) var(--edge) var(--gap) var(--side);
+        padding: var(--over) var(--right) var(--gap) var(--start);
         color: var(--ink);
 
         /* One line where it fits, else two, set as one headline. The longest case is the first year's: a little wider than
@@ -638,7 +639,7 @@
       /* The prices under the answer, the first thing under the bar. The longest case is today's, with three other ways on
          the rock's other side. */
       #prices {
-        padding: 0 var(--edge) 0 var(--side);
+        padding: 0 var(--right) 0 var(--start);
         color: var(--soft);
         font-size: var(--small);
         font-weight: 500;
@@ -651,7 +652,7 @@
       }
 
       .failed {
-        padding: 24px var(--edge);
+        padding: 24px var(--right) 24px var(--left);
         font-weight: 600;
 
         button {
@@ -720,7 +721,7 @@
       .note {
         box-sizing: content-box;
         max-width: var(--col);
-        padding-inline: var(--side) var(--edge);
+        padding-inline: var(--start) var(--right);
       }
 
       /* The question a part answers, small, over the finding. */
@@ -842,7 +843,7 @@
 
         h3,
         p {
-          padding-inline: var(--edge);
+          padding-inline: var(--left) var(--right);
         }
 
         p {
@@ -873,7 +874,7 @@
           display: flex;
           flex-wrap: wrap;
           gap: 36px 8px;
-          padding-inline: var(--side);
+          padding-inline: var(--start) var(--end);
 
           /* (Each as wide as its days, but never narrower than its words: a row that can't hold them all wraps.) */
           li {
@@ -905,7 +906,7 @@
         display: grid;
         gap: 30px;
         margin-top: clamp(20px, 3svh, 32px);
-        padding-inline: var(--side);
+        padding-inline: var(--start) var(--end);
 
         p {
           margin-top: 2px;
@@ -985,7 +986,7 @@
           grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
           gap: clamp(28px, 4vw, 56px);
           align-items: center;
-          padding-inline: var(--side);
+          padding-inline: var(--start) var(--end);
         }
 
         .beside {
@@ -1066,7 +1067,7 @@
 
       section > .read,
       section > .taps {
-        padding-inline: var(--side) var(--edge);
+        padding-inline: var(--start) var(--right);
       }
 
       section > .read {
@@ -1092,7 +1093,7 @@
           position: absolute;
           inset: 0 0 auto;
           z-index: 1;
-          padding: 16px var(--edge) 0;
+          padding: 16px var(--right) 0 var(--left);
           color: var(--over-water);
           pointer-events: none;
         }
@@ -1222,7 +1223,7 @@
 
       /* A picture kept to the grid, its left edge the words'. */
       figure.in {
-        margin-inline: var(--side);
+        margin-inline: var(--start) var(--end);
       }
 
       /* The ages' line under a picture of another scale: close under it. */
@@ -1241,7 +1242,7 @@
         display: grid;
         gap: 18px;
         margin-top: clamp(20px, 3svh, 32px);
-        padding-inline: var(--side);
+        padding-inline: var(--start) var(--end);
 
         li {
           display: grid;
@@ -1286,7 +1287,7 @@
       .sides {
         display: grid;
         gap: 44px;
-        padding-inline: var(--side);
+        padding-inline: var(--start) var(--end);
 
         h3 {
           color: var(--ink);
@@ -1322,7 +1323,7 @@
         display: grid;
         gap: 36px;
         margin-top: clamp(28px, 4svh, 44px);
-        padding-inline: var(--side);
+        padding-inline: var(--start) var(--end);
         counter-reset: step;
 
         li {
@@ -1376,7 +1377,7 @@
           grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
           gap: 0 clamp(40px, 6vw, 88px);
           align-items: start;
-          padding-inline: var(--side);
+          padding-inline: var(--start) var(--end);
 
           :is(.text, .note, .list, .others) {
             max-width: none;
@@ -1397,7 +1398,7 @@
           grid-template-columns: 1fr 1fr;
           column-gap: clamp(40px, 6vw, 88px);
           max-width: none;
-          padding-inline: var(--side);
+          padding-inline: var(--start) var(--end);
         }
       }
 
@@ -1407,7 +1408,7 @@
         box-sizing: content-box;
         max-width: var(--col);
         margin-top: clamp(20px, 3svh, 32px);
-        padding-inline: var(--side) var(--edge);
+        padding-inline: var(--start) var(--right);
 
         > * {
           padding-block: 14px;
@@ -1566,7 +1567,7 @@
 
         .choices {
           gap: 28px;
-          padding: 8px max(20px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) var(--side);
+          padding: 8px var(--right) calc(8px + env(safe-area-inset-bottom)) var(--start);
         }
 
         .choice {
@@ -1613,13 +1614,12 @@
       }
 
       .foot {
-        padding: 0 var(--edge) 0 var(--side);
+        padding: 0 var(--right) 0 var(--start);
         color: var(--soft);
         font-size: 14px;
       }
       /* (The body's room for the choices' bar already holds the phone's own.) */
       svg.bitview-word {
-        --side: 20px;
         margin-bottom: 16px;
       }
 
@@ -1628,7 +1628,8 @@
       [data-card] {
         --card: own;
         --card-dated: yes;
-        --side: 60px;
+        --start: 60px;
+        --end: 60px;
         --name: 128px;
         --say: 60px;
         --lead: 34px;
