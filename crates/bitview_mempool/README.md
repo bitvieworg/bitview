@@ -60,10 +60,6 @@ minutes: the pace of arrivals counts those already mined. A clean restart shorte
 gap; a crash starts the hour again. So does a node that comes back without its pool, and none is
 given once it hasn't answered for 5 minutes.
 
-`keep_minutes(dir, observer, bitview, &exit)`, optional too, writes a record of the queue as it goes: one
-row a minute, totals by fee level and hour of arrival, naming no payment. The format, in words
-(`src/minutes/format.txt`), opens each of its files.
-
 `tick` drives one cycle manually, published at the node's tip; it resolves confirmed prevouts
 from the node's UTXO set (`gettxout`, the mempool's spends not counted), so no `txindex` is
 needed. When Core refuses a block template (in initial sync, or with no peers), the tip is

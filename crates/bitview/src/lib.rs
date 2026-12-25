@@ -172,18 +172,13 @@ where
     // Only the chain and price reads use the mempool: without them no driver runs.
     #[cfg(feature = "full-api")]
     let mut mempool = Mempool::new(&client);
-    // Who observed what this server records, as other servers show it: `local` names nobody.
     #[cfg(feature = "full-api")]
-    let observer = server.public_url.as_ref().map_or_else(|| "local".into(), ToString::to_string);
-    #[cfg(feature = "full-api")]
-    mempool.keep_minutes(
-        server.data_path.join("mempool/minutes"),
-        observer.clone(),
-        env!("CARGO_PKG_VERSION").into(),
+    let mut audits = mempool.keep_audits(
+        &server.data_path.join("mempool/audits"),
+        // Who observed this server's audits, as other servers show them: `local` names nobody.
+        server.public_url.as_ref().map_or_else(|| "local".into(), ToString::to_string),
         &exit,
-    );
-    #[cfg(feature = "full-api")]
-    let mut audits = mempool.keep_audits(&server.data_path.join("mempool/audits"), observer, &exit)?;
+    )?;
     #[cfg(feature = "full-api")]
     let audit_imports = server.data_path.join(audit_imports!());
     // The RBF trees, removal reasons and first sightings outlive restarts: the last
