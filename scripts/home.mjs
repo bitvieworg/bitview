@@ -810,6 +810,7 @@ const PICTURES = {
   trail: { url: "/trail/", hide: "scene", blank: "#ink", cover: [230, 130, 960, 600], banner: [60, 80, 1360, 640] },
   vintages: { url: "/vintages/", screen: [1440, 696], cover: [474, 48, 966, 604], banner: [474, 48, 966, 387], figures: true },
   size: { url: "/size/", blank: "#here", cover: [200, 172, 1040, 650], banner: [43, 172, 1397, 650] },
+  "patina": { url: "/patina/", blank: "header, .life .said", cover: [605, 344, 835, 522] },
   oops: { url: "/oops/", cover: [240, 0, 960, 600], banner: [0, 0, 1440, 650] },
   hourglass: { url: "/hourglass/", cover: [134, 20, 1120, 700], banner: [0, 68, 1440, 650], figures: true },
   satoshi: { url: "/satoshi/", blank: "header, .far, .say p", cover: [0, 0, 1440, 900], banner: [100, 330, 1240, 560] },
