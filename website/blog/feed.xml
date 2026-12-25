@@ -5,8 +5,16 @@
 <id>https://bitview.space/blog/</id>
 <link rel="alternate" type="text/html" href="https://bitview.space/blog/" />
 <link rel="self" type="application/atom+xml" href="https://bitview.space/blog/feed.xml" />
-<updated>2026-12-23T00:00:00Z</updated>
+<updated>2026-12-24T00:00:00Z</updated>
 <author><name>Bitview</name></author>
+<entry>
+<title>On Christmas Day 2009, one person sent bitcoin</title>
+<id>https://bitview.space/blog/one-payment-christmas-2009/</id>
+<link rel="alternate" type="text/html" href="https://bitview.space/blog/one-payment-christmas-2009/" />
+<published>2026-12-24T00:00:00Z</published>
+<updated>2026-12-24T00:00:00Z</updated>
+<summary>The other 149 transactions were miners being paid in new coins. This month, the coins from 15 of them moved for the first time, almost 17 years later.</summary>
+</entry>
 <entry>
 <title>Bitcoin never closes, but it goes quiet on US holidays</title>
 <id>https://bitview.space/blog/quiet-on-us-holidays/</id>
