@@ -9,8 +9,8 @@
 // 28 or 30 days' blocks (the page says which), read as the latest 5,040 or 5,400 (262,000 or 281,000) beside each day's
 // first block, then one read for each block shown with a pay-to-key transaction; one per page of the
 // post-quantum transactions; the past 396 days per kind (about 70,000) beside the dollars, price and time at the latest
-// block; post-quantum transactions' and locks' running totals since 2009 (about 64,000); then, read after the rest is
-// drawn: the exposed total of every day before those 396, its dates with it (about 131,000), the years last signed weekly since 2009
+// block; post-quantum transactions' and locks' running totals since 2009 (about 64,000); the exposed total of every
+// day since 2009 (about 105,000); then, read after the rest is drawn: the years last signed weekly since 2009
 // (about 160,000, as much for the never spent) and at the latest block, the three flows' running totals for the past
 // year (about 18,000), what left by year (about 1,200), each block's flows over the past 30 days (six series over about
 // 4,400 blocks, after each day's first block and its coins at addresses of 1,000 BTC or more), the past 7 days'
@@ -175,12 +175,13 @@ export async function year() {
 }
 
 /** The exposed total of each day since 2009-01-01, `year()`'s from its first day on. NaN on the days before any block.
- * @param {Awaited<ReturnType<typeof year>>} y */
-export async function totals(y) {
-  const [{ data }] = await bulk([TOTAL], "day1", 0, y.start);
-  if (data.length !== y.start) throw new Error(`exposed: the total has ${data.length} of the ${y.start} days before the year`);
+ * (Every day is asked for, the year's again too, 3 KB: so it needn't wait to know where the year starts.)
+ * @param {ReturnType<typeof year>} yearRead */
+export async function totals(yearRead) {
+  const [[{ data }], y] = await Promise.all([bulk([TOTAL], "day1", 0), yearRead]);
+  if (data.length < y.start) throw new Error(`exposed: the total has ${data.length} of the ${y.start} days before the year`);
   const all = new Float64Array(y.start + y.total.length);
-  data.forEach((v, i) => (all[i] = v ?? NaN));
+  data.slice(0, y.start).forEach((v, i) => (all[i] = v ?? NaN));
   all.set(y.total, y.start);
   return { date: Array.from(all, (_, i) => iso(i)), total: all, csv: csv(["date", TOTAL], "day1", 0) };
 }
