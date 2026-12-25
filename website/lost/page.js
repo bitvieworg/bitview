@@ -1,5 +1,5 @@
 // @ts-check
-// The picture is of the twenty-two cases there on December 24, 2026, for two shapes of the screen, by night and by day (the page's <picture> says which one is shown), and each made twice: in the hall as it is, and in the hall of 2011, clean and lit, which fades out as the years pass.
+// The picture is of the twenty-two cases there on December 24, 2026, for three shapes of the screen, by night and by day (the page's <picture> says which one is shown), and each made twice: in the hall as it is, and in the hall of 2011, clean and lit, which fades out as the years pass.
 // Every case that left lies in a sheet as two pieces: itself, whole, and the shadow it throws. Put on the picture in their order they make any count, and
 // any moment between two: a case is lifted off, its shadow goes with it, and the mark it leaves was there under it all along.
 import { json } from "/assets/read.js";
@@ -32,7 +32,7 @@ async function hall() {
     await picture.decode();
     return createImageBitmap(picture); // drawn from the image itself, the wide hall's first case held Safari up for a tenth of a second
   };
-  const [asItIs, sheet, clean, cleanSheet] = await Promise.all([today, ...["cases.webp", "clean.webp", "clean-cases.webp"].map(beside)].map(load));
+  const [asItIs, sheet, clean, cleanSheet] = await Promise.all([today, ...["cases.webp", "2011.webp", "2011-cases.webp"].map(beside)].map(load));
   if (today !== shownNow()) return hall(); // the screen or the theme has changed meanwhile
   const halls = [[asItIs, sheet], [clean, cleanSheet]].map(([picture, pieces], k) => {
     const canvas = document.querySelectorAll("canvas")[k], own = document.createElement("canvas");
