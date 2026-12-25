@@ -212,6 +212,11 @@ export const LINES = {
     },
     else: ["Look up any payment, and see what sending bitcoin costs right now", "Look up a payment, or what sending costs"],
   },
+  // (All at our server, as its page counts them.)
+  tide: { number: (many) => [many, "bitcoin payments are waiting to go through right now"],
+    long: (many) => `*${many}* bitcoin payments are waiting to go through. See where yours would be`, short: (many) => `*${many}* payments are waiting`, like: ["00,000"],
+    read: async () => [whole.format((await json("/api/mempool")).count)], else: ["Which bitcoin payments go through next, and where would yours be?", "Which payments go through next?"],
+  },
   rate: { asks: "How much bitcoin is $100?", number: (much) => [much, "bitcoin is what $100 buys right now"], long: (much) => `*$100* buys *${much}* bitcoin right now`, short: (much) => `$100 buys *${much}* bitcoin`, like: ["0.00000"], read: async () => [(100 / (await price())).toPrecision(3)], else: ["Turn dollars into bitcoin, and back", "Dollars into bitcoin, and back"] },
   // (What the page is for, not how one plan did: true in any year, and nobody's money.)
   stack: { long: "Had you bought *$100 a week*, what would you have now?", short: "What if you bought *every week*?" },
