@@ -33,13 +33,13 @@ pub(crate) fn rows(indexer: &Indexer) -> usize {
 }
 
 /// The room for `each` of them; `why` ends where the number follows.
-pub(crate) fn no_room(indexer: &Indexer, each: u64, why: &'static str) -> NoRoom {
-    NoRoom { why, bytes: RESERVE + rows(indexer) as u64 * each }
+pub(crate) fn no_room(rows: usize, each: u64, why: &'static str) -> NoRoom {
+    NoRoom { why, bytes: RESERVE + rows as u64 * each }
 }
 
 /// Fails where the disk of `dir` lacks that room.
-pub(crate) fn ask(indexer: &Indexer, dir: &Path, each: u64, why: &'static str) -> Result<()> {
-    let room = no_room(indexer, each, why);
+pub(crate) fn ask(rows: usize, dir: &Path, each: u64, why: &'static str) -> Result<()> {
+    let room = no_room(rows, each, why);
     if free_space(dir).at(dir)? < room.bytes { Err(room.into()) } else { Ok(()) }
 }
 
@@ -53,8 +53,12 @@ pub(crate) fn readings(indexer: &Indexer, free: u64) -> f32 {
     (left(STAYS as f32 / all) / left(STAYS as f32 / BYTES as f32)).ceil()
 }
 
-/// Asks for the room before any plugin replaces what it stored, where the addresses' data is another version's.
-pub fn check_room(context: ImportContext<'_>, indexer: &Indexer) -> Result<()> {
+/// Asks for the room before anything on disk changes, the index included, where the addresses' data is another version's.
+/// (Beside an index to be made again it goes anyway, and what makes room for the new one goes with it.)
+pub fn check_room(context: ImportContext<'_>) -> Result<()> {
+    let Some(stored) = Indexer::stored(context) else {
+        return Ok(());
+    };
     let dir = STORAGE.path(context);
     let another = dir.exists()
         && STORAGE
@@ -66,5 +70,5 @@ pub fn check_room(context: ImportContext<'_>, indexer: &Indexer) -> Result<()> {
     }
     let why = "Nothing is changed yet, and the version before still runs. This one works out the data of every address \
                again, once, and needs";
-    ask(indexer, &dir, BEFORE_REPLACING, why)
+    ask(usize::from(stored.txin_index) + usize::from(stored.txout_index), &dir, BEFORE_REPLACING, why)
 }

@@ -152,7 +152,7 @@ pub fn process_bulk_from_zero(
         let _lock = exit.lock();
         vecs.db.compact()?;
     }
-    room::ask(indexer, &dir, room::REPLACED, room::WHY)?;
+    room::ask(room::rows(indexer), &dir, room::REPLACED, room::WHY)?;
     // For the start page: the share done, by the seconds that a reading of the chain, the replay and the series took on
     // an Apple M6 at block 981,335.
     let readings = room::readings(indexer, free_space(&dir)?);

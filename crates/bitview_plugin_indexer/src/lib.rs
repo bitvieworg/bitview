@@ -220,10 +220,16 @@ where
 }
 
 impl Indexer {
-    /// The last block the data of `context` holds, by its last checkpoint: a start that ended before its first one left
-    /// folders and none. Opens nothing.
+    /// What the data of `context` holds, by its last checkpoint: `None` where opening it would begin again from genesis,
+    /// as there is none, another version's, or only the folders of a start that ended before its first one. Opens
+    /// nothing.
+    pub fn stored(context: ImportContext<'_>) -> Option<Lengths> {
+        Stores::stored(&STORAGE.path(context), STORAGE.schema_version())
+    }
+
+    /// The last block of [`Self::stored`].
     pub fn last_block(context: ImportContext<'_>) -> Option<Height> {
-        Stores::last_block(&STORAGE.path(context))
+        Self::stored(context)?.last_height()
     }
 
     /// Imports and validates an indexer for writing against `reader`, without contacting the

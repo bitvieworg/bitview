@@ -393,7 +393,7 @@ pub(super) fn run_pass1(
         flush_res?;
         writers.make_room(spool_dir)?;
         if writers.partitions().is_empty() && first_part < total_parts {
-            return Err(room::no_room(indexer, REPLACED, WHY).into());
+            return Err(room::no_room(room::rows(indexer), REPLACED, WHY).into());
         }
 
         for block in batch_blocks {

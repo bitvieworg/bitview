@@ -12,7 +12,7 @@ use bitview_error::{Error, Result};
 use bitview_exit::Exit;
 use bitview_primitives::{StoreValue, Version};
 use fjall::{
-    Database, FORMAT_VERSION, Ingestion as FjallIngestion, Keyspace, ReadView, RecordBytes,
+    Database, Ingestion as FjallIngestion, Keyspace, ReadView, RecordBytes,
     config::*,
 };
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -29,6 +29,7 @@ mod tests;
 
 use item::Item;
 use meta::checked_open;
+pub use meta::is_of_version;
 use pending::Pending;
 
 pub use any::*;
@@ -70,8 +71,9 @@ where
         kind: Kind,
     ) -> Result<Self> {
         let keyspace = checked_open(
-            &path.join(format!("meta/{name}")),
-            Version::new(u32::from(FORMAT_VERSION)) + version,
+            path,
+            name,
+            version,
             || Self::open_keyspace(db, name, kind),
         )?;
         Ok(Self {

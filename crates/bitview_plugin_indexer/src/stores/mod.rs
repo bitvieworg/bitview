@@ -194,8 +194,12 @@ impl Stores {
         parent.join("stores")
     }
 
-    pub(crate) fn last_block(parent: &Path) -> Option<Height> {
-        StoresCheckpoint::new(&Self::path(parent)).read().ok()??.last_height()
+    /// What the stores in `parent` hold, by their checkpoint, if they are of that version. Opens nothing.
+    pub(crate) fn stored(parent: &Path, version: Version) -> Option<Lengths> {
+        let path = Self::path(parent);
+        bitview_store::is_of_version(&path, "utxos", version)
+            .then(|| StoresCheckpoint::new(&path).read().ok()?)
+            .flatten()
     }
 
     pub(crate) fn import(parent: &Path, version: Version) -> Result<Self> {

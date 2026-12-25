@@ -34,7 +34,7 @@ impl ComputePlugin for Vecs {
         let exit = context.exit();
         // (Another version of what it reads, the price for one, replaces it as its own does.)
         if self.checkpoint_len() > 0 && !self.state.p2pkh.any_is_computed_from(version) {
-            room::ask(indexer, self.db.path(), room::BEFORE_REPLACING, room::WHY)?;
+            room::ask(room::rows(indexer), self.db.path(), room::BEFORE_REPLACING, room::WHY)?;
         }
         replay::run(
             self,
