@@ -16,6 +16,7 @@ use bitview_cohort::{AddressTypeId, AmountRange};
 use bitview_compute::WRITE_INTERVAL;
 use bitview_distribution::readers::ColumnReaders;
 use bitview_primitives::{AddrTypeId, ByAddrType};
+use bitview_plugin::Step;
 use bitview_error::{Error, Result};
 use bitview_exit::Exit;
 use bitview_primitives::{Height, Sats};
@@ -157,7 +158,7 @@ pub fn process_bulk_from_zero(
     let readings = room::readings(indexer, free_space(&dir)?);
     let told = |read: f32, replayed: f32, written: f32| {
         let done = read * 69.0 + replayed * 52.0 + written * 8.0;
-        progress.set_replayed((done / (readings * 69.0 + 52.0 + 8.0)).min(0.99));
+        progress.set_step(Step::Addresses, (done / (readings * 69.0 + 52.0 + 8.0)).min(0.99));
     };
 
     // Pass 1: chronological stream -> `direct_reuse`, `outflows`, and per-partition event spools, in partition order.
@@ -506,7 +507,7 @@ pub fn process_bulk_from_zero(
         tables: Some(addr_states.tables.clone()),
     });
     write(vecs, addr_states, last_height, false, false)?;
-    progress.set_replayed(0.0);
+    progress.end_step();
     info!(
         "Addresses bulk from zero finished 0..{end_usize} in {:.2?}",
         total_started.elapsed()

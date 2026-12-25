@@ -1,15 +1,22 @@
 use std::sync::{
-    OnceLock,
-    atomic::{AtomicU32, AtomicU64, Ordering},
+    Mutex, OnceLock,
+    atomic::{AtomicU64, Ordering},
 };
 
+/// A long step of a start over data that is already there, from the first block on.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Step {
+    /// Every address's data is worked out.
+    Addresses,
+}
+
 /// How far a start's reading is: told by the indexer at each block of a walk over the whole chain, and by any start once
-/// it has every block; and how far the longest computation from the first block is.
+/// it has every block; and how far its long step is.
 #[derive(Default)]
 pub struct Progress {
     first: OnceLock<u32>,
     read: AtomicU64,
-    replayed: AtomicU32,
+    step: Mutex<Option<(Step, f32)>>,
 }
 
 impl Progress {
@@ -28,20 +35,24 @@ impl Progress {
         self.read.store(u64::from(end) << 32 | u64::from(height), Ordering::Relaxed);
     }
 
-    /// Every address's data is worked out from the first block: the share done, 0 to 1.
-    pub fn set_replayed(&self, share: f32) {
-        self.replayed.store(share.to_bits(), Ordering::Relaxed);
+    /// The share of `step` done, 0 to 1.
+    pub fn set_step(&self, step: Step, share: f32) {
+        *self.step.lock().unwrap() = Some((step, share));
     }
 
-    /// `None` while it isn't worked out from the first block, or hasn't begun.
-    pub fn replayed(&self) -> Option<f32> {
-        Some(f32::from_bits(self.replayed.load(Ordering::Relaxed))).filter(|share| *share > 0.0)
+    pub fn end_step(&self) {
+        *self.step.lock().unwrap() = None;
+    }
+
+    /// The long step under way and the share of it done; `None` while there is none.
+    pub fn step(&self) -> Option<(Step, f32)> {
+        *self.step.lock().unwrap()
     }
 
     /// Nothing goes on for now.
     pub fn clear(&self) {
         self.read.store(0, Ordering::Relaxed);
-        self.set_replayed(0.0);
+        self.end_step();
     }
 
     /// The last block read and the last to read; `None` while neither is told.
