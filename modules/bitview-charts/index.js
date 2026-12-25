@@ -343,12 +343,12 @@ export class Chart {
 
   /**
      * A held point: the crosshair on it now and again whenever a pointer leaves it (moves off the plot, leaves the chart,
-     * a finger lifts), so a zoom or a pass over the chart never loses it; NaN, none.
+     * a finger lifts), so a zoom or a pass over the chart never loses it; NaN, none, a pointer's stays.
      * @param {number} index
      */
   holdCrosshair(index) {
     this.#held = index;
-    this.setCrosshair(index);
+    if (index === index || !this.#crossedInput) this.setCrosshair(index);
   }
 
   /** Back to the held point, as a programmatic place; with none, cleared, told as input, so linked charts know a pointer cleared it. @param {number} [y] */
