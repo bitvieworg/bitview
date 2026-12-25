@@ -204,10 +204,12 @@ dependencies = [
  "bitview_mempool",
  "bitview_plugin",
  "bitview_plugin_indexer",
+ "bitview_primitives",
  "bitview_query",
  "bitview_reader",
  "bitview_rpc",
  "bitview_server",
+ "bitview_traversable",
  "lexopt",
  "libc",
  "serde",
@@ -219,7 +221,7 @@ dependencies = [
 
 [[package]]
 name = "bitview-custom-plugin-example"
-version = "0.13.0"
+version = "0.14.0"
 dependencies = [
  "bitview",
  "bitview_alloc",
@@ -228,7 +230,6 @@ dependencies = [
  "bitview_plugin",
  "bitview_plugin_indexer",
  "bitview_primitives",
- "bitview_reader",
  "bitview_traversable",
  "vecdb",
 ]
@@ -598,7 +599,6 @@ dependencies = [
  "bitview_vecs",
  "derive_more",
  "rayon",
- "statedb",
  "tracing",
  "vecdb",
 ]
@@ -735,7 +735,6 @@ dependencies = [
  "bitview_primitives",
  "bitview_traversable",
  "bitview_vecs",
- "statedb",
  "vecdb",
 ]
 
@@ -1310,7 +1309,6 @@ dependencies = [
 name = "bitview_urpd"
 version = "2026.12.4"
 dependencies = [
- "bitview_api",
  "bitview_cohort",
  "bitview_compute",
  "bitview_error",

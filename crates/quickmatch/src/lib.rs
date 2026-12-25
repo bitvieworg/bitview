@@ -1,3 +1,5 @@
+#![doc = include_str!("../docs/README.md")]
+
 use std::{borrow::Cow, cmp::Ordering, iter, mem};
 
 use rustc_hash::{FxHashMap, FxHashSet};

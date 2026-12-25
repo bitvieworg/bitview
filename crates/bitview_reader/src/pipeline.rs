@@ -11,7 +11,7 @@ use crossbeam_channel::{Receiver, Sender, bounded};
 use rustc_hash::FxHashMap;
 
 use crate::{
-    BlkIndexToBlkPath, ReaderInner, XORBytes, XORIndex,
+    BlkIndexToBlkPath, ReaderInner, XORBytes,
     canonical::CanonicalRange,
     parse::{parse_canonical_body, read_header},
     reader_inner::AppendPosition,
@@ -323,7 +323,6 @@ fn read_block(
     parse_canonical_body(
         bytes,
         found.position,
-        XORIndex::at_offset(offset as usize),
         reader.xor_bytes,
         found.height,
         found.header,

@@ -15,7 +15,7 @@ use jiff::civil::Date as CivilDate;
 use vecdb::{BoundedVec, ReadableVec, ValueWriter, i64_to_usize};
 
 use crate::{
-    Error, Output, Query, Result, SeriesNotFound, check_bound,
+    Error, Query, Result, SeriesNotFound, check_bound,
     error::{Instead, truncate_series_name},
 };
 use bitview_plugin_indexer::SafeLengths;
@@ -483,22 +483,22 @@ impl Query {
     }
 
     #[inline]
-    pub fn format(&self, resolved: ResolvedQuery) -> Result<Output> {
+    pub fn format(&self, resolved: ResolvedQuery) -> Result<Vec<u8>> {
         Self::format_as(resolved, JsonShape::Single)
     }
 
     /// Like `format`, but JSON is an array even for one series. CSV is unchanged.
     #[inline]
-    pub fn format_bulk(&self, resolved: ResolvedQuery) -> Result<Output> {
+    pub fn format_bulk(&self, resolved: ResolvedQuery) -> Result<Vec<u8>> {
         Self::format_as(resolved, JsonShape::Bulk)
     }
 
     /// Raw JSON values without the SeriesData wrapper. CSV is unchanged.
-    pub fn format_raw(&self, resolved: ResolvedQuery) -> Result<Output> {
+    pub fn format_raw(&self, resolved: ResolvedQuery) -> Result<Vec<u8>> {
         Self::format_as(resolved, JsonShape::Raw)
     }
 
-    fn format_as(resolved: ResolvedQuery, shape: JsonShape) -> Result<Output> {
+    fn format_as(resolved: ResolvedQuery, shape: JsonShape) -> Result<Vec<u8>> {
         let ResolvedQuery {
             read,
             series,
@@ -509,59 +509,32 @@ impl Query {
             ..
         } = resolved;
         let vecs = read.columns().collect::<Vec<_>>();
-
-        let output = match format {
-            Format::CSV => Output::CSV(Self::columns_to_csv(&vecs, &series, start, end)?),
-            Format::JSON => {
-                let count = end - start;
-                let overhead = if matches!(shape, JsonShape::Raw) {
-                    2
-                } else {
-                    256
-                };
-                let buf = Self::write_json_array(
-                    &vecs,
-                    count,
-                    overhead,
-                    matches!(shape, JsonShape::Bulk),
-                    |vec, buf| match shape {
-                        JsonShape::Raw => Ok(vec.write_json(Some(start), Some(end), buf)?),
-                        JsonShape::Single | JsonShape::Bulk => {
-                            Self::write_series_data(vec, index, start, end, buf)
-                        }
-                    },
-                )?;
-                Output::Json(buf)
-            }
-        };
-
-        Ok(output)
-    }
-
-    #[inline]
-    fn write_json_array<T>(
-        values: &[T],
-        cell_count: usize,
-        wrapper_overhead: usize,
-        always_array: bool,
-        mut write_one: impl FnMut(&T, &mut Vec<u8>) -> Result<()>,
-    ) -> Result<Vec<u8>> {
-        let mut buf =
-            Vec::with_capacity(cell_count * JSON_CELL_BYTES * values.len() + wrapper_overhead);
-        let wrap = always_array || values.len() > 1;
-        if wrap {
-            buf.push(b'[');
+        if matches!(format, Format::CSV) {
+            return Self::columns_to_csv(&vecs, &series, start, end);
         }
-        for (i, value) in values.iter().enumerate() {
+
+        let raw = matches!(shape, JsonShape::Raw);
+        let array = vecs.len() > 1 || matches!(shape, JsonShape::Bulk);
+        let wrappers = if raw { 2 } else { 256 };
+        let cells = (end - start) * vecs.len();
+        let mut json = Vec::with_capacity(cells * JSON_CELL_BYTES + wrappers);
+        if array {
+            json.push(b'[');
+        }
+        for (i, vec) in vecs.iter().enumerate() {
             if i > 0 {
-                buf.push(b',');
+                json.push(b',');
             }
-            write_one(value, &mut buf)?;
+            if raw {
+                vec.write_json(Some(start), Some(end), &mut json)?;
+            } else {
+                Self::write_series_data(vec, index, start, end, &mut json)?;
+            }
         }
-        if wrap {
-            buf.push(b']');
+        if array {
+            json.push(b']');
         }
-        Ok(buf)
+        Ok(json)
     }
 
     pub fn series_count(&self) -> DetailedSeriesCount {

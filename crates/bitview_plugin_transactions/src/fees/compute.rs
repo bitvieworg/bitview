@@ -547,7 +547,7 @@ impl Vecs {
         let (txs, inputs, outputs) = (&vecs.transactions, &vecs.inputs, &vecs.outputs);
         let (input_rows, output_values, spent_txouts) =
             (&inputs.row, &outputs.value, &inputs.txout_index);
-        let tx_counts = &mappings.height.tx_index_count;
+        let tx_counts = &mappings.height.tx_count;
         let version = input_rows.version()
             + output_values.version()
             + txs.first_txout_index.version()

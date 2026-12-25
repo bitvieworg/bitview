@@ -33,6 +33,7 @@ macro_rules! audit_imports {
 
 mod bootstrap;
 mod config;
+mod extended;
 mod paths;
 mod update;
 mod whole_chain;
@@ -42,6 +43,7 @@ pub use bitview_query::{Error, QueryPluginSet, Result};
 pub use bitview_server::set_build;
 pub use bootstrap::bootstrap;
 pub use config::{Config, DEFAULT_CACHE_BUDGET};
+pub use extended::{Extended, Extends};
 
 use bitview_plugin::ComputePluginSet;
 use update::update;

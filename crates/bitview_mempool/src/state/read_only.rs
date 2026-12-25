@@ -4,13 +4,12 @@ use std::{
     time::{Duration, Instant},
 };
 
+use arc_swap::ArcSwapOption;
 use bitview_error::{Error, Result};
 use bitview_primitives::BlockHash;
 use bitview_api::MempoolBlockHash;
 
-use crate::{
-    Snapshot, TipFacts, audit::Observations, driver::GAP, snapshot::BlockContent, template::Template,
-};
+use crate::{Snapshot, TipFacts, driver::GAP, snapshot::BlockContent, template::Template};
 
 use super::{Pool, State};
 
@@ -28,8 +27,9 @@ const HISTORY_MAX: usize = 8 * 30;
 /// Membership and projection advance together from one complete observation.
 #[derive(Clone, Default)]
 pub struct ReadOnlyState {
-    /// Shared by all publications: an unchanged pool isn't published again, but observed.
-    pub(crate) observations: Arc<Observations>,
+    /// When the node's pool was last read whole, shared by all publications: an unchanged pool isn't published again,
+    /// but observed.
+    pub(crate) observed: Arc<ArcSwapOption<Instant>>,
     pub(crate) pool: Option<Arc<Pool>>,
     projection: Arc<Snapshot>,
     /// The chain's facts at the pool's tip, and the projection's block 0 as a template once one
@@ -128,9 +128,10 @@ impl ReadOnlyState {
 
     /// Whether the node was heard of lately enough that nothing was missed until now.
     pub(crate) fn followed(&self) -> bool {
-        self.observations
-            .age(Instant::now())
-            .is_some_and(|age| age.as_secs() <= u64::from(GAP))
+        self.observed
+            .load()
+            .as_ref()
+            .is_some_and(|at| at.elapsed().as_secs() <= u64::from(GAP))
     }
 
     pub(crate) fn pool(&self) -> Result<&Pool> {

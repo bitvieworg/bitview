@@ -12,7 +12,7 @@
 
 use bitview_primitives::{CpfpClusterTxIndex, FeeRate, Weight};
 
-use super::{EXACT_MAX, Scratch, compare_rates, emit_chunks, push_group};
+use super::{EXACT_MAX, Scratch, bits, compare_rates, post_linearize};
 use crate::cluster::Node;
 
 /// A set of a component's members, bit `i` member `i`.
@@ -22,19 +22,8 @@ pub(super) fn bit(index: usize) -> Set {
     1 << index
 }
 
-pub(super) fn set_members(set: Set) -> impl Iterator<Item = usize> {
-    let mut bits = set;
-    std::iter::from_fn(move || {
-        (bits != 0).then(|| {
-            let index = bits.trailing_zeros() as usize;
-            bits &= bits - 1;
-            index
-        })
-    })
-}
-
 fn totals(nodes: &[Node], set: Set) -> (i128, Weight) {
-    set_members(set).fold((0, Weight::default()), |(fee, weight), index| {
+    bits(set).fold((0, Weight::default()), |(fee, weight), index| {
         (fee + i128::from(nodes[index].modified), weight + nodes[index].weight)
     })
 }
@@ -61,7 +50,7 @@ pub(super) fn exact(
     groups.clear();
     while remaining != 0 {
         // From the best remaining ancestor set (more members, then the earliest, on ties).
-        let mut best = set_members(remaining)
+        let mut best = bits(remaining)
             .map(|index| ancestors[index] & remaining)
             .max_by(|&a, &b| {
                 compare_rates(totals(nodes, a), totals(nodes, b))
@@ -74,7 +63,7 @@ pub(super) fn exact(
         let singleton_max = best.count_ones() == 1 && {
             let u = best.trailing_zeros() as usize;
             let u_rate = (nodes[u].modified, nodes[u].weight);
-            set_members(remaining)
+            bits(remaining)
                 .all(|v| compare_rates((nodes[v].modified, nodes[v].weight), u_rate).is_le())
         };
         if !singleton_max {
@@ -104,33 +93,10 @@ pub(super) fn exact(
         remaining &= !best;
     }
     core_order(nodes, &direct, &ancestors, groups, &mut scratch.order);
-    // Then Core's PostLinearize, as Core runs it after every linearization (on an optimal one it
-    // moves only the order inside chunks), and the result chunked.
-    let Scratch {
-        ancestors: rows,
-        descendants,
-        post,
-        order,
-        chunks,
-        ..
-    } = scratch;
-    rows.clear();
-    rows.extend_from_slice(&ancestors[..n]);
-    descendants.clear();
-    descendants.resize(n, 0);
-    for (index, &set) in ancestors[..n].iter().enumerate() {
-        for ancestor in set_members(set) {
-            descendants[ancestor] |= bit(index);
-        }
-    }
-    post.pass(nodes, descendants, 1, order, true);
-    post.pass(nodes, rows, 1, order, false);
-    chunks.clear();
-    for (end, &index) in order.iter().enumerate() {
-        let node = &nodes[u32::from(index) as usize];
-        push_group(chunks, end + 1, node.modified, node.weight);
-    }
-    emit_chunks(order, chunks, emit);
+    // On an optimal order this moves only the order inside chunks.
+    scratch.ancestors.clear();
+    scratch.ancestors.extend_from_slice(&ancestors[..n]);
+    post_linearize(nodes, scratch, emit);
 }
 
 /// The optimal chunks in Core's order (`GetLinearization`), into `order`: of the chunks whose
@@ -146,12 +112,12 @@ fn core_order(
     order: &mut Vec<CpfpClusterTxIndex>,
 ) {
     let weight = |set: Set| totals(nodes, set).1;
-    let last = |set: Set| set_members(set).map(|index| nodes[index].fallback).max();
+    let last = |set: Set| bits(set).map(|index| nodes[index].fallback).max();
     let mut out: Set = 0;
     order.clear();
     while !groups.is_empty() {
         let ready = |group: &Set| {
-            set_members(*group).all(|member| ancestors[member] & !group & !out == 0)
+            bits(*group).all(|member| ancestors[member] & !group & !out == 0)
         };
         let next = (0..groups.len())
             .filter(|&i| ready(&groups[i]))
@@ -165,7 +131,7 @@ fn core_order(
         let group = groups.remove(next);
         let mut left = group;
         while left != 0 {
-            let member = set_members(left)
+            let member = bits(left)
                 .filter(|&member| direct[member] & left == 0)
                 .max_by(|&a, &b| {
                     let (a, b) = (&nodes[a], &nodes[b]);

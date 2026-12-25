@@ -11,64 +11,82 @@ Query --> REST server --> Website and clients
 MCP clients --> REST server (/mcp)
 ```
 
+## Where to start
+
+| You want to | Start at |
+|---|---|
+| Follow a block from the node to a series | `index_inner` in [`bitview_plugin_indexer/src/lib.rs`](../crates/bitview_plugin_indexer/src/lib.rs) stores each block. `compute_dependents` in [`bitview_default/src/compute.rs`](../crates/bitview_default/src/compute.rs) then runs the other plugins |
+| Follow a request to its answer | [`bitview_server/src/api`](../crates/bitview_server/src/api), a file or a folder for each family of routes. The method a route calls is in [`bitview_query/src/api`](../crates/bitview_query/src/api), or in `src/series.rs` for series: search for its name. The answer's fields are a type in [`bitview_api`](../crates/bitview_api) |
+| Find where a served series is computed | [Contributing](./CONTRIBUTING.md#finding-where-a-number-is-computed) |
+| Add a series | [Contributing](./CONTRIBUTING.md#adding-a-series) |
+| Write a plugin outside this repository | [`examples/custom_plugin`](../examples/custom_plugin), then [`bitview_plugin`](../crates/bitview_plugin) |
+| Follow the mempool | [`bitview_mempool`](../crates/bitview_mempool) |
+
 ## Layers
 
-### Foundation
+Roughly from the bottom up. No crate depends on itself through another. What each one is for is the `description` in its
+`Cargo.toml`.
 
-- [`bitview_reader`](../crates/bitview_reader) parses Bitcoin Core block files,
-  including XOR-obfuscated files, and supports parallel historical reads.
-- [`bitview_rpc`](../crates/bitview_rpc) follows the chain tip and accesses Bitcoin Core
-  RPC data.
-- [`bitview_mempool`](../crates/bitview_mempool) maintains live mempool state and
-  projected blocks.
-- [`bitview_cpfp`](../crates/bitview_cpfp) linearizes CPFP clusters into feerate chunks,
-  for the mempool and for confirmed blocks alike.
-- [`bitview_primitives`](../crates/bitview_primitives), [`bitview_store`](../crates/bitview_store), and
-  [`vecdb`](../crates/vecdb) provide the shared domain and storage primitives.
+### Storage
 
-These crates can be used independently; they do not require the Bitview
-application.
+- [`rawdb`](../crates/rawdb) keeps named regions in one memory-mapped file, and [`vecdb`](../crates/vecdb) typed
+  columns in them: what a series stores is there, and the rest is computed from it when it's asked for.
+- [`statedb`](../crates/statedb) keeps, for each block, how many of the coins it created are still
+  unspent.
+- [`bitview_store`](../crates/bitview_store) keeps the lookups (transaction ids, addresses) in a key-value store.
+- `pco`, `fjall`, `lsm-tree` and `byteview` are forks, cut down to what Bitview uses.
 
-### Plugin platform
+### Bitcoin
 
-- [`bitview_plugin`](../crates/bitview_plugin) defines plugin identity,
-  dependencies, storage ownership, update contexts, and the `PluginSet` and
-  `ComputePluginSet` contracts that `bitview` drives; `Plugin` and `PluginSet`
-  have derive macros.
-- [`bitview_plugin_indexer`](../crates/bitview_plugin_indexer) is the root plugin.
-  It assigns chain-order indexes and maintains the lookup state used by
-  downstream plugins.
-- `bitview_plugin_*` crates own focused datasets such as mappings, blocks,
-  transactions, mining, price, supply, distribution, and market analytics.
-- [`bitview_primitives`](../crates/bitview_primitives) holds Bitview's index and
-  unit-typed value types, [`bitview_api`](../crates/bitview_api) the REST
-  response and error types, and [`bitview_catalog`](../crates/bitview_catalog) the
-  series catalog that queries and generated clients read.
-- [`bitview_default`](../crates/bitview_default) declares the official typed
-  plugin graph and compute order. Custom applications may supply a different
-  composition.
+- [`bitview_primitives`](../crates/bitview_primitives) holds the values everything else speaks in: heights, amounts,
+  prices, transactions, addresses.
+- [`bitview_rpc`](../crates/bitview_rpc) asks Bitcoin Core, and [`bitview_reader`](../crates/bitview_reader) reads its
+  block files.
+- [`bitview_mempool`](../crates/bitview_mempool) follows the mempool and projects the next blocks,
+  [`bitview_cpfp`](../crates/bitview_cpfp) works out the fee rate each transaction really gets, counted with its
+  unconfirmed parents and children, and
+  [`bitview_oracle`](../crates/bitview_oracle) reads the price from the chain's own payments.
 
-Each plugin owns one directory below `plugins/`, its schema version, and its
-reorg-safe state. Dependencies are explicit Rust types rather than runtime
-name lookups.
+### Plugins
 
-### Application and interfaces
+- [`bitview_plugin`](../crates/bitview_plugin) is the contract: a plugin's identity, storage, dependencies and compute.
+- [`bitview_plugin_indexer`](../crates/bitview_plugin_indexer) is the first plugin. It numbers every block, transaction,
+  input, output and address in chain order, and all others read those numbers.
+- `bitview_plugin_*` crates each compute one family of series.
+- They share [`bitview_vecs`](../crates/bitview_vecs) (the shapes of a series: by period, by window, in dollars),
+  [`bitview_compute`](../crates/bitview_compute) (the arithmetic), [`bitview_cohort`](../crates/bitview_cohort) (the
+  groups of coins, such as those that haven't moved for 150 days), [`bitview_urpd`](../crates/bitview_urpd) (coins by
+  the price they last moved at) and [`bitview_distribution`](../crates/bitview_distribution) (what Age,
+  Holders, UTXOs, Addresses and others share: the accounting of coins, and the ways through the chain's history).
+- [`bitview_traversable`](../crates/bitview_traversable) turns a plugin's fields into the tree of series, and
+  [`bitview_catalog`](../crates/bitview_catalog) is that tree as the API and the clients read it.
+- [`bitview_default`](../crates/bitview_default) puts Bitview's own plugins together and orders their compute.
 
-- [`bitview`](../crates/bitview) is the composition-independent daemon runtime:
-  configuration (file and arguments), logging, signal handling, the plugin set's
-  bootstrap and update lifecycle,
-  mempool monitoring, query creation, and server startup.
-- [`bitview_query`](../crates/bitview_query) exposes generic series discovery
-  plus typed capabilities for enabled plugins.
-- [`bitview_server`](../crates/bitview_server) maps those capabilities to REST,
-  OpenAPI, JSON/CSV responses, and cache-aware HTTP behavior. Route families
-  that are not compiled into a composition are not registered.
-- [`bitviewd`](../crates/bitviewd) is the official binary: `bitview::run` with
-  the default composition.
-- [`bitview_server`](../crates/bitview_server) also serves MCP at `/mcp`: stateless,
-  read-only designed tools, plus `read_api` for every non-deprecated REST `GET`
-  operation but those whose `x-mcp-out` says why not, each read answered by the
-  server's own API routes (a binary answer as hex).
+### Answers
+
+- [`bitview_query`](../crates/bitview_query) answers questions from the plugins, the mempool and the node.
+- [`bitview_api`](../crates/bitview_api) holds the shapes of those answers.
+- [`bitview_server`](../crates/bitview_server) serves them over HTTP: routes, OpenAPI, caching, and MCP at `/mcp`.
+  [`bitview_website`](../crates/bitview_website) serves the site.
+- [`bitview`](../crates/bitview) runs any set of plugins: settings, start, updates, serving.
+  [`bitviewd`](../crates/bitviewd) is that with the default set.
+
+### Beside them
+
+- [`bitview_bindgen`](../crates/bitview_bindgen) writes the clients, the command line and the assistants' guides from the
+  series tree and the OpenAPI document. [`bitview_devtools`](../crates/bitview_devtools) is what `cargo bindgen` and
+  `cargo api` run.
+- [`blk`](../crates/blk) and [`mmpl`](../crates/mmpl) are small tools for block files and the mempool.
+
+## On purpose
+
+- Readers never see half an update: every plugin computes a block, then one commit publishes it for all.
+- A plugin names what it reads as Rust types. Nothing is looked up by name at run time.
+- A plugin owns what is stored and how it's computed. Combining plugins, the mempool and the node is `bitview_query`'s
+  work; routes, caching and encoding are `bitview_server`'s.
+- `bitview` names no plugin but the indexer, so it runs a set of yours as it runs ours.
+- Every series comes from the chain. Prices do too, except those of the first years, from exchange history.
+- Everything below `plugins/` can be computed again from the blocks.
 
 ## Data flow
 
@@ -77,10 +95,7 @@ the indexer assigns chain-order indexes, and dependent plugins compute their
 datasets in dependency order. Once bootstrap completes, the server starts, the
 runtime watches the tip through RPC, and `bitview_mempool` maintains mempool state.
 
-The indexer tracks a pipeline-safe length shared with the query layer, and the
-runtime sequences each update's publication, so readers see data only after
-every plugin update has completed. On a
-reorganization, owned plugin state rolls back to the last valid chain state and
+On a reorganization, owned plugin state rolls back to the last valid chain state and
 is recomputed forward.
 
 ## Storage

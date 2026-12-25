@@ -18,9 +18,9 @@ pub use prepare::{
     undo_tail_start, write_chunks, write_locked,
 };
 pub use statistics::{
-    ComputeRollingMedianFromStarts, ComputeRollingStats, DistributionStats,
-    ExactOrderStats, ExtremaWindow, FenwickTree, Retained, SortedWindow,
-    compute_rolling_distribution_from_starts, compute_rolling_extrema_from_starts,
+    ComputeRollingStats, DistributionStats, ExactOrderStats, ExtremaWindow, FenwickTree, Retained,
+    SortedWindow, compute_rolling_distribution_from_starts, compute_rolling_extrema_from_starts,
+    compute_rolling_median_from_starts,
 };
 pub use tempfile::unlinked_tempfile_in;
 pub use traits::{ComputedVecValue, FixedRatio, NumericValue, Quantity};

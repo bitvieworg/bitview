@@ -131,7 +131,7 @@ impl Section for Realized {
                 exit,
             )?;
         }
-        for ((target, created), destroyed) in self
+        for ((target, spent), destroyed) in self
             .sopr
             .as_mut_array()
             .into_iter()
@@ -140,7 +140,7 @@ impl Section for Realized {
         {
             target.height.compute_binary::<_, _, Quotient<Multiple>>(
                 from,
-                &created.cents.height,
+                &spent.cents.height,
                 &destroyed.cents.height,
                 exit,
             )?;

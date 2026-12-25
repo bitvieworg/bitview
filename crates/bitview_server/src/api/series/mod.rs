@@ -12,7 +12,7 @@ use axum::{
 use bitview_catalog::TreeNode;
 use bitview_primitives::{Index, SeriesName};
 use bitview_query::{
-    Error as QueryError, Formula, Output, Query as BrkQuery, ResolvedQuery, SeriesAnchor,
+    Error as QueryError, Formula, Query as BrkQuery, ResolvedQuery, SeriesAnchor,
     WeightLimit, row_key_weight,
 };
 use bitview_api::{
@@ -348,13 +348,6 @@ async fn serve_compute(
     .await
 }
 
-fn output_to_bytes(out: Output) -> Bytes {
-    match out {
-        Output::CSV(s) => Bytes::from(s),
-        Output::Json(v) => Bytes::from(v),
-    }
-}
-
 pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
     router.api_route("/api/series", get_with(
         async |headers: HeaderMap, _: Empty, RequestState(state): RequestState| {
@@ -431,7 +424,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
         async |headers: HeaderMap, uri: Uri, RequestState(state): RequestState, Path(path): Path<SeriesNameWithIndex>,
                Query(range): Query<DataRangeFormat>| -> Response {
             let params = SeriesSelection::from((path.index, path.series, range));
-            serve(&state, &headers, &uri, state.series_data(), params, state.max_weight.into(), |q, r| q.format(r).map(output_to_bytes))
+            serve(&state, &headers, &uri, state.series_data(), params, state.max_weight.into(), |q, r| q.format(r).map(Bytes::from))
                 .await
                 .into_response()
         },
@@ -445,7 +438,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
                Query(range): Query<DataRangeFormat>| -> Response {
             let params = SeriesSelection::from((path.index, path.series, range));
             let limit = WeightLimit { max: state.max_weight, beside_values: row_key_weight(path.index) };
-            serve(&state, &headers, &uri, state.series_data(), params, limit, |q, r| q.format_table(r).map(output_to_bytes))
+            serve(&state, &headers, &uri, state.series_data(), params, limit, |q, r| q.format_table(r).map(Bytes::from))
                 .await
                 .into_response()
         },
@@ -462,7 +455,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
         async |headers: HeaderMap, uri: Uri, RequestState(state): RequestState, Path(path): Path<SeriesNameWithIndex>,
                Query(range): Query<DataRangeFormat>| -> Response {
             let params = SeriesSelection::from((path.index, path.series, range));
-            serve(&state, &headers, &uri, state.series_data(), params, state.max_weight.into(), |q, r| q.format_raw(r).map(output_to_bytes))
+            serve(&state, &headers, &uri, state.series_data(), params, state.max_weight.into(), |q, r| q.format_raw(r).map(Bytes::from))
                 .await
                 .into_response()
         },
@@ -494,7 +487,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             .json_response::<Version>().not_modified().not_found(),
     )).api_route("/api/series/bulk", get_with(
         async |headers: HeaderMap, uri: Uri, Query(params): Query<SeriesSelection>, RequestState(state): RequestState| -> Response {
-            serve(&state, &headers, &uri, state.series_data(), params, state.max_weight.into(), |q, r| q.format_bulk(r).map(output_to_bytes))
+            serve(&state, &headers, &uri, state.series_data(), params, state.max_weight.into(), |q, r| q.format_bulk(r).map(Bytes::from))
                 .await
                 .into_response()
         },

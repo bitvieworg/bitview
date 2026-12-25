@@ -8,6 +8,19 @@ All notable changes to Bitview will be documented in this file.
 
 ## Unreleased
 
+### Breaking Changes
+
+#### Crates
+
+- `bitview_query`: `Output` is gone: `Query::format`, `format_bulk` and `format_raw` return the answer's bytes.
+- `bitview_vecs`: three shapes that did what a neighbour does are gone: `ValuePerBlockCumulative` (use
+  `ValuePerBlockCumulativeRolling`), `RollingTotals` and `SatsCents`. `LazyPerBlockWithDeltas` has no type parameters,
+  and `compute_cumulative_transformed` is `compute_from`.
+- `bitview_compute`: `compute_rolling_median_from_starts` is a function (was the trait `ComputeRollingMedianFromStarts`).
+- `bitview_plugin_mappings`: `height.tx_index_count` is `height.tx_count`.
+- `bitview_rpc`: `MempoolObservation` holds the fields of `MempoolState`, which is gone, and `get_block_hashes_range`
+  takes `Height`s.
+
 ### Website
 
 - Catalog is new: Bitcoin today in seven subjects, from Price to Holders, each with its figure, how it changed ("up 1% in a
@@ -29,6 +42,15 @@ All notable changes to Bitview will be documented in this file.
 - Oops: what was sent no longer counts what came back to an address it came from, and the list is chosen by it: 211 fees
   instead of 205. It says "at most", as change can also go to a new address, and "to itself" where all of it came back.
 - Pendulum's chart comes sooner on a slow line: 3.9 seconds instead of 5.3 on a phone at 1.6 Mbit/s.
+
+### New Features
+
+- `bitview`: `Extended { base, plugin }` is a composition and one more plugin, and `Extends` the one function that plugin
+  writes: what it computes from. A program with a plugin of its own no longer forwards the whole composition by hand.
+  `examples/custom_plugin` uses it, and says what a package outside the repository needs.
+- `bitview_catalog`: `TreeNode::for_each_leaf_at` visits every series with its place in the tree. `bitview_rpc`:
+  `ConnectArgs::read_flag` reads one command-line flag that says where the node is. `bitview_primitives`:
+  `UrpdAggregation` and `COST_BASIS_PRICE_DIGITS` are defined here, and `bitview_api` still exports both.
 
 ## [v2026.12.4](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.4) - 2026-12-25
 

@@ -1,3 +1,4 @@
+#![doc = env!("CARGO_PKG_DESCRIPTION")]
 #![allow(clippy::type_complexity)]
 
 mod addr;

@@ -17,5 +17,4 @@ bitview_primitives = { workspace = true, features = ["storage"] }
 bitview_traversable = { workspace = true }
 bitview_vecs = { workspace = true }
 bitview_error = { workspace = true, features = ["vecdb"] }
-statedb = { workspace = true }
 vecdb = { workspace = true }

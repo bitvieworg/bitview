@@ -102,7 +102,7 @@ impl Vecs {
             year10: year10.height_lookup(),
             difficulty_epoch: epoch_source,
             halving_epoch: halving_source,
-            tx_index_count: LazyPreviousDeltaVec::new(
+            tx_count: LazyPreviousDeltaVec::new(
                 "tx_index_count",
                 version,
                 &chain_counts.transaction,

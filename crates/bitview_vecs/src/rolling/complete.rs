@@ -3,23 +3,23 @@ use bitview_traversable::Traversable;
 use bitview_error::Result;
 use bitview_exit::Exit;
 use bitview_primitives::{Height, Version};
-use derive_more::{Deref, DerefMut};
 use schemars::JsonSchema;
 use vecdb::{Database, ReadableCloneableVec, ReadableVec, Rw, StorageMode, VecValue};
 
-use crate::{IndexSources, RollingDistribution, RollingTotals, WindowStarts, shapes::Windows};
+use crate::{
+    IndexSources, LazyRollingAvgsFromHeight, LazyRollingSumsFromHeight, RollingDistribution,
+    WindowStarts, shapes::Windows,
+};
 
 /// Lazy rolling sums and averages with stored rolling distribution statistics. Sums and
 /// statistics are in `T::Sum`, averages in its `Quantity::Fract`.
-#[derive(Deref, DerefMut, Traversable)]
+#[derive(Traversable)]
 pub struct RollingComplete<T, M: StorageMode = Rw>
 where
     T: NumericValue + JsonSchema + Quantity,
 {
-    #[deref]
-    #[deref_mut]
-    #[traversable(flatten)]
-    rolling: RollingTotals<T::Sum>,
+    pub sum: LazyRollingSumsFromHeight<T::Sum>,
+    pub(crate) avg: LazyRollingAvgsFromHeight<T::Sum>,
     #[traversable(flatten)]
     pub(crate) distribution: RollingDistribution<T::Sum, M>,
 }
@@ -36,12 +36,22 @@ where
         cumulative: &impl ReadableCloneableVec<Height, T::Sum>,
         window_starts: &Windows<&impl ReadableCloneableVec<Height, Height>>,
     ) -> Result<Self> {
-        let rolling = RollingTotals::new(name, version, cumulative, window_starts, indexes);
-        let distribution = RollingDistribution::import(db, name, version + Version::ONE, indexes)?;
-
         Ok(Self {
-            rolling,
-            distribution,
+            sum: LazyRollingSumsFromHeight::new(
+                &format!("{name}_sum"),
+                version,
+                cumulative,
+                window_starts,
+                indexes,
+            ),
+            avg: LazyRollingAvgsFromHeight::new(
+                &format!("{name}_avg"),
+                version,
+                cumulative,
+                window_starts,
+                indexes,
+            ),
+            distribution: RollingDistribution::import(db, name, version + Version::ONE, indexes)?,
         })
     }
 

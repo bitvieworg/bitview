@@ -1,18 +1,7 @@
 mod cost_basis;
 mod utxo;
 
-use bitview_primitives::SupplyState;
-use bitview_primitives::Sats;
-use statedb::Amount;
-
 pub use bitview_distribution::state::{CoreRealizedState, RealizedOps, SendPrecomputed};
+pub(crate) use bitview_distribution::state::supply;
 pub use cost_basis::RealizedState;
 pub use utxo::{UTXOCohortState, UTXOStates, tick_tock};
-
-#[inline]
-pub(crate) fn supply(amount: Amount) -> SupplyState {
-    SupplyState {
-        value: Sats::new(amount.sats),
-        utxo_count: amount.count,
-    }
-}

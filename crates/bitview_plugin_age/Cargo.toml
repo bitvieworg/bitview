@@ -9,7 +9,6 @@ repository.workspace = true
 
 [dependencies]
 bitview_primitives = { workspace = true, features = ["storage"] }
-statedb = { workspace = true }
 bitview_distribution = { workspace = true }
 bitview_vecs = { workspace = true }
 bitview_compute = { workspace = true }

@@ -10,7 +10,7 @@ Bitcoin's values (heights, amounts, transactions, addresses, ...) and the types 
   scalars (`Float64`, ...), ratios and fixed-point units (`PartsPerMillion64`, `CentsCompact`,
   `SatsFract`, ...), OHLC prices and percentile ids.
 - **State records**: supply state (`SupplyState`) and cost-basis snapshots.
-- **Domain enums**: mining pools and OP_RETURN kinds.
+- **Domain enums**: mining pools, OP_RETURN kinds and the price steps of the URPD.
 
 The `storage` feature adds the `vecdb` impls these types need to live in Bitview's vecs.
 

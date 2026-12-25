@@ -77,7 +77,7 @@ pub struct Vecs {
     /// Number of transactions in the indexed block, including coinbase. Hidden:
     /// the public series is `transactions.count` (`tx_count`).
     #[traversable(hidden)]
-    pub tx_index_count: LazyPreviousDeltaVec<Height, Count>,
+    pub tx_count: LazyPreviousDeltaVec<Height, Count>,
 }
 
 impl Vecs {

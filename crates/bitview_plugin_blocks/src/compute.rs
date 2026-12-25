@@ -41,7 +41,7 @@ impl ComputePlugin for Vecs {
                         sigop_cost.compute_cumulative_sum_from_indexes(
                             starting_height,
                             &indexer.vecs().transactions.first_tx_index,
-                            &mappings.height.tx_index_count,
+                            &mappings.height.tx_count,
                             &indexer.vecs().transactions.row,
                             |row| SigOps::from(row.total_sigop_cost),
                             exit,
@@ -57,18 +57,18 @@ impl ComputePlugin for Vecs {
             },
         )?;
 
-        empty_count.compute_cumulative_transformed(
+        empty_count.compute_from(
             starting_height,
-            &mappings.height.tx_index_count,
-            |txs| Count::from(u64::from(txs) == 1),
+            &mappings.height.tx_count,
+            |_, txs| Count::from(u64::from(txs) == 1),
             exit,
         )?;
         version_signals.compute(indexer, starting_height, exit)?;
         coinbase_locktime.compute(indexer, starting_height, exit)?;
-        work.compute_cumulative_transformed(
+        work.compute_from(
             starting_height,
             &blocks.difficulty,
-            |difficulty| Work::from(f64::from(difficulty) * HASHES_PER_DIFFICULTY),
+            |_, difficulty| Work::from(f64::from(difficulty) * HASHES_PER_DIFFICULTY),
             exit,
         )?;
         Ok(())

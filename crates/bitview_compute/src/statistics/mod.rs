@@ -12,7 +12,7 @@ pub use distribution::compute_rolling_distribution_from_starts;
 pub use distribution_stats::DistributionStats;
 pub use extrema::{ExtremaWindow, compute_rolling_extrema_from_starts};
 pub use fenwick::FenwickTree;
-pub use median::ComputeRollingMedianFromStarts;
+pub use median::compute_rolling_median_from_starts;
 pub use order::ExactOrderStats;
 pub use retained::Retained;
 pub use rolling::ComputeRollingStats;

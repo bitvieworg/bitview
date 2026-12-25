@@ -1,10 +1,21 @@
-use bitview::{Result, run};
-use bitview_custom_plugin_example::composition::Plugins;
+//! Bitview's default plugins and one more.
+
+mod near_full_blocks;
+
+use bitview::{Extended, Result, run};
+use bitview_default::DefaultPlugins;
+
+use near_full_blocks::NearFullBlocks;
 
 #[global_allocator]
 static GLOBAL: bitview_alloc::MiMalloc = bitview_alloc::MiMalloc;
 
 fn main() -> Result<()> {
     bitview_default::build_thread_pool();
-    run(Plugins::import)
+    run(|context, reader| {
+        Ok(Extended {
+            base: DefaultPlugins::import(context, reader)?,
+            plugin: NearFullBlocks::import(context)?,
+        })
+    })
 }

@@ -18,7 +18,6 @@ use bitview_rpc::{Client, ConnectArgs};
 use bitview_primitives::{BlkPosition, BlockHash, Chain, Height, sha256d};
 use canonical::CanonicalRange;
 use reader_inner::ReaderInner;
-use xor_index::XORIndex;
 
 mod blk_index_to_blk_path;
 mod canonical;
@@ -27,7 +26,6 @@ mod pipeline;
 mod reader_inner;
 mod scan;
 mod xor_bytes;
-mod xor_index;
 
 pub(crate) use blk_index_to_blk_path::BlkIndexToBlkPath;
 pub use pipeline::BlockReceiver;
@@ -216,7 +214,7 @@ impl Reader {
         if let [(_, start, end, _)] = spans[..] {
             let span_len = (end - start) as usize;
             let mut buf = pread_exact_uninit(&files[0], start, span_len)?;
-            XORIndex::at_offset(start as usize).bytes(&mut buf, self.0.xor_bytes);
+            self.0.xor_bytes.decode(&mut buf, start as usize);
             let out_spans = places
                 .iter()
                 .map(|&(position, size)| {
@@ -243,7 +241,7 @@ impl Reader {
             let t0 = (!advised && i + 1 < places.len()).then(Instant::now);
             let bytes = pread_exact_into_uninit(file, u64::from(position.offset()), dst)?;
             let slow = t0.is_some_and(|t| t.elapsed() >= COLD_PREAD_THRESHOLD);
-            XORIndex::at_offset(position.offset() as usize).bytes(bytes, self.0.xor_bytes);
+            self.0.xor_bytes.decode(bytes, position.offset() as usize);
             out_spans.push(cursor..cursor + size);
             cursor += size;
             if slow {
@@ -272,7 +270,7 @@ impl Reader {
 
     fn read_raw_file(&self, file: &File, position: BlkPosition, size: usize) -> Result<Vec<u8>> {
         let mut buffer = pread_exact_uninit(file, u64::from(position.offset()), size)?;
-        XORIndex::at_offset(position.offset() as usize).bytes(&mut buffer, self.0.xor_bytes);
+        self.0.xor_bytes.decode(&mut buffer, position.offset() as usize);
         Ok(buffer)
     }
 

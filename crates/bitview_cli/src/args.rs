@@ -29,57 +29,29 @@ impl Args {
         let mut body = None;
         let mut pretty = false;
         let mut help = false;
-        let mut index = 0;
+        let mut raw = raw.into_iter();
 
-        while index < raw.len() {
-            let argument = &raw[index];
-            if let Some(value) = argument.strip_prefix("--url=") {
-                base_url = value.to_owned();
-                index += 1;
-                continue;
-            }
-            if command.is_some()
-                && let Some(value) = argument.strip_prefix("--body=")
-            {
-                set_body(&mut body, value.as_bytes().to_vec())?;
-                index += 1;
-                continue;
-            }
-            if command.is_some()
-                && let Some(path) = argument.strip_prefix("--body-file=")
-            {
-                set_body(&mut body, read_body(path)?)?;
-                index += 1;
-                continue;
-            }
-            match argument.as_str() {
-                "-u" | "--url" => {
-                    base_url = next_value(&raw, &mut index, argument)?;
+        while let Some(argument) = raw.next() {
+            // An option's value is written after `=`, or is the next argument.
+            let (option, inline) = match argument.split_once('=') {
+                Some((option, value)) if option.starts_with("--") => (option, Some(value.to_owned())),
+                _ => (argument.as_str(), None),
+            };
+            match (option, command, inline) {
+                ("-p" | "--pretty", _, None) => pretty = true,
+                ("-h" | "--help", _, None) => help = true,
+                ("-u" | "--url", _, inline) => base_url = value_of(option, inline, &mut raw)?,
+                ("--body", Some(_), inline) => {
+                    set_body(&mut body, value_of(option, inline, &mut raw)?.into_bytes())?;
                 }
-                "-p" | "--pretty" => pretty = true,
-                "-h" | "--help" => help = true,
-                "--body" if command.is_some() => {
-                    set_body(
-                        &mut body,
-                        next_value(&raw, &mut index, argument)?.into_bytes(),
-                    )?;
+                ("--body-file", Some(_), inline) => {
+                    set_body(&mut body, read_body(&value_of(option, inline, &mut raw)?)?)?;
                 }
-                "--body-file" if command.is_some() => {
-                    let path = next_value(&raw, &mut index, argument)?;
-                    set_body(&mut body, read_body(&path)?)?;
-                }
-                value if value.starts_with("--") && command.is_some() => {
-                    let current = command.unwrap();
-                    let (flag, inline_value) = value[2..]
-                        .split_once('=')
-                        .map_or((&value[2..], None), |(flag, value)| (flag, Some(value)));
+                (_, Some(current), inline) if option.starts_with("--") => {
                     let parameter = current
-                        .query_parameter(flag)
-                        .ok_or_else(|| format!("unknown option --{flag} for {}", current.name))?;
-                    let value = match inline_value {
-                        Some(value) => value.to_owned(),
-                        None => next_value(&raw, &mut index, argument)?,
-                    };
+                        .query_parameter(&option[2..])
+                        .ok_or_else(|| format!("unknown option {option} for {}", current.name))?;
+                    let value = value_of(option, inline, &mut raw)?;
                     if !parameter.repeatable
                         && query.iter().any(|(name, _)| *name == parameter.api_name)
                     {
@@ -87,18 +59,17 @@ impl Args {
                     }
                     query.push((parameter.api_name, value));
                 }
-                value if value.starts_with('-') => {
-                    return Err(format!("unknown option {value}"));
+                _ if argument.starts_with('-') => {
+                    return Err(format!("unknown option {argument}"));
                 }
-                value if command.is_none() => {
-                    command = commands.iter().find(|candidate| candidate.name == value);
+                (_, None, _) => {
+                    command = commands.iter().find(|candidate| candidate.name == argument);
                     if command.is_none() {
-                        return Err(format!("unknown command {value:?}"));
+                        return Err(format!("unknown command {argument:?}"));
                     }
                 }
-                value => path_values.push(value.to_owned()),
+                _ => path_values.push(argument),
             }
-            index += 1;
         }
 
         let command = command.ok_or_else(|| "missing command".to_owned())?;
@@ -160,10 +131,13 @@ impl Args {
     }
 }
 
-fn next_value(raw: &[String], index: &mut usize, option: &str) -> Result<String, String> {
-    *index += 1;
-    raw.get(*index)
-        .cloned()
+fn value_of(
+    option: &str,
+    inline: Option<String>,
+    rest: &mut impl Iterator<Item = String>,
+) -> Result<String, String> {
+    inline
+        .or_else(|| rest.next())
         .ok_or_else(|| format!("{option} requires a value"))
 }
 

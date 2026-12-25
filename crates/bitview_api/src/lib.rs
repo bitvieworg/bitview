@@ -115,7 +115,6 @@ mod tx_progress;
 mod txout_spend;
 mod unfinished_row;
 mod urpd;
-mod urpd_aggregation;
 mod urpd_bucket;
 mod urpd_cohort;
 mod urpd_side;
@@ -123,6 +122,10 @@ mod urpd_weight;
 mod usual_fees;
 mod utxo;
 mod utxo_set;
+
+// Defined in `bitview_primitives`, so the plugins that compute by them don't depend on this crate.
+#[doc(inline)]
+pub use bitview_primitives::{COST_BASIS_PRICE_DIGITS, UrpdAggregation};
 
 pub use addr_chain_stats::*;
 pub use addr_exposed::*;
@@ -219,7 +222,6 @@ pub use tx_progress::*;
 pub use txout_spend::*;
 pub use unfinished_row::*;
 pub use urpd::*;
-pub use urpd_aggregation::*;
 pub use urpd_bucket::*;
 pub use urpd_cohort::*;
 pub use urpd_side::*;

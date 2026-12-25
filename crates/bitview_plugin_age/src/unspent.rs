@@ -84,7 +84,7 @@ pub(crate) fn new(version: Version, ranges: &AgeRange<RangeVecs>, mappings: &Map
         LazyIndexedVec::new(
             NAME,
             version,
-            &range.aged_out_sources.sats.cumulative.height,
+            &range.aged_out_sats.cumulative.height,
             &range.supply.total.stored,
             |_, aged_out: Sats, inside: Sats| (aged_out, inside),
         )

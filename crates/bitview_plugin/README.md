@@ -37,8 +37,8 @@ adds its typed compute schedule (`bootstrap_compute`, which returns a
 persists what the publication served from memory and hands readers the state
 that waited for it: the runner calls it after
 publication, under the exit guard, before the next update.
-A composition extending `DefaultPlugins` delegates `commit` and `write_published`
-to it. `bitview` drives the lifecycle (bootstrap, then one update per new tip).
+[`bitview::Extended`](https://docs.rs/bitview) adds one plugin to a composition and
+forwards all of these. `bitview` drives the lifecycle (bootstrap, then one update per new tip).
 
 The `derive` feature re-exports the `Plugin` and `PluginSet` derives; see
 [`bitview_plugin_derive`](../bitview_plugin_derive) for their attributes.
@@ -79,8 +79,8 @@ To schedule a built-in plugin, add its field to `DefaultPlugins`
 (`bitview_default/src/lib.rs`, with `#[plugin_set(has = ..)]` when others
 depend on it), construct it in `bitview_default/src/import.rs`, and call its
 `compute` in `bitview_default/src/compute.rs` after every plugin its
-`Dependencies` borrow. `examples/custom_plugin` shows the same steps for an
-external plugin.
+`Dependencies` borrow. A plugin outside this repository extends the default
+composition instead: see `examples/custom_plugin`.
 
 ## Pipeline publication
 

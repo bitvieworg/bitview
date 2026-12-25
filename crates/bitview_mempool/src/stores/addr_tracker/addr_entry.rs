@@ -142,24 +142,21 @@ impl AddrTxs {
         }
     }
 
-    pub fn iter(&self) -> AddrTxsIter<'_> {
+    /// Newest first.
+    pub fn newest(&self) -> Newest<'_> {
         match self {
-            Self::Few(txs) => AddrTxsIter::Few(txs.iter()),
-            Self::Many(txs) => AddrTxsIter::Many(txs.iter()),
+            Self::Few(txs) => Newest::Few(txs.iter().rev()),
+            Self::Many(txs) => Newest::Many([].iter().rev(), txs.iter().rev()),
         }
     }
 
-    /// Newest first, all of them or those before `cursor` (strictly); none if `cursor` isn't one.
-    pub fn newest_before(&self, cursor: Option<&AddrTx>) -> Option<NewestBefore<'_>> {
-        Some(match (self, cursor) {
-            (Self::Few(txs), None) => NewestBefore::Few(txs.iter().rev()),
-            (Self::Few(txs), Some(cursor)) => {
-                NewestBefore::Few(txs[..txs.binary_search(cursor).ok()?].iter().rev())
-            }
-            (Self::Many(txs), None) => NewestBefore::Many([].iter().rev(), txs.iter().rev()),
-            (Self::Many(txs), Some(cursor)) => {
+    /// Newest first, those before `cursor` (strictly); none if `cursor` isn't one.
+    pub fn newest_before(&self, cursor: &AddrTx) -> Option<Newest<'_>> {
+        Some(match self {
+            Self::Few(txs) => Newest::Few(txs[..txs.binary_search(cursor).ok()?].iter().rev()),
+            Self::Many(txs) => {
                 let (at, place) = txs.find(cursor)?;
-                NewestBefore::Many(
+                Newest::Many(
                     txs.leaves[at][..place].iter().rev(),
                     Leaves::flatten(&txs.leaves[..at]).rev(),
                 )
@@ -202,31 +199,14 @@ impl AddrTxs {
     }
 }
 
-/// [`AddrTxs::iter`].
-pub enum AddrTxsIter<'a> {
-    Few(slice::Iter<'a, AddrTx>),
-    Many(LeavesIter<'a>),
-}
-
-impl<'a> Iterator for AddrTxsIter<'a> {
-    type Item = &'a AddrTx;
-
-    fn next(&mut self) -> Option<Self::Item> {
-        match self {
-            Self::Few(txs) => txs.next(),
-            Self::Many(txs) => txs.next(),
-        }
-    }
-}
-
-/// [`AddrTxs::newest_before`].
-pub enum NewestBefore<'a> {
+/// [`AddrTxs::newest`].
+pub enum Newest<'a> {
     Few(Rev<slice::Iter<'a, AddrTx>>),
     /// What's before the cursor in its leaf, then the leaves before it.
     Many(Rev<slice::Iter<'a, AddrTx>>, Rev<LeavesIter<'a>>),
 }
 
-impl<'a> Iterator for NewestBefore<'a> {
+impl<'a> Iterator for Newest<'a> {
     type Item = &'a AddrTx;
 
     fn next(&mut self) -> Option<Self::Item> {

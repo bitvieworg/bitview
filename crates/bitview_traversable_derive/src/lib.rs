@@ -1,3 +1,5 @@
+#![doc = include_str!("../README.md")]
+
 use std::iter;
 
 use proc_macro::TokenStream;
@@ -546,15 +548,6 @@ fn extract_box_inner(ty: &Type) -> Option<&Type> {
     }
 }
 
-fn is_box_type(ty: &Type) -> bool {
-    matches!(
-        ty,
-        Type::Path(type_path)
-        if type_path.path.segments.last()
-            .is_some_and(|seg| seg.ident == "Box")
-    )
-}
-
 fn type_contains_ident(ty: &Type, ident: &Ident) -> bool {
     match ty {
         Type::Path(type_path) => {
@@ -1101,7 +1094,7 @@ fn gen_read_only_clone_field_value(
     if field.skipped || !is_relevant(ty) {
         return quote! { ::std::clone::Clone::clone(&self.#member) };
     }
-    if is_box_type(ty) {
+    if extract_box_inner(ty).is_some() {
         quote! { ::std::boxed::Box::new(::bitview_traversable::ReadOnlyClone::read_only_clone(&*self.#member)) }
     } else {
         quote! { ::bitview_traversable::ReadOnlyClone::read_only_clone(&self.#member) }
