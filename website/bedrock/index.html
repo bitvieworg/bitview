@@ -2576,6 +2576,8 @@
         }
       }
 
+      /** What a way's days are ranked by: its share in loss and what it holds, day by day. */
+      const rankDays = (/** @type {typeof pair} */ { weight, version }) => Promise.all([series(`${weight}_${version}_in_loss_share`), series(`${weight}_${version}`)]);
       /**
        * A way's share in profit on each day, and its ranks on the last: the share at each floor (`marks`, the server's),
        * the share at each of the ground's edges (`shares`: every coin at the highest price so far, the coins above the rock
@@ -2583,7 +2585,7 @@
        * given one (`low`; as it stood on a given day, `lowOn`).
        */
       const readRank = (/** @type {typeof pair} */ { weight, version }, /** @type {{ from: number, last: number }} */ { from, last }) => kept(`rank ${weight} ${version}`, async () => {
-        const [loss, held, marks] = await Promise.all([series(`${weight}_${version}_in_loss_share`), series(`${weight}_${version}`), values(THRESHOLDS.map((k) => `bedrock_${weight}_${version}_in_profit_share_threshold_${k}`), last)]);
+        const [[loss, held], marks] = await Promise.all([rankDays({ weight, version }), values(THRESHOLDS.map((k) => `bedrock_${weight}_${version}_in_profit_share_threshold_${k}`), last)]);
         const share = Float64Array.from(loss, (v) => 100 - v);
         // Every counted day's share, least first: on how many of them it ended as low as a given share.
         const sorted = share.subarray(from, last + 1).filter((v) => v === v).sort();
@@ -5409,6 +5411,10 @@
           const inter = Promise.race([document.fonts.load("700 20px Inter"), new Promise((done) => setTimeout(done, 3000))]);
           // (Again for the pair picked by then, if a press came during any of the three.)
           let d, made, wanted;
+          // (The first screen's sentence ranks today among all days: those are asked for right behind the chart's, in a read of their
+          // own, so the chart waits no longer. What the sentence still waits for once the last day is known is small.)
+          const ranked = { ...pair };
+          void readDays(ranked), setTimeout(() => rankDays(ranked).catch(() => {})); // (failed: readRank asks again, and says so)
           do (wanted = keyOf(pair)), ([d, made] = await Promise.all([readDays(pair), charts, inter]));
           while (wanted !== keyOf(pair));
           ({ createChart, Custom, Candles, Line, lastIn } = made);
