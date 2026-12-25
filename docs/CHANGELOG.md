@@ -516,6 +516,12 @@ period is gone).
 
 ### Website
 
+- The Satoshi Trail is rebuilt around the same land. Its tallest hills are named for when their bitcoin last moved, one
+  slider moves the day at every size, and the scale gives the amounts. It opens in 3D on every screen, folded phones included
+  (they opened in 2D), and in 2D the years before stand faintly behind the day, or not, with "Past years". Below the
+  land: how one hill was made week by week, the land at each high and low since 2018, and the biggest hills. Every
+  address and query of the page before still opens; an address with a day before 2018 opens on the first one, 1 January
+  2018 (it opened on the latest). Gone: the day dragged on the land itself, and the key hints.
 - Vintages, a new page (`/vintages/`): how much of all bitcoin last moved in each year since 2009, each year written as
   large as its bitcoin. Pick a year to see how much of it is still there and whether the price is higher or lower since;
   slide sideways to go back in time. Live since 23 December.

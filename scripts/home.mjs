@@ -807,7 +807,7 @@ const PICTURES = {
   rate: { url: "/rate/", cover: [312, 196, 816, 510], figures: true },
   explorer: { url: "/explorer/", cover: [8, 60, 1344, 840], figures: true },
   globe: { url: "/globe/", hide: "scene", cover: [620, 18, 820, 512], banner: [474, 18, 966, 450] },
-  trail: { url: "/trail/", hide: "scene", cover: [230, 130, 960, 600], banner: [60, 80, 1360, 640] },
+  trail: { url: "/trail/", hide: "scene", blank: "#ink", cover: [230, 130, 960, 600], banner: [60, 80, 1360, 640] },
   vintages: { url: "/vintages/", screen: [1440, 696], cover: [474, 48, 966, 604], banner: [474, 48, 966, 387], figures: true },
   size: { url: "/size/", blank: "#here", cover: [200, 172, 1040, 650], banner: [43, 172, 1397, 650] },
   oops: { url: "/oops/", cover: [240, 0, 960, 600], banner: [0, 0, 1440, 650] },

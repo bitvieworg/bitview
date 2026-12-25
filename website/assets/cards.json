@@ -11,6 +11,7 @@
     "rate": { "url": "/rate/", "own": true },
     "explorer": { "url": "/explorer/", "own": true },
     "globe": { "url": "/globe/", "own": true },
+    "trail": { "url": "/trail/", "own": true },
     "vintages": { "url": "/vintages/", "own": true },
     "size": { "url": "/size/", "own": true },
     "satoshi": { "url": "/satoshi/", "own": true },
