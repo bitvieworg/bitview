@@ -2,6 +2,7 @@
 // The payments waiting at the server, live, for a page that draws them: who waits in which order, what changed, what a block took. The asking and comparing is a worker's (pool.js), so that no answer costs the picture a frame.
 import { landing } from "./land.js";
 /** @import { Coming, Figures, Named, News, Told } from "./pool.js" */
+/** The worker the page's head started, and what it said since; and how it starts one. @type {{ queue?: { worker: Promise<Worker>, early: (MessageEvent | ErrorEvent)[] }, startWorker: (file: string) => Promise<Worker> }} */ const head = /** @type {any} */ (globalThis);
 
 const NONE = new Int32Array(0);
 /** A block takes so much, in vB. */
@@ -64,12 +65,11 @@ class Pool {
 /**
  * Follows the queue for as long as the page lives; nothing is asked while nobody looks.
  * @param {(news: News, pool: Pool) => void} told called after each look, once `pool` has it. Between two calls nothing in `pool` moves.
- * @param {{ server?: string }} [options] another server than the page's own
+ * @param {() => void} [figured] called once `pool.figures` has the first price and fees, before anybody who waits is known
  */
-export function follow(told, { server } = {}) {
-  const pool = new Pool(), url = new URL("./pool.js", import.meta.url);
-  if (server) url.searchParams.set("server", server);
-  /** @type {Worker} */ let worker;
+export function follow(told, figured) {
+  const pool = new Pool();
+  /** @type {Worker | undefined} */ let worker; // (none until its script is here)
   /** @type {Map<number, { done: (answer: any) => void, failed: (error: Error) => void }>} */ const asked = new Map();
   let ticket = 0;
   const hear = (/** @type {MessageEvent} */ { data }) => {
@@ -77,19 +77,27 @@ export function follow(told, { server } = {}) {
       const ask = asked.get(data.found);
       asked.delete(data.found);
       if (data.error) ask?.failed(new Error(data.error)); else ask?.done(data.answer);
+    } else if ("figures" in data) {
+      pool.figures = data.figures;
+      if (!pool.heard) pool.state = "loading";
+      figured?.();
     } else told(pool.hear(data), pool);
   };
-  /** @param {"find" | "since"} ask @param {string | number} of @returns {Promise<any>} */ const question = (ask, of) => new Promise((done, failed) => { asked.set(++ticket, { done, failed }); worker.postMessage({ ask, of, ticket }); });
-  const seen = () => worker.postMessage({ hidden: document.hidden });
+  /** @param {"find" | "since"} ask @param {string | number} of @returns {Promise<any>} */ const question = (ask, of) => new Promise((done, failed) => { asked.set(++ticket, { done, failed }); worker?.postMessage({ ask, of, ticket }); });
+  const seen = () => worker?.postMessage({ hidden: document.hidden });
   document.addEventListener("visibilitychange", seen);
-  const start = () => {
-    worker = new Worker(url, { type: "module" });
-    worker.onmessage = hear;
-    worker.onerror = (event) => {
+  const start = async () => {
+    const { queue } = head;
+    delete head.queue;
+    const it = (worker = await (queue?.worker ?? head.startWorker("tide/pool.js")));
+    it.onmessage = hear;
+    it.onerror = (event) => {
       // (One that never said a word didn't load: another is tried, and the page may say so meanwhile.)
-      if (!pool.heard) { worker.terminate(); setTimeout(start, 2000); told(pool.hear({ silent: true, heard: 0 }), pool); }
+      if (!pool.heard) { it.terminate(); setTimeout(start, 2000); told(pool.hear({ silent: true, heard: 0 }), pool); }
       throw new Error(`The worker that asks the server failed: ${event.message ?? "it didn't load"}`);
     };
+    // (Once whoever follows has the pool.)
+    for (const event of queue?.early ?? []) queueMicrotask(() => (event.type === "message" ? hear(/** @type {MessageEvent} */ (event)) : it.onerror?.(/** @type {ErrorEvent} */ (event))));
     seen();
   };
   start();

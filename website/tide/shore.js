@@ -38,20 +38,20 @@ const NTH = ["next", "second", "third", "fourth", "fifth", "sixth", "seventh", "
 /** @param {number} k blocks before it */ const wait = k => { const m = (k + 1) * 10; return m == 60 ? "an hour" : m + " minutes"; };
 
 // ---------- where every stone lies ----------
-/** The stones of one block to come, and those that came later with how far back they belong; `x`, `y`: where `ids` were laid; `bare`: the ground of those who left since; `over`: how many came without any. @typedef {{ ids: Int32Array, more: [number, number][], x: Float32Array, y: Float32Array, bare: [x: number, y: number][], over: number, first: number, wave: number, top: number, base: number, foot: number, tell: number, there: boolean }} Band */
+/** The stones of one block to come, and those that came later with how far back they belong; `x`, `y`: where `ids` were laid; `bare`: the ground of those who left since; `over`: how many came without any; `floor`: how far down it and all before it go, column by column (lay.js); `grit`: how large its stones are. @typedef {{ ids: Int32Array, more: [number, number][], x: Float32Array, y: Float32Array, bare: [x: number, y: number][], over: number, first: number, wave: number, top: number, base: number, foot: number, floor: Float64Array | null, grit: number, tell: number, there: boolean }} Band */
 /** @type {Band[]} */ let bands = [];
-let W = 0, H = 0, /** where all that is written begins and ends, clear of a clock at one side (--left and --right); sand, water and stones have the whole width */ LEFT = 0, RIGHT = 0, unit = 1, grit = 1, SHORE = 0, /** the beach's length before anybody is known, SHORE included */ long = 0, end = 0, strip = 0, turn = 0, waiting = 0, known = false, partial = true; // waiting: how many are sand; known: every block is, not the next one alone; partial: laid out before that
+let W = 0, H = 0, /** where all that is written begins and ends, clear of a clock at one side (--left and --right); sand, water and stones have the whole width */ LEFT = 0, RIGHT = 0, unit = 1, grit = 1, SHORE = 0, /** where the words after the next wave stand below SHORE, by the shape alone (shore.css); 0 once a block has left a strip before it, or where large letters leave no room for stones */ FOOT = 0, /** the beach's length before anybody is known, SHORE included */ long = 0, end = 0, strip = 0, turn = 0, waiting = 0, known = false, partial = true; // waiting: how many are sand; known: every block is, not the next one alone; partial: laid out before that
 /** @type {number[]} */ let large = []; // the stones at the front that a new one shouldn't cover
 /** @type {number[][]} */ let rows = []; // the stones that reach into each 512 px of the beach
-const TILE = 512; /** @type {Worker | null} */ let layer = null; // the packing's; one that fails is replaced when next needed
+const TILE = 512; /** @type {Promise<Worker> | null} */ let layer = null; // the packing's; one that fails is replaced when next needed
 /** @param {number} i */ const enter = i => { for (let n = Math.max(0, Math.floor((Y[i] - R[i] * 1.2) / TILE)), e = Math.floor((Y[i] + R[i] * 1.8) / TILE); n <= e; n++) (rows[n] ??= []).push(i); };
 /** Which blocks share a band: those of few and heavy payments, too thin for a line of their own, lie together. @param {number[]} counts of each block */
 const joined = counts => counts.reduce((all, n, wave) => { const b = all.at(-1); if (wave > 1 && b && n < 700 && b.n < 700) { b.wave = wave; b.n += n; } else if (n) all.push({ first: wave, wave, n }); return all; }, /** @type {{ first: number, wave: number, n: number }[]} */ ([]));
-/** @returns {Band} */ const EMPTY = () => ({ ids: new Int32Array(0), more: [], x: new Float32Array(0), y: new Float32Array(0), bare: [], over: 0, first: 0, wave: 0, top: 0, base: 0, foot: 0, tell: 0, there: false });
-/** Cuts the order into what each block takes. */
-function share() {
+/** @returns {Band} */ const EMPTY = () => ({ ids: new Int32Array(0), more: [], x: new Float32Array(0), y: new Float32Array(0), bare: [], over: 0, first: 0, wave: 0, top: 0, base: 0, foot: 0, floor: null, grit: 1, tell: 0, there: false });
+/** Cuts the order into what each block takes. @param {number} [from] the bands before it stay, and whoever lies in them */
+function share(from = 0) {
   const { order, ends, coming } = pool, last = coming.at(-1); partial = !known; waiting = !partial && last && coming.length > ends.length ? last.nTx : 0;
-  bands = joined(ends.map((to, wave) => to - (ends[wave - 1] ?? 0))).map(({ first, wave }) => ({ ...EMPTY(), ids: order.slice(ends[first - 1] ?? 0, ends[wave]), first, wave }));
+  bands = [...bands.slice(0, from), ...joined(ends.map((to, wave) => to - (ends[wave - 1] ?? 0))).filter(({ first }) => first >= from).map(({ first, wave }) => ({ ...EMPTY(), ids: order.slice(ends[first - 1] ?? 0, ends[wave]).filter(i => !from || !AT[i]), first, wave }))];
   if (!bands.length) bands.push(EMPTY());
 }
 
@@ -106,39 +106,43 @@ function retain(sunk) {
 /** The room of the words before the sand and after it. */
 const PIT = 40; // the hollow with the very last grain, and the way to its words
 const ground = () => { const wide = Math.min(330, RIGHT - LEFT); return { said: size(words(SAND(), LEFT, 0, wide))[1] + 4, after: 14 + size(words(LAST(), LEFT, 0, Math.min(330, RIGHT - LEFT - PIT)))[1] + 36 }; };
+const TYPICAL = 200; // px the two isles take before they are known, so that the first wave has its size for good
 /**
- * How large the stones are drawn, all by the same factor. The beach is as long as shore.css says before anybody is known, and stays so: a day of many payments has smaller stones, a quiet one larger ones, and neither a page of another length.
+ * How large the stones are drawn, those of the next wave and those of the later ones, all of a wave by the same factor. The beach is as long as shore.css says before anybody is known, and stays so: a day of many payments has smaller stones, a quiet one larger ones, and neither a page of another length.
  * It goes by how many each wave takes, which is known from the first answer on. The sand makes up for the rest (strew).
  */
+const MOST = 1.6; // times `unit`: with larger ones the pictures of the largest payments would be drawn out
+/** @returns {[own: number, grit: number]} */
 function fit() {
   const { coming } = pool, sown = partial ? coming.length > 1 && coming[coming.length - 1].blockVSize > 1e6 : waiting > 0, later = joined(coming.slice(0, sown ? -1 : undefined).map(c => c.nTx)).slice(1), line = size(words(tide(0), LEFT, 0))[1], { said, after } = ground();
   const first = [...bands[0].ids].reduce((a, i) => a + radius(value[i], unit) ** 2, 0) * 3.8 / W, rest = (strip ? bands.slice(1).reduce((a, b) => a + b.ids.reduce((a, i) => a + radius(value[i], 1) ** 2, 0), 0) : later.reduce((a, b) => a + b.n, 0) * MEAN) * unit ** 2 * 2.9 / W; // (after a block all are laid anew, by their true ground: half an hour without one pushes larger stones back, twice the usual; before, by the usual one, so that the first wave keeps its size when the others get known)
-  settleIsles(); const bare = later.length * (33 + 22 * unit + 20) + (later.length && line - 20) + (alike && 20) + isles.reduce((a, s) => a + s.h + 34 * unit, 0) + (sown ? 24 * unit + 20 + 20 * unit ** .3 + said + after + least(coming[coming.length - 1].nTx) : H * .4);
-  // the next wave ends on the first screen, with the words at its line, however much it takes
-  return unit * Math.round(50 * Math.min(1.6, Math.sqrt(Math.max(.01, (H * (strip ? .86 : .74) - SHORE - strip) / first)), Math.sqrt(Math.max(.25, (long - SHORE - strip - bare) / (first + rest))))) / 50;
+  settleIsles(); const bare = later.length * (33 + 22 * unit + 20) + (later.length && line - 20) + (alike && 20) + (partial ? TYPICAL + 68 * unit : isles.reduce((a, s) => a + s.h + 34 * unit, 0)) + (sown ? 24 * unit + 20 + 20 * unit ** .3 + said + after + least(coming[coming.length - 1].nTx) : H * .4);
+  // the next wave ends on the first screen, at its words, however much it takes (lay.js finds the size, this is its first guess); the later ones are never larger, and smaller on a day that has many of them
+  const own = Math.min(MOST, Math.sqrt(Math.max(.01, (FOOT ? FOOT - 25 * unit : H * .86 - SHORE - strip) / first))), round = /** @param {number} n */ n => unit * Math.round(50 * n) / 50;
+  return [round(own), round(Math.min(own, Math.sqrt(Math.max(.25, (long - SHORE - strip - bare) / (first + rest)))))];
 }
 
-/** Has the beach packed, from the water inland; the page goes on meanwhile. */
-function lay() {
-  grit = unit; isles = []; turn++; rows = []; large = []; sand = null; said = []; loose.replaceChildren(); tells.fill(0); AT.fill(0);
-  if (!partial && bands.length == 1 && bands[0].ids.reduce((a, i) => a + (radius(value[i], grit) * 2) ** 2, 0) / W < H * .3) { // few: they lie apart, as after a block, on a beach as short as that takes
-    const b = bands[0]; strip = H * .52; Object.assign(b, { top: 0, base: strip, foot: strip + 26 * unit, there: true }); for (const [i, share] of [...[...b.ids].map(i => [i, 0]), ...b.more]) { lies(i, 0); settle(i, b, share); enter(i); } tell(b); end = strip + H * .3; beach.style.minHeight = "0"; return done();
+/** Has the beach packed, from the water inland; the page goes on meanwhile. @param {number} [from] the first band to lay, below those that lie already */
+function lay(from = 0) {
+  turn++; if (!from) { grit = unit; isles = []; rows = []; large = []; sand = null; said = []; loose.replaceChildren(); tells.fill(0); AT.fill(0); }
+  if (!from && !partial && bands.length == 1 && bands[0].ids.reduce((a, i) => a + (radius(value[i], grit) * 2) ** 2, 0) / W < H * .3) { // few: they lie apart, as after a block, on a beach as short as that takes
+    const b = bands[0]; strip = FOOT ? FOOT - 26 * unit : H * .52; Object.assign(b, { top: 0, base: strip, foot: strip + 26 * unit, grit, there: true }); for (const [i, share] of [...[...b.ids].map(i => [i, 0]), ...b.more]) { lies(i, 0); settle(i, b, share); enter(i); } tell(b); end = strip + H * .3; beach.style.minHeight = "0"; return done();
   }
-  compare(); grit = fit(); settleIsles(); end = long - SHORE;
-  const ask = bands.map((b, k) => { const [w, h] = k ? size(words(tide(k - 1), LEFT, 0)) : [0, 0]; return { ids: b.ids, values: Float64Array.from(b.ids, i => value[i]), words: w + LEFT, high: h, isles: isles.filter(s => s.k == k), told: new Map([...b.ids].sort((p, q) => value[q] - value[p]).slice(0, 2).flatMap(i => { const r = radius(value[i], grit); return cut(i, r) >= 12 ? [[i, half(i, r)]] : []; })) }; });
-  if (!layer) { layer = new Worker(new URL("./lay.js", import.meta.url), { type: "module" }); layer.onmessage = packed; layer.onerror = e => { layer?.terminate(); layer = null; failed(new Error(`The beach wasn't laid: ${e.message ?? "lay.js didn't load"}`)); }; }
-  layer.postMessage({ turn, W, LEFT, RIGHT, unit, grit, start: strip, bands: ask });
+  compare(); let own = grit; if (!from) [own, grit] = fit(); settleIsles(); end = long - SHORE;
+  const ask = bands.slice(from).map((b, k) => { const [w, h] = k + from ? size(words(tide(k + from - 1), LEFT, 0)) : [0, 0]; return { ids: b.ids, values: Float64Array.from(b.ids, i => value[i]), words: w + LEFT, high: h, isles: isles.filter(s => bands[s.k] == b), told: new Map([...b.ids].sort((p, q) => value[q] - value[p]).slice(0, 2).flatMap(i => { const r = radius(value[i], k + from ? grit : own); return cut(i, r) >= 12 ? [[i, half(i, r)]] : []; })) }; });
+  const order = { turn, W, LEFT, RIGHT, unit, grit, own, most: MOST * unit, start: strip, from, floor: from ? bands[from - 1].floor : null, at: FOOT, wide: size(words(tide(0), LEFT, 0))[0] + LEFT, after: LEFT + 330, bands: ask }; packer().then(it => it.postMessage(order));
 }
+const packer = () => layer ??= /** @type {any} */ (globalThis).startWorker("tide/lay.js").then((/** @type {Worker} */ it) => { it.onmessage = packed; it.onerror = e => { it.terminate(); layer = null; failed(new Error(`The beach wasn't laid: ${e.message ?? "lay.js didn't load"}`)); }; return it; });
 /** Those in the order now, who are to lie on the beach. @param {number} i */ const alive = i => SEEN[i] == looks;
 /** @param {number} i @param {number} k */ function lies(i, k) { AT[i] = k + 1; RATE[i] = fee[i] / vsize[i]; LOOK[i] = tone(RATE[i], i); }
 let hush = false; // laid out again: painted when all of it lies
 /** @param {MessageEvent} answer a wave's stones, from lay.js */ const packed = ({ data: m }) => {
   if (m.turn != turn) return; const b = bands[m.k], { ids } = b, last = m.k == bands.length - 1;
   ids.forEach((i, j) => { X[i] = m.X[j]; Y[i] = m.Y[j]; R[i] = m.R[j]; lies(i, m.k); enter(i); });
-  if (m.k) bands[m.k - 1].foot = m.foot; Object.assign(b, { x: m.X, y: m.Y, top: m.k ? m.top : 0, base: m.base, there: true });
+  if (m.k) bands[m.k - 1].foot = m.foot; Object.assign(b, { x: m.X, y: m.Y, top: m.k ? m.top : 0, base: m.base, floor: m.floor, grit: m.grit, there: true });
   for (const { i, k, slab } of isles) if (slab && k == m.k) { const e = document.createElement("i"); e.style.cssText = `left:${X[i] - slab[0] / 2}px;top:${Y[i] - slab[1] / 2}px;width:${slab[0]}px;height:${slab[1]}px`; loose.append(e); }
   if (!m.k) large = Array.from(ids).filter(i => R[i] > 5 * unit); for (const [i, share] of b.more) { lies(i, m.k); settle(i, b, share); enter(i); } tell(b);
-  if (last) { b.foot = Math.max(b.base + 24 * unit, m.under + 11 * unit); strew(b.foot); } if (hush) return void (last && done()); if (last) place(); else mark(); dirty(b.top - 60, last ? end : b.base + 60); if (last || m.k == 1) done();
+  if (last) { b.foot = !m.k && FOOT || Math.max(b.base + 24 * unit, m.under + 11 * unit); strew(b.foot); } if (hush) return void (last && done()); if (last) place(); else mark(); dirty(b.top - 60, last ? end : b.base + 60); if (last) done();
 };
 /** Chooses the two largest that lie free, to have their amount cut in. @param {Band} b */
 function tell(b) {
@@ -146,6 +150,7 @@ function tell(b) {
   for (const i of all) { tells[i] = +(n < 2 && Y[i] > R[i] + 4 && fits(i, X[i]) && all.every(o => o == i || Math.hypot(X[o] - X[i], Y[o] - Y[i]) > R[o] + R[i] * .82)); if (tells[i]) { n++; b.tell = value[i]; } }
 }
 /** @type {() => void} */ let done = () => {}; /** @type {(e: Error) => void} */ let failed = () => {};
+packer(); // (it loads while the queue is read)
 /** The very last: one grain in a hollow of its own, as the sand's are, since its place is known and its amount isn't. @param {number} y */
 const pit = y => { const e = document.createElement("b"); e.style.top = y + "px"; return e; };
 /** Lays the sand out below the last stones. @param {number} foot where the words before it stand */
@@ -161,7 +166,7 @@ const inStrip = r => strip * (Math.max(1, r) ** -.7 * .94 + .05);
 /** A place for one stone at its price: the freest of a few, so that it lies on small stones and not on large ones. Beside where one was laid that pays the same, as there is bare sand and writing in between.
  * In the later waves all pay nearly the same, and most who come are pushed out of the wave before, thousands in some minutes and all to the very front: they take the ground others left, of a few places the nearest to their turn (the nearest of all leaves stripes); without any they are spread over the whole wave, not heaped on its crest. @param {number} i @param {Band} v @param {number} share how far back in it; under 0: left behind by a block, strewn over the bare sand */
 function settle(i, v, share) {
-  const r = R[i] = radius(value[i], grit), k = bands.indexOf(v), bare = k ? 0 : strip, back = v.base - v.top - bare, high = bare && (RATE[i] >= 1 || back < 1 || share < 0), peers = v.ids.length - 1, spread = k ? peers : Math.min(400, peers); let least = Infinity;
+  const r = R[i] = radius(value[i], v.grit), k = bands.indexOf(v), bare = k ? 0 : strip, back = v.base - v.top - bare, high = bare && (RATE[i] >= 1 || back < 1 || share < 0), peers = v.ids.length - 1, spread = k ? peers : Math.min(400, peers); let least = Infinity;
   if (k && r <= 3 * unit && v.bare.length) { const want = v.top + share * (v.base - v.top), j = Array.from({ length: 8 }, (_, t) => Math.floor(rnd(i * 31 + t) * v.bare.length)).reduce((a, b) => Math.abs(v.bare[b][1] - want) < Math.abs(v.bare[a][1] - want) ? b : a); [[X[i], Y[i]]] = v.bare.splice(j, 1); tells[i] = 0; return; } v.over++;
   for (let t = 0; t < 14; t++) {
     const j = Math.round(Math.max(0, Math.min(1, share)) * (peers - spread) + rnd(i * 31 + t * 2 + 1) * spread), o = v.ids[j], x = high ? r + rnd(i * 31 + t * 2) * (W - 2 * r) : Math.min(W - r, Math.max(r, v.x[j] + (rnd(i * 31 + t * 2) - .5) * 2 * R[o])), y = share < 0 && bare ? v.top + bare * (1 - .8 * rnd(i * 31 + t * 2 + 1) ** 1.7) : high ? v.top + Math.max(r + 4, inStrip(RATE[i]) + (rnd(i * 31 + t * 2 + 1) - (back < 1 ? .9 : .5)) * (back < 1 ? 60 : 34) * unit) : v.y[j]; let over = isles.some(s => s.i == o) ? 1e6 : 0;
@@ -174,25 +179,35 @@ function settle(i, v, share) {
 }
 
 // ---------- paint ----------
-/** @type {{light?: HTMLImageElement, dark?: HTMLImageElement}} */ const atlas = {};
-/** @type {Record<string, HTMLImageElement[]>} */ const water = {};
+/** The stones by theme: a small sheet of the wet ones first, then the sharp one, every stone at the same place of both. @type {{light?: HTMLImageElement, dark?: HTMLImageElement}} */ const atlas = {};
+/** The sea's edge, the open sea and the small wave, by theme. @type {Record<string, HTMLImageElement[]>} */ const water = {};
 /** @type {HTMLCanvasElement} */ let shade, /** @type {HTMLCanvasElement} */ small, dpr = 1;
 /** What it's painted in: the other one only once its pictures are here, as the phone may turn dark at any moment. */ let worn = "light"; const theme = () => /** @type {"light" | "dark"} */ (worn);
 /** A picture's address: its preload's where the page has one, as the server writes a version into that and another address would load it twice. @param {string} file */
 const address = file => /** @type {HTMLLinkElement | null} */ (document.querySelector(`link[rel=preload][href*="/${file}"]`))?.href ?? import.meta.resolve(`./${file}`);
-/** @returns {Promise<void>} */ async function load() {
-  const t = night.matches ? "dark" : "light"; if (atlas[t]) return void (worn = t);
-  const all = await Promise.all(["stones", "swash", "sea", "wash"].map(async n => { for (;;) try { const im = new Image(); im.src = address(`${n}-${t}.webp`); await im.decode(); return im; } catch (e) { console.warn(n, e); await sleep(2000); } })); atlas[t] = all[0]; water[t] = all.slice(1); return load(); // (it may have turned meanwhile)
+/** @type {Record<string, Promise<HTMLImageElement>>} */ const pictures = {};
+/** One picture, asked for once, and again until it comes. @param {string} file */
+const picture = file => pictures[file] ??= (async () => { for (;;) try { const im = new Image(); im.src = address(file); await im.decode(); return im; } catch (e) { console.warn(file, e); await sleep(2000); } })();
+const scheme = () => night.matches ? "dark" : "light";
+/** The first stones, small, as every byte before them is a wait. @returns {Promise<void>} */ async function sketch() {
+  const t = scheme(); atlas[t] ??= await picture(`early-stones-${t}.webp`); if (t != scheme()) return sketch(); worn = t; grind();
 }
-const HALF = 1440, CELL = 1.375, IN = .0625; // of the atlas the wet half; of the small ones a cell, with its shadow, and where the stone begins in it
+/** All that the theme is painted with, asked for in the order it's seen. */ const palette = (t = scheme()) => ["stones", "swash", "sea", "wash"].map(n => picture(`${n}-${t}.webp`));
+/** Paints the sharp stones and then the sea, each once it's here, over the small ones in the same place. When the phone has turned light or dark all of it changes at once. */
+async function dress() {
+  const t = scheme(), [sharp, ...sea] = palette(t); if (worn != t) await Promise.all([sharp, ...sea]);
+  atlas[t] = await sharp; if (t != scheme()) return dress(); for (const s of sheets) s.soft = worn == t; worn = t; grind(); inscribe(); dirty(0, end);
+  water[t] = await Promise.all(sea); const soft = $("sea").firstElementChild?.tagName == "I" ? await picture(`early-swash-${t}.webp`) : undefined; if (t != scheme()) return dress(); pour(soft); glaze();
+}
+const WIDE = 2048, HALF = 1440, CELL = 1.375, IN = .0625; // of the sharp atlas its width and where the wet half begins (the small one is that half alone); of the small ones a cell, with its shadow, and where the stone begins in it
 /** The shadow, and the small stones each with its own, so that most of the beach takes one drawing a stone. */
 function grind() {
-  const dark = theme() == "dark", s = document.createElement("canvas"); s.width = s.height = 64; const q = /** @type {CanvasRenderingContext2D} */ (s.getContext("2d")), f = q.createRadialGradient(32, 32, 0, 32, 32, 32);
+  const sheet = /** @type {HTMLImageElement} */ (atlas[theme()]), z = sheet.width / WIDE, dark = theme() == "dark", s = document.createElement("canvas"); s.width = s.height = 64; const q = /** @type {CanvasRenderingContext2D} */ (s.getContext("2d")), f = q.createRadialGradient(32, 32, 0, 32, 32, 32);
   for (const [o, a] of [[0, 1], [.62, .95], [.78, .5], [1, 0]]) f.addColorStop(o, `rgb(${dark ? "0 2 5" : "24 34 38"} / ${a * (dark ? .85 : .56)})`); q.fillStyle = f; q.fillRect(0, 0, 64, 64); shade = s;
   const c = document.createElement("canvas"); c.width = 1408; c.height = 880; const g = /** @type {CanvasRenderingContext2D} */ (c.getContext("2d"));
   for (const wet of [0, 1]) for (let k = 0; k < 64; k++) for (const px of [64, 32]) {
     const [x, y] = cell(px, k, wet), m = px * (IN + .5), r = px / 2.13; shadow(g, x + m, y + m, r);
-    g.drawImage(/** @type {HTMLImageElement} */ (atlas[theme()]), px == 64 ? k % 32 * 64 : k * 32, (px == 64 ? 1280 + (k >> 5) * 64 : 1408) + wet * HALF, px, px, x + px * IN, y + px * IN, px, px);
+    g.drawImage(sheet, (px == 64 ? k % 32 * 64 : k * 32) * z, ((px == 64 ? 1280 + (k >> 5) * 64 : 1408) + wet * (sheet.height / z - HALF)) * z, px * z, px * z, x + px * IN, y + px * IN, px, px);
   }
   small = c;
 }
@@ -204,8 +219,8 @@ const shadow = (g, x, y, r) => g.drawImage(shade, x - r * 1.18, y - r * 1.08, r 
 function stamp(g, i, x, y, r, wet, bare) {
   const d = r * 2.13;
   if (r <= 30 && !bare) { const px = r > 13 ? 64 : 32, k = drawing(i, 8), [sx, sy] = cell(px, k, +wet), s = d * CELL; return g.drawImage(small, sx, sy, px * CELL, px * CELL, x - d * (.5 + IN), y - d * (.5 + IN), s, s); }
-  const s = r > 30 ? 0 : r > 13 ? 1 : 2, [px, n, row, top] = [[256, 40, 8, 0], [64, 64, 32, 1280], [32, 64, 64, 1408]][s], k = drawing(i, n / 8);
-  if (!bare) shadow(g, x, y, r); g.drawImage(/** @type {HTMLImageElement} */ (atlas[theme()]), k % row * px, top + Math.floor(k / row) * px + (wet ? HALF : 0), px, px, x - d / 2, y - d / 2, d, d);
+  const s = r > 30 ? 0 : r > 13 ? 1 : 2, [px, n, row, top] = [[256, 40, 8, 0], [64, 64, 32, 1280], [32, 64, 64, 1408]][s], k = drawing(i, n / 8), sheet = /** @type {HTMLImageElement} */ (atlas[theme()]), z = sheet.width / WIDE;
+  if (!bare) shadow(g, x, y, r); g.drawImage(sheet, k % row * px * z, (top + Math.floor(k / row) * px + +wet * (sheet.height / z - HALF)) * z, px * z, px * z, x - d / 2, y - d / 2, d, d);
 }
 /** How large its amount stands on a stone, so that the stone holds it. @param {number} i @param {number} r */ const cut = (i, r) => r * Math.min(.62, 2.3 / short(value[i]).length);
 /** Half the width of its amount, with a little air. @param {number} i @param {number} r */ const half = (i, r) => cut(i, r) * short(value[i]).length * .3 + 4;
@@ -227,7 +242,7 @@ function* brush(n, c) {
   const mine = [...new Set(rows[n])]; // (one that took another place near its old one is listed twice)
   for (let j = 0; j < mine.length; j++) { const i = mine[j]; if (!AT[i] || slab(i)) continue; stamp(g, i, X[i] * D, (Y[i] - top) * D, R[i] * D, Y[i] < wet); if (j % 100 == 99) yield; }
 }
-/** Every 512 px has its canvas, up to 12; on a longer beach the one farthest away is painted again further on. @type {{ c: HTMLCanvasElement, n: number, stale: boolean }[]} */ let sheets = [];
+/** Every 512 px has its canvas, up to 12; on a longer beach the one farthest away is painted again further on. @type {{ c: HTMLCanvasElement, n: number, stale: boolean, soft?: boolean, next?: HTMLCanvasElement }[]} */ let sheets = [];
 /** @type {{ sheet: typeof sheets[0], steps: Generator } | null} */ let job = null, spare = document.createElement("canvas"), painting = false, before = 0, down = true;
 /** @param {number} n */ const off = n => { const y = scrollY - SHORE + H / 2 - (n + .5) * TILE; return Math.abs(y - (down ? -H * .5 : H * .5)); };
 function follow() {
@@ -236,7 +251,7 @@ function follow() {
   for (const n of want) {
     let s; if (sheets.length < 12) { const c = document.createElement("canvas"); c.width = Math.round(W * dpr); c.height = Math.round(TILE * dpr); c.style.cssText = `width:${W}px;height:${TILE}px`; stones.append(c); sheets.push(s = { c, n: -1, stale: false }); }
     if (!s) { s = sheets.reduce((a, b) => off(b.n) > off(a.n) ? b : a); if (off(s.n) < off(n) + TILE) break; }
-    if (job?.sheet == s) job = null; if (s.n >= 0) /** @type {CanvasRenderingContext2D} */ (s.c.getContext("2d")).clearRect(0, 0, s.c.width, s.c.height); s.n = n; s.stale = true; s.c.style.top = n * TILE + "px";
+    if (job?.sheet == s) job = null; s.next = undefined; if (s.n >= 0) /** @type {CanvasRenderingContext2D} */ (s.c.getContext("2d")).clearRect(0, 0, s.c.width, s.c.height); s.n = n; s.stale = true; s.c.style.top = n * TILE + "px";
   }
   if (!painting && sheets.some(s => s.stale)) { painting = true; requestAnimationFrame(work); }
 }
@@ -245,9 +260,17 @@ function work() {
   const t = performance.now(); let s;
   for (;;) {
     if (!job) { s = sheets.filter(s => s.stale && s.n >= 0).sort((a, b) => off(a.n) - off(b.n))[0]; if (!s) { painting = false; return; } s.stale = false; if (spare.width != s.c.width || spare.height != s.c.height) Object.assign(spare, { width: s.c.width, height: s.c.height }); job = { sheet: s, steps: brush(s.n, spare) }; }
-    if (job.steps.next().done) { const { sheet } = job, was = sheet.c; job = null; spare.style.cssText = was.style.cssText; was.replaceWith(spare); sheet.c = spare; spare = was; } // (what's in sight is never seen half painted)
+    if (job.steps.next().done) { const { sheet } = job, was = sheet.c; job = null; if ((sheet.soft || sheet.next) && Math.abs(scrollY - SHORE - sheet.n * TILE + (H - TILE) / 2) < (H + TILE) / 2) { melt(sheet, spare); spare = document.createElement("canvas"); } else { spare.style.cssText = was.style.cssText; was.replaceWith(spare); sheet.c = spare; spare = was; sheet.next = undefined; } sheet.soft = false; } // (what's in sight is never seen half painted)
     if (performance.now() - t > 5) return requestAnimationFrame(work);
   }
+}
+/** What a canvas shows gives way to what's painted on `sharp`, in half a second, or as many pictures as that takes while the large ones are unpacked, mixed in the canvas itself: of two that fade over each other the sand would show through, and what adds them up (plus-lighter) adds the sand too in WebKit. Another one that comes meanwhile goes on from the mix. @param {{ c: HTMLCanvasElement, next?: HTMLCanvasElement, foam?: HTMLElement }} at `foam`: comes with it @param {HTMLCanvasElement} sharp */
+function melt(at, sharp) {
+  const g = /** @type {CanvasRenderingContext2D} */ (at.c.getContext("2d")); let last = performance.now(), mixed = 0; at.next = sharp;
+  const step = () => {
+    if (at.next != sharp) return; const now = performance.now(), t = Math.min(1, mixed + Math.min(50, now - last) / 500), part = (t - mixed) / (1 - mixed); last = now; mixed = t; if (at.foam) at.foam.style.opacity = String(t); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = part; g.fillStyle = "#000";
+    g.globalCompositeOperation = "destination-out"; g.fillRect(0, 0, sharp.width, sharp.height); g.globalCompositeOperation = "lighter"; g.drawImage(sharp, 0, 0); g.restore(); if (t < 1) requestAnimationFrame(step); else at.next = undefined;
+  }; requestAnimationFrame(step);
 }
 /** @param {number} from @param {number} to */ function dirty(from, to) { for (const s of sheets) if (s.n >= 0 && (s.n + 1) * TILE > from && s.n * TILE < to) { s.stale = true; if (job?.sheet == s) job = null; } follow(); }
 /** The next picture first. */ const breath = () => new Promise(requestAnimationFrame);
@@ -256,20 +279,23 @@ addEventListener("scroll", follow, { passive: true });
 /** What Safari shows behind its bars past the page's ends is the root's colour: sea at the top, sand at the foot. */ addEventListener("scroll", () => document.documentElement.classList.toggle("ashore", scrollY > SHORE), { passive: true });
 /** WebKit can empty every canvas of a page that waits, and says nothing: then all is painted again. */
 function lost() { if (shade && !/** @type {CanvasRenderingContext2D} */ (shade.getContext("2d")).getImageData(32, 32, 1, 1).data[3]) { grind(); pour(); dirty(0, end); } }
-for (const e of ["visibilitychange", "pointerdown", "keydown"]) document.addEventListener(e, lost); addEventListener("pageshow", lost);
+document.addEventListener("visibilitychange", lost); addEventListener("pageshow", lost);
+let met = 0; // when a hand was last here. The answer waits for the graphics chip, up to 0.2 s seen when that is busy: so a page in use isn't asked, only one left alone for a minute, and once the finger is up or the scroll over
+for (const e of ["pointerup", "scrollend", "keyup"]) document.addEventListener(e, () => { const now = performance.now(), waited = now - met > 6e4; met = now; if (waited) lost(); });
 
-/** The sheet of water and the thin one before it, each painted once and only moved after that. */
-function pour() {
-  const [swash, open, thin] = water[theme()], D = Math.min(devicePixelRatio, 2), slide = W > 700 ? 0 : -250;
+/** The sheet of water, painted once and only moved after that. Its place is known before its pictures are: the small one stands there until then. @param {HTMLImageElement} [soft] that one, to give way to it */
+function pour(soft) {
+  const h = H + 380; sea.style.height = h + "px"; sea.style.top = SHORE + 26 - h + "px"; if (!water[theme()]) return;
+  const [swash, open] = water[theme()], D = Math.min(devicePixelRatio, 2), slide = W > 700 ? 0 : -250;
   /** @param {HTMLElement} at @param {number} h @param {(g: CanvasRenderingContext2D) => void} draw */
-  const sheet = (at, h, draw) => { const c = document.createElement("canvas"); c.width = Math.round(W * D); c.height = Math.round(h * D); c.style.cssText = `width:${W}px;height:${h}px`; const g = /** @type {CanvasRenderingContext2D} */ (c.getContext("2d")); g.scale(D, D); draw(g); at.replaceChildren(c); };
-  const h = H + 380; sheet(sea, h, g => { for (let x = slide; x < W; x += 1200) { g.drawImage(swash, x, h - 300, 1200, 300); g.drawImage(open, 0, 0, open.width, open.height / 2, x, h - 600, 1200, 300.5); for (let y = h - 1200; y > -600; y -= 600) g.drawImage(open, x, y, 1200, 600.5); } });
-  sea.style.height = h + "px"; sea.style.top = SHORE + 26 - h + "px"; wash.dataset.high = ""; document.documentElement.dataset.sea = "1";
+  const sheet = (at, h, draw) => { const c = document.createElement("canvas"); c.width = Math.round(W * D); c.height = Math.round(h * D); c.style.cssText = `width:${W}px;height:${h}px`; const g = /** @type {CanvasRenderingContext2D} */ (c.getContext("2d")); g.scale(D, D); draw(g); if (!soft) return at.replaceChildren(c); const first = /** @type {HTMLCanvasElement} */ (c.cloneNode()), f = /** @type {CanvasRenderingContext2D} */ (first.getContext("2d")); f.scale(D, D); for (let x = slide; x < W; x += 1200) f.drawImage(soft, x, h - 300, 1200, 300); at.replaceChildren(first); melt({ c: first, foam: wash }, c); }; // (the soft one has the small wave painted in)
+  sheet(sea, h, g => { for (let x = slide; x < W; x += 1200) { g.drawImage(swash, x, h - 300, 1200, 300); g.drawImage(open, 0, 0, open.width, open.height / 2, x, h - 600, 1200, 300.5); for (let y = h - 1200; y > -600; y -= 600) g.drawImage(open, x, y, 1200, 600.5); } });
+  wash.dataset.high = "";
 }
 
 /** The small wave's sheet: as long as its way, so that it always hangs on the sea. */
 function glaze() {
-  const D = Math.min(devicePixelRatio, 2) * .75, h = Math.ceil(bands[0].base + 80), thin = water[theme()][2]; if (wash.dataset.high == h + theme() + W) return; wash.dataset.high = h + theme() + W;
+  if (!water[theme()]) return; const D = Math.min(devicePixelRatio, 2) * .75, h = Math.ceil(bands[0].base + 80), thin = water[theme()][2]; if (wash.dataset.high == h + theme() + W) return; wash.dataset.high = h + theme() + W;
   const c = document.createElement("canvas"); c.width = Math.round(W * D); c.height = Math.round(h * D); c.style.cssText = `width:${W}px;height:${h}px`; const g = /** @type {CanvasRenderingContext2D} */ (c.getContext("2d")); g.scale(D, D);
   for (let x = W > 700 ? 0 : -430; x < W; x += 1200) { g.drawImage(thin, x, h - 420, 1200, 420); if (h > 420) g.drawImage(thin, 0, 0, thin.width, 8, x, 0, 1200, h - 419.5); } wash.replaceChildren(c); wash.style.top = SHORE - h + 6 + "px"; wash.style.height = h + "px";
 }
@@ -277,16 +303,19 @@ function glaze() {
 /** Lays all of it out. @param {boolean} [quietly] seen only when all of it lies there */
 async function build(quietly) {
   beach.style.minHeight = ""; long = parseFloat(getComputedStyle(beach).minHeight);
-  W = beach.clientWidth; H = tall.clientHeight; const { paddingLeft, paddingRight } = getComputedStyle(tall); LEFT = parseFloat(paddingLeft); RIGHT = W - parseFloat(paddingRight); unit = Math.sqrt(W * H) / 536; SHORE = line.offsetTop + line.offsetHeight + (W > H ? 58 : 66); dpr = Math.min(devicePixelRatio, 3);
-  hush = !!quietly; const laid = new Promise((r, no) => { done = () => r(0); failed = no; }); if (!quietly) { sheets = []; job = null; stones.replaceChildren(); } lay(); if (!quietly) { pour(); place(); } await laid; place(); glaze(); if (quietly) dirty(0, end); else follow();
+  W = beach.clientWidth; H = tall.clientHeight; const { paddingLeft, paddingRight } = getComputedStyle(tall); LEFT = parseFloat(paddingLeft); RIGHT = W - parseFloat(paddingRight); unit = Math.sqrt(W * H) / 536; SHORE = line.offsetTop + line.offsetHeight + (W > H ? 58 : 66); FOOT = parseFloat(getComputedStyle(marks).paddingTop) - SHORE; if (strip || FOOT < 80 * unit) FOOT = 0; dpr = Math.min(devicePixelRatio, 3);
+  hush = !!quietly; if (!quietly) { sheets = []; job = null; stones.replaceChildren(); } const all = laid(); if (!quietly) { pour(); place(); } await all; place(); glaze(); if (quietly) dirty(0, end); else follow();
 }
+/** @param {number} [from] */ const laid = from => new Promise((r, no) => { done = () => r(0); failed = no; lay(from); });
+/** The later waves, once they're read, below the next one, of which nothing moves: whoever came into it or left it meanwhile does so with the next small wave. */
+async function extend() { share(1); hush = false; await laid(1); }
 /** Puts the beach where its first stone meets the water */
 function place() { beach.style.height = SHORE + end + "px"; for (const e of [loose, stones, marks, drops, amounts]) e.style.top = SHORE + "px"; mark(); inscribe(); }
 function mark() {
-  if (!bands[0].there) return; // (the words of the first paint stay where they are)
+  if (!FOOT && !bands[0].there) return; // (its words have no place before it)
   /** @param {string[]} t @param {number} y */ const low = (t, y, x = LEFT) => { const p = words(t, x, y, Math.min(330, RIGHT - x)); p.classList.add("low"); return p; };
   for (const [j, e] of [...loose.querySelectorAll("i")].entries()) e.hidden = !lain(isles.filter(s => s.slab)[j]);
-  marks.replaceChildren(...isles.filter(s => bands[s.k].there && lain(s)).map(s => words([s.title, ((value[pool.named.largest?.n ?? s.i] > value[s.i] ? "" : s.claim) + s.rest).trim()].filter(Boolean), X[s.i] + s.r + 14, Y[s.i], s.w - 2 * s.r - 14)), ...bands.flatMap((b, k) => bands[k + 1]?.there || k == bands.length - 1 && (sand || !k) ? [words(tide(k), LEFT, b.foot)] : []), ...sand ? [low(SAND(), sand.words), low(LAST(), sand.last, LEFT + PIT)] : []);
+  marks.replaceChildren(...isles.filter(s => bands[s.k].there && lain(s)).map(s => words([s.title, ((value[pool.named.largest?.n ?? s.i] > value[s.i] ? "" : s.claim) + s.rest).trim()].filter(Boolean), X[s.i] + s.r + 14, Y[s.i], s.w - 2 * s.r - 14)), ...bands.flatMap((b, k) => !k || bands[k + 1]?.there || k == bands.length - 1 && sand ? [words(tide(k), LEFT, !k && FOOT || b.foot)] : []), ...sand ? [low(SAND(), sand.words), low(LAST(), sand.last, LEFT + PIT)] : []);
   const o = marks.getBoundingClientRect(); said = [...marks.children].map(p => { const r = p.getBoundingClientRect(); return [r.left, r.top - o.top, r.right, r.bottom - o.top]; });
 }
 /** @type {number[][]} */ let said = []; // the ground of all words: left, top, right, bottom
@@ -430,13 +459,13 @@ function gather() {
 }
 /** @param {number} i */
 function put(i) {
-  if (!AT[i]) return; enter(i); if (says(i)) amounts.append(figure(i)); for (const s of sheets) if (s.n >= 0 && !s.stale && (s.n + 1) * TILE > Y[i] - 2 * R[i] && s.n * TILE < Y[i] + 2 * R[i]) { const g = /** @type {CanvasRenderingContext2D} */ (s.c.getContext("2d")), x = X[i] * dpr, y = (Y[i] - s.n * TILE) * dpr; stamp(g, i, x, y, R[i] * dpr, Y[i] < wetTo()); if (job?.sheet == s) s.stale = true; }
+  if (!AT[i]) return; enter(i); if (says(i)) amounts.append(figure(i)); for (const s of sheets) if (s.n >= 0 && !s.stale && (s.n + 1) * TILE > Y[i] - 2 * R[i] && s.n * TILE < Y[i] + 2 * R[i]) { const g = /** @type {CanvasRenderingContext2D} */ (s.c.getContext("2d")), x = X[i] * dpr, y = (Y[i] - s.n * TILE) * dpr; stamp(g, i, x, y, R[i] * dpr, Y[i] < wetTo()); if (job?.sheet == s || s.next) { s.stale = true; follow(); } }
 }
 const UP = 3000, BACK = 4800, REST = 5000, risen = /** @param {number} p */ p => 1 - (1 - p) ** 2.2, RISE = `linear(${Array.from({ length: 25 }, (_, i) => risen(i / 24).toFixed(4))})`; // how a small wave runs up: fast, then slower and slower
 /** One small wave up to the tide line: it keeps the stones wet, and what came in meanwhile lies there once its foam has passed. @param {boolean} [you_] it brings you too */
 async function ripple(you_) {
   stirred = false; const [now, off] = gather(), left = [.../** @type {NodeListOf<HTMLElement>} */ (amounts.querySelectorAll("span"))].filter(s => !AT[Number(s.dataset.n)] || now.includes(Number(s.dataset.n))), clean = () => { for (const s of left) s.remove(); for (const y of off) dirty(y - 40, y + 40); }; const way = bands[0].base + 9 * unit; if (you_) { stand(); show(); priced(); }
-  if (still.matches || document.hidden || scrollY > way + SHORE) { clean(); now.forEach(put); return show(); }
+  if (still.matches || document.hidden || scrollY > way + SHORE || !water[theme()]) { clean(); now.forEach(put); return show(); }
   setTimeout(clean, UP * .8); glaze(); const run = wash.animate([{ transform: "none", opacity: 1, easing: RISE }, { transform: `translateY(${way}px)`, opacity: 1, offset: UP / (UP + BACK), easing: "cubic-bezier(.5, 0, .8, .7)" }, { transform: "none", opacity: .15 }], UP + BACK);
   /** When the foam has come as far as a place, ms. @param {number} y */ const when = y => Math.max(120, UP * (1 - Math.max(0, 1 - (y + 10) / way) ** (1 / 2.2)));
   for (const i of now) {
@@ -487,18 +516,19 @@ function anchor() {
 }
 
 let looks = 0, stirred = false, begun = false;
-/** What the beach still has to do: blocks to tell, who came with them, or all to be laid out anew. */ const due = { blocks: /** @type {import("./pool.js").Block[]} */ ([]), came: /** @type {number[]} */ ([]), whole: false };
+/** What the beach still has to do: blocks to tell, who came with them, the later waves to be laid, or all of it anew. */ const due = { rest: false, blocks: /** @type {import("./pool.js").Block[]} */ ([]), came: /** @type {number[]} */ ([]), whole: false };
 const pool = listen(news => {
-  if (!pool.order.length && !pool.heard) return say("Our server doesn’t answer. Trying again…"), drawn(), void (marks.hidden = !begun);
-  marks.hidden = false; ({ value, returned, fee, vsize } = pool); grow(Math.max(1, value.length)); looks++; let sum = 0; const { order } = pool; for (let p = 0; p < order.length; p++) { const i = order[p]; SEEN[i] = looks; POS[i] = p; DEEP[i] = sum / 1e6; sum += vsize[i]; }
+  if (!pool.order.length && !pool.heard) return say("Our server doesn’t answer. Trying again…"), drawn();
+  ({ value, returned, fee, vsize } = pool); grow(Math.max(1, value.length)); looks++; let sum = 0; const { order } = pool; for (let p = 0; p < order.length; p++) { const i = order[p]; SEEN[i] = looks; POS[i] = p; DEEP[i] = sum / 1e6; sum += vsize[i]; }
   retain(news.sunk); for (const i of news.came) SINCE[i] = news.first || news.missed ? 0 : Date.now(); for (const i of news.rose) SINCE[i] = 0;
   if (news.came.length + news.rose.length + news.left.length + news.sunk.length) stirred = true;
   if (pool.state == "live") known = !news.first || pool.coming.length < 2;
   if (!begun) { if (pool.figures.usd && pool.figures.fees) begin(); return; }
-  if (news.missed || news.undone.length || partial) due.whole = true; else if (news.blocks.length) { due.blocks.push(...news.blocks); due.came.push(...news.came, ...news.rose); }
+  if (news.missed || news.undone.length || partial && (news.blocks.length || pool.ends.length < 2 || !bands[0]?.ids.length)) due.whole = true; else if (partial) due.rest = true; else if (news.blocks.length) { due.blocks.push(...news.blocks); due.came.push(...news.came, ...news.rose); }
   if (!busy) { priced(); if (me.there && !me.moved && !held && usual() != me.rate) { stand(true); show(620); } } act();
-});
+}, () => priced());
 /** Our word to who takes pictures of the page: all of it is there. */ const drawn = () => document.documentElement.removeAttribute("data-drawing");
+/** The pictures of 1.4 MB wait until all payments lie there, in small stones: on a slow line they would hold them up. @type {Promise<void> | null} */ let dressed = null;
 /** One thing at a time lays the beach out. One that fails doesn't stop the page: the next look lays all of it out anew. @param {() => Promise<void>} step */
 async function alone(step) {
   busy = true;
@@ -506,17 +536,18 @@ async function alone(step) {
 }
 async function act() {
   if (busy) return;
-  await alone(async () => { while (due.whole || due.blocks.length) {
-    const { whole, blocks } = due, came = Int32Array.from(due.came); Object.assign(due, { whole: false, blocks: [], came: [] });
-    if (!whole && !still.matches && blocks.every(b => b.took)) { await wave(blocks, came); continue; }
+  await alone(async () => { while (due.whole || due.rest || due.blocks.length) {
+    const { whole, rest, blocks } = due, came = Int32Array.from(due.came); Object.assign(due, { whole: false, rest: false, blocks: [], came: [] });
+    if (!whole && rest) { await extend(); continue; }
+    if (!whole && !still.matches && water[theme()] && blocks.every(b => b.took)) { await wave(blocks, came); continue; }
     const hold = anchor(); share(); strip = 0; close(); await build(true); again(); hold(); priced();
-  } }); if (!partial) painted().then(drawn);
+  } }); if (!partial || pool.state == "silent") dressed ??= dress(); if (!partial) dressed?.then(painted).then(drawn);
 }
 async function begin() {
   begun = true;
-  try { await alone(async () => { priced(); await Promise.all([load(), document.fonts.load("20px Gabarito").catch(e => console.warn(e))]); grind(); due.whole = false; share(); const hold = anchor(); await build(); hold(); stand(); show(); await painted(); document.documentElement.dataset.ready = "1"; }); } catch (e) { begun = false; throw e; } // (the next look begins again)
+  try { await alone(async () => { priced(); await Promise.all([sketch(), document.fonts.load("20px Gabarito").catch(e => console.warn(e))]); Object.assign(due, { whole: false, rest: false }); share(); const hold = anchor(); await build(); hold(); stand(); show(); await painted(); document.documentElement.dataset.ready = "1"; }); } catch (e) { begun = false; throw e; } // (the next look begins again)
   act(); lap();
 }
 /** Turned, resized, or the text made larger: the same moment on a beach of the new measures, you at the same price. */ let soon = 0, letters = tall.offsetWidth;
 new ResizeObserver(() => { if (!begun || beach.clientWidth == W && tall.offsetWidth == letters) return; clearTimeout(soon); soon = setTimeout(async () => { while (busy) await sleep(200); await alone(async () => { close(); const x = me.x / W; letters = tall.offsetWidth; share(); strip = 0; await build(); again(); if (me.moved) move(x * W, me.y, 0, me.rate); }); act(); }, 150); }).observe(tall);
-night.addEventListener("change", async () => { while (!document.documentElement.dataset.ready) await sleep(200); await load(); grind(); pour(); glaze(); inscribe(); dirty(0, end); });
+night.addEventListener("change", () => { if (document.documentElement.dataset.ready) dress(); }); // (before that, begin looks what it is)

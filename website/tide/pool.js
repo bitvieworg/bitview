@@ -1,6 +1,7 @@
 // @ts-check
 // A worker: asks the server who waits, every few seconds while somebody looks, and tells the page (live.js) what changed.
-import { BitviewClientBase, BitviewError } from "/modules/bitview-client/core.js";
+// (By its place beside this one: a worker has no import map, and a release has its scripts at an address of their own.)
+import { BitviewClientBase, BitviewError } from "../modules/bitview-client/core.js";
 import { Line } from "./line.js";
 /** @import { Change, Columns } from "./line.js" */
 
@@ -24,9 +25,8 @@ const ROUNDS = 6, AGREE = 2;
 /** A group larger than a block (vB) is the last one, which the server doesn't list. */
 const LISTED = 1e6;
 
-const server = new URL(self.location.href).searchParams.get("server") ?? location.origin;
 // (One client: it stays with the server that answered first, so a copy and what changed in it come from one.)
-const client = new BitviewClientBase({ baseUrl: server, memCache: false, browserCache: false, timeout: LONGEST });
+const client = new BitviewClientBase({ baseUrl: location.origin, memCache: false, browserCache: false, timeout: LONGEST });
 /** Asked once: the next look asks again. @param {string} path @param {number} [limit] */
 const get = (path, limit) => client.get(path, { within: 0, signal: limit ? AbortSignal.timeout(limit) : undefined });
 /** @param {string} path @param {number} [limit] @returns {Promise<any>} */
@@ -36,7 +36,7 @@ const maybe = (path) => json(path).catch((error) => { if (error instanceof Bitvi
 const rest = (/** @type {number} */ ms) => new Promise((done) => setTimeout(done, ms));
 
 const line = new Line();
-/** The groups as last read: `hash` names the copy for the server, `tip` is the block it was read after. @type {{ hash: string, tip: string, stats: Coming | null, list: Int32Array }[]} */ let copies = [];
+/** The groups as last read: `hash` names the copy for the server, `tip` is the block it was read after (undefined: the first look's, read beside the blocks). @type {{ hash: string, tip: string | undefined, stats: Coming | null, list: Int32Array }[]} */ let copies = [];
 /** The newest blocks, newest first; empty before the first look. @type {{ id: string, height: number, timestamp: number, tx_count: number }[]} */ let chain = [];
 /** Blocks not told yet, with all that went into each (null when it wasn't asked). @type {{ block: any, ids: Set<string> | null }[]} */ let found = [];
 /** @type {number[]} */ let undone = [];
@@ -55,7 +55,7 @@ const waiting = (coming) => coming.reduce((sum, { nTx }) => sum + nTx, 0);
 
 /** Reads a group: what changed in it, or after a block all of it (nearly all is new then, and those who left would be named too: twice the bytes). @param {number} k */
 async function readGroup(k) {
-  const tip = chain[0].id, was = copies[k]?.tip === tip ? copies[k] : undefined, path = `/api/mempool-blocks/${k}`, news = await maybe(was ? `${path}/diff/${was.hash}` : path);
+  const tip = chain[0]?.id, was = copies[k]?.tip === tip ? copies[k] : undefined, path = `/api/mempool-blocks/${k}`, news = await maybe(was ? `${path}/diff/${was.hash}` : path);
   // (Fewer groups than a moment ago: the next round knows.)
   if (!news) { delete copies[k]; return; }
   /** @type {number[]} */ const list = [];
@@ -80,12 +80,21 @@ async function followChain(missed) {
   chain = now;
 }
 
+/** The first look: the next block alone, which comes with its own figures and so is of one moment by itself. All of it is asked in one breath: on a slow line a question that waits for another's answer costs a trip more. */
+async function glimpse() {
+  const [blocks, coming] = await Promise.all([json("/api/blocks"), /** @type {Promise<Coming[]>} */ (json("/api/v1/fees/mempool-blocks", PATIENCE)), readGroup(0)]), [next] = copies;
+  chain = blocks;
+  if (!next) return { coming, groups: [] };
+  next.tip = chain[0].id;
+  coming[0] = /** @type {Coming} */ (next.stats);
+  return { coming, groups: [next.list] };
+}
+
 /**
  * One look: the groups as they were in one moment. The server says in one answer what each of them holds; a copy it says the same of is of that moment too.
- * @param {number} depth so many groups at most
  * @returns {Promise<{ coming: Coming[], groups: Int32Array[] }>}
  */
-async function look(depth) {
+async function look() {
   for (let round = 1; round <= ROUNDS; round++) {
     if (round > 1) await rest(500);
     // (From the second round on all are asked in one breath: on a slow line the queue has moved on before a second question arrives.)
@@ -102,7 +111,7 @@ async function look(depth) {
     // (Twice at most: more may have come since than it took, and then the number never tells. What the groups hold does, below.)
     const taken = line.order.filter(inBlock).length;
     if (round < 3 && taken && waiting(coming) > waiting(told) - taken / 2) continue;
-    const listed = coming.filter(({ blockVSize, nTx }, k) => nTx && (k < coming.length - 1 || blockVSize <= LISTED)).slice(0, depth);
+    const listed = coming.filter(({ blockVSize, nTx }, k) => nTx && (k < coming.length - 1 || blockVSize <= LISTED));
     copies.length = Math.min(copies.length, listed.length);
     await Promise.all(listed.map((stats, k) => (same(stats, copies[k]?.stats) ? undefined : readGroup(k))));
     const gap = copies.findIndex((copy) => !copy);
@@ -118,9 +127,11 @@ async function look(depth) {
 
 /** What stands around the queue. One that fails keeps its last answer. @param {boolean} block a new one came */
 async function askFigures(block) {
+  // (The first two are all the page's first line needs: told at once, long before the queue.)
+  const both = () => { if (!seen && figures.usd && figures.fees) postMessage({ figures }); };
   const asks = [
-    json("/api/v1/prices").then(({ USD }) => { figures.usd = USD; }),
-    json("/api/v1/fees/precise").then((fees) => { figures.fees = fees; }),
+    json("/api/v1/prices").then(({ USD }) => { figures.usd = USD; both(); }),
+    json("/api/v1/fees/precise").then((fees) => { figures.fees = fees; both(); }),
     json("/api/mempool").then(({ fee_histogram }) => { figures.rates = fee_histogram; }),
   ];
   // (A block that took nobody, or one payment, says nothing of what gets in: its tenth is null or 0.)
@@ -173,7 +184,7 @@ async function run() {
   for (;;) {
     try {
       // First the next block alone, then all of them: something stands there four times sooner.
-      const first = !seen, [now] = await Promise.all([look(first ? 1 : Infinity), (turn++ % 8 === 0 || !figures.usd || !figures.fees || !figures.rates || !figures.past) && askFigures(false)]);
+      const first = !seen, [, now] = await Promise.all([(turn++ % 8 === 0 || !figures.usd || !figures.fees || !figures.rates || !figures.past) && askFigures(false), first ? glimpse() : look()]);
       if (found.length) await askFigures(true);
       tell({ ...now, named: await name(now.groups) });
       if (first) continue;
