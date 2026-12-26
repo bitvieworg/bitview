@@ -23,7 +23,7 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:type" content="image/jpeg" />
-    <meta property="og:image:alt" content="An eclipse with nineteen rays, one for each minute since the last block, placed as on a clock, from gold to red" />
+    <meta property="og:image:alt" content="An eclipse with nineteen rays, placed like the minutes on a clock, from gold to red" />
     <meta name="twitter:card" content="summary_large_image" />
     <!-- (No launch tag: with it comes the manifest, and a clock added to the Home Screen from here would open the front page.) -->
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -262,7 +262,7 @@
         :is(header, .act, #so), section:not(.first), footer { display: none; }
         .first { flex-direction: row-reverse; min-height: 0; height: 630px; }
         #dial { width: 600px; height: 560px; margin-top: 62px; } /* (clear of Bitview's mark, top right) */
-        #dial p { font-size: 32px; } /* (a card is seen small) */
+        #dial p { font-size: 32px; visibility: hidden; } /* (A feed keeps a card for days, so no minutes in the middle. Unseen, not gone: the disc stays as large as they make it.) */
         .words { align-self: start; padding: 72px 0 0 60px; }
         h1 { font-size: 64px; } h1 span { font-size: 34px; }
         h1::before { content: "Any second now"; display: block; margin-bottom: 24px; font-size: 88px; }
