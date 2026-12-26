@@ -378,7 +378,7 @@ The tools an AI assistant uses to read Bitview.
   24 December 2026, where `price_ath`, which counts every block, is $125,651.43.
 - `bedrock_mobile_capital_bottom_2018`, `_2022` and `_2026`: how low each of those bear markets went, restated as a price
   for each later day, as far down among that day's floors as the market's lowest price sat among the floors of its time.
-  On 24 December 2026: $42,644, $44,225 and $42,249 (2026 so far). Put `awake` in place of `mobile` (another way of
+  On 24 December 2026: $42,647, $44,225 and $42,259 (2026 so far). Put `awake` in place of `mobile` (another way of
   weighting coins by their age) or `supply` in place of `capital` (another measure of what is in loss): 12 series in all.
   The Bedrock page draws a line knowing the days that came after, and the series never do: a low on a day that closed
   above the highest floor counts on the page from that day, in the series from the next day that closes below it.

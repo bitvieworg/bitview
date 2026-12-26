@@ -36,9 +36,12 @@ export function releases(markdown) {
   let item;
   /** @type {string[] | undefined} */
   let paragraph;
+  /** @type {string[]} */
+  const between = [];
 
   const endItem = () => {
-    if (item && group) {
+    if (item && group && release) {
+      if (between.length) release.groups.push((group = { ...group, said: between.splice(0), notes: [] }));
       const [own, ...beneath] = item.map((lines) => lines.join(" "));
       group.notes.push({
         html: inline(own) + (beneath.length ? `<ul class="subs">${beneath.map((text) => `<li>${inline(text)}</li>`).join("")}</ul>` : ""),
@@ -47,14 +50,17 @@ export function releases(markdown) {
     }
     item = undefined;
   };
-  // Said before a kind's notes it's the kind's, else the release's.
+  // Said before a kind's notes it's the kind's. Said after some, it leads to the kind's next notes, in a group of their own; with none after it, it's the release's.
   const endParagraph = () => {
-    if (paragraph && release) (group && !group.notes.length ? group : release).said.push(inline(paragraph.join(" ")));
+    if (paragraph && release) (group?.notes.length ? between : (group ?? release).said).push(inline(paragraph.join(" ")));
     paragraph = undefined;
   };
-  const end = () => (endItem(), endParagraph());
+  const end = () => (endItem(), endParagraph(), release?.said.push(...between.splice(0)));
 
+  let blank = true;
   for (const line of markdown.replace(/<!--[\s\S]*?-->/g, "").split("\n")) {
+    const opens = blank;
+    blank = !line.trim();
     let match;
     if ((match = line.match(/^## (.+)/))) {
       end();
@@ -76,7 +82,8 @@ export function releases(markdown) {
       // A kind's first topic is its notes' unless it already has notes or words of its own.
       if (group && !group.topic && !group.notes.length && !group.said.length) group.topic = topic;
       else release.groups.push((group = { kind: group?.kind ?? "", topic, said: [], notes: [] }));
-    } else if ((match = line.match(/^( *)(?:[-*+]|\d+\.) (.*)/))) {
+      // (A number opens a note only after an empty line: elsewhere it is the end of a sentence.)
+    } else if ((match = line.match(opens ? /^( *)(?:[-*+]|\d+\.) (.*)/ : /^( *)[-*+] (.*)/))) {
       endParagraph();
       if (match[1] && item) item.push([match[2]]);
       else (endItem(), (item = [[match[2]]]));

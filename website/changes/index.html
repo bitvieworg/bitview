@@ -913,6 +913,11 @@
           }
         }
 
+        /* What is said after a list leads to the next one. */
+        .more + p {
+          margin-top: 22px;
+        }
+
         h3 {
           margin: 22px 0 6px;
           font-size: 16px;
@@ -1387,7 +1392,7 @@
       const SHOWN = 25;
       /**
        * @typedef {{ html: string, text: string }} Row
-       * @typedef {{ group?: string, title?: string, said?: string, rows: Row[], list?: "rows" | "ids" }} List
+       * @typedef {{ group?: string, title?: string, said?: string[], rows: Row[], list?: "rows" | "ids" }} List
        * @typedef {{ rows: Row[], element: HTMLElement, more: HTMLButtonElement, all: boolean, own: HTMLElement[], group?: HTMLElement }} Shown
        * @typedef {{ id: string, section: HTMLElement, link: HTMLElement, lists: Shown[] }} Section
        */
@@ -1434,7 +1439,7 @@
           /** @type {HTMLElement[]} */
           const own = [];
           if (list.title) own.push(make(group ? "h4" : "h3", list.title));
-          if (list.said) own.push(make("p", list.said));
+          own.push(...(list.said ?? []).map((said) => make("p", said)));
           const rows = document.createElement("ul");
           rows.className = list.list ?? "rows";
           const more = document.createElement("button");
@@ -1573,10 +1578,10 @@
       function addNotes(tab) {
         for (const release of tab.notes) {
           const title = release.version ? `${version(release)}${release.date ? `<span class="date">${dated(release.date)}</span>` : ""}` : "Unreleased";
-          const lists = release.groups.map((group) => ({
+          const lists = release.groups.map((group, i) => ({
             group: group.kind,
-            title: group.topic?.html,
-            said: group.said.join(" "),
+            title: group.topic === release.groups[i - 1]?.topic ? undefined : group.topic?.html,
+            said: group.said,
             rows: group.notes.map((note) => ({ html: `<li class="whole prose">${note.html}</li>`, text: `${note.text} ${group.kind} ${group.topic?.text ?? ""}` })),
           }));
           addSection(release.version ?? "unreleased", title, release.said.join("</p><p>"), lists, release.version ? version(release) : "Unreleased");
