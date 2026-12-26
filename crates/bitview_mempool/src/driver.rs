@@ -142,6 +142,8 @@ impl Mempool {
             .extract_if(|txid, _| omitted.is_empty() || !omitted.contains(txid))
             .map(|(_, pair)| pair);
         let diff = preparer::prepare(&departed, new, &confirmed, &self.state);
+        // A start without a saved pool fetches all of it through this table, which would stay, empty, at 50 MB.
+        self.fetched.shrink_to_fit();
         // This cycle supersedes what an earlier one withheld.
         self.withheld = None;
         if !diff.removed.is_empty() && self.rebuilder.snapshot().ensure_projection().is_err() {
