@@ -4,6 +4,7 @@ import { dial } from "./dial.js";
 import { below, fan } from "./below.js";
 import * as waits from "./waits.js";
 import { clock as hours, dated, local } from "/modules/bitview-charts/dates.js";
+import { watchTip } from "/modules/live/index.js";
 import { announce, minutes } from "./draw.js";
 import { find } from "./pay.js";
 import * as sounds from "./sound.js";
@@ -12,7 +13,7 @@ const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.get
 const clock = dial($("dial"), { now: waits.now });
 const POSED = 19.5; // the minutes on its share card and on Home's pictures (scripts/home.mjs marks both)
 const posed = ["card", "picture"].some((mark) => mark in document.documentElement.dataset);
-const LOOK = 10_000, LOST = 60_000, SAID = 9_000, CHECK = 10; // how often it asks for a new block, and for how long in vain before it says so; how long it speaks of a block that came; minutes of waiting after which it asks whether the server itself is behind
+const LOOK = 10_000, LOST = 60_000, SAID = 9_000, CHECK = 10; // how often it asks for what changes without a block, and for how long it asks for a block in vain before it says so; how long it speaks of a block that came; minutes of waiting after which it asks whether the server itself is behind
 const at = (/** @type {number} */ ms) => hours(local(ms));
 
 let renew = () => {}; // the parts below, after each reading once the year is in
@@ -22,7 +23,7 @@ let bell = false, due = false, set = 0, payment = "", stopped = ""; // whether i
 let still = 0, stood = -1; // for how many seconds the sound's own time has stood still, and where
 /** @type {{ since?: number } | undefined} */ let unsure; // Bitview itself may not know of the last block
 let opened = true; try { opened = !!sessionStorage.getItem("opened"); sessionStorage.setItem("opened", "1"); } catch {} // (a browser may refuse to keep anything: then it doesn’t play its opening)
-let known = false, answered = Date.now(), gone = false, failed = false, away = false; // `away`: nobody has seen the page since it last asked
+let known = false, answered = Date.now(), gone = false, failed = false, away = false, checked = 0; // `away`: nobody has seen the page since it last asked
 
 /** How often a wait gets this long: at least once, for one that did. @param {number} waited */
 function often(waited) {
@@ -104,29 +105,39 @@ async function land(/** @type {string} */ id) {
   const { at, rate } = await find(id); if (!bell || payment !== id) return; // (the bell may have been set anew meanwhile)
   if (at) { due = true; toll(); announce("Your payment is in a block."); } else if (rate === undefined) off(UNKNOWN);
 }
-/** Asks for a new block. One that comes while the page is watched counts from now, any other, like the old ones of a server that catches up, from the minute its maker wrote on it. (Its pictures always show the same wait: a picture is no timer.) The bell rings for a new block alone, never for an answer that comes back. */
-async function look() {
-  try {
-    const live = known && !away && !document.hidden && Date.now() - answered < 2.5 * LOOK, came = await waits.look();
-    if (came || gone) {
-      const first = !known;
-      known = true; gone = false; answered = Date.now();
-      const seen = live && came && !first && waits.now() - waits.last() < 3 * SLACK, waited = clock.block(seen ? clock.time() : posed ? clock.time() - POSED * 60_000 : waits.last(), seen ? "seen" : first && !opened ? "opening" : undefined);
-      if (seen) come(waited);
-      if (came) { stopped = ""; due ||= bell && !payment && waits.last() > set - SLACK; toll(); }
-      document.body.classList.add("known");
-    }
-    if (!waits.count()) recall();
-    answered = Date.now(); away = false; renew();
-    failed = false; unsure = clock.waited() < CHECK ? undefined : await waits.behind().catch(() => ({}));
-    if (bell && payment && !due) await land(payment).catch(console.warn); // (last, as it may wait 3 s: the page hidden meanwhile stays `away`, and a payment that can't be read doesn't make the blocks look lost)
-  } catch (error) {
-    console.warn(error); failed = true; lapse(); if (!known) lost();
+/** Where the wait is counted from. (Its pictures always show the same wait: a picture is no timer.) */
+const from = () => (posed ? clock.time() - POSED * 60_000 : waits.last());
+/** Reads a new block. One that comes while the page is watched counts from now, any other, like the old ones of a server that catches up, from the minute its maker wrote on it. The bell rings for a new block alone, never for an answer that comes back. @param {string} [hash] @returns whether that one is among those read */
+async function look(hash) {
+  const live = known && !away && !document.hidden && Date.now() - answered < 2.5 * LOOK, first = !known;
+  if (await waits.look()) {
+    known = true; gone = false; answered = Date.now();
+    const seen = live && waits.now() - waits.last() < 3 * SLACK, waited = clock.block(seen ? clock.time() : from(), seen ? "seen" : first && !opened ? "opening" : undefined);
+    if (seen) come(waited);
+    stopped = ""; due ||= bell && !payment && waits.last() > set - SLACK; toll();
+    document.body.classList.add("known");
+    checked = 0; check();
   }
-  say();
+  return !hash || waits.holds(hash);
+}
+/** After each look at the newest block. @param {boolean} ok this page has it; else it couldn't be read */
+function looked(ok) {
+  failed = !ok;
+  if (ok) { if (gone) { gone = false; clock.block(from()); say(); } answered = Date.now(); away = false; check(); }
+  else { lapse(); if (!known) lost(); say(); }
+}
+let checking = false;
+/** What changes without a block: the day, whether Bitview itself lags, and the payment that the bell waits for; and the past year, until it's in. */
+async function check() {
+  if (checking || Math.abs(Date.now() - checked) < LOOK) return; checking = true; checked = Date.now();
+  try {
+    if (!waits.count()) recall();
+    renew(); unsure = clock.waited() < CHECK ? undefined : await waits.behind().catch(() => ({})); say();
+    if (bell && payment && !due) await land(payment).catch(console.warn);
+  } finally { checking = false; }
 }
 let recalling = false;
-/** Reads the past year, for the parts below, while the timer runs already; after a failure again with the next look. */
+/** Reads the past year, for the parts below, while the timer runs already; after a failure again with the next check. */
 async function recall() {
   if (recalling) return; recalling = true;
   try { await waits.year(); } catch (error) { console.warn(error); return lost(); } finally { recalling = false; }
@@ -137,10 +148,8 @@ function lost() { document.body.classList.add("lost"); built(); }
 const built = () => document.documentElement.removeAttribute("data-drawing");
 /** After a minute without an answer, a sleep included, nothing is known of the last block any more. */
 function lapse() { if (known && !gone && Date.now() - answered > LOST) { gone = true; clock.dark(); } }
-let asked = 0, reading = false;
-async function beat() { if (reading || (document.hidden && !bell) || Math.abs(Date.now() - asked) < LOOK - 500) return; reading = true; asked = Date.now(); await look().finally(() => (reading = false)); }
-setInterval(() => { lapse(); beat(); tend(); if (!document.hidden) { say(); wall(); } }, 1000);
-document.addEventListener("visibilitychange", () => { away = true; asked = 0; doubt(); lapse(); say(); beat(); awake(); });
+setInterval(() => { lapse(); tend(); if (!document.hidden) { say(); wall(); } }, 1000);
+document.addEventListener("visibilitychange", () => { away = true; checked = 0; doubt(); lapse(); say(); awake(); });
 
 // ---- the clock alone, left on: the whole screen, kept awake, dim at night
 
@@ -190,4 +199,5 @@ document.addEventListener("fullscreenchange", () => document.fullscreenElement |
 
 const fill = below({ audible: sounds.audible, for: () => (bell ? payment : ""), set: (id) => { if (bell) arm(false); if (id) arm(true, id); } });
 if (alone()) leave(true);
-beat();
+if (!document.hidden) await look().catch(console.warn); // (what it asks for is on its way since the page's head)
+watchTip(look, { whileHidden: () => bell, looked });
