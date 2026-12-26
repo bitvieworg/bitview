@@ -124,7 +124,7 @@ impl AppState {
         let admission = self.server.series_data().admission;
         self.server
             .query
-            .read(Some(admission), move |query| query.figure(&series, index, at))
+            .read(admission, move |query| query.figure(&series, index, at))
             .await
             .map_err(|error| error.to_string())
     }

@@ -120,8 +120,8 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             .json_response::<UtxoSetDiff>().not_modified().not_found(),
     )).api_route("/api/utxo-set/{point}/flows", get_with(
         async |headers: HeaderMap, Path(path): Path<HeightOrDateParam>, _: Empty, RequestState(state): RequestState| {
-            // At the gate of long reads: a day has up to a million transactions.
-            state.respond_utxo_set_point(&headers, state.history(), Some(path.point), "a".to_owned(), |q, point| {
+            // A long read: a day has up to a million transactions.
+            state.respond_utxo_set_point(&headers, state.long_read(|lines| &lines.utxo_flows), Some(path.point), "a".to_owned(), |q, point| {
                 Ok(to_vec(&point.flows(q)?)?.into())
             }).await
         },

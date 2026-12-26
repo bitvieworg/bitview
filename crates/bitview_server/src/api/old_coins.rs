@@ -29,10 +29,9 @@ struct OldCoinsDayParam {
 }
 
 impl AppState {
-    /// At the gate of long reads, as an answer reads a day of blocks: a client looping on days waits
-    /// behind itself, not ahead of every block and address.
+    /// A long read, as an answer reads a day of blocks.
     async fn respond_old_coins(&self, headers: &HeaderMap, age: String, date: Option<Date>) -> Response {
-        self.respond(headers, self.history(), move |q| {
+        self.respond(headers, self.long_read(|lines| &lines.old_coins), move |q| {
             let still = old_coins_still(&age)?;
             let point = q.old_coins_point(date)?;
             let tag = format!("old-coins-{:x}", *BlockHashPrefix::from(point.hash()));
@@ -46,7 +45,7 @@ impl AppState {
 pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
     router.api_route("/api/old-coins/days", get_with(
         async |headers: HeaderMap, _: Empty, RequestState(state): RequestState| {
-            state.respond(&headers, state.history(), |q| {
+            state.respond(&headers, state.long_read(|lines| &lines.old_coins), |q| {
                 let tip = q.pin_tip()?;
                 let tag = format!("oldest-coins-{:x}", *BlockHashPrefix::from(&tip.hash()));
                 let height = tip.height();

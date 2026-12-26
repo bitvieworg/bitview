@@ -18,11 +18,11 @@ impl AppState {
     /// What is at `/explorer/<kind>/<id>`.
     pub async fn said(self, kind: &'static str, id: String) -> Said {
         let gate = self.chain().admission;
-        if gate.available_permits() == 0 {
+        if self.chain_query.available_permits() == 0 {
             return Said::Unknown;
         }
         let query = self.query.with_deadline(Instant::now() + WAIT);
-        let said = query.read(Some(gate), move |q| say(q, kind, &id)).await;
+        let said = query.read(gate, move |q| say(q, kind, &id)).await;
         said.unwrap_or_else(|error| match error {
             Error::NotFound(_) | Error::OutOfRange(_) | Error::InvalidAddress(_) | Error::InvalidNetwork => Said::Nothing,
             // (An address of a type to come: the page says so.)

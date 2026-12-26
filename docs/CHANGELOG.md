@@ -17,6 +17,12 @@ All notable changes to Bitview will be documented in this file.
 - Oops? shows how a huge fee happens: the same payment twice, once with the change written down and once without.
 - An address where nothing is has a search over all pages, which also opens a block, a transaction or an address.
 
+### Performance
+
+- **Long answers wait less for each other:** an address's summary, a day's transactions, old coins, the unspent set's
+  flows, the mining statistics and the audit files each have places of their own, so a busy moment for one no longer holds
+  up the others.
+
 ## [v2026.12.5](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.5) - 2026-12-26
 
 ### Wrong numbers put right
