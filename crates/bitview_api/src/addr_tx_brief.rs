@@ -18,6 +18,10 @@ pub struct AddressTxBrief {
     #[schemars(example = -961_520)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub value: Option<i64>,
+    /// `true` when the address only paid itself: every coin the transaction spends and every amount it pays is the
+    /// address's own, those of 0 sats aside. It has less by the fee alone, which is `-value`. Absent otherwise
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub paid_itself: bool,
     /// Addresses in it that start and end like the one asked for, or like an address in another of these
     /// transactions. Those like the one asked for come first
     pub look_alikes: Vec<AddressLookAlike>,

@@ -3745,12 +3745,12 @@
         const waiting = txs.filter((tx) => tx.height === undefined).reverse();
         const afters = [];
         for (let i = mined.length - 1, then = balance; i >= 0; then -= mined[i].value, i--) afters[i] = then;
-        const moment = ({ txid, height, time, value: n }, then) => ({
+        const moment = ({ txid, height, time, value: n, paid_itself }, then) => ({
           kind: "moment",
           at: time ?? nowS(),
           mark: "dot",
           dir: n > 0 ? "in" : n < 0 ? "out" : "",
-          title: `<a href="${url.tx(txid)}">${n > 0 ? `Received ${btc(n)}\u00a0BTC` : n < 0 ? `${btc(-n)}\u00a0BTC went out` : n === 0 ? "Moved its own coins" : "Amount not known yet"}</a>`,
+          title: `<a href="${url.tx(txid)}">${n > 0 ? `Received ${btc(n)}\u00a0BTC` : n < 0 ? (paid_itself ? `Paid itself, fee ${btc(-n)}\u00a0BTC` : `${btc(-n)}\u00a0BTC went out`) : n === 0 ? "Moved its own coins" : "Amount not known yet"}</a>`,
           note: height === undefined ? "waiting to confirm" : `block ${int(height)} · then held ${btc(then)}\u00a0BTC`,
           wait: height === undefined,
           alike: alike.get(txid),
