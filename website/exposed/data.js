@@ -26,11 +26,17 @@
 // (under 100) and what they moved over the past year, day by day (under 10,000).
 // (Modules named by their path from here, so scripts/home.mjs can import this file and read Who'd be first as the page does.)
 import { BitviewClientBase } from "../modules/bitview-client/core.js";
+import { answered, isAsked } from "../assets/read.js";
 import { dated, monthDay } from "../modules/bitview-charts/dates.js";
 import { share } from "../modules/bitcoin-amount/index.js";
 
 const client = new BitviewClientBase({ baseUrl: location.origin, memCache: false, browserCache: false });
-const get = (/** @type {string} */ path) => /** @type {Promise<any>} */ (client.getJson(`/api/series/${path}`));
+/** What the page's head asked for is taken once; anything else, a failed one of those too, is the client's, which keeps to one
+ * server and asks again for up to a minute. @param {string} path @returns {Promise<any>} */
+const get = async (path) => {
+  const url = `/api/series/${path}`, early = isAsked(url) && (await answered(url).then((response) => response.ok && response.json()).catch(() => null));
+  return early || client.getJson(url);
+};
 /** Several series in one request, each `{ start, data }`, in the order asked (a block index takes an ISO day too: its
  * first block). @param {string[]} ids @param {string} index @param {number | string} start @param {number | string} [end] */
 export const bulk = (ids, index, start, end) =>

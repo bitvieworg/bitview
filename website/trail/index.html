@@ -32,7 +32,7 @@
     <meta property="og:image:alt" content="The Satoshi Trail: bitcoin as a land of hills, by the price it last moved at, year behind year" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="preload" href="/assets/fonts/NationalPark-Bold.trail.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/assets/fonts/InterVariable.core.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/assets/fonts/InterVariable.first.woff2" as="font" type="font/woff2" crossorigin />
     <!-- modules -->
     <link rel="modulepreload" fetchpriority="low" href="/assets/read.js" />
     <link rel="modulepreload" fetchpriority="low" href="/trail/choices.js" />
@@ -333,7 +333,14 @@
       @font-face {
         font-family: "Inter";
         src: url("/assets/fonts/InterVariable.core.woff2") format("woff2");
-        unicode-range: U+0000-017F, U+0192, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0394, U+03A3, U+03C3, U+2000-206F, U+20AC, U+20BF, U+2122, U+2190-23FF, U+2500-25FF, U+2713-2715, U+FE0E-FE0F, U+FEFF, U+FFFD;
+        unicode-range: U+A0-AC, U+AE-192, U+2BB-2DC, U+394-3C3, U+2000-205F, U+20AC-20BF, U+2122, U+2190-2265, U+2295-2298, U+2303-232B, U+2380-238B, U+23CE-23CF, U+25A0-25EF, U+2713, U+FEFF;
+        /* no font-weight, so Lockdown Mode can draw a bold */
+        font-display: block;
+      }
+      @font-face {
+        font-family: "Inter";
+        src: url("/assets/fonts/InterVariable.first.woff2") format("woff2");
+        unicode-range: U+20-7E, U+A0-A2, U+B2-F7, U+2010-203A, U+20BF, U+2190-2193, U+2212, U+2248-2265, U+2318-2325, U+25B2-25CF;
         /* no font-weight, so Lockdown Mode can draw a bold */
         font-display: block;
       }

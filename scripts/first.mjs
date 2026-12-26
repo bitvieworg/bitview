@@ -1,10 +1,10 @@
-// The face a first screen draws with, cut from the committed core face: only the characters a chart's first screen
-// writes (FIRST), every glyph they reach (their alternates, ligatures and components) and the kerning between them,
-// the axes as they are. Glyphs keep their numbers (those not reached drawn empty), so the variation data, the advances
-// and the substitutions are kept as they are; the kerning is written anew, one pair per pair, each with its variation.
-// The page lists it last, by its unicode-range: those characters come from it, any other from the core and the rest.
+// The face our pages draw with, cut from the committed core face: only the characters their own words write
+// (FIRST), every glyph they reach (their alternates, ligatures and components) and the kerning between them,
+// the axes as they are. Glyphs keep their numbers (those not reached drawn empty, with no width of their own), so the
+// variation data and the substitutions are kept as they are; the kerning is written anew, by classes, with its variation.
+// A page lists it last, by its unicode-range: those characters come from it, any other from the core and the rest.
 //
-//   bun scripts/first.mjs           writes website/assets/fonts/InterVariable.first.woff2 and prints its unicode-range
+//   bun scripts/first.mjs           writes website/assets/fonts/InterVariable.first.woff2, and the pages' unicode-ranges
 //   bun scripts/first.mjs --check   fails if it would be written otherwise (the pre-commit hook runs it)
 //
 // Run again when the core face or FIRST changes. No subsetter here: WOFF2 read and written by hand (brotli is bun's).
@@ -14,13 +14,15 @@ import { join } from "node:path";
 
 const WEBSITE = join(import.meta.dir, "../website"), FONTS = join(WEBSITE, "assets/fonts");
 const SOURCE = join(FONTS, "InterVariable.core.woff2"), OUT = join(FONTS, "InterVariable.first.woff2");
-// Basic Latin, and what a chart's first screen writes beyond it: a no-break space, ·, ×, the dashes, ’, …, ₿, ↑ ↓, −.
-const FIRST = [[0x20, 0x7e], [0xa0, 0xa0], [0xb7, 0xb7], [0xd7, 0xd7], [0x2013, 0x2014], [0x2019, 0x2019], [0x2026, 0x2026], [0x203a, 0x203a], [0x20bf, 0x20bf], [0x2191, 0x2191], [0x2193, 0x2193], [0x2212, 0x2212], [0x2248, 0x2248], [0x2318, 0x2318], [0x2325, 0x2325]];
+// Basic Latin, and what the pages' own words write beyond it: a no-break space and hyphen (with the hyphen Safari looks
+// up for a soft one), quotes, dashes, …, ₿, arrows, ▲ ▼ ●, a list's •, ⌘ ⌥ and signs of arithmetic. (A page that writes
+// another character fetches the core face too, 72 KB.)
+const FIRST = [[0x20, 0x7e], [0xa0, 0xa0], [0xa2, 0xa2], [0xb2, 0xb2], [0xb5, 0xb5], [0xb7, 0xb7], [0xbd, 0xbd], [0xc9, 0xc9], [0xd7, 0xd7], [0xf7, 0xf7], [0x2010, 0x2011], [0x2013, 0x2014], [0x2019, 0x2019], [0x201c, 0x201d], [0x2022, 0x2022], [0x2026, 0x2026], [0x2039, 0x203a], [0x20bf, 0x20bf], [0x2190, 0x2193], [0x2212, 0x2212], [0x2248, 0x2248], [0x2264, 0x2265], [0x2318, 0x2318], [0x2325, 0x2325], [0x25b2, 0x25b2], [0x25bc, 0x25bc], [0x25cf, 0x25cf]];
 
 // The substitutions a page gets: what browsers apply by default, tabular numbers (the pages' tabular-nums), and every
-// feature Studio's styles set (its body's single-storey a, cv11: missed, each a drawn empty).
-const STYLES = ["studio/index.html", "studio/rest.css"].map((file) => readFileSync(join(WEBSITE, file), "utf8")).join("\n");
-const APPLIED = new Set(["calt", "ccmp", "clig", "liga", "locl", "rclt", "rlig", "rvrn", "tnum", ...[...STYLES.matchAll(/font-feature-settings:([^;}]*)/g)].flatMap(([, list]) => [...list.matchAll(/"(\w{4})"/g)].map(([, tag]) => tag))]);
+// feature a page's styles set (Studio's single-storey a, cv11: missed, each a drawn empty).
+const PAGES = [...new Bun.Glob("**/*.{html,css}").scanSync(WEBSITE)].map((file) => ({ file, text: readFileSync(join(WEBSITE, file), "utf8") }));
+const APPLIED = new Set(["calt", "ccmp", "clig", "liga", "locl", "rclt", "rlig", "rvrn", "tnum", ...[...PAGES.map((page) => page.text).join("\n").matchAll(/font-feature-settings:([^;}]*)/g)].flatMap(([, list]) => [...list.matchAll(/"(\w{4})"/g)].map(([, tag]) => tag))]);
 
 // ── Reading WOFF2 (https://www.w3.org/TR/WOFF2/) ──
 const KNOWN = "cmap head hhea hmtx maxp name OS/2 post cvt_ fpgm glyf loca prep CFF_ VORG EBDT EBLC gasp hdmx kern LTSH PCLT VDMX vhea vmtx BASE GDEF GPOS GSUB EBSC JSTF MATH CBDT CBLC COLR CPAL SVG_ sbix acnt avar bdat bloc bsln cvar fdsc feat fmtx fvar gvar hsty just lcar mort morx opbd prop trak Zapf Silf Glat Gloc Feat Sill".split(" ").map((tag) => tag.replace("_", " "));
@@ -344,35 +346,40 @@ function kerning(tables, kept) {
   return pairs;
 }
 
-/** A GPOS of one kern lookup: one PairPos (format 1) of the pairs, each x advance with its variation. */
+/** A GPOS of one kern lookup: one PairPos (format 2) of the pairs, by classes, each x advance with its variation. */
 function gposOf(pairs) {
-  const firsts = [...new Set([...pairs.keys()].map((key) => Math.floor(key / 65536)))].sort((a, b) => a - b), varied = [...pairs.values()].some((pair) => pair.variation);
-  const format = varied ? 0x44 : 0x04;
-  // The subtable: its header, its pair sets (each its variation indexes after it, each once: their offsets are the
-  // set's own; shared by all, the font is 1.3 KB more), its coverage.
+  const firsts = new Set(), seconds = new Set();
+  for (const key of pairs.keys()) firsts.add(Math.floor(key / 65536)), seconds.add(key % 65536);
+  const said = (/** @type {number} */ first, /** @type {number} */ second) => { const pair = pairs.get(first * 65536 + second); return pair ? `${pair.x} ${pair.variation ?? ""}` : ""; };
+  // Glyphs kerned alike in every pair are one class: the pairs are then a table of classes, not a list.
+  const classes = (/** @type {Set<number>} */ glyphs, /** @type {(glyph: number) => string} */ row) => [...Map.groupBy([...glyphs].sort((a, b) => a - b), row).values()];
+  const one = classes(firsts, (first) => [...seconds].map((second) => said(first, second)).join()), two = classes(seconds, (second) => [...firsts].map((first) => said(first, second)).join());
   const sub = new Writer();
-  sub.u16(1), sub.u16(0), sub.u16(format), sub.u16(0), sub.u16(firsts.length);
-  const setOffsets = sub.length;
-  for (const _ of firsts) sub.u16(0);
-  firsts.forEach((first, i) => {
-    const set = sub.length, devices = new Map(), fixups = [];
-    sub.set16(setOffsets + i * 2, set);
-    const seconds = [...pairs].filter(([key]) => Math.floor(key / 65536) === first).map(([key, pair]) => [key % 65536, pair]).sort((a, b) => a[0] - b[0]);
-    sub.u16(seconds.length);
-    for (const [second, pair] of seconds) {
-      sub.u16(second), sub.i16(pair.x);
-      if (varied) fixups.push([sub.length, pair.variation]), sub.u16(0);
-    }
-    for (const [at, variation] of fixups) {
-      if (!variation) continue;
-      const key = variation.join(" ");
-      if (!devices.has(key)) devices.set(key, sub.length - set), sub.u16(variation[0]), sub.u16(variation[1]), sub.u16(0x8000);
-      sub.set16(at, devices.get(key));
-    }
-  });
+  // (A class's glyphs, in runs, `base` its first number: a covered first is of class 0 unless said, a second of none is of class 0.)
+  const define = (/** @type {number[][]} */ all, /** @type {number} */ base) => {
+    const of = all.flatMap((glyphs, i) => glyphs.map((glyph) => [glyph, i + base])).sort((a, b) => a[0] - b[0]), runs = [];
+    for (const [glyph, i] of of) if (i) { const last = runs.at(-1); if (last && last[1] === glyph - 1 && last[2] === i) last[1] = glyph; else runs.push([glyph, glyph, i]); }
+    sub.u16(2), sub.u16(runs.length);
+    for (const run of runs) for (const n of run) sub.u16(n);
+  };
+  sub.u16(2), sub.u16(0), sub.u16(0x44), sub.u16(0), sub.u16(0), sub.u16(0), sub.u16(one.length), sub.u16(two.length + 1);
+  const devices = new Map(), fixups = [];
+  for (const [first] of one) for (const second of [-1, ...two.map(([glyph]) => glyph)]) {
+    const pair = pairs.get(first * 65536 + second);
+    sub.i16(pair?.x ?? 0);
+    if (pair?.variation) fixups.push([sub.length, pair.variation]);
+    sub.u16(0);
+  }
+  for (const [at, variation] of fixups) {
+    const key = variation.join(" ");
+    if (!devices.has(key)) devices.set(key, sub.length), sub.u16(variation[0]), sub.u16(variation[1]), sub.u16(0x8000);
+    sub.set16(at, devices.get(key));
+  }
+  sub.set16(8, sub.length), define(one, 0);
+  sub.set16(10, sub.length), define(two, 1);
   sub.set16(2, sub.length);
-  sub.u16(1), sub.u16(firsts.length);
-  for (const first of firsts) sub.u16(first);
+  sub.u16(1), sub.u16(firsts.size);
+  for (const first of [...firsts].sort((a, b) => a - b)) sub.u16(first);
   if (sub.length > 65535) throw new Error("kerning over one subtable's reach");
   // Header, ScriptList (DFLT and latn, each its default language: the one feature), FeatureList, LookupList.
   const out = new Writer();
@@ -490,13 +497,42 @@ loca.u32(glyf.length);
 const head = Uint8Array.from(tables.get("head"));
 view(head).setInt16(50, 1);
 view(head).setUint32(8, 0); // checksum adjustment: not kept (no checksums in WOFF2's tables)
+// The widths of the glyphs not reached, and how they vary, are let go: each reads as the first glyph's.
+const widths = Uint8Array.from(tables.get("hmtx")), varied = Uint8Array.from(tables.get("HVAR"));
+{
+  const metrics = view(tables.get("hhea")).getUint16(34), v = view(varied), map = v.getUint32(8), size = ((varied[map + 1] >> 4) & 3) + 1;
+  if (varied[map] !== 0) throw new Error("HVAR's map isn't of format 0");
+  for (let glyph = 1; glyph < glyphs.length; glyph++) {
+    if (kept.has(glyph)) continue;
+    if (glyph < metrics) widths.copyWithin(glyph * 4, 0, 4);
+    if (glyph < v.getUint16(map + 2)) varied.copyWithin(map + 4 + glyph * size, map + 4, map + 4 + size);
+  }
+}
 const out = new Map(tables);
-out.set("head", head), out.set("glyf", glyf.done()), out.set("loca", loca.done()), out.set("cmap", cmapTable(wanted)), out.set("gvar", gvarOf(tables.get("gvar"), kept)), out.set("GPOS", gposOf(kerning(tables, kept)));
-const range = FIRST.map(([a, b]) => (a === b ? `U+${a.toString(16).toUpperCase()}` : `U+${a.toString(16).toUpperCase()}-${b.toString(16).toUpperCase()}`)).join(", ");
-// (The page's face says FIRST's characters.)
-const said = STYLES.match(/InterVariable\.first\.woff2[^}]*?unicode-range:\s*([^;]+);/)?.[1];
-if (said !== range) throw new Error(`studio/index.html: the first face's unicode-range is ${said}, FIRST's ${range}`);
-if (process.argv.includes("--check")) {
+out.set("head", head), out.set("hmtx", widths), out.set("HVAR", varied), out.set("glyf", glyf.done()), out.set("loca", loca.done()), out.set("cmap", cmapTable(wanted)), out.set("gvar", gvarOf(tables.get("gvar"), kept)), out.set("GPOS", gposOf(kerning(tables, kept)));
+/** The unicode-range of these characters, holes of up to 32 in it, for a list a third as long in every page: a character in a
+ * hole goes on to the next face. Never the soft hyphen, which no face draws: claimed, it'd fetch each in vain. @param {number[]} characters */
+const rangeOf = (characters) => {
+  const runs = [], hex = (/** @type {number} */ n) => n.toString(16).toUpperCase();
+  for (const cp of characters.sort((a, b) => a - b)) {
+    const last = runs.at(-1);
+    if (last && cp - last[1] <= 32 && !(last[1] < 0xad && cp > 0xad)) last[1] = cp;
+    else runs.push([cp, cp]);
+  }
+  return runs.map(([a, b]) => `U+${hex(a)}${a === b ? "" : `-${hex(b)}`}`).join(", ");
+};
+// (The core face's leaves out Basic Latin: claiming a space, it's fetched beside the first by document.fonts.load.)
+const ranges = { first: rangeOf([...wanted.keys()]), core: rangeOf([...cmap.keys()].filter((cp) => cp > 0x7e)) };
+const check = process.argv.includes("--check");
+for (const { file, text } of PAGES.filter((page) => /InterVariable\.(first|core)\.woff2["']?\)/.test(page.text))) {
+  let faces = "";
+  const now = text.replace(/(InterVariable\.(first|core)\.woff2["']?\) format\("woff2"\);\s*unicode-range: )[^;}]+/g, (_, face, name) => ((faces += name), face + ranges[name]));
+  if (faces !== "corefirst") throw new Error(`${file}: it needs the core face, then the first one last, each with a unicode-range`);
+  if (now === text) continue;
+  if (check) throw new Error(`${file}: its Inter faces' unicode-ranges aren't first.mjs's: run it`);
+  writeFileSync(join(WEBSITE, file), now);
+}
+if (check) {
   // (Its tables, not its bytes: another brotli packs the same tables otherwise.)
   const had = readWoff2(readFileSync(OUT)).tables;
   if (had.size !== out.size || [...out].some(([tag, table]) => !had.has(tag) || Buffer.compare(had.get(tag), table))) throw new Error(`${OUT} isn't as first.mjs writes it: run it`);
@@ -504,5 +540,5 @@ if (process.argv.includes("--check")) {
 } else {
   const file = writeWoff2(out);
   writeFileSync(OUT, file);
-  console.log(`Written: ${OUT}, ${file.length} bytes, ${kept.size} glyphs of ${glyphs.length}, ${[...out.get("GPOS")].length} bytes of kerning; unicode-range: ${range}`);
+  console.log(`Written: ${OUT}, ${file.length} bytes, ${kept.size} glyphs of ${glyphs.length}, ${[...out.get("GPOS")].length} bytes of kerning`);
 }

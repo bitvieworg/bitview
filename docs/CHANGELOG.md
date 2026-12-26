@@ -43,12 +43,14 @@ All notable changes to Bitview will be documented in this file.
   says "moved, change included".
 - Oops: what was sent no longer counts what came back to an address it came from, and the list is chosen by it: 211 fees
   instead of 205. It says "at most", as change can also go to a new address, and "to itself" where all of it came back.
-- Pendulum's chart comes sooner on a slow line: 3.9 seconds instead of 5.3 on a phone at 1.6 Mbit/s.
-- Five more pages can be used sooner on a phone at 1.6 Mbit/s: Globe after 2.3 seconds instead of 7.1, Exposed 3.5 instead
-  of 4.8, Bedrock 4.1 instead of 5.1, Midlines 3.2 instead of 3.5 and Studio's Home 4.4 instead of 5.4, where the price's
-  line now shows after 1.6. Globe opens on a smaller picture of the Earth and swaps in the sharp one once it is there.
-- So can six others: the Blog after 2.2 seconds instead of 3.1 and its posts 2.5 instead of 3.2, Changes 1.3 instead of
-  3.6, Never 2.2 instead of 2.7, Growth 2.5 instead of 2.8, Stack 2.3 instead of 2.5 and Miners 2.3 instead of 2.9.
+- Thirteen pages are ready to use sooner on a phone at 1.6 Mbit/s. In seconds, before and now: Globe 6.8 to 2.2, Exposed
+  4.5 to 3.0, Bedrock 5.0 to 3.7, Blog 3.3 to 2.2 (a post 3.2 to 2.6), Miners 3.0 to 2.1, Studio's Home 5.1 to 4.3 (its
+  price line 5.0 to 1.5), Midlines 3.8 to 3.1, Growth 2.8 to 2.3, Never 2.7 to 2.2, Stack 2.5 to 2.1, Pendulum 3.2 to
+  2.9, Changes 2.3 to 2.0 and Trail 4.4 to 4.2. Globe opens on a smaller picture of the Earth and swaps in the sharp one
+  once it has loaded. The file of the typeface most pages share is 39 KB instead of 72; the full one loads only for a rare
+  character.
+- Rate stops calling a price live once 2.5 seconds pass without an answer, where it took ten, and says when the price was
+  last read.
 - Several pages, Patina and Miners among them, ask twice more, over about four seconds, before they say that the server
   can't be reached.
 

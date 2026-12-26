@@ -3,6 +3,19 @@
 <html lang="en" data-drawing data-modules-first>
   <head>
     <meta charset="utf-8" />
+    <script>
+      // The first chart's days, asked for with the scripts, not after them, as fullRead words them (read.js takes each answer). An address that names its pair waits for its own,
+      // and so does a device that keeps another than the default.
+      window.asked = {};
+      const other = (key, standard) => { try { return (localStorage.getItem(`bedrock-${key}`) ?? standard) !== standard; } catch { /* no storage: the default */ } };
+      if (!location.search && !other("weight", "mobile") && !other("version", "capital")) {
+        const end = Math.round((Date.now() - Date.UTC(2009, 0, 1)) / 864e5) + 2;
+        for (let from = 1427; from < end; from += 1000) {
+          const url = `/api/series/bulk?index=day1&start=${from}${from + 1000 < end ? `&end=${from + 1000}` : ""}&series=price_ohlc,bedrock_mobile_capital_in_loss_share_depth,price_ath,bedrock_mobile_cost_basis_above_p95_capital_floor_p90,bedrock_mobile_cost_basis_above_p95_capital_floor_p80,bedrock_mobile_cost_basis_above_p95_capital_floor_p70,bedrock_mobile_cost_basis_above_p95_capital_floor_p60,bedrock_mobile_cost_basis_above_p95_capital_floor_median,bedrock_mobile_cost_basis_above_p95_capital_floor_p40,bedrock_mobile_cost_basis_above_p95_capital_floor_p30,bedrock_mobile_cost_basis_above_p95_capital_floor_p20,bedrock_mobile_cost_basis_above_p95_capital_floor_p10,bedrock_mobile_capital_floor_p95,bedrock_mobile_capital_floor_p98,bedrock_mobile_capital_floor_p99,bedrock_mobile_capital_floor_p99_5,bedrock_mobile_capital_floor_p99_9,bedrock_mobile_capital_floor_p99_99,bedrock_mobile_capital_floor_p99_999`;
+          (window.asked[url] = fetch(url)).catch(() => {});
+        }
+      }
+    </script>
     <script src="/assets/launch/launch.js" data-app="Bedrock" data-wait></script>
     <!-- launch -->
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -13,6 +26,7 @@
     <link rel="modulepreload" href="/bedrock/ground.js" />
     <link rel="modulepreload" href="/modules/bitview-charts/dates.js" />
     <link rel="modulepreload" href="/modules/bitcoin-amount/index.js" />
+    <link rel="modulepreload" href="/assets/read.js" />
     <link rel="modulepreload" href="/studio/palette.js" />
     <link rel="modulepreload" href="/modules/bitview-charts/timeline.js" />
     <link rel="modulepreload" href="/modules/bitview-charts/controller.js" />
@@ -351,6 +365,14 @@
       @font-face {
         font-family: Inter;
         src: url("/assets/fonts/InterVariable.core.woff2") format("woff2");
+        unicode-range: U+A0-AC, U+AE-192, U+2BB-2DC, U+394-3C3, U+2000-205F, U+20AC-20BF, U+2122, U+2190-2265, U+2295-2298, U+2303-232B, U+2380-238B, U+23CE-23CF, U+25A0-25EF, U+2713, U+FEFF;
+        /* no font-weight, so Lockdown Mode can draw a bold */
+        font-display: swap;
+      }
+      @font-face {
+        font-family: Inter;
+        src: url("/assets/fonts/InterVariable.first.woff2") format("woff2");
+        unicode-range: U+20-7E, U+A0-A2, U+B2-F7, U+2010-203A, U+20BF, U+2190-2193, U+2212, U+2248-2265, U+2318-2325, U+25B2-25CF;
         /* no font-weight, so Lockdown Mode can draw a bold */
         font-display: swap;
       }
@@ -2236,6 +2258,7 @@
       import { Ground, COLORS, OPEN, prepare } from "/bedrock/ground.js";
       import * as dates from "/modules/bitview-charts/dates.js";
       import { usd as dollarsOf, share as percentOf } from "/modules/bitcoin-amount/index.js";
+      import { json as readJson } from "/assets/read.js";
       // The top chart's grain made while the first reads are on their way, at the chart's own pixel density.
       prepare(devicePixelRatio || 1);
       // The chart module is an import graph three files deep: a static import would hold the first screen's data reads
@@ -2395,11 +2418,7 @@
         if (!got) answers.set(key, (got = make().catch((error) => (answers.delete(key), Promise.reject(error)))));
         return got;
       };
-      const json = async (/** @type {string} */ path) => {
-        const response = await fetch(path, { signal: AbortSignal.timeout(WAIT) });
-        if (!response.ok) throw new Error(`${path}: the server answered ${response.status}`);
-        return response.json();
-      };
+      const json = (/** @type {string} */ path) => readJson(path, { limit: WAIT });
       /**
        * Asks made in one turn of the page, sent together when it ends: `send` gets each group's keys and answers each,
        * an Error for one that failed alone.

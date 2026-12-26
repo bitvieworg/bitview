@@ -29,7 +29,7 @@
     <meta property="og:image:alt" content="Bitview's sponsors page: free, open-source Bitcoin data, read straight from the chain, and how much of the $10,000 a month goal is funded this month and from June 2027, after the grant" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/svg+xml" href="/assets/favicon/favicon.svg" />
-    <link rel="preload" href="/assets/fonts/InterVariable.core.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/assets/fonts/InterVariable.first.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/assets/fonts/YoungSerif.sponsors.woff2" as="font" type="font/woff2" crossorigin />
     <!-- modules -->
     <link rel="modulepreload" fetchpriority="low" href="/sponsors/data.js" />
@@ -359,6 +359,14 @@
       @font-face {
         font-family: Inter;
         src: url("/assets/fonts/InterVariable.core.woff2") format("woff2");
+        unicode-range: U+A0-AC, U+AE-192, U+2BB-2DC, U+394-3C3, U+2000-205F, U+20AC-20BF, U+2122, U+2190-2265, U+2295-2298, U+2303-232B, U+2380-238B, U+23CE-23CF, U+25A0-25EF, U+2713, U+FEFF;
+        /* no font-weight, so Lockdown Mode can draw a bold */
+        font-display: swap;
+      }
+      @font-face {
+        font-family: Inter;
+        src: url("/assets/fonts/InterVariable.first.woff2") format("woff2");
+        unicode-range: U+20-7E, U+A0-A2, U+B2-F7, U+2010-203A, U+20BF, U+2190-2193, U+2212, U+2248-2265, U+2318-2325, U+25B2-25CF;
         /* no font-weight, so Lockdown Mode can draw a bold */
         font-display: swap;
       }

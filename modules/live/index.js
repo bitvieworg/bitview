@@ -77,7 +77,7 @@ export function watchTip(told, { whileHidden, looked = () => {} } = {}) {
  * @typedef {object} Reading
  * @property {number | null} price dollars per bitcoin; null until the first answer
  * @property {number} readAt when the price was last read (ms since the epoch), 0 before the first
- * @property {number} missedSince when asking began to fail (ms since the epoch), 0 while it answers
+ * @property {number} missedSince when asking began to fail, or an answer to take longer than two and a half rounds of asking (ms since the epoch), 0 while it answers
  */
 
 /**
@@ -93,7 +93,15 @@ export function watchTip(told, { whileHidden, looked = () => {} } = {}) {
 export function watchLivePrice(client, every, told) {
   /** @type {Reading} */
   const reading = { price: null, readAt: 0, missedSince: 0 };
+  const missed = () => {
+    if (reading.missedSince) return;
+    reading.missedSince = Date.now();
+    told({ ...reading });
+  };
   return follow(every, async (stopped) => {
+    // (Said before the ask is given up, 10 s on, where the page asks often: a phone that wakes on a dead connection would
+    // show an old price as live all that time.)
+    const late = setTimeout(() => reading.price !== null && missed(), 2.5 * every);
     try {
       const price = await client.getLivePrice({ signal: inTime(stopped), memCache: false });
       if (typeof price !== "number" || !Number.isFinite(price)) throw new Error(`live price: not a number (${price})`);
@@ -105,11 +113,10 @@ export function watchLivePrice(client, every, told) {
       }
     } catch (error) {
       if (stopped.aborted) return;
-      if (!reading.missedSince) {
-        reading.missedSince = Date.now();
-        told({ ...reading });
-      }
+      missed();
       console.warn(error);
+    } finally {
+      clearTimeout(late);
     }
   });
 }
