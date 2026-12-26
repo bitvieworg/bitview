@@ -130,6 +130,14 @@ In short, since v2026.12.4:
   and in Rust `SeriesDataItem::into_data()` gives the data or the error. An earlier JavaScript client gives such an item
   with `data` undefined, and an earlier Python or Rust one fails on the whole answer.
 
+#### Series values
+
+- Corrected, each block, day and month where they were wrong ("Wrong numbers put right" above says what was): the outputs,
+  transactions, bytes, sizes, fees and shares of ten kinds of `OP_RETURN` output
+  (`op_return_{bare_hash,bitproof,blockstack,colu,eternity_wall,komodo,stacks,text,unknown,veriblock}_*`), each output's
+  `op_return_protocol`, and the transactions with a relative lock (`relative_{height,time}_locktime_tx_count*`). Memo's
+  series are gone. The other kinds, and all `OP_RETURN` outputs together, are unchanged.
+
 #### Crates
 
 - `bitview_primitives`: `OpReturnKind::Memo` is gone, and so are Memo's series in the Rust, JavaScript and Python clients.
