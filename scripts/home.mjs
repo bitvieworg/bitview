@@ -637,6 +637,28 @@ for (const name of folders)
   if (![...apps, ...footer, ...UNLISTED].includes(`/${name}/`))
     problems.push(`/${name}/: a page not on Home (an app: a row of its own in assets/home/apps.json; another page: GROUPS in assets/home/foot.js; or add it to UNLISTED, or name its folder _${name} to keep it off)`);
 
+// ── The missing page's list: every public page but the front one and the pools', by the name Home gives it (an app's in
+// apps.json, another page's in foot.js) and one line (an app's question on
+// Home's list from A to Z, another page's description's first sentence): what its search finds and its guess corrects to ──
+
+{
+  const at = join(SITE, "404.html"), was = /** @type {string} */ (sources.get(at)), marked = /<!-- pages -->[\s\S]*?<!-- \/pages -->/;
+  const links = Object.fromEntries(GROUPS.flatMap(([, links]) => links));
+  const items = sitemapPages.filter((href) => href !== "/" && !poolPages.includes(href)).map((href) => {
+    const app = href.slice(1, -1), page = join(SITE, href, "index.html");
+    // (/mcp is the server's own page: no file here has its description.)
+    const about = APPS[app] ? asks(app) : href === "/mcp" ? "Bitview for Claude, Codex, Cursor, Gemini CLI and other MCP clients." : short(plain(/<meta\s+name="description"\s+content="([^"]*)"/.exec(sources.get(page) ?? "")?.[1] ?? "", href));
+    if (!about) problems.push(`${href}: no description, which the missing page lists it by`);
+    return `<li><a href="${href}"><b>${escape(APPS[app]?.name ?? links[href])}</b> <span>${escape(about)}</span></a></li>`;
+  });
+  if (!marked.test(was)) problems.push(`404.html: no "<!-- pages -->" block for its list`);
+  const now = was.replace(marked, () => `<!-- pages -->\n        ${items.join("\n        ")}\n        <!-- /pages -->`);
+  if (now !== was) {
+    if (check) problems.push("404.html: its list isn't the public pages now: run bun scripts/home.mjs");
+    else (writeFileSync(at, now), sources.set(at, now), console.log(`404.html: its list written, ${items.length} pages`));
+  }
+}
+
 // ── The stars on GitHub ──
 
 // (How many have starred the repository, as GitHub says now, written into every page's count, a link's

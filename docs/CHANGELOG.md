@@ -14,6 +14,8 @@ All notable changes to Bitview will be documented in this file.
   Explorer up to 20 seconds.
 - Satoshi shows how anybody can tell which early blocks are one computer's: the count each of blocks 1 to 14 carries. Its
   pictures no longer fade in as you scroll.
+- Oops? shows how a huge fee happens: the same payment twice, once with the change written down and once without.
+- An address where nothing is has a search over all pages, which also opens a block, a transaction or an address.
 
 ## [v2026.12.5](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.5) - 2026-12-26
 
