@@ -240,5 +240,5 @@ fieldset input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: po
 [data-card] :is(.bar, .pick, .told, .week, .size, .outline, small, #days > :not(.said), #days p, section ~ section:not(#days)) { display: none; }
 [data-card] #days { display: block; position: fixed; left: 60px; top: 330px; width: 480px; padding: 0; z-index: 2; }
 [data-card] #days h2 { font-size: 64px; line-height: 1.06; }
-/* The ground reaches from edge to edge, under the name too. */ [data-card] .view { position: fixed; inset: 16px 60px 0 500px; border-image: linear-gradient(transparent var(--line), var(--far) 0) fill 0 / 0 / 16px 60px 0 500px; }
+/* The ground reaches from edge to edge, under the name too. */ [data-card] .view { position: fixed; inset: 0 48px 0 500px; border-image: linear-gradient(transparent var(--line), var(--far) 0) fill 0 / 0 / 0 48px 0 500px; }
 [data-card] .view p { font-size: 44px; }
