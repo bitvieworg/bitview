@@ -375,16 +375,20 @@
 
       <section class="ask">
         <h2 id="how">How does this happen?</h2>
-        <p>Bitcoin is paid like banknotes: to pay 5, you may have to put in a 100. The payment then lists who gets what, 5 for the shop and 95 back to you. Whatever the list leaves out is the fee.</p>
+        <div class="change">
+          <div class="stub"><p class="day">Right</p><dl><dt>Put in</dt><dd>100</dd><dt>Shop</dt><dd>5</dd><dt>Back to you</dt><dd>94</dd><dt class="fee">Fee</dt><dd class="fee">1</dd></dl></div>
+          <div class="stub"><p class="day">Oops</p><dl><dt>Put in</dt><dd>100</dd><dt>Shop</dt><dd>5</dd><dt>Back to you</dt><dd><span class="blank lost" role="img" aria-label="left blank"></span></dd><dt class="fee">Fee</dt><dd class="fee lost">95</dd></dl></div>
+        </div>
+        <p>Paying in bitcoin is like paying with a banknote: you may have to put in 100 to pay 5. But the change has to be written down too. Leave it out, and it becomes the fee.</p>
         <h2 id="could-it-happen">Could it happen to me?</h2>
-        <p>Hardly with a wallet app. It sends the change back for you and shows the fee before you pay.</p>
+        <p>Hardly with a wallet app: it sends the change back for you and shows the fee before you pay. But a payment can also be written by hand, or by a program of your own, and then there may be nothing to stop a mistake.</p>
         <h2 id="who-got-it">Who got the money?</h2>
         <p>A miner: one of those whose computers write the payments into Bitcoin’s public record. The fees are part of their pay.</p>
         <h2 id="given-back">Did they give it back?</h2>
         <p>The public record doesn’t say. It shows what was paid, never whether it was a mistake.</p>
       </section>
 
-      <section class="over"><h2 id="one-address">87 such fees, one address</h2></section>
+      <section class="over"><h2 id="one-address">87 huge fees, one sender</h2></section>
       <article class="fig spike">
         <picture>
           <source srcset="/oops/spike-dark.webp" media="(prefers-color-scheme: dark)" />
@@ -392,8 +396,9 @@
         </picture>
       </article>
       <section>
-        <p>All in September 2013, and every time the address sent money to itself. Nobody makes the same mistake 87 times. Whether it was a person or a program, the record doesn’t say.</p>
-        <p>Most of these fees were 1 bitcoin. The largest was 81 bitcoin.</p>
+        <p>In September 2013, somebody sent bitcoin to themselves 87 times, and paid about $45,000 in fees to do it.</p>
+        <p>The four long papers alone are three quarters of that. Most of the others are a fee of 1 bitcoin, worth about $127 at the time.</p>
+        <p>Nobody makes the same mistake 87 times by hand. Perhaps a program did, or perhaps it was meant. The public record doesn’t say.</p>
       </section>
 
       <section class="over"><h2 id="last-time" data-ago>The last time</h2></section>
@@ -411,7 +416,7 @@
         <h2 id="not-a-fee">Not a fee, but gone</h2>
         <h3>8 million dollars, no known key</h3>
         <div class="stub"><p class="day">May 25, 2026</p><dl><dt class="fee long">Sent</dt><dd class="fee long lost">$8,262,135</dd><dd class="coins">107.13021951 bitcoin</dd></dl></div>
-        <p>This address is what you get by filling in zeros and nothing else. Nobody is known to have a key that opens it.</p>
+        <p>It went to an address made by filling in zeros and nothing else. Nobody is known to have a key that opens it.</p>
         <h3 id="miner">A miner who took nothing</h3>
         <div class="stub"><p class="day">December 30, 2017</p><dl><dt>Could take</dt><dd class="lost">$164,378</dd><dd class="coins">12.5 bitcoin</dd><dt class="fee">Took</dt><dd class="fee">$0</dd><dd class="coins">0 bitcoin</dd></dl></div>
         <p>Part of a miner’s pay is new bitcoin, which the miner has to claim. This one claimed none, so those 12.5 were never made.</p>
@@ -422,7 +427,7 @@
         <div data-why></div>
         <p>Every fee of 1 bitcoin or more that was larger than the amount sent, as far as the public record shows.</p>
         <p>What went back to an address it came from isn’t counted as sent. But change can also go to a new address of the sender’s, which looks like any other payment. So the real sum may be smaller.</p>
-        <p>Counted up to <span data-say="to"></span>. Some were probably meant: the 87 from one address, the six of April 20, 2024, and the five of December 2011.</p>
+        <p>Counted up to <span data-say="to"></span>. Some were probably not mistakes: the 87 from one sender, the six of April 20, 2024, and the five of December 2011.</p>
         <nav aria-label="Order"></nav>
         <nav class="years" aria-label="Year"></nav>
         <div class="heads" aria-hidden="true"><span>Day</span><span>Sent, at&nbsp;most</span><span>Fee</span></div>

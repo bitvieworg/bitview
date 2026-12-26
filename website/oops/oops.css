@@ -17,12 +17,12 @@ main { container-type: inline-size }
 .fig::before { content: ""; position: absolute; top: 0; left: calc(50% + var(--at) - 8.3em); width: 16.6em; height: 23.5em; background: var(--paper) }
 .fig img { position: absolute; left: calc(50% + var(--at) - var(--x)); translate: -50%; height: 100%; max-width: none }
 /* the floor's shadow runs out before the picture does */
-.fig:not(.last) img { mask: linear-gradient(#000 84%, #0000), linear-gradient(90deg, #0000, #000 var(--side, 12%) calc(100% - var(--side, 12%)), #0000); mask-composite: intersect }
+.fig:not(.last) img { mask: linear-gradient(#000 84%, #0000), linear-gradient(90deg, #0000, #000 12% 88%, #0000); mask-composite: intersect }
 @media (max-width: 402px) { .fig:not(.last) img { mask: linear-gradient(#000 84%, #0000) } }
 .second { --x: -1.8em; height: 64em; margin-top: 2em }
 .last { --x: 0em; height: 27em; margin-top: 2em }
 .last img { height: 33em }
-.spike { --x: 0em; --side: 3%; height: 68em }
+.spike { --x: 0em; height: 68em }
 .spike::before { display: none }
 .over { margin-top: 90px }
 .last::before { height: 22.5em }
@@ -51,11 +51,20 @@ h3 { scroll-margin-top: 28px; margin: 44px 0 18px; font: 800 20px/1.3 Till, "Til
 
 .stub { box-sizing: border-box; width: 12em; max-width: 100%; margin: 28px auto 18px; padding: 18px 22px 24px; background: var(--paper); color: var(--print); font-size: 20px;
   box-shadow: 0 1px 1px #0003, 0 12px 22px -6px #0006; rotate: -1.6deg;
-  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 9px 100% }
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 9px 100%;
+  clip-path: inset(0 0 1px) } /* (a tilted mask bleeds its top edge under the teeth, a hairline) */
 .stub ~ .stub { rotate: 1.2deg }
 .stub .day { margin: 0 }
 .stub .fee { font-size: 25px }
 @container (max-width: 19em) { .stub { padding-inline: 12px } .stub .fee { font-size: 15px; letter-spacing: -.05em } .stub .coins { font-size: 11px } }
+
+/* how it happens: the same payment twice, and what differs is the change nobody wrote down and the fee, the only red on the papers */
+.change { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.2em), 1fr)); gap: 12px; margin-block: 24px 26px }
+.change .stub { width: auto; margin: 0; padding: 14px 10px 22px }
+.change .day { font-weight: 800; text-align: left }
+.change dl { margin-top: .4em; padding-bottom: 0; border-bottom: 0; row-gap: .6em; font-size: 17px }
+.change .stub .fee { font-size: 1.45em; letter-spacing: 0 }
+.change .blank { display: inline-block; vertical-align: top; box-sizing: border-box; width: 1.6em; height: 1.15em; border: 2px dashed }
 
 .all { --ink: var(--print); background: var(--paper); color: var(--print); padding: 44px max(24px, var(--right) - max(0px, 50vw - 220px)) 8px max(24px, var(--left) - max(0px, 50vw - 220px)); box-shadow: 0 0 40px #0005 } /* the paper lies 440 px wide in the middle; what is written on it keeps to the page's two sides */
 .all .bitview-word { --left: 0px; --right: 0px }
