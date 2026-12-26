@@ -2526,7 +2526,7 @@
         const byYear = Map.groupBy(d.date.map((_, i) => i), (i) => d.date[i].slice(0, 4)), yearNames = [...byYear.keys()], yearSums = yearNames.map((yr) => (byYear.get(yr) ?? []).reduce((s, i) => s + old[i], 0));
         {
           const thisYear = yearNames.at(-1) ?? "", now = yearSums.at(-1) ?? 0, past = yearNames.slice(0, -1).reverse(), more = past.find((yr) => yearSums[yearNames.indexOf(yr)] >= now);
-          $("rarelive").textContent = `${short(now)} BTC from 2009–10 woke in ${thisYear} so far, ${more === undefined ? "a record since 2012" : more === past[0] ? `less than in ${more}` : `the most since ${more}`}`;
+          $("rarelive").textContent = !now ? `No coin from 2009–10 has woken in ${thisYear} yet; ${short(yearSums.at(-2) ?? 0)} BTC did in ${past[0]}` : `${short(now)} BTC from 2009–10 woke in ${thisYear} so far, ${more === undefined ? "a record since 2012" : more === past[0] ? `less than in ${more}` : `the most since ${more}`}`;
         }
 
         { const j = lastReached(old, D, Number.MIN_VALUE); if (j >= 0) lastWake = dated(d.date[j]); }
@@ -3483,8 +3483,8 @@
         const told = years.length - (y.date[yLast].slice(5, 7) === "01" ? 2 : 1);
         /** Of every 100 BTC that moved, how many went to a hidden key: none or all only where it's so. @param {typeof all} of @param {number} at */
         const hid = (of, at) => { const hidden = of.hidden[at], left = of.left[at]; return hidden <= 0 ? 0 : hidden >= left ? 100 : Math.min(99, Math.max(1, Math.round((hidden / left) * 100))); };
-        // (The method's line: the past ten years, each as the bar tells this one.)
-        const decade = years.map((_, i) => i).slice(-10).filter((i) => all.left[i] > 0), most = decade.reduce((a, i) => (all.hidden[i] / all.left[i] > all.hidden[a] / all.left[a] ? i : a), decade[0]); // (exact: two years can round alike)
+        // (The method's line: the ten years up to the one told, each as the bar tells this one.)
+        const decade = years.map((_, i) => i).slice(0, told + 1).slice(-10).filter((i) => all.left[i] > 0), most = decade.reduce((a, i) => (all.hidden[i] / all.left[i] > all.hidden[a] / all.left[a] ? i : a), decade[0]); // (exact: two years can round alike)
         const keyYears = decade.filter((i) => key.left[i] > 0), keyHid = keyYears.filter((i) => hid(key, i) >= 50).length;
         $("whereyears").textContent = `In every year since ${years[decade[0]]}, at least ${100 - hid(all, most)} of each 100 exposed BTC that moved went to exposed addresses (the fewest in ${years[most]}). Of the ${count(keyYears.length, "year")} in which coins from pay to key moved, most went to hidden addresses in ${keyHid}.`;
 

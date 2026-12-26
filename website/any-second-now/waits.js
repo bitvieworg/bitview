@@ -1,7 +1,6 @@
 // @ts-check
 // The past year's waits between blocks, and how long this one has lasted.
 import { answered, json } from "/assets/read.js";
-import { YEARS } from "./years.js";
 
 const YEAR = 365 * 86_400, ENOUGH = 57_000; // seconds; and more blocks than a year brings (52,000 or so)
 const TIMES = "series/timestamp/height"; // each block's own time, seconds
@@ -23,6 +22,7 @@ export function first(list, is) {
 /** @type {number[]} */ let times = []; // when each block read was made, in seconds, never running back: at first the last one's, then the past year's and some before too
 /** @type {number[]} */ let stamps = []; // the past year's
 /** @type {Float64Array} */ let sorted = new Float64Array(); // the waits between them, shortest first
+/** @type {(number | null)[]} */ let days = []; // the longest wait of each day, seconds, from January 1, 2009, as the server counts them
 /** @type {{ year: number, minutes: number, at: number }[]} */ let years = []; // the longest wait of each, and when it ended, ms
 let height = 0; // the highest block seen
 let newest = 0; // when it came, ms
@@ -36,11 +36,11 @@ export async function look() {
   times = rising([...times, ...data]); if (count()) measure();
   return true;
 }
-/** Reads the year before the first block read, 200 KB: what every other part tells of. (Blocks that come meanwhile stand after it.) */
+/** Reads the year before the first block read, 200 KB, and every day's longest wait: what every other part tells of. (Blocks that come meanwhile stand after it.) */
 export async function year() {
-  const end = height - times.length + 1, { start, data } = await ask(`${TIMES}?start=${end - ENOUGH}&end=${end}`);
+  const end = height - times.length + 1, [{ start, data }, all] = await Promise.all([ask(`${TIMES}?start=${end - ENOUGH}&end=${end}`), ask("series/block_interval_max/day1")]);
   if (start + data.length !== end) throw new Error(`${TIMES} ends before block ${end}`); // (a server some blocks behind: the gap would count as one long wait)
-  times = rising([...data, ...times]); measure();
+  days = all.data; times = rising([...data, ...times]); measure();
 }
 const rising = (/** @type {number[]} */ list) => { let top = 0; return list.map((at) => (top = Math.max(top, at))); };
 /** What the waits come to. */
@@ -64,16 +64,14 @@ export function behind() {
   return health.answer;
 }
 
-/** The longest wait of each year: a finished one's from years.js, the running one's from its blocks. (Any year whose first day has been read is counted so: last year's too, for some weeks, until years.js has it.) */
+/** Two days whose wait was none: the first five there were, before the second block, and hours of blocks that were replaced. */
+const NONE = [Date.UTC(2009, 0, 9), Date.UTC(2010, 7, 15)];
+/** The longest wait of each year, and when it ended: a finished one's from its days, the running one's from its blocks. */
 function yearly() {
-  const all = YEARS.map(([seconds, at]) => ({ year: new Date(at).getUTCFullYear(), minutes: seconds / 60, at: Date.parse(at) }));
-  for (let year = new Date(times[0] * 1000).getUTCFullYear() + 1; Date.UTC(year) / 1000 <= times[times.length - 1]; year++) {
-    if (all.some((known) => known.year === year)) continue;
-    const from = first(times, (at) => at >= Date.UTC(year) / 1000), to = first(times, (at) => at >= Date.UTC(year + 1) / 1000), wait = (/** @type {number} */ i) => times[i] - times[i - 1]; let long = from;
-    for (let i = from; i < to; i++) if (wait(i) > wait(long)) long = i;
-    all.push({ year, minutes: wait(long) / 60, at: times[long] * 1000 });
-  }
-  return all;
+  const last = times[times.length - 1], running = new Date(last * 1000).getUTCFullYear(), all = new Map(), longer = (/** @type {number} */ year, /** @type {number} */ seconds, /** @type {number} */ at) => { if (seconds / 60 > (all.get(year)?.minutes ?? 0)) all.set(year, { year, minutes: seconds / 60, at }); };
+  days.forEach((seconds, i) => { const at = Date.UTC(2009, 0, 1 + i), year = new Date(at).getUTCFullYear(); if (seconds && year < running && !NONE.includes(at)) longer(year, seconds, at); });
+  for (let i = first(times, (at) => at >= Date.UTC(running) / 1000); i < times.length; i++) longer(running, times[i] - times[i - 1], times[i] * 1000);
+  return [...all.values()];
 }
 /** The longest wait of each year. The minutes are exact: whoever shows them rounds them. */
 export const longest = () => years;

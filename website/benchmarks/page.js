@@ -118,13 +118,14 @@ function judge(run, pool) {
 const mean = (values) => values.reduce((sum, v) => sum + v, 0) / values.length;
 const signed = (percent) => `${percent < 0 ? "−" : percent > 0 ? "+" : ""}${percentText(percent)}%`;
 
-/** A lap's splits: 2009–16 as one (eight years in four minutes), each year since, then computing every series. */
-const SPLITS = [["2009–16", 0, 8], ...Array.from({ length: 10 }, (_, k) => [`${2017 + k}`, 8 + k, 9 + k]), ["computing", null, null]];
+/** A lap's splits: 2009–16 as one (eight years in four minutes), each year since that a run has got to, then computing every series. */
+const YEARS = Math.max(...DATA.machines.flatMap(({ runs }) => runs.map((r) => r.years?.length ?? 0)));
+const SPLITS = [["2009–16", 0, 8], ...Array.from({ length: YEARS - 7 }, (_, k) => [`${2017 + k}`, 8 + k, 9 + k]), ["computing", null, null]];
 /** A run's split durations in seconds (null where it has none), from its year marks. */
 function splits(r) {
   if (!r.years) return SPLITS.map(() => null);
   const marks = [0, ...r.years], end = r.indexingEnd_s;
-  return SPLITS.map(([, a, b]) => (a == null ? r.duration_s - end : (marks[b] ?? end) - (marks[a] ?? NaN)));
+  return SPLITS.map(([, a, b]) => (a == null ? r.duration_s - end : marks[a] == null ? null : (marks[b] ?? end) - marks[a]));
 }
 /** A lap's columns: its splits, then the whole run, peak memory and instructions, each with its unit. */
 const columns = (r) => [...splits(r).map((v) => [v, TIME]), [r.duration_s, TIME], [r.peak_memory?.bytes ?? null, MEMORY], [r.from_zero?.total?.[0] ?? null, INSTRUCTIONS]];
