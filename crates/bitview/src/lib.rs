@@ -3,7 +3,7 @@
 #[cfg(feature = "full-api")]
 use std::sync::mpsc::sync_channel;
 use std::{
-    io,
+    fs, io,
     path::Path,
     sync::mpsc::channel,
     thread::{self, sleep},
@@ -12,11 +12,13 @@ use std::{
 
 use bitview_query::AsyncQuery;
 use bitview_server::{Server, ServerConfig, former_series};
+use bitview_error::IoAt;
 use bitview_exit::Exit;
 use bitview_logger::{NOW, init, log_to, now};
 #[cfg(feature = "full-api")]
 use bitview_mempool::{Mempool, audit::AuditStore};
 use bitview_plugin_indexer::{CATCH_UP_BLOCKS, Indexer};
+use bitview_primitives::Height;
 use bitview_reader::Reader;
 use bitview_rpc::Client;
 use tokio::runtime::Builder;
@@ -45,7 +47,8 @@ pub use bootstrap::bootstrap;
 pub use config::{Config, DEFAULT_CACHE_BUDGET};
 pub use extended::{Extended, Extends};
 
-use bitview_plugin::ComputePluginSet;
+use bitview_plugin::{ComputePluginSet, PluginStorage};
+use bootstrap::{check_room, wait_for_room};
 use update::update;
 
 /// How long an idle server waits for a new block before it does its idle work and asks again.
@@ -177,6 +180,9 @@ where
     };
 
     info!(target: NOW, "Loading the data, then reading the blocks it doesn't have yet");
+    let plugins_path = PluginStorage::plugins_path(import_context);
+    fs::create_dir_all(&plugins_path).at(&plugins_path)?;
+    let (tip, chain) = client.get_tip_height_and_blocks_size()?;
     let mut plugins = thread::scope(|scope| {
         // Dropped with the bootstrap's end, which ends the telling.
         let (_running, over) = channel::<()>();
@@ -184,7 +190,11 @@ where
         scope.spawn(move || whole_chain::tell(progress, is_mainnet, &over, exit));
         bootstrap(
             import_context,
-            |context| import(context, &reader),
+            |context| {
+                let missing = Indexer::last_block(context).map_or(*tip + 1, |last| tip.saturating_sub(*last));
+                check_room(&plugins_path, missing, chain)?;
+                import(context, &reader)
+            },
             update_context,
         )
     })?;
@@ -371,7 +381,13 @@ where
                 #[cfg(feature = "full-api")]
                 { capture = pool.capture_audit(); }
                 info!("Chain tip changed; updating...");
-                record_node(&client, &query)?;
+            }
+            let (tip, chain) = record_node(&client, &query)?;
+            let last = query.sync(|q| q.tip_block()).map_or(0, |(last, _)| *last);
+            if let Err(error) = check_room(&plugins_path, tip.saturating_sub(last), chain) {
+                // The site stays open, and says how far behind it is.
+                wait_for_room(error, &plugins_path, update_context, || record_node(&client, &query).map(drop))?;
+                continue;
             }
             let start = Instant::now();
             // The moment readers see the new tip: the pool is woken to follow it, and its view at
@@ -498,10 +514,10 @@ fn connect(exit: &Exit) -> RunConfig {
 
 /// What the sync status and the disk usage report of the node, its tip height and the bytes of
 /// its block files: read before the server answers and at each new tip, never per request.
-fn record_node(client: &Client, query: &AsyncQuery) -> Result<()> {
+fn record_node(client: &Client, query: &AsyncQuery) -> bitview_error::Result<(Height, u64)> {
     let (height, blocks_bytes) = client.get_tip_height_and_blocks_size()?;
     query.sync(|q| q.set_node_tip(height, blocks_bytes));
-    Ok(())
+    Ok((height, blocks_bytes))
 }
 
 /// What the disk usage reports of Bitview's own data: measured before the server answers and

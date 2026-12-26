@@ -42,6 +42,18 @@ All notable changes to Bitview will be documented in this file.
   `/txs/chain/{after_txid}`) name the two smaller lists, `/txs/brief` and `/txs/summary`, and say what each leaves out:
   about 140 bytes a transaction, where a whole one can take tens of KB.
 
+### Full disk
+
+- **Bitview stops before your disk is full.** A full disk could leave wrong numbers behind without a word. Bitview now
+  looks first: with less than 5 GB free, and 1 MB more for each block it has yet to read, it reads no new block. It
+  stays open with the last one it has, says once in its log how much it needs and how much there is, and goes on by
+  itself once you have made room. Until then its lists of waiting payments and its fee estimates
+  (`/api/v1/fees/recommended` among them) stand still too: don't set a fee by them. A first sync asks for all of its
+  room before it begins (276 GB in December 2026) instead of failing half way. When Bitview is started with too little
+  room, its site stays closed until there is enough, and the page at its address says so.
+- About every three weeks Bitview writes its list of which payment spent which anew, and needs 10 GB for that until the
+  old one is gone. It now puts this off until 16 GB are free.
+
 ### Performance
 
 - **Long answers wait less for each other:** an address's summary, a day's transactions, old coins, the unspent set's

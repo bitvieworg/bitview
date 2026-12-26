@@ -12,7 +12,7 @@ const MAX_DEPTH: usize = 128;
 
 /// Allocated bytes under `path`, leaving out the directories in `skip` and everything in them.
 /// Paths are compared as written: `skip` and `path` must be spelled from the same root.
-pub(crate) fn dir_size(path: &Path, skip: &[&Path]) -> Result<u64> {
+pub fn dir_size(path: &Path, skip: &[&Path]) -> Result<u64> {
     let metadata = fs::metadata(path)?;
     if metadata.is_dir() {
         dir_contents_size(path, None, skip)
