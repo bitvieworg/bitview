@@ -40,6 +40,7 @@
     <link rel="modulepreload" href="/tide/live.js" />
     <link rel="modulepreload" href="/assets/fee.js" />
     <link rel="modulepreload" href="/modules/fee-rate/index.js" />
+    <link rel="modulepreload" href="/assets/moved.js" />
     <link rel="modulepreload" href="/modules/bitview-charts/dates.js" />
     <link rel="modulepreload" href="/tide/ground.js" />
     <link rel="modulepreload" href="/tide/land.js" />
@@ -122,10 +123,9 @@
   <div id="loose"></div>
   <div id="stones" role="img" aria-label="The payments waiting for a block, as stones on a beach, seen from above. The next wave takes the wet ones."></div>
   <div id="film"></div>
-  <div id="marks"><p><span>Stones are bitcoin payments waiting. The larger, the more bitcoin passes through.</span><span>The next wave is a block. It takes most of the stones above these words, in about 10 minutes.</span></p></div>
+  <div id="marks"><p><span>Each stone is a bitcoin payment waiting. The bigger, the more room it takes in a block.</span><span>The next wave is a block. It takes most of the stones above these words, in about 10 minutes.</span></p></div>
   <div id="drops"></div>
   <div id="wash"></div>
-  <div id="amounts" aria-hidden="true"></div>
   <div id="sea"><i></i></div>
   <header>
     <a href="/" aria-label="Bitview"><i></i>Bitview</a>
@@ -138,7 +138,7 @@
 <div id="after">
   <section><h2>If yours is late</h2><p>Nothing is lost. A later block takes it, and if none ever does, the money never left you. In a hurry? Look for “speed up” in your wallet: it pays a little more.</p></section>
   <section><h2>If your wallet asks for more</h2><p>Look for “custom” by the fee and type <span id="rate">1.2</span> sat/vB<span id="whole">, or 2 if it takes only whole numbers</span>. Still more? Every payment you once received and spend now adds about <span id="extra">9 cents</span>.</p></section>
-  <section><h2>What you see here</h2><p>Every payment waiting at our own server, in the order it would put them into blocks. The larger a stone, the more bitcoin passes through that payment. Much of it can be change, which goes back to its sender. Touch a stone and it says how much moves, at least or at most. The <span class="day">darker</span><span class="night">brighter</span>, the more it pays to go first. Miners choose for themselves, so some stay behind.</p></section>
+  <section><h2>What you see here</h2><p>Every payment waiting at our own server, in the order it would put them into blocks. The bigger a stone, the more room its payment takes in the block: twice the room, twice the stone. That says nothing of the money: many small coins sent together take more room than one large one. Touch a stone and it says how much moves, at least, as part of it may be change that goes back to its sender. Yours is drawn larger than it is, so that you find it. The <span class="day">darker</span><span class="night">brighter</span>, on the whole, the more it pays to go first: no two stones are quite alike. Miners choose for themselves, so some stay behind.</p></section>
   <p class="next">When does the next block come? <a href="/any-second-now/">Any second now</a></p>
   <div id="name" role="img" aria-label="Bitview"></div>
 </div>

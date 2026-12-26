@@ -1,25 +1,26 @@
 /**
- * The waiting payments as stones on a beach, seen from above. Nearest the water goes first; a stone is as large as the bitcoin that passes through its payment, change included;
+ * The waiting payments as stones on a beach, seen from above. Nearest the water goes first; a stone's area is the room its payment takes in a block;
  * the wet ones stand in the next block; a block is the wave that takes them. The browser scrolls painted canvases; at rest no script runs.
  * Who waits comes from live.js every few seconds. The beach is laid out once, and again under the water of each block; between two blocks a small wave brings who came and takes who left.
  */
 import { follow as listen } from "./live.js";
 import { USUAL, usualFee } from "/assets/fee.js";
 import { ceilRate, rateNum } from "/modules/fee-rate/index.js";
+import { opened, told } from "/assets/moved.js";
 import { monthDay } from "/modules/bitview-charts/dates.js";
-import { radius, reach, rnd, tone } from "./ground.js";
+import { GROUND, radius, reach, rnd, tone } from "./ground.js";
 const $ = /** @param {string} id */ id => /** @type {HTMLElement} */ (document.getElementById(id));
-const [beach, loose, stones, film, marks, drops, wash, amounts, sea, line, one, you, tall, find] = ["beach", "loose", "stones", "film", "marks", "drops", "wash", "amounts", "sea", "line", "one", "you", "tall", "find"].map($);
+const [beach, loose, stones, film, marks, drops, wash, sea, line, one, you, tall, find] = ["beach", "loose", "stones", "film", "marks", "drops", "wash", "sea", "line", "one", "you", "tall", "find"].map($);
 const still = matchMedia("(prefers-reduced-motion: reduce)"), night = matchMedia("(prefers-color-scheme: dark)");
 const sleep = /** @param {number} ms */ ms => new Promise(r => setTimeout(r, ms));
 
 // ---------- who waits ----------
 /** By number, as in the pool. @type {Float64Array} */ let value, /** @type {Float64Array} */ returned, /** @type {Float64Array} */ fee, /** @type {Float64Array} */ vsize;
-let CAP = 0, /** @type {Float32Array} */ X, /** @type {Float32Array} */ Y, /** @type {Float32Array} */ R, /** @type {Float32Array} */ LOOK, /** @type {Float32Array} */ RATE, /** how many blocks' worth stands in front @type {Float32Array} */ DEEP, /** how many stand in front @type {Int32Array} */ POS, /** when it came, as far as seen here @type {Float64Array} */ SINCE, /** in which band it lies, from 1; 0: nowhere @type {Uint8Array} */ AT, /** @type {Uint8Array} */ tells, /** @type {Int32Array} */ SEEN;
+let CAP = 0, /** @type {Float32Array} */ X, /** @type {Float32Array} */ Y, /** @type {Float32Array} */ R, /** @type {Float32Array} */ LOOK, /** @type {Float32Array} */ RATE, /** how many blocks' worth stands in front @type {Float32Array} */ DEEP, /** how many stand in front @type {Int32Array} */ POS, /** when it came, as far as seen here @type {Float64Array} */ SINCE, /** in which band it lies, from 1; 0: nowhere @type {Uint8Array} */ AT, /** @type {Int32Array} */ SEEN;
 /** @param {number} n */
 function grow(n) {
   if (n <= CAP) return; CAP = Math.max(65536, 2 * CAP, n); /** @template {{ set(from: any): void }} T @param {new (n: number) => T} T_ @param {T} was */ const more = (T_, was) => { const a = new T_(CAP); if (was) a.set(was); return a; };
-  X = more(Float32Array, X); Y = more(Float32Array, Y); R = more(Float32Array, R); LOOK = more(Float32Array, LOOK); RATE = more(Float32Array, RATE); DEEP = more(Float32Array, DEEP); POS = more(Int32Array, POS); SINCE = more(Float64Array, SINCE); AT = more(Uint8Array, AT); tells = more(Uint8Array, tells); SEEN = more(Int32Array, SEEN);
+  X = more(Float32Array, X); Y = more(Float32Array, Y); R = more(Float32Array, R); LOOK = more(Float32Array, LOOK); RATE = more(Float32Array, RATE); DEEP = more(Float32Array, DEEP); POS = more(Int32Array, POS); SINCE = more(Float64Array, SINCE); AT = more(Uint8Array, AT); SEEN = more(Int32Array, SEEN);
 }
 
 // ---------- words ----------
@@ -27,9 +28,13 @@ function grow(n) {
   const d = sats / 1e8 * Number(pool.figures.usd);
   return d == 0 ? "nothing" : d < .01 ? "under 1 cent" : d < .995 ? (c => c + (c == 1 ? " cent" : " cents"))(Math.round(d * 100)) : d < 100 ? "$" + d.toFixed(2) : "$" + Math.round(d).toLocaleString("en-US");
 };
-/** What is sure of the bitcoin a payment moves: `value` counts change. Where some goes back to an address it came from the rest is the least that moves; where none does, any output may be change to a new address. @param {number} i */
-const moved = i => returned[i] && returned[i] == value[i] ? "All goes back to its sender" : returned[i] ? `Moves at least ${money(value[i] - returned[i])}` : value[i] ? `Moves at most ${money(value[i])}` : "Moves no bitcoin";
-/** @param {number} sats */ const short = sats => { const d = sats / 1e8 * Number(pool.figures.usd); return d < 999500 ? "$" + Math.round(d / 1e3) + "K" : "$" + (d < 9.95e6 ? Math.round(d / 1e5) / 10 : Math.round(d / 1e6)) + "M"; };
+/** What each payment touched was found to move, by its ID. @type {Map<string, import("/assets/moved.js").Moved>} */ const sums = new Map();
+/** What a payment moves, at least, in a heading of its own. Where the list can't tell, the payment itself is asked for, the line's room being there before the answer; without one it says the most it can be. @param {number} i */
+function moved(i) {
+  const b = document.createElement("b"), id = pool.idOf(i), all = value[i], most = { least: all, single: true }, sum = told({ value: all, value_returned: returned[i] || 0 }) ?? sums.get(id);
+  /** @param {import("/assets/moved.js").Moved} sum */ const say = ({ least, single }) => { b.textContent = !all ? "Moves no bitcoin" : !least ? "All goes back to its sender" : `${Up(money(least))} moved, at ${single ? "most" : "least"}`; };
+  say(sum ?? most); if (!sum) { b.style.visibility = "hidden"; pool.open(id).then(opened).catch(() => undefined).then(sum => { if (sum) sums.set(id, sum), say(sum); b.style.visibility = ""; apart(); }); } return b;
+}
 /** @param {string} t */ const Up = t => t[0].toUpperCase() + t.slice(1);
 /** @param {number} n */ const many = n => n.toLocaleString("en-US");
 const NTH = ["next", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth"];
@@ -38,16 +43,16 @@ const NTH = ["next", "second", "third", "fourth", "fifth", "sixth", "seventh", "
 /** @param {number} k blocks before it */ const wait = k => { const m = (k + 1) * 10; return m == 60 ? "an hour" : m + " minutes"; };
 
 // ---------- where every stone lies ----------
-/** The stones of one block to come, and those that came later with how far back they belong; `x`, `y`: where `ids` were laid; `bare`: the ground of those who left since; `over`: how many came without any; `floor`: how far down it and all before it go, column by column (lay.js); `grit`: how large its stones are. @typedef {{ ids: Int32Array, more: [number, number][], x: Float32Array, y: Float32Array, bare: [x: number, y: number][], over: number, first: number, wave: number, top: number, base: number, foot: number, floor: Float64Array | null, grit: number, tell: number, there: boolean }} Band */
+/** The stones of one block to come, and those that came later with how far back they belong; `x`, `y`: where `ids` were laid; `bare`: the ground of those who left since; `over`: how many came without any; `floor`: how far down it and all before it go, column by column (lay.js); `grit`: how large its stones are. @typedef {{ ids: Int32Array, more: [number, number][], x: Float32Array, y: Float32Array, bare: [x: number, y: number][], over: number, first: number, wave: number, top: number, base: number, foot: number, floor: Float64Array | null, grit: number, there: boolean }} Band */
 /** @type {Band[]} */ let bands = [];
-let W = 0, H = 0, /** where all that is written begins and ends, clear of a clock at one side (--left and --right); sand, water and stones have the whole width */ LEFT = 0, RIGHT = 0, unit = 1, grit = 1, SHORE = 0, /** where the words after the next wave stand below SHORE, by the shape alone (shore.css); 0 once a block has left a strip before it, or where large letters leave no room for stones */ FOOT = 0, /** the beach's length before anybody is known, SHORE included */ long = 0, end = 0, strip = 0, turn = 0, waiting = 0, known = false, partial = true; // waiting: how many are sand; known: every block is, not the next one alone; partial: laid out before that
+let W = 0, H = 0, /** where all that is written begins and ends, clear of a clock at one side (--left and --right); sand, water and stones have the whole width */ LEFT = 0, RIGHT = 0, unit = 1, grit = 1, SHORE = 0, /** where the words after the next wave stand below SHORE, by the shape alone (shore.css); 0 where large letters leave no room for stones */ FOOT = 0, /** the beach's length before anybody is known, SHORE included */ long = 0, end = 0, strip = 0, turn = 0, waiting = 0, known = false, partial = true; // waiting: how many are sand; known: every block is, not the next one alone; partial: laid out before that
 /** @type {number[]} */ let large = []; // the stones at the front that a new one shouldn't cover
 /** @type {number[][]} */ let rows = []; // the stones that reach into each 512 px of the beach
 const TILE = 512; /** @type {Promise<Worker> | null} */ let layer = null; // the packing's; one that fails is replaced when next needed
 /** @param {number} i */ const enter = i => { for (let n = Math.max(0, Math.floor((Y[i] - R[i] * 1.2) / TILE)), e = Math.floor((Y[i] + R[i] * 1.8) / TILE); n <= e; n++) (rows[n] ??= []).push(i); };
 /** Which blocks share a band: those of few and heavy payments, too thin for a line of their own, lie together. @param {number[]} counts of each block */
 const joined = counts => counts.reduce((all, n, wave) => { const b = all.at(-1); if (wave > 1 && b && n < 700 && b.n < 700) { b.wave = wave; b.n += n; } else if (n) all.push({ first: wave, wave, n }); return all; }, /** @type {{ first: number, wave: number, n: number }[]} */ ([]));
-/** @returns {Band} */ const EMPTY = () => ({ ids: new Int32Array(0), more: [], x: new Float32Array(0), y: new Float32Array(0), bare: [], over: 0, first: 0, wave: 0, top: 0, base: 0, foot: 0, floor: null, grit: 1, tell: 0, there: false });
+/** @returns {Band} */ const EMPTY = () => ({ ids: new Int32Array(0), more: [], x: new Float32Array(0), y: new Float32Array(0), bare: [], over: 0, first: 0, wave: 0, top: 0, base: 0, foot: 0, floor: null, grit: 1, there: false });
 /** Cuts the order into what each block takes. @param {number} [from] the bands before it stay, and whoever lies in them */
 function share(from = 0) {
   const { order, ends, coming } = pool, last = coming.at(-1); partial = !known; waiting = !partial && last && coming.length > ends.length ? last.nTx : 0;
@@ -56,7 +61,7 @@ function share(from = 0) {
 }
 
 /** The sand: a grain for each of those the server only counts, the cheapest. */
-const MEAN = 1.65, SHEET = 200, GRAINS = 8000 / SHEET ** 2, SOFT = 33; // the ground a stone of a later wave takes, its radius squared: 1.5 to 1.7 on three recorded days; grains on a css px of the drawn sheet (make/stones.py), and what its soft edges take of its length
+const SHEET = 200, GRAINS = 8000 / SHEET ** 2, SOFT = 33; // grains on a css px of the drawn sheet (make/stones.py), and what its soft edges take of its length
 /** The sand fills what the stones leave of the beach, half a screen at most, with a grain for each: so they lie closer together or farther apart, down to 1.2 px from one to the next. With yet more payments a grain stands for several. @returns {number} */
 const each = (n = waiting) => Math.ceil(n * .54 ** 2 / (GRAINS * W * (H / 2 - SOFT)));
 /** The room it's sure to get, so that the stones before it lie as large as can be. @param {number} n */ const least = n => Math.max(H * .3, n / each(n) * .54 ** 2 / (GRAINS * W) + SOFT);
@@ -66,38 +71,30 @@ const grains = left => { const n = waiting / each(), h = Math.max(90, Math.min(H
 /** What one is looking at, said where the water will stop. */ const FIRST = [...marks.querySelectorAll("span")].map(s => String(s.textContent));
 const COUNT = ["one", "two", "three", "four", "five", "six", "seven", "eight"];
 /** The waves after the next one whose payments are known one by one. */ const LATER = () => bands.length > 2 || bands[1]?.wave > 1 ? `waves two to ${COUNT[bands[bands.length - 1].wave]}` : "the second wave";
-/** What nearly everybody in them moves less than, in sats, when they are so much alike that it has to be said: 0 else. */ let alike = 0;
-function compare() {
-  const { usd } = pool.figures, later = Float64Array.from(bands.slice(1).flatMap(b => [...b.ids]), i => value[i]).sort(), at = /** @param {number} q */ q => later[Math.floor(q * later.length)] ?? 0; alike = 0; if (!usd || later.length < 1000 || radius(at(.95), 1) > 2 * radius(at(.5), 1)) return;
-  const d = at(.95) / 1e8 * usd, ten = 10 ** Math.floor(Math.log10(d)); alike = [1, 2, 3, 5, 10].map(n => n * ten).find(n => n > d) ?? 0;
-}
+/** Do nearly all in them take the same room? Then stones all of a size need a word. */ let alike = false;
+function compare() { const later = Float64Array.from(bands.slice(1).flatMap(b => [...b.ids]), i => vsize[i]).sort(), at = /** @param {number} q */ q => later[Math.floor(q * later.length)]; alike = later.length >= 1000 && at(.95) < 1.15 * at(.05); }
 /** What stands in the sand below a band. @param {number} k */
-const tide = k => k ? [`The ${bands[k].first < bands[k].wave ? `${NTH[bands[k].first]} ${bands[k].wave - bands[k].first > 1 ? "to" : "and"} ` : ""}${NTH[bands[k].wave]} wave, in about ${wait(bands[k].wave)}`, ...k == 1 && alike ? [`Nearly all in ${LATER()} move less than $${many(alike)}.`] : []] : pool.count ? FIRST : ["No payment is waiting now.", "The next wave is a block. It comes in about 10 minutes and takes whoever pays until then."];
+const tide = k => k ? [`The ${bands[k].first < bands[k].wave ? `${NTH[bands[k].first]} ${bands[k].wave - bands[k].first > 1 ? "to" : "and"} ` : ""}${NTH[bands[k].wave]} wave, in about ${wait(bands[k].wave)}`, ...k == 1 && alike ? [`Nearly all in ${LATER()} take the same room.`] : []] : pool.count ? FIRST : ["No payment is waiting now.", "The next wave is a block. It comes in about 10 minutes and takes whoever pays until then."];
 const SAND = () => [`The last ${many(waiting)} are sand`, `A grain for ${each() > 1 ? `every ${each()}` : "each"}. New ones that pay more go in front of them, so some have been here for days.`];
 const LAST = () => [`The very last of ${many(pool.count)}`, `Almost nobody pays less: ${price(pool.coming[pool.coming.length - 1].feeRange[0])} for one like yours. What no block takes in two weeks is dropped, as if never sent.`];
 /** Words on the sand. @param {string[]} lines @param {number} x @param {number} y @param {number} [wide] beside a thing, so many px at most */
 function words(lines, x, y, wide) { const p = document.createElement("p"); if (wide) { p.className = "stop"; p.style.maxWidth = wide + "px"; } p.style.left = x + "px"; p.style.top = y + "px"; p.append(...lines.map((t, i) => { const s = document.createElement(wide && !i ? "b" : "span"); s.textContent = t; return s; })); return p; }
 /** @param {HTMLElement} p */ const size = p => { marks.append(p); const r = [p.offsetWidth, p.offsetHeight]; p.remove(); return r; };
 
-/** The single payments one comes by further down, each in its place in its wave but on bare sand, with a few words. The one that takes most room is drawn by its room, not by its amount. `sunk`: it stands behind the last block read one by one, for now. @typedef {{ i: number, id: string, sunk: boolean, k: number, r: number, w: number, h: number, slab: number[] | null, title: string, claim: string, rest: string }} Isle */
+/** The largest stone one comes by further down, in its place in its wave but on bare sand, with a few words. `sunk`: it stands behind the last block read one by one, for now. @typedef {{ i: number, id: string, sunk: boolean, k: number, r: number, w: number, h: number, slab: number[] | null, title: string, claim: string, rest: string }} Isle */
 /** @type {Isle[]} */ let isles = [];
-const ROOM = 1e4, WORTH = 1e4; // vB, dollars: with less than that there's nothing to stop for
+const STOP = 20, ROCK = 48; // payments like yours: with less room than theirs there's nothing to stop for; px of radius from which the drawn stones would be blurred and a picture of its own is laid
 /** @param {number} part of a block */ const part = part => { const n = Math.round(1 / part); return n < 2 ? "nearly a whole block" : `${["half", "a third", "a quarter", "a fifth", "a sixth", "a seventh", "an eighth", "a ninth", "a tenth", "an eleventh", "a twelfth"][n - 2] ?? `${Math.round(part * 100)}%`} of a block`; };
 function settleIsles() {
-  const { largest, heaviest } = pool.named, usd = Number(pool.figures.usd); isles = [];
-  /** @param {{ n: number, since?: number } | undefined} it @param {string} title @param {string} claim true until a larger one comes @param {string} rest @param {number[] | null} slab */ const isle = (it, title, claim, rest, slab) => {
-    const k = it ? bands.findIndex((b, k) => k && b.ids.includes(it.n)) : -1; if (!it || k < 0) return;
-    if (it.since) rest += ` ${here(it.since)}.`; const r = slab ? slab[0] / 2 : radius(value[it.n], grit), [w, h] = size(words([title, claim + rest], 0, 0, Math.min(330, RIGHT - LEFT - 2 * r - 14))), wide = 2 * r + 14 + w, high = Math.max(h, slab ? slab[1] : 2 * r);
-    isles.push({ i: it.n, id: pool.idOf(it.n), sunk: false, k, r, w: wide, h: high, slab, title, claim, rest });
-  };
-  if (largest && value[largest.n] / 1e8 * usd >= WORTH) isle(largest, `The largest in ${LATER()}`, `Its fee: ${money(fee[largest.n])}.`, "", null);
-  if (heaviest && vsize[heaviest.n] >= ROOM && heaviest.n != largest?.n) isle(heaviest, `Fills ${part(vsize[heaviest.n] / 1e6)}`, "", `As much room as ${many(Math.round(vsize[heaviest.n] / USUAL))} payments like yours.`, [440, 290].map(n => n * Math.sqrt(vsize[heaviest.n] / 1e6 * unit)));
+  const { largest: it } = pool.named, k = it ? bands.findIndex((b, k) => k && b.ids.includes(it.n)) : -1; isles = []; if (!it || k < 0 || vsize[it.n] < STOP * USUAL) return;
+  const room = vsize[it.n], own = radius(room, grit), slab = own > ROCK ? [1.23 * 2 * own, 2 * own / 1.23] : null, r = slab ? slab[0] / 2 : own, title = `As much room as ${many(Math.round(room / USUAL))} payments like yours`, claim = `None in ${LATER()} takes more. `, rest = `${room > 8e4 ? `It fills ${part(room / 1e6)}. ` : ""}${it.since ? `${here(it.since)}.` : ""}`; // (`claim`: true until a larger one comes)
+  const [w, h] = size(words([title, claim + rest], 0, 0, Math.min(330, RIGHT - LEFT - 2 * r - 14))); isles.push({ i: it.n, id: pool.idOf(it.n), sunk: false, k, r, w: 2 * r + 14 + w, h: Math.max(h, slab ? slab[1] : 2 * r), slab, title, claim, rest });
 }
 /** One that stands at the edge of the last block read falls behind it and comes back every few seconds, each time with another number: it stays where it lies, words and all. @param {Int32Array} sunk */
 function retain(sunk) {
   for (const s of isles) {
     if (sunk.includes(s.i)) s.sunk = true; const n = Object.values(pool.named).find(({ n }) => pool.idOf(n) == s.id)?.n; if (n === undefined) continue; s.sunk = false; if (n == s.i || !AT[s.i]) continue; // (one that was gone for a while is laid like any other, without its words, which have their room only where it lay)
-    const was = s.i, { ids } = bands[s.k], j = ids.indexOf(was); s.i = n; if (j >= 0) ids[j] = n; X[n] = X[was]; Y[n] = Y[was]; R[n] = R[was]; tells[n] = tells[was]; for (const f of amounts.querySelectorAll("span")) if (f.dataset.n == String(was)) f.dataset.n = String(n); lies(n, s.k); enter(n); AT[was] = 0; if (open == was) open = n;
+    const was = s.i, { ids } = bands[s.k], j = ids.indexOf(was); s.i = n; if (j >= 0) ids[j] = n; X[n] = X[was]; Y[n] = Y[was]; R[n] = R[was]; lies(n, s.k); enter(n); AT[was] = 0; if (open == was) open = n;
   }
 }
 /** Is it still where it was laid? @param {Isle} s */ const lain = s => AT[s.i] == s.k + 1;
@@ -106,49 +103,47 @@ function retain(sunk) {
 /** The room of the words before the sand and after it. */
 const PIT = 40; // the hollow with the very last grain, and the way to its words
 const ground = () => { const wide = Math.min(330, RIGHT - LEFT); return { said: size(words(SAND(), LEFT, 0, wide))[1] + 4, after: 14 + size(words(LAST(), LEFT, 0, Math.min(330, RIGHT - LEFT - PIT)))[1] + 36 }; };
-const TYPICAL = 200; // px the two isles take before they are known, so that the first wave has its size for good
+const TYPICAL = 200; // px the isle takes before it is known, so that the first wave has its size for good
 /**
  * How large the stones are drawn, those of the next wave and those of the later ones, all of a wave by the same factor. The beach is as long as shore.css says before anybody is known, and stays so: a day of many payments has smaller stones, a quiet one larger ones, and neither a page of another length.
- * It goes by how many each wave takes, which is known from the first answer on. The sand makes up for the rest (strew).
+ * It goes by the room each wave takes, which is known from the first answer on. The sand makes up for the rest (strew).
  */
 const MOST = 1.6; // times `unit`: with larger ones the pictures of the largest payments would be drawn out
 /** @returns {[own: number, grit: number]} */
 function fit() {
   const { coming } = pool, sown = partial ? coming.length > 1 && coming[coming.length - 1].blockVSize > 1e6 : waiting > 0, later = joined(coming.slice(0, sown ? -1 : undefined).map(c => c.nTx)).slice(1), line = size(words(tide(0), LEFT, 0))[1], { said, after } = ground();
-  const first = [...bands[0].ids].reduce((a, i) => a + radius(value[i], unit) ** 2, 0) * 3.8 / W, rest = (strip ? bands.slice(1).reduce((a, b) => a + b.ids.reduce((a, i) => a + radius(value[i], 1) ** 2, 0), 0) : later.reduce((a, b) => a + b.n, 0) * MEAN) * unit ** 2 * 2.9 / W; // (after a block all are laid anew, by their true ground: half an hour without one pushes larger stones back, twice the usual; before, by the usual one, so that the first wave keeps its size when the others get known)
-  settleIsles(); const bare = later.length * (33 + 22 * unit + 20) + (later.length && line - 20) + (alike && 20) + (partial ? TYPICAL + 68 * unit : isles.reduce((a, s) => a + s.h + 34 * unit, 0)) + (sown ? 24 * unit + 20 + 20 * unit ** .3 + said + after + least(coming[coming.length - 1].nTx) : H * .4);
+  /** How high so much room lies, drawn at `unit`. @param {number} vsize in vB */ const high = vsize => radius(vsize, unit) ** 2 * GROUND / W; const all = coming.slice(0, sown ? -1 : undefined).reduce((a, c) => a + c.blockVSize, 0), first = high(bands[0].ids.reduce((a, i) => a + vsize[i], 0)), rest = high(Math.max(0, all - (coming[0]?.blockVSize ?? 0)));
+  settleIsles(); const bare = later.length * (33 + 22 * unit + 20) + (later.length && line - 20) + (alike ? 20 : 0) + (partial ? TYPICAL + 34 * unit : isles.reduce((a, s) => a + s.h + 34 * unit, 0)) + (sown ? 24 * unit + 20 + 20 * unit ** .3 + said + after + least(coming[coming.length - 1].nTx) : H * .4);
   // the next wave ends on the first screen, at its words, however much it takes (lay.js finds the size, this is its first guess); the later ones are never larger, and smaller on a day that has many of them
-  const own = Math.min(MOST, Math.sqrt(Math.max(.01, (FOOT ? FOOT - 25 * unit : H * .86 - SHORE - strip) / first))), round = /** @param {number} n */ n => unit * Math.round(50 * n) / 50;
+  const own = Math.min(MOST, Math.sqrt(Math.max(.01, ((FOOT ? FOOT - 25 * unit : H * .86 - SHORE) - strip) / first))), round = /** @param {number} n */ n => unit * Math.round(50 * n) / 50;
   return [round(own), round(Math.min(own, Math.sqrt(Math.max(.25, (long - SHORE - strip - bare) / (first + rest)))))];
 }
 
 /** Has the beach packed, from the water inland; the page goes on meanwhile. @param {number} [from] the first band to lay, below those that lie already */
 function lay(from = 0) {
-  turn++; if (!from) { grit = unit; isles = []; rows = []; large = []; sand = null; said = []; loose.replaceChildren(); tells.fill(0); AT.fill(0); }
-  if (!from && !partial && bands.length == 1 && bands[0].ids.reduce((a, i) => a + (radius(value[i], grit) * 2) ** 2, 0) / W < H * .3) { // few: they lie apart, as after a block, on a beach as short as that takes
-    const b = bands[0]; strip = FOOT ? FOOT - 26 * unit : H * .52; Object.assign(b, { top: 0, base: strip, foot: strip + 26 * unit, grit, there: true }); for (const [i, share] of [...[...b.ids].map(i => [i, 0]), ...b.more]) { lies(i, 0); settle(i, b, share); enter(i); } tell(b); end = strip + H * .3; beach.style.minHeight = "0"; return done();
+  turn++; if (!from) { grit = unit; isles = []; rows = []; large = []; sand = null; said = []; loose.replaceChildren(); AT.fill(0); }
+  if (!from && !partial && bands.length == 1 && bands[0].ids.reduce((a, i) => a + (radius(vsize[i], grit) * 2) ** 2, 0) / W < H * .3) { // few: they lie apart, as after a block, on a beach as short as that takes
+    const b = bands[0]; strip = FOOT ? FOOT - 26 * unit : H * .52; Object.assign(b, { top: 0, base: strip, foot: strip + 26 * unit, grit, there: true }); for (const [i, share] of [...[...b.ids].map(i => [i, 0]), ...b.more]) { lies(i, 0); settle(i, b, share); enter(i); } end = strip + H * .3; beach.style.minHeight = "0"; return done();
   }
   compare(); let own = grit; if (!from) [own, grit] = fit(); settleIsles(); end = long - SHORE;
-  const ask = bands.slice(from).map((b, k) => { const [w, h] = k + from ? size(words(tide(k + from - 1), LEFT, 0)) : [0, 0]; return { ids: b.ids, values: Float64Array.from(b.ids, i => value[i]), words: w + LEFT, high: h, isles: isles.filter(s => bands[s.k] == b), told: new Map([...b.ids].sort((p, q) => value[q] - value[p]).slice(0, 2).flatMap(i => { const r = radius(value[i], k + from ? grit : own); return cut(i, r) >= 12 ? [[i, half(i, r)]] : []; })) }; });
-  const order = { turn, W, LEFT, RIGHT, unit, grit, own, most: MOST * unit, start: strip, from, floor: from ? bands[from - 1].floor : null, at: FOOT, wide: size(words(tide(0), LEFT, 0))[0] + LEFT, after: LEFT + 330, bands: ask }; packer().then(it => it.postMessage(order));
+  const ask = bands.slice(from).map((b, k) => { const [w, h] = k + from ? size(words(tide(k + from - 1), LEFT, 0)) : [0, 0]; return { ids: b.ids, sizes: Float64Array.from(b.ids, i => vsize[i]), words: w + LEFT, high: h, isles: isles.filter(s => bands[s.k] == b) }; });
+  const order = { turn, W, LEFT, RIGHT, unit, grit, own, most: MOST * unit, start: strip, from, floor: from ? bands[from - 1].floor : null, at: FOOT, wide: size(words(tide(0), LEFT, 0))[0] + LEFT, after: LEFT + 330, you: from || strip ? null : mine(), bands: ask }; packer().then(it => it.postMessage(order));
 }
+/** The ground kept for you in the next wave: at whose turn, and how much. */
+function mine() { if (!me.moved) me.rate = usual(); const [w, h] = tagged(); return { j: turnFor(bands[0], me.rate), x: spot(w), w, h, far: FAR(), r: FAR() - 7 }; }
+/** Its middle: as far to the side as its words allow, so that the large stones have the rest. @param {number} w */ const spot = w => Math.max(LEFT + w / 2, W * .3);
 const packer = () => layer ??= /** @type {any} */ (globalThis).startWorker("tide/lay.js").then((/** @type {Worker} */ it) => { it.onmessage = packed; it.onerror = e => { it.terminate(); layer = null; failed(new Error(`The beach wasn't laid: ${e.message ?? "lay.js didn't load"}`)); }; return it; });
 /** Those in the order now, who are to lie on the beach. @param {number} i */ const alive = i => SEEN[i] == looks;
-/** @param {number} i @param {number} k */ function lies(i, k) { AT[i] = k + 1; RATE[i] = fee[i] / vsize[i]; LOOK[i] = tone(RATE[i], i); }
+/** @param {number} i @param {number} k */ function lies(i, k) { AT[i] = k + 1; RATE[i] = fee[i] / vsize[i]; LOOK[i] = tone(RATE[i], pool.seed(i)); }
 let hush = false; // laid out again: painted when all of it lies
 /** @param {MessageEvent} answer a wave's stones, from lay.js */ const packed = ({ data: m }) => {
   if (m.turn != turn) return; const b = bands[m.k], { ids } = b, last = m.k == bands.length - 1;
   ids.forEach((i, j) => { X[i] = m.X[j]; Y[i] = m.Y[j]; R[i] = m.R[j]; lies(i, m.k); enter(i); });
   if (m.k) bands[m.k - 1].foot = m.foot; Object.assign(b, { x: m.X, y: m.Y, top: m.k ? m.top : 0, base: m.base, floor: m.floor, grit: m.grit, there: true });
   for (const { i, k, slab } of isles) if (slab && k == m.k) { const e = document.createElement("i"); e.style.cssText = `left:${X[i] - slab[0] / 2}px;top:${Y[i] - slab[1] / 2}px;width:${slab[0]}px;height:${slab[1]}px`; loose.append(e); }
-  if (!m.k) large = Array.from(ids).filter(i => R[i] > 5 * unit); for (const [i, share] of b.more) { lies(i, m.k); settle(i, b, share); enter(i); } tell(b);
+  if (!m.k) large = Array.from(ids).filter(i => R[i] > 5 * unit); for (const [i, share] of b.more) { lies(i, m.k); settle(i, b, share); enter(i); }
   if (last) { b.foot = !m.k && FOOT || Math.max(b.base + 24 * unit, m.under + 11 * unit); strew(b.foot); } if (hush) return void (last && done()); if (last) place(); else mark(); dirty(b.top - 60, last ? end : b.base + 60); if (last) done();
 };
-/** Chooses the two largest that lie free, to have their amount cut in. @param {Band} b */
-function tell(b) {
-  const all = [...b.ids, ...b.more.map(m => m[0])].filter(i => AT[i] && R[i] > 5 * unit && !slab(i)).sort((p, q) => value[q] - value[p]); b.tell = Infinity; let n = 0;
-  for (const i of all) { tells[i] = +(n < 2 && Y[i] > R[i] + 4 && fits(i, X[i]) && all.every(o => o == i || Math.hypot(X[o] - X[i], Y[o] - Y[i]) > R[o] + R[i] * .82)); if (tells[i]) { n++; b.tell = value[i]; } }
-}
 /** @type {() => void} */ let done = () => {}; /** @type {(e: Error) => void} */ let failed = () => {};
 packer(); // (it loads while the queue is read)
 /** The very last: one grain in a hollow of its own, as the sand's are, since its place is known and its amount isn't. @param {number} y */
@@ -166,16 +161,15 @@ const inStrip = r => strip * (Math.max(1, r) ** -.7 * .94 + .05);
 /** A place for one stone at its price: the freest of a few, so that it lies on small stones and not on large ones. Beside where one was laid that pays the same, as there is bare sand and writing in between.
  * In the later waves all pay nearly the same, and most who come are pushed out of the wave before, thousands in some minutes and all to the very front: they take the ground others left, of a few places the nearest to their turn (the nearest of all leaves stripes); without any they are spread over the whole wave, not heaped on its crest. @param {number} i @param {Band} v @param {number} share how far back in it; under 0: left behind by a block, strewn over the bare sand */
 function settle(i, v, share) {
-  const r = R[i] = radius(value[i], v.grit), k = bands.indexOf(v), bare = k ? 0 : strip, back = v.base - v.top - bare, high = bare && (RATE[i] >= 1 || back < 1 || share < 0), peers = v.ids.length - 1, spread = k ? peers : Math.min(400, peers); let least = Infinity;
-  if (k && r <= 3 * unit && v.bare.length) { const want = v.top + share * (v.base - v.top), j = Array.from({ length: 8 }, (_, t) => Math.floor(rnd(i * 31 + t) * v.bare.length)).reduce((a, b) => Math.abs(v.bare[b][1] - want) < Math.abs(v.bare[a][1] - want) ? b : a); [[X[i], Y[i]]] = v.bare.splice(j, 1); tells[i] = 0; return; } v.over++;
+  const r = R[i] = radius(vsize[i], v.grit), k = bands.indexOf(v), bare = k ? 0 : strip, back = v.base - v.top - bare, high = bare && (RATE[i] >= 1 || back < 1 || share < 0), peers = v.ids.length - 1, spread = k ? peers : Math.min(400, peers); let least = Infinity;
+  if (k && r <= 3 * unit && v.bare.length) { const want = v.top + share * (v.base - v.top), j = Array.from({ length: 8 }, (_, t) => Math.floor(rnd(i * 31 + t) * v.bare.length)).reduce((a, b) => Math.abs(v.bare[b][1] - want) < Math.abs(v.bare[a][1] - want) ? b : a); [[X[i], Y[i]]] = v.bare.splice(j, 1); return; } v.over++;
   for (let t = 0; t < 14; t++) {
     const j = Math.round(Math.max(0, Math.min(1, share)) * (peers - spread) + rnd(i * 31 + t * 2 + 1) * spread), o = v.ids[j], x = high ? r + rnd(i * 31 + t * 2) * (W - 2 * r) : Math.min(W - r, Math.max(r, v.x[j] + (rnd(i * 31 + t * 2) - .5) * 2 * R[o])), y = share < 0 && bare ? v.top + bare * (1 - .8 * rnd(i * 31 + t * 2 + 1) ** 1.7) : high ? v.top + Math.max(r + 4, inStrip(RATE[i]) + (rnd(i * 31 + t * 2 + 1) - (back < 1 ? .9 : .5)) * (back < 1 ? 60 : 34) * unit) : v.y[j]; let over = isles.some(s => s.i == o) ? 1e6 : 0;
-    for (const o of large) { const d = Math.hypot(X[o] - x, Y[o] - y) - R[o] - r; if (d < 0) over -= d * (tells[o] ? 6 : 1); }
-    for (const [l, t, z, b] of said) if (x + r > l && x - r < z && y + r > t && y - r < b) over += 1e3;
-    if (r > 5 * unit && value[i] > v.tell && !fits(i, x)) over += 1;
+    for (const o of large) { const d = Math.hypot(X[o] - x, Y[o] - y) - R[o] - r; if (d < 0) over -= d; }
+    for (const [l, t, z, b] of r > 5 * unit ? [...said, tag] : said) if (x + r > l && x - r < z && y + r > t && y - r < b) over += 1e3;
     if (over < least) { least = over; X[i] = x; Y[i] = y; } if (!over) break;
   }
-  if (r > 3 * unit || high && share >= 0) large.push(i); tells[i] = +(!least && value[i] > v.tell);
+  if (r > 3 * unit || high && share >= 0) large.push(i);
 }
 
 // ---------- paint ----------
@@ -196,39 +190,43 @@ const scheme = () => night.matches ? "dark" : "light";
 /** Paints the sharp stones and then the sea, each once it's here, over the small ones in the same place. When the phone has turned light or dark all of it changes at once. */
 async function dress() {
   const t = scheme(), [sharp, ...sea] = palette(t); if (worn != t) await Promise.all([sharp, ...sea]);
-  atlas[t] = await sharp; if (t != scheme()) return dress(); for (const s of sheets) s.soft = worn == t; worn = t; grind(); inscribe(); dirty(0, end);
+  atlas[t] = await sharp; if (t != scheme()) return dress(); for (const s of sheets) s.soft = worn == t; worn = t; grind(); dirty(0, end);
   water[t] = await Promise.all(sea); const soft = $("sea").firstElementChild?.tagName == "I" ? await picture(`early-swash-${t}.webp`) : undefined; if (t != scheme()) return dress(); pour(soft); glaze();
 }
+/** Shingle of one size is never of one colour: the smallest stones, thousands of them alike, are each of one of these kinds besides: washed over with a colour so much, and so much longer than high at the same area. By light and dark; the first is the stone as drawn. Never near your orange. @type {Record<string, [colour: string, much: number, long: number][]>} */
+const KINDS = {
+  light: [["#000", 0, 1], ["#c79a63", .46, .84], ["#fbf7ec", .5, 1.2], ["#3b464d", .46, 1.06], ["#8a6650", .44, 1.16], ["#75867a", .42, .9]],
+  dark: [["#000", 0, 1], ["#8d7760", .42, .84], ["#a9b6bf", .4, 1.2], ["#05080c", .42, 1.06], ["#6b5144", .44, 1.16], ["#5d7070", .4, .9]],
+};
 const WIDE = 2048, HALF = 1440, CELL = 1.375, IN = .0625; // of the sharp atlas its width and where the wet half begins (the small one is that half alone); of the small ones a cell, with its shadow, and where the stone begins in it
 /** The shadow, and the small stones each with its own, so that most of the beach takes one drawing a stone. */
 function grind() {
   const sheet = /** @type {HTMLImageElement} */ (atlas[theme()]), z = sheet.width / WIDE, dark = theme() == "dark", s = document.createElement("canvas"); s.width = s.height = 64; const q = /** @type {CanvasRenderingContext2D} */ (s.getContext("2d")), f = q.createRadialGradient(32, 32, 0, 32, 32, 32);
   for (const [o, a] of [[0, 1], [.62, .95], [.78, .5], [1, 0]]) f.addColorStop(o, `rgb(${dark ? "0 2 5" : "24 34 38"} / ${a * (dark ? .85 : .56)})`); q.fillStyle = f; q.fillRect(0, 0, 64, 64); shade = s;
-  const c = document.createElement("canvas"); c.width = 1408; c.height = 880; const g = /** @type {CanvasRenderingContext2D} */ (c.getContext("2d"));
+  const c = document.createElement("canvas"); c.width = 1408; c.height = 704 + 176 * KINDS.light.length; const g = /** @type {CanvasRenderingContext2D} */ (c.getContext("2d"));
   for (const wet of [0, 1]) for (let k = 0; k < 64; k++) for (const px of [64, 32]) {
     const [x, y] = cell(px, k, wet), m = px * (IN + .5), r = px / 2.13; shadow(g, x + m, y + m, r);
     g.drawImage(sheet, (px == 64 ? k % 32 * 64 : k * 32) * z, ((px == 64 ? 1280 + (k >> 5) * 64 : 1408) + wet * (sheet.height / z - HALF)) * z, px * z, px * z, x + px * IN, y + px * IN, px, px);
   }
+  // the kinds: each small one again, washed before it gets its shadow
+  const one = document.createElement("canvas"); one.width = one.height = 32; const o = /** @type {CanvasRenderingContext2D} */ (one.getContext("2d"));
+  for (const [n, [colour, much, long]] of KINDS[theme()].entries()) if (n) for (const wet of [0, 1]) for (let k = 0; k < 64; k++) {
+    const [x, y] = cell(32, k, wet, n), m = 32 * (IN + .5), w = 32 * Math.sqrt(long), h = 32 / Math.sqrt(long); o.globalCompositeOperation = "copy"; o.globalAlpha = 1; o.drawImage(sheet, k * 32 * z, (1408 + wet * (sheet.height / z - HALF)) * z, 32 * z, 32 * z, 0, 0, 32, 32);
+    o.globalCompositeOperation = "source-atop"; o.globalAlpha = much; o.fillStyle = colour; o.fillRect(0, 0, 32, 32); shadow(g, x + m, y + m, 32 / 2.13); g.drawImage(one, x + m - w / 2, y + m - h / 2, w, h);
+  }
   small = c;
 }
-/** @param {number} px @param {number} k @param {number} wet */ const cell = (px, k, wet) => px == 64 ? [k % 16 * 88, ((k >> 4) + wet * 4) * 88] : [k % 32 * 44, 704 + ((k >> 5) + wet * 2) * 44];
+/** @param {number} px @param {number} k @param {number} wet @param {number} [n] of which kind, of the smallest */ const cell = (px, k, wet, n = 0) => px == 64 ? [k % 16 * 88, ((k >> 4) + wet * 4) * 88] : [k % 32 * 44, 704 + n * 176 + ((k >> 5) + wet * 2) * 44];
 /** @param {CanvasRenderingContext2D} g @param {number} x @param {number} y @param {number} r */
 const shadow = (g, x, y, r) => g.drawImage(shade, x - r * 1.18, y - r * 1.08, r * 2.75, r * 2.75);
-/** Which drawing: its colour by what it pays, its shape by chance. @param {number} i @param {number} colours */ const drawing = (i, colours) => Math.floor(LOOK[i] * colours) * 8 + Math.floor(rnd(i * 5 + 1) * 8);
+/** Which drawing: its colour by what it pays, its shape by chance. @param {number} i @param {number} colours */ const drawing = (i, colours) => Math.floor(LOOK[i] * colours) * 8 + Math.floor(rnd(pool.seed(i)) * 8);
 /** One stone and its shadow, on a canvas whose unit is a device pixel. @param {CanvasRenderingContext2D} g @param {number} i @param {number} x @param {number} y @param {number} r @param {boolean} wet @param {boolean} [bare] no shadow */
 function stamp(g, i, x, y, r, wet, bare) {
   const d = r * 2.13;
-  if (r <= 30 && !bare) { const px = r > 13 ? 64 : 32, k = drawing(i, 8), [sx, sy] = cell(px, k, +wet), s = d * CELL; return g.drawImage(small, sx, sy, px * CELL, px * CELL, x - d * (.5 + IN), y - d * (.5 + IN), s, s); }
+  if (r <= 30 && !bare) { const px = r > 13 ? 64 : 32, k = drawing(i, 8), [sx, sy] = cell(px, k, +wet, px == 32 ? Math.floor(rnd(pool.seed(i) + 9) * KINDS.light.length) : 0), s = d * CELL; return g.drawImage(small, sx, sy, px * CELL, px * CELL, x - d * (.5 + IN), y - d * (.5 + IN), s, s); }
   const s = r > 30 ? 0 : r > 13 ? 1 : 2, [px, n, row, top] = [[256, 40, 8, 0], [64, 64, 32, 1280], [32, 64, 64, 1408]][s], k = drawing(i, n / 8), sheet = /** @type {HTMLImageElement} */ (atlas[theme()]), z = sheet.width / WIDE;
   if (!bare) shadow(g, x, y, r); g.drawImage(sheet, k % row * px * z, (top + Math.floor(k / row) * px + +wet * (sheet.height / z - HALF)) * z, px * z, px * z, x - d / 2, y - d / 2, d, d);
 }
-/** How large its amount stands on a stone, so that the stone holds it. @param {number} i @param {number} r */ const cut = (i, r) => r * Math.min(.62, 2.3 / short(value[i]).length);
-/** Half the width of its amount, with a little air. @param {number} i @param {number} r */ const half = (i, r) => cut(i, r) * short(value[i]).length * .3 + 4;
-/** Would its amount be clear of both sides? @param {number} i @param {number} x */ const fits = (i, x) => x - half(i, R[i]) >= LEFT && x + half(i, R[i]) <= RIGHT;
-/** Has it its amount cut in? None has: `value` counts change, and what surely moves isn't known of all. */ const says = (/** @type {number} */ _) => false;
-/** The amounts stand above the foam of the small waves, else that runs over them. @param {number} i */
-function figure(i) { const s = document.createElement("span"), pale = theme() == "dark" ? LOOK[i] < .52 : LOOK[i] > .58; s.className = pale ? "pale" : ""; s.textContent = short(value[i]); s.dataset.n = String(i); s.style.cssText = `left:${X[i]}px;top:${Y[i]}px;font-size:${cut(i, R[i])}px`; return s; }
-const inscribe = () => amounts.replaceChildren(...bands.flatMap(b => b.there ? [...b.ids, ...b.more.map(m => m[0])].filter(i => AT[i] && says(i)) : []).map(figure));
 /** How far down it is wet. */ const wetTo = () => bands[0].base + 12 * unit;
 
 /** Paints 512 px of the beach, a few hundred stones at a time: the page may stop it between them. @param {number} n @param {HTMLCanvasElement} c */
@@ -236,7 +234,8 @@ function* brush(n, c) {
   const g = /** @type {CanvasRenderingContext2D} */ (c.getContext("2d")), top = n * TILE, D = dpr, wet = wetTo();
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height);
   if (bands[0].there && wet + 48 > top) { // the wet ground
-    g.save(); g.scale(D, D); g.translate(0, -top); g.beginPath(); g.moveTo(-20, top - 40); g.lineTo(W + 20, top - 40); for (let x = W + 20; x > -26; x -= 6) g.lineTo(x, bands[0].base + 9 * unit + reach(x, 1, unit));
+    g.save(); g.scale(D, D); g.translate(0, -top); g.beginPath(); g.moveTo(-20, top - 40); g.lineTo(W + 20, top - 40); const edge = /** @param {number} x */ x => bands[0].base + 9 * unit + reach(x, 1, unit), low = large.filter(i => AT[i] == 1 && Y[i] + R[i] + 8 * unit > edge(X[i])); // (it bends around a large stone that reaches so far)
+    for (let x = W + 20; x > -26; x -= 6) g.lineTo(x, edge(x) + low.reduce((a, i) => Math.max(a, Math.abs(x - X[i]) < 3 * R[i] ? (Y[i] + R[i] + 8 * unit - edge(X[i])) * (1 + Math.cos((x - X[i]) / R[i] * Math.PI / 3)) / 2 : 0), 0));
     g.closePath(); g.fillStyle = getComputedStyle(beach).getPropertyValue("--wet"); g.fill(); g.restore();
   }
   const mine = [...new Set(rows[n])]; // (one that took another place near its old one is listed twice)
@@ -303,19 +302,19 @@ function glaze() {
 /** Lays all of it out. @param {boolean} [quietly] seen only when all of it lies there */
 async function build(quietly) {
   beach.style.minHeight = ""; long = parseFloat(getComputedStyle(beach).minHeight);
-  W = beach.clientWidth; H = tall.clientHeight; const { paddingLeft, paddingRight } = getComputedStyle(tall); LEFT = parseFloat(paddingLeft); RIGHT = W - parseFloat(paddingRight); unit = Math.sqrt(W * H) / 536; SHORE = line.offsetTop + line.offsetHeight + (W > H ? 58 : 66); FOOT = parseFloat(getComputedStyle(marks).paddingTop) - SHORE; if (strip || FOOT < 80 * unit) FOOT = 0; dpr = Math.min(devicePixelRatio, 3);
+  W = beach.clientWidth; H = tall.clientHeight; const { paddingLeft, paddingRight } = getComputedStyle(tall); LEFT = parseFloat(paddingLeft); RIGHT = W - parseFloat(paddingRight); unit = Math.sqrt(W * H) / 536; SHORE = line.offsetTop + line.offsetHeight + (W > H ? 58 : 66); FOOT = parseFloat(getComputedStyle(marks).paddingTop) - SHORE; if (FOOT < 80 * unit) FOOT = 0; dpr = Math.min(devicePixelRatio, 3);
   hush = !!quietly; if (!quietly) { sheets = []; job = null; stones.replaceChildren(); } const all = laid(); if (!quietly) { pour(); place(); } await all; place(); glaze(); if (quietly) dirty(0, end); else follow();
 }
 /** @param {number} [from] */ const laid = from => new Promise((r, no) => { done = () => r(0); failed = no; lay(from); });
 /** The later waves, once they're read, below the next one, of which nothing moves: whoever came into it or left it meanwhile does so with the next small wave. */
 async function extend() { share(1); hush = false; await laid(1); }
 /** Puts the beach where its first stone meets the water */
-function place() { beach.style.height = SHORE + end + "px"; for (const e of [loose, stones, marks, drops, amounts]) e.style.top = SHORE + "px"; mark(); inscribe(); }
+function place() { beach.style.height = SHORE + end + "px"; for (const e of [loose, stones, marks, drops]) e.style.top = SHORE + "px"; mark(); }
 function mark() {
   if (!FOOT && !bands[0].there) return; // (its words have no place before it)
   /** @param {string[]} t @param {number} y */ const low = (t, y, x = LEFT) => { const p = words(t, x, y, Math.min(330, RIGHT - x)); p.classList.add("low"); return p; };
   for (const [j, e] of [...loose.querySelectorAll("i")].entries()) e.hidden = !lain(isles.filter(s => s.slab)[j]);
-  marks.replaceChildren(...isles.filter(s => bands[s.k].there && lain(s)).map(s => words([s.title, ((value[pool.named.largest?.n ?? s.i] > value[s.i] ? "" : s.claim) + s.rest).trim()].filter(Boolean), X[s.i] + s.r + 14, Y[s.i], s.w - 2 * s.r - 14)), ...bands.flatMap((b, k) => !k || bands[k + 1]?.there || k == bands.length - 1 && sand ? [words(tide(k), LEFT, !k && FOOT || b.foot)] : []), ...sand ? [low(SAND(), sand.words), low(LAST(), sand.last, LEFT + PIT)] : []);
+  marks.replaceChildren(...isles.filter(s => bands[s.k].there && lain(s)).map(s => words([s.title, ((vsize[pool.named.largest?.n ?? s.i] > vsize[s.i] ? "" : s.claim) + s.rest).trim()].filter(Boolean), X[s.i] + s.r + 14, Y[s.i], s.w - 2 * s.r - 14)), ...bands.flatMap((b, k) => !k || bands[k + 1]?.there || k == bands.length - 1 && sand ? [words(tide(k), LEFT, !k && FOOT || b.foot)] : []), ...sand ? [low(SAND(), sand.words), low(LAST(), sand.last, LEFT + PIT)] : []);
   const o = marks.getBoundingClientRect(); said = [...marks.children].map(p => { const r = p.getBoundingClientRect(); return [r.left, r.top - o.top, r.right, r.bottom - o.top]; });
 }
 /** @type {number[][]} */ let said = []; // the ground of all words: left, top, right, bottom
@@ -327,7 +326,8 @@ const me = { x: 0, y: 0, rate: 0, moved: false, there: true };
 /** The place in its band's order of who lies there: each lies below the one before, but for a few px. @param {Band} b @param {number} y */
 function turnAt(b, y) { const { ids } = b; let a = 0, z = ids.length - 1; while (a < z) { const m = a + z >> 1; if (Y[ids[m]] < y) a = m + 1; else z = m; } return a; }
 /** What it costs to stand there: the middle of five, as one of them may be pulled along by another that pays for it. @param {Band} b @param {number} j */
-const around = (b, j) => { const five = [...b.ids.subarray(Math.max(0, j - 2), j + 3)].map(i => RATE[i]).sort((p, q) => p - q); return five[five.length >> 1] ?? usual(); };
+const around = (b, j) => { const five = [...b.ids.subarray(Math.max(0, j - 2), j + 3)].map(i => fee[i] / vsize[i]).sort((p, q) => p - q); return five[five.length >> 1] ?? usual(); };
+/** Whose turn is that of one who pays so much. @param {Band} b @param {number} r */ const turnFor = (b, r) => { const last = Math.max(0, b.ids.length - 1); let j = 0; while (j < last && around(b, j) > r) j += 4; return Math.min(j, last); };
 /** How far down in vB one is on the sand, the nearest and the farthest known. @param {number} y */
 function depthAt(y) { const [from, to] = sands(), s = /** @type {NonNullable<typeof sand>} */ (sand); return from + Math.min(1, Math.max(0, (y - s.top) / (s.base - s.top))) * (to - from); }
 const sands = () => { const { coming, ends } = pool, from = coming.slice(0, ends.length).reduce((a, c) => a + c.blockVSize, 0); return [from, from + (coming.at(-1)?.blockVSize ?? 0)]; };
@@ -336,27 +336,29 @@ const sands = () => { const { coming, ends } = pool, from = coming.slice(0, ends
 /** Where one lies who pays so much. @param {number} r */
 function placeOf(r) {
   if (strip && inStrip(r) < strip * .985) return Math.min(strip - 40 * unit, inStrip(r));
-  for (const b of bands) if (b.there && b.ids.length && (around(b, b.ids.length - 1) <= r || !sand && b == bands[bands.length - 1])) { let j = 0; while (j < b.ids.length - 1 && around(b, j) > r) j += 4; return Math.max(24 * unit, Math.min(b.base - 30 * unit, Y[b.ids[Math.min(j, b.ids.length - 1)]])); }
+  for (const b of bands) if (b.there && b.ids.length && (around(b, b.ids.length - 1) <= r || !sand && b == bands[bands.length - 1])) return Math.max(24 * unit, Math.min(b.base - 30 * unit, Y[b.ids[turnFor(b, r)]]));
   if (!sand) return Math.max(24 * unit, bands[0].base - 40 * unit); let v = 0; for (const [q, size] of pool.figures.rates ?? []) { if (q < r) break; v += size; } return onSandAt(v);
 }
 /** @param {number} v in vB */ const onSandAt = v => { const [from, to] = sands(), s = /** @type {NonNullable<typeof sand>} */ (sand); return s.top + 12 + Math.min(1, Math.max(0, (v - from) / (to - from || 1))) * (s.base - s.top - 24); };
 /** How many blocks' worth lies in front. @param {number} y */ const deep = y => { if (strip && y < strip) return 0; if (onSand(y)) return depthAt(y) / 1e6; const b = bands[bandAt(y)]; return DEEP[b.ids[turnAt(b, y)]] || 0; };
 /** When one goes who lies there. @param {number} y */ const goes = y => onSand(y) ? "this can take days" : `the ${NTH[bands[bandAt(y)].wave]} wave`;
 /** @param {number} r */ const price = r => money(Math.ceil(ceilRate(r) * USUAL - 1e-9));
+/** How far below your middle they begin. */ const FAR = () => 19 * Math.sqrt(unit) + 7;
+/** Your words' ground: left, top, right, bottom; large stones that come lie clear of it. */ let tag = [NaN, NaN, NaN, NaN];
+/** Writes them. @returns {[w: number, h: number]} */ function tagged() { const t = me.moved ? `${Up(price(me.rate))}, ${goes(me.y)}` : `A fee of ${price(me.rate)} puts you here`, s = /** @type {HTMLElement} */ (you.lastElementChild); you.hidden = !me.there; if (s.textContent != t) s.textContent = t; return [s.offsetWidth, s.offsetHeight]; }
 function show(anim = 0) {
-  const y = me.y + SHORE; you.hidden = !me.there; you.style.transform = `translate(${me.x}px, ${y}px)`;
+  const [w, h] = tagged(), y = me.y + SHORE; you.style.transform = `translate(${me.x}px, ${y}px)`;
   you.style.setProperty("--size", 38 * Math.sqrt(unit) + "px");
-  const t = me.moved ? `${Up(price(me.rate))}, ${goes(me.y)}` : `A fee of ${price(me.rate)} puts you here`; const s = /** @type {HTMLElement} */ (you.lastElementChild); if (s.textContent != t) s.textContent = t;
-  const [left, top] = beside_(s.offsetWidth, s.offsetHeight); you.style.setProperty("--lean", left + "px"); you.style.setProperty("--drop", top + "px"); apart();
+  const [left, top] = beside_(w, h); you.style.setProperty("--lean", left + "px"); you.style.setProperty("--drop", top + "px"); tag = [me.x + left, me.y + top, me.x + left + w, me.y + top + h]; apart();
   if (anim && !still.matches) you.animate([{ transform: you.dataset.from }, { transform: you.style.transform }], { duration: anim, easing: "cubic-bezier(.3, 0, .1, 1)" }); you.dataset.from = you.style.transform;
 }
 /** From where a card of so much width lies that wants to begin at `x`: its paper a little nearer the sides than what is written on it. @param {number} x @param {number} w */ const card = (x, w) => Math.min(RIGHT + 6 - w, Math.max(LEFT - 6, x));
-/** Where your words stand, from your middle: below you, else above or beside you, wherever they cover no figure on a stone and no other words. While you're moved they stay below. @param {number} w @param {number} h @returns {number[]} */
-function beside_(w, h) {
-  const far = 19 * Math.sqrt(unit) + 7, within = /** @param {number} x */ x => card(x, w) - me.x, middle = within(me.x - w / 2), spots = [far, -far - h, far + h / 2, -far - h * 1.5].flatMap(y => [middle, within(me.x - w * .8), within(me.x - w * .2), within(me.x - w - 10), within(me.x + 10)].map(x => [x, y])).concat([far, -far - w].filter(x => Math.abs(within(me.x + x) - x) < 1).flatMap(x => [[x, -h / 2], [x, -h], [x, 0]])); if (held) return spots[0];
-  const figures = [-1, 0, 1].flatMap(d => rows[Math.floor(me.y / TILE) + d] ?? []).filter(i => AT[i] && says(i)).map(i => { const c = cut(i, R[i]), a = half(i, R[i]); return [X[i] - a, Y[i] - c * .5 - 2, X[i] + a, Y[i] + c * .5 + 2]; }), all = [...figures, ...said];
-  const covers = /** @param {number[]} at */ ([x, y]) => all.reduce((a, [l, t, r, b]) => a + Math.max(0, Math.min(r, me.x + x + w) - Math.max(l, me.x + x)) * Math.max(0, Math.min(b, me.y + y + h) - Math.max(t, me.y + y)), 0);
-  return spots.reduce((a, b) => covers(b) < covers(a) ? b : a);
+/** Where your words stand, from your middle: below you, else above or beside you, wherever they cover no large stone and no other words, and how much of those they still cover. While you're moved they stay below. @param {number} w @param {number} h @param {number} [x0] if you stood there @returns {number[]} */
+function beside_(w, h, x0 = me.x) {
+  const far = FAR(), within = /** @param {number} x */ x => card(x, w) - x0, spots = [far, -far - h, far + h / 2, -far - h * 1.5].flatMap(y => [.5, .8, .2, .65, .35, .95, .05].map(part => [within(x0 - w * part), y])).concat([far, -far - w].filter(x => Math.abs(within(x0 + x) - x) < 1).flatMap(x => [[x, -h / 2], [x, -h], [x, 0]])); if (held) return [...spots[0], 0];
+  const stones = [...new Set([-1, 0, 1].flatMap(d => rows[Math.floor(me.y / TILE) + d] ?? []))].filter(i => AT[i] && R[i] > 7 * unit).map(i => [X[i] - R[i], Y[i] - R[i], X[i] + R[i], Y[i] + R[i], (R[i] / (7 * unit)) ** 2]), all = [...stones, ...said.map(p => [...p, 4])];
+  const covers = /** @param {number[]} at */ ([x, y]) => all.reduce((a, [l, t, r, b, much]) => a + much * Math.max(0, Math.min(r, x0 + x + w) - Math.max(l, x0 + x)) * Math.max(0, Math.min(b, me.y + y + h) - Math.max(t, me.y + y)), 0);
+  return spots.map(at => [...at, covers(at)]).reduce((a, b) => b[2] < a[2] ? b : a);
 }
 /** Your words step aside for a card that lies over them. */
 function apart() {
@@ -368,11 +370,11 @@ function move(x, y, anim, r) { me.x = Math.min(RIGHT + 2, Math.max(LEFT - 2, x))
 /** The place in the next block that costs what the first line says. @param {boolean} [stay] no further along the water than it takes to lie free */
 function stand(stay) {
   me.rate = usual(); me.moved = false; me.there = true; me.y = placeOf(me.rate);
-  /** @param {number} x how free it lies there: off the large ones, and not on a figure */
-  const free = x => large.reduce((a, o) => { const d = Math.hypot(X[o] - x, Y[o] - me.y) - R[o]; return Math.min(a, d, tells[o] ? 5 * (d - 18 * unit) : 60); }, 60);
-  const read = open >= 0 ? X[open] : NaN; if (stay && free(me.x) >= 0) return;
-  const places = [.62, .56, .68, .5, .74, .44, .24, .82, .34, .15].map(x => x * W).filter(x => x > LEFT && x < RIGHT - 18), clear = places.filter(x => !(Math.abs(x - read) < Math.min(190, W * .42))); // clear of an open card, where the beach is wide enough for both
-  me.x = (clear.length ? clear : places).reduce((a, x) => free(x) > free(a) + 3 ? x : a);
+  /** @param {number} x how free it lies there, off the large ones */
+  const free = x => large.reduce((a, o) => { const d = Math.hypot(X[o] - x, Y[o] - me.y) - R[o]; return Math.min(a, d); }, 60);
+  const read = open >= 0 ? X[open] : NaN, words = tagged(); if (stay && free(me.x) >= 0) return;
+  const places = [spot(words[0]), ...[.62, .56, .68, .5, .74, .44, .38, .32, .26, .8, .2, .86, .14].map(x => x * W)].filter(x => x > LEFT && x < RIGHT - 18), clear = places.filter(x => !(Math.abs(x - read) < Math.min(190, W * .42))); // clear of an open card, where the beach is wide enough for both
+  me.x = (clear.length ? clear : places).map(x => ({ x, good: free(x) - beside_(...words, x)[2] })).reduce((a, b) => b.good > a.good + 3 ? b : a).x;
 }
 /** @type {{dx:number, dy:number, cy:number, from:number, far:boolean, x:number} | null} */ let held = null;
 you.onpointerdown = e => { close(); you.setPointerCapture(e.pointerId); you.classList.add("held"); held = { dx: me.x - e.pageX, dy: me.y - e.pageY, cy: e.clientY, from: e.clientY, x: e.clientX, far: false }; edge(); };
@@ -414,7 +416,7 @@ function pick(i, sought, news) {
   const g = /** @type {CanvasRenderingContext2D} */ (c.getContext("2d")); g.globalAlpha = .75; shadow(g, z * D / 2 + 1.5 * D, z * D / 2 + 3 * D, r * D); g.globalAlpha = 1; stamp(g, i, z * D / 2, z * D / 2, r * D, Y[i] < wetTo(), true);
   const came = document.createElement("span"); came.style.display = "block"; came.textContent = `Came ${SINCE[i] ? ago(SINCE[i]) : "10 hours ago"}`; if (!SINCE[i]) { came.style.visibility = "hidden"; pool.since(i).catch(() => undefined).then(at => { if (at) { came.textContent = `Came ${ago(at)}`; came.style.visibility = ""; } }); } // (its line's room is there before the answer)
   const j = b.ids.indexOf(i), there = back || j < 0 ? rateAt(Y[i]) : around(b, j), room = vsize[i] / USUAL;
-  paper(X[i], Y[i], r, [bold(moved(i)), ...news ? [news] : [], ...sought ? [back ? "Far back: this can take days" : `Goes with the ${NTH[wave]} wave, in about ${wait(wave)}`] : [], `Pays ${money(fee[i])}, yours ${price(me.rate)}`, room >= 1.15 ? `It takes ${room < 10 ? room.toFixed(1).replace(".0", "") : many(Math.round(room))} times your room in the block` : room > .87 ? "It takes as much room in the block as yours" : "It takes less room in the block than yours", POS[i] ? `About ${many(POS[i])} payments go before it` : "No payment goes before it", came, beside(X[i], Y[i], R[i], there)], rock ? undefined : c); one.classList.toggle("lit", !!sought);
+  paper(X[i], Y[i], r, [moved(i), ...news ? [news] : [], ...sought ? [back ? "Far back: this can take days" : `Goes with the ${NTH[wave]} wave, in about ${wait(wave)}`] : [], room >= 1.15 ? `Takes ${room < 10 ? room.toFixed(1).replace(".0", "") : many(Math.round(room))} times your room in the block` : room > .87 ? "Takes as much room in the block as yours" : "Takes less room in the block than yours", `Pays ${money(fee[i])}, yours ${price(me.rate)}`, POS[i] ? `About ${many(POS[i])} payments go before it` : "No payment goes before it", came, beside(X[i], Y[i], R[i], there)], rock ? undefined : c); one.classList.toggle("lit", !!sought);
   if (!rock && !still.matches) c.animate([{ transform: `scale(${R[i] / r})` }, { transform: "scale(1)" }], { duration: 260, easing: "cubic-bezier(.2, .8, .2, 1)" });
 }
 /** @param {number} p */ const often = p => p < 1 / 12 ? "hardly ever" : (([n, of]) => `${n} ${n == 1 ? "time" : "times"} in ${of}`)([[1, 10], [1, 5], [1, 3], [1, 2], [2, 3], [3, 4], [4, 5], [6, 7], [9, 10], [19, 20]].reduce((a, b) => Math.abs(b[0] / b[1] - p) < Math.abs(a[0] / a[1] - p) ? b : a));
@@ -448,7 +450,7 @@ function gather() {
   const { order, ends } = pool, come = /** @type {number[]} */ ([]), /** @type {[number, number, number][]} */ news = [], from = /** @type {number[]} */ ([]);
   bands.forEach((b, k) => { const a = ends[b.first - 1] ?? 0, z = k == bands.length - 1 ? order.length : ends[Math.min(b.wave, ends.length - 1)] ?? 0, slack = (z - a) * .02; for (let p = Math.min(a, order.length); p < z; p++) { const i = order[p]; if (AT[i] == k + 1 || AT[i] && (p - a < slack || z - p < slack || k && isles.some(s => s.i == i))) continue; news.push([i, k, (p - a) / (z - a)]); } });
   /** Its ground is free for others, in the later waves (settle): a large one's for as many small ones as lie on it. @param {number} i */
-  const off = i => { const b = bands[AT[i] - 1], n = AT[i] == 1 || slab(i) ? 0 : Math.max(1, Math.round((R[i] / (1.9 * grit)) ** 2 * .8)); for (let m = 0; m < n; m++) { const d = R[i] * Math.sqrt(m / n); b.bare.push([X[i] + d * Math.cos(m * 2.4), Y[i] + d * Math.sin(m * 2.4)]); } from.push(Y[i]); AT[i] = 0; };
+  const off = i => { const b = bands[AT[i] - 1], n = AT[i] == 1 || slab(i) ? 0 : Math.max(1, Math.round((R[i] / radius(USUAL, grit)) ** 2 * .8)); for (let m = 0; m < n; m++) { const d = R[i] * Math.sqrt(m / n); b.bare.push([X[i] + d * Math.cos(m * 2.4), Y[i] + d * Math.sin(m * 2.4)]); } from.push(Y[i]); AT[i] = 0; };
   bands.forEach((b, k) => { for (const i of [...b.ids, ...b.more.map(m => m[0])]) if (AT[i] == k + 1 && !alive(i) && !isles.some(s => s.sunk && s.i == i)) off(i); });
   /** Where one lies who belongs in a wave: there, or, as a later one may be a few heavy payments and take hundreds of light ones, in the nearest later one with room: bare ground, or fewer than half as many over its stones as it has. @param {number} k */
   const roomy = k => k ? bands.map((_, j) => j).filter(j => j && bands[j].there && (bands[j].bare.length || bands[j].over < bands[j].ids.length / 2)).sort((a, b) => Math.abs(a - k) - Math.abs(b - k))[0] ?? k : 0;
@@ -459,12 +461,12 @@ function gather() {
 }
 /** @param {number} i */
 function put(i) {
-  if (!AT[i]) return; enter(i); if (says(i)) amounts.append(figure(i)); for (const s of sheets) if (s.n >= 0 && !s.stale && (s.n + 1) * TILE > Y[i] - 2 * R[i] && s.n * TILE < Y[i] + 2 * R[i]) { const g = /** @type {CanvasRenderingContext2D} */ (s.c.getContext("2d")), x = X[i] * dpr, y = (Y[i] - s.n * TILE) * dpr; stamp(g, i, x, y, R[i] * dpr, Y[i] < wetTo()); if (job?.sheet == s || s.next) { s.stale = true; follow(); } }
+  if (!AT[i]) return; enter(i); for (const s of sheets) if (s.n >= 0 && !s.stale && (s.n + 1) * TILE > Y[i] - 2 * R[i] && s.n * TILE < Y[i] + 2 * R[i]) { const g = /** @type {CanvasRenderingContext2D} */ (s.c.getContext("2d")), x = X[i] * dpr, y = (Y[i] - s.n * TILE) * dpr; stamp(g, i, x, y, R[i] * dpr, Y[i] < wetTo()); if (job?.sheet == s || s.next) { s.stale = true; follow(); } }
 }
 const UP = 3000, BACK = 4800, REST = 5000, risen = /** @param {number} p */ p => 1 - (1 - p) ** 2.2, RISE = `linear(${Array.from({ length: 25 }, (_, i) => risen(i / 24).toFixed(4))})`; // how a small wave runs up: fast, then slower and slower
 /** One small wave up to the tide line: it keeps the stones wet, and what came in meanwhile lies there once its foam has passed. @param {boolean} [you_] it brings you too */
 async function ripple(you_) {
-  stirred = false; const [now, off] = gather(), left = [.../** @type {NodeListOf<HTMLElement>} */ (amounts.querySelectorAll("span"))].filter(s => !AT[Number(s.dataset.n)] || now.includes(Number(s.dataset.n))), clean = () => { for (const s of left) s.remove(); for (const y of off) dirty(y - 40, y + 40); }; const way = bands[0].base + 9 * unit; if (you_) { stand(); show(); priced(); }
+  stirred = false; const [now, off] = gather(), clean = () => { for (const y of off) dirty(y - 40, y + 40); }; const way = bands[0].base + 9 * unit; if (you_) { stand(); show(); priced(); }
   if (still.matches || document.hidden || scrollY > way + SHORE || !water[theme()]) { clean(); now.forEach(put); return show(); }
   setTimeout(clean, UP * .8); glaze(); const run = wash.animate([{ transform: "none", opacity: 1, easing: RISE }, { transform: `translateY(${way}px)`, opacity: 1, offset: UP / (UP + BACK), easing: "cubic-bezier(.5, 0, .8, .7)" }, { transform: "none", opacity: .15 }], UP + BACK);
   /** When the foam has come as far as a place, ms. @param {number} y */ const when = y => Math.max(120, UP * (1 - Math.max(0, 1 - (y + 10) / way) ** (1 / 2.2)));
@@ -499,14 +501,14 @@ async function wave(found, came) {
   const said = `${found.length > 1 ? `${found.length} blocks` : `Block ${many(height)}`} took ${count < 200 ? count : `about ${many(Math.round(count / 100) * 100)}`} payments${mine ? ", yours would be in it" : ""}`;
   if (!far) { await run("none", "translateY(-26px)", 900, "cubic-bezier(.4, 0, .6, 1)"); if (mine) setTimeout(() => you.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: "forwards" }), 200 + 900 * me.y / H); setTimeout(say, 650, said); await run("translateY(-26px)", `translateY(${D}px)`, 1750, "cubic-bezier(.4, .1, .65, .92)"); } else say(said);
   // everything in sight is under water: the beach is laid out again, with a strip of bare wet sand for those who come now
-  const hold = far ? anchor() : null, fresh = new Set([...came, ...stayed]); share(); strip = H * .2; { const b = bands[0], n = b.ids.length; b.more = [...b.ids].flatMap((i, j) => fresh.has(i) ? [/** @type {[number, number]} */ ([i, stayed.has(i) ? -1 : j / n])] : []); b.ids = b.ids.filter(i => !fresh.has(i)); }
+  const hold = far ? anchor() : null, fresh = new Set([...came, ...stayed]); share(); strip = FOOT ? FOOT * .4 : H * .2; { const b = bands[0], n = b.ids.length; b.more = [...b.ids].flatMap((i, j) => fresh.has(i) ? [/** @type {[number, number]} */ ([i, stayed.has(i) ? -1 : j / n])] : []); b.ids = b.ids.filter(i => !fresh.has(i)); }
   await build(true); if (mine) { me.there = false; me.moved = false; held = null; you.classList.remove("held"); } you.getAnimations().forEach(a => a.cancel()); again(); hold?.();
   film.style.top = SHORE + bands[0].base + "px"; film.style.height = H * 1.5 + "px"; await painted(); await breath();
   if (!far) { film.animate([{ opacity: 1 }, { opacity: 1, offset: .35 }, { opacity: 0 }], { duration: 7000 }); await sleep(120); const back = run(`translateY(${D}px)`, "none", 2800, "cubic-bezier(.3, .1, .2, 1)"); await sleep(1500); if (kept >= 0) keep(kept, keptY, height, took.has(kept)); await back; sea.getAnimations().forEach(a => a.cancel()); }
   dry = true; await sleep(3500); if (mine) await ripple(true); priced(); dry = false;
 }
 /** The payment you had touched, after the block. @param {number} i @param {number} y where it lay @param {number} height @param {boolean} went */
-function keep(i, y, height, went) { if (AT[i] && !went) return pick(i, false, `Block ${many(height)} left it for the next`); open = i; paper(X[i], y, 0, [bold(moved(i)), went ? `went into block ${many(height)}` : "isn’t waiting any more"]); one.classList.remove("lit"); }
+function keep(i, y, height, went) { if (AT[i] && !went) return pick(i, false, `Block ${many(height)} left it for the next`); open = i; paper(X[i], y, 0, [moved(i), went ? `went into block ${many(height)}` : "isn’t waiting any more"]); one.classList.remove("lit"); }
 /** One who is far down sees nothing move while the beach before it, or the heading, changes. The stones in the middle of the screen stay where they are, by their median: a wave laid out anew mixes them a little. */
 function anchor() {
   const y = scrollY + H / 2 - SHORE, foot = () => beach.offsetHeight, edge = y + SHORE > foot() ? foot : sand && y > sand.top ? (y > (sand.top + sand.base) / 2 ? () => SHORE + (sand?.base ?? NaN) : () => SHORE + (sand?.top ?? NaN)) : null;

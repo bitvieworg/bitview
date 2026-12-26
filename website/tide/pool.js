@@ -12,7 +12,7 @@ import { Line } from "./line.js";
 /** What `told` hears: every list holds numbers of payments. `first`: the first anybody hears; `missed`: nobody looked for long, or the server was silent: draw what is, play nothing. `undone`: heights of blocks that count no more.
  * @typedef {Change & { first: boolean, missed: boolean, blocks: Block[], undone: number[] }} News */
 /** @typedef {{ silent: boolean, heard: number, look?: { news: News, columns: Columns, order: Int32Array, ends: number[], coming: Coming[], figures: Figures, named: Named } }} Told */
-/** Those of the payments known one by one behind the next block that move most and take most room, and since when they wait (ms; undefined: not told). @typedef {{ largest?: { n: number, since?: number }, heaviest?: { n: number, since?: number } }} Named */
+/** The one of the payments known one by one behind the next block that takes most room, and since when it waits (ms; undefined: not told). @typedef {{ largest?: { n: number, since?: number } }} Named */
 
 /** Between two looks, and after which silence the page is told, in ms. */
 const EVERY = 4000, SILENT = 15_000;
@@ -45,7 +45,7 @@ const inBlock = (n) => found.some(({ ids }) => ids?.has(line.idOf(n)));
 /** The server's words on the groups, and where each ended, as last told. @type {Coming[]} */ let told = [];
 /** @type {number[]} */ let ends = [];
 /** @type {Figures} */ const figures = {};
-/** When those named came, in ms, by ID. @type {Map<string, number>} */ let dates = new Map();
+/** When the one named came, in ms, by ID. @type {Map<string, number>} */ let dates = new Map();
 let heard = 0, turn = 0, seen = false;
 
 const same = (/** @type {unknown} */ a, /** @type {unknown} */ b) => JSON.stringify(a) === JSON.stringify(b);
@@ -146,12 +146,11 @@ const since = async (ids) => (await json(`/api/v1/transaction-times?${ids.map((i
 
 /** @param {Int32Array[]} groups @returns {Promise<Named>} */
 async function name([, ...groups]) {
-  const { value, vsize } = line.columns, most = (/** @type {Float64Array} */ column) => groups.reduce((/** @type {number | undefined} */ best, list) => list.reduce((/** @type {number | undefined} */ best, n) => (best === undefined || column[n] > column[best] ? n : best), best), undefined);
-  const found = Object.entries({ largest: most(value), heaviest: most(vsize) }).flatMap(([what, n]) => (n === undefined ? [] : [{ what, n, id: line.idOf(n) }])), asked = [...new Set(found.map(({ id }) => id).filter((id) => !dates.has(id)))];
+  const { vsize } = line.columns, n = groups.reduce((/** @type {number | undefined} */ best, list) => list.reduce((/** @type {number | undefined} */ best, n) => (best === undefined || vsize[n] > vsize[best] ? n : best), best), undefined);
+  if (n === undefined) return {};
   // (Without an answer the picture stands all the same, and the next look asks again.)
-  const told = asked.length ? await since(asked).catch((error) => (console.warn(error), [])) : [];
-  dates = new Map([...dates, ...asked.map((id, i) => /** @type {[string, number | undefined]} */ ([id, told[i]]))].filter(/** @returns {entry is [string, number]} */ (entry) => entry[1] !== undefined && found.some(({ id }) => id === entry[0])));
-  return Object.fromEntries(found.map(({ what, n, id }) => [what, { n, since: dates.get(id) }]));
+  const id = line.idOf(n); if (!dates.has(id)) { const [at] = await since([id]).catch((error) => (console.warn(error), [])); dates = new Map(at ? [[id, at]] : []); }
+  return { largest: { n, since: dates.get(id) } };
 }
 
 /** @param {{ coming: Coming[], groups: Int32Array[], named: Named }} now */
@@ -226,7 +225,7 @@ export async function find(id) {
 
 onmessage = async ({ data }) => {
   if ("hidden" in data) { hidden = data.hidden; away ||= hidden; wake(); }
-  if (data.ask) postMessage({ found: data.ticket, ...(await { find, since: (/** @type {number} */ n) => since([line.idOf(n)]).then(([at]) => at) }[/** @type {"find" | "since"} */ (data.ask)](data.of).then((answer) => ({ answer }), (error) => ({ error: String(error.message ?? error) }))) });
+  if (data.ask) postMessage({ found: data.ticket, ...(await { find, since: (/** @type {number} */ n) => since([line.idOf(n)]).then(([at]) => at), open: (/** @type {string} */ id) => json(`/api/tx/${id}`, PATIENCE) }[/** @type {"find" | "since" | "open"} */ (data.ask)](data.of).then((answer) => ({ answer }), (error) => ({ error: String(error.message ?? error) }))) });
 };
 self.addEventListener("online", () => wake());
 run();
