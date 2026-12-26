@@ -63,6 +63,13 @@
     900.0
    ]
   },
+  "assets/fonts/InterVariable.first.woff2": {
+   "sha256": "eda8752fa7500007269995fe24b7abe9a4e3f10efc954ec39f9525765badbaad",
+   "weights": [
+    400.0,
+    900.0
+   ]
+  },
   "assets/fonts/Jost-500.any-second-now.woff2": {
    "sha256": "35094670b5940491dd5ca32965795f50518fa91a843e1879aa1fec88f2743699",
    "weights": [
@@ -334,13 +341,6 @@
    "weights": [
     400,
     400
-   ]
-  },
-  "assets/fonts/InterVariable.first.woff2": {
-   "sha256": "7c77e4d91fe62c26861a11c261f8b7ea0e11fc79edd57ebb75aaae8cd421fc48",
-   "weights": [
-    400.0,
-    900.0
    ]
   },
   "tide/gabarito-500.woff2": {
@@ -682,6 +682,169 @@
     0.0
    ],
    "bands": []
+  },
+  "assets/fonts/InterVariable.first.woff2 400 900 100 100 normal": {
+   "vertical": [
+    0.96875,
+    0.24121,
+    0.0
+   ],
+   "bands": [
+    {
+     "weight": [
+      400.0,
+      425
+     ],
+     "local": [
+      "ArialMT",
+      "Arial"
+     ],
+     "size": 1.0708,
+     "glyphs": {
+      "U+30-39": 1.16594
+     }
+    },
+    {
+     "weight": [
+      426,
+      475
+     ],
+     "local": [
+      "ArialMT",
+      "Arial"
+     ],
+     "size": 1.07633,
+     "glyphs": {
+      "U+30-39": 1.1653
+     }
+    },
+    {
+     "weight": [
+      476,
+      525
+     ],
+     "local": [
+      "ArialMT",
+      "Arial"
+     ],
+     "size": 1.08187,
+     "glyphs": {
+      "U+30-39": 1.16467
+     }
+    },
+    {
+     "weight": [
+      526,
+      575
+     ],
+     "local": [
+      "ArialMT",
+      "Arial"
+     ],
+     "size": 1.0874,
+     "glyphs": {
+      "U+30-39": 1.16404
+     }
+    },
+    {
+     "weight": [
+      576,
+      625
+     ],
+     "local": [
+      "Arial-BoldMT",
+      "Arial Bold"
+     ],
+     "size": 1.01394,
+     "glyphs": {
+      "U+30-39": 1.16341
+     }
+    },
+    {
+     "weight": [
+      626,
+      675
+     ],
+     "local": [
+      "Arial-BoldMT",
+      "Arial Bold"
+     ],
+     "size": 1.01907,
+     "glyphs": {
+      "U+30-39": 1.16277
+     }
+    },
+    {
+     "weight": [
+      676,
+      725
+     ],
+     "local": [
+      "Arial-BoldMT",
+      "Arial Bold"
+     ],
+     "size": 1.02421,
+     "glyphs": {
+      "U+30-39": 1.16214
+     }
+    },
+    {
+     "weight": [
+      726,
+      775
+     ],
+     "local": [
+      "Arial-BoldMT",
+      "Arial Bold"
+     ],
+     "size": 1.03049,
+     "glyphs": {
+      "U+30-39": 1.16137
+     }
+    },
+    {
+     "weight": [
+      776,
+      825
+     ],
+     "local": [
+      "Arial-BoldMT",
+      "Arial Bold"
+     ],
+     "size": 1.03676,
+     "glyphs": {
+      "U+30-39": 1.1606
+     }
+    },
+    {
+     "weight": [
+      826,
+      875
+     ],
+     "local": [
+      "Arial-BoldMT",
+      "Arial Bold"
+     ],
+     "size": 1.04361,
+     "glyphs": {
+      "U+30-39": 1.15975
+     }
+    },
+    {
+     "weight": [
+      876,
+      900.0
+     ],
+     "local": [
+      "Arial-BoldMT",
+      "Arial Bold"
+     ],
+     "size": 1.05045,
+     "glyphs": {
+      "U+30-39": 1.15891
+     }
+    }
+   ]
   },
   "assets/fonts/Jost-500.any-second-now.woff2 500 500 100 100 normal": {
    "vertical": [
@@ -2389,169 +2552,6 @@
     }
    ]
   },
-  "assets/fonts/InterVariable.first.woff2 400 900 100 100 normal": {
-   "vertical": [
-    0.96875,
-    0.24121,
-    0.0
-   ],
-   "bands": [
-    {
-     "weight": [
-      400.0,
-      425
-     ],
-     "local": [
-      "ArialMT",
-      "Arial"
-     ],
-     "size": 1.0708,
-     "glyphs": {
-      "U+30-39": 1.16594
-     }
-    },
-    {
-     "weight": [
-      426,
-      475
-     ],
-     "local": [
-      "ArialMT",
-      "Arial"
-     ],
-     "size": 1.07633,
-     "glyphs": {
-      "U+30-39": 1.1653
-     }
-    },
-    {
-     "weight": [
-      476,
-      525
-     ],
-     "local": [
-      "ArialMT",
-      "Arial"
-     ],
-     "size": 1.08187,
-     "glyphs": {
-      "U+30-39": 1.16467
-     }
-    },
-    {
-     "weight": [
-      526,
-      575
-     ],
-     "local": [
-      "ArialMT",
-      "Arial"
-     ],
-     "size": 1.0874,
-     "glyphs": {
-      "U+30-39": 1.16404
-     }
-    },
-    {
-     "weight": [
-      576,
-      625
-     ],
-     "local": [
-      "Arial-BoldMT",
-      "Arial Bold"
-     ],
-     "size": 1.01394,
-     "glyphs": {
-      "U+30-39": 1.16341
-     }
-    },
-    {
-     "weight": [
-      626,
-      675
-     ],
-     "local": [
-      "Arial-BoldMT",
-      "Arial Bold"
-     ],
-     "size": 1.01907,
-     "glyphs": {
-      "U+30-39": 1.16277
-     }
-    },
-    {
-     "weight": [
-      676,
-      725
-     ],
-     "local": [
-      "Arial-BoldMT",
-      "Arial Bold"
-     ],
-     "size": 1.02421,
-     "glyphs": {
-      "U+30-39": 1.16214
-     }
-    },
-    {
-     "weight": [
-      726,
-      775
-     ],
-     "local": [
-      "Arial-BoldMT",
-      "Arial Bold"
-     ],
-     "size": 1.03049,
-     "glyphs": {
-      "U+30-39": 1.16137
-     }
-    },
-    {
-     "weight": [
-      776,
-      825
-     ],
-     "local": [
-      "Arial-BoldMT",
-      "Arial Bold"
-     ],
-     "size": 1.03676,
-     "glyphs": {
-      "U+30-39": 1.1606
-     }
-    },
-    {
-     "weight": [
-      826,
-      875
-     ],
-     "local": [
-      "Arial-BoldMT",
-      "Arial Bold"
-     ],
-     "size": 1.04361,
-     "glyphs": {
-      "U+30-39": 1.15975
-     }
-    },
-    {
-     "weight": [
-      876,
-      900.0
-     ],
-     "local": [
-      "Arial-BoldMT",
-      "Arial Bold"
-     ],
-     "size": 1.05045,
-     "glyphs": {
-      "U+30-39": 1.15891
-     }
-    }
-   ]
-  },
   "tide/gabarito-500.woff2 500 500 100 100 normal": {
    "vertical": [
     0.94,
@@ -2605,10 +2605,12 @@
   "assets/fonts/Jost-600.any-second-now.woff2 in assets/fonts/Jost-600.any-second-now.woff2": "U+20-A0, U+B7, U+2013, U+2018-2019, U+201C-201D, U+2026, U+2039-203A, U+2212",
   "assets/fonts/Lilex.core.woff2 in assets/fonts/Lilex.core.woff2 assets/fonts/Lilex.rest.woff2": "U+20-AC, U+AE-17F, U+18F, U+192, U+1A0-1A1, U+1AF-1B0, U+1CD-1DC, U+1EA-1EB, U+1FC-1FF, U+218-21B, U+237, U+259, U+2BB-2BC, U+2C6-2C7, U+2D8-2DD, U+300-304, U+306-30C, U+312, U+315, U+31B, U+323, U+326-328, U+37E-3CE, U+400-4C2, U+4CF-4D9, U+4DC-4E9, U+4EE-4F9, U+1E28-1E29, U+1E80-1E85, U+1EA0-1EF9, U+2000-2015, U+2018-201A, U+201C-201E, U+2020-2022, U+2026-2030, U+2032-2033, U+2039-203A, U+205F-2070, U+2074-2079, U+2080-2089, U+20A1, U+20A4, U+20A6, U+20A8-20AE, U+20B1-20B2, U+20B4-20B5, U+2116, U+2122, U+2126, U+212E-215E, U+2190-2199, U+21A9-21AA, U+21B0-21B3, U+21B6-21B7, U+21BA-21BB, U+21C4, U+21C6, U+2202, U+2206, U+220F-2212, U+2215, U+2219-221A, U+221E, U+222B, U+2248, U+2260, U+2264-2265, U+2500-259F, U+25CA-25CB, U+25CF-25D4, U+25D6-25D7, U+25DC-25DF, U+25EF, U+2713, U+FFFD",
   "assets/fonts/InstrumentSerif-Regular.woff2 in assets/fonts/InstrumentSerif-Regular.woff2": "U+20-7E, U+A0-A3, U+A5, U+A7-AB, U+AE-B0, U+B4, U+B6-B8, U+BA-BB, U+BF-107, U+10A-113, U+116-11B, U+11E-123, U+126-127, U+12A-12B, U+12E-133, U+136-137, U+139-13E, U+141-148, U+14A-14D, U+150-15B, U+15E-161, U+164-165, U+16A-17E, U+1CD-1CE, U+218-21B, U+237, U+2C6-2C7, U+2D8-2DD, U+300-308, U+30A-30C, U+326-328, U+1E80-1E85, U+1EF2-1EF3, U+2013-2014, U+2018-201A, U+201C-201E, U+2022-2030, U+2039-203A, U+20AC, U+2122, U+2212",
-  "assets/fonts/InterVariable.core.woff2 in assets/fonts/InterVariable.core.woff2 assets/fonts/InterVariable.rest.woff2": "U+20-AC, U+AE-148, U+14A-1C3, U+1C5-254, U+256-27B, U+27E-284, U+286-290, U+292-2A4, U+2A6-304, U+306-30A, U+30C, U+30F, U+313, U+315, U+31B, U+323, U+326-328, U+32C, U+337-338, U+342-343, U+346-3D7, U+3DC-3DD, U+3F0-3F6, U+3F9-3FA, U+3FC-479, U+480-49D, U+4A0-4FF, U+1D00, U+1D0D, U+1D1B, U+1D43, U+1D47-1D49, U+1D4D, U+1D4F-1D50, U+1D52, U+1D56-1D58, U+1D5B, U+1D62-1D65, U+1D9C, U+1DA0, U+1DBB, U+1DBF-200B, U+2012-2026, U+2030-2044, U+207F-20AF, U+20B1-214D, U+2153-2195, U+2202-2212, U+221A-221E, U+222B-2260, U+2264-2265, U+25A0-25AA, U+25B2-25CB, U+25CF, U+25E6, U+263C, U+2665, U+266A-266B",
+  "assets/fonts/InterVariable.core.woff2 in assets/fonts/InterVariable.core.woff2 assets/fonts/InterVariable.first.woff2 assets/fonts/InterVariable.rest.woff2": "U+20-AC, U+AE-148, U+14A-1C3, U+1C5-254, U+256-27B, U+27E-284, U+286-290, U+292-2A4, U+2A6-304, U+306-30A, U+30C, U+30F, U+313, U+315, U+31B, U+323, U+326-328, U+32C, U+337-338, U+342-343, U+346-3D7, U+3DC-3DD, U+3F0-3F6, U+3F9-3FA, U+3FC-479, U+480-49D, U+4A0-4FF, U+1D00, U+1D0D, U+1D1B, U+1D43, U+1D47-1D49, U+1D4D, U+1D4F-1D50, U+1D52, U+1D56-1D58, U+1D5B, U+1D62-1D65, U+1D9C, U+1DA0, U+1DBB, U+1DBF-200B, U+2012-2026, U+2030-2044, U+207F-20AF, U+20B1-214D, U+2153-2195, U+2202-2212, U+221A-221E, U+222B-2260, U+2264-2265, U+25A0-25AA, U+25B2-25CB, U+25CF, U+25E6, U+263C, U+2665, U+266A-266B",
+  "assets/fonts/InterVariable.first.woff2 in assets/fonts/InterVariable.core.woff2 assets/fonts/InterVariable.first.woff2 assets/fonts/InterVariable.rest.woff2": "U+20-AC, U+AE-148, U+14A-1C3, U+1C5-254, U+256-27B, U+27E-284, U+286-290, U+292-2A4, U+2A6-304, U+306-30A, U+30C, U+30F, U+313, U+315, U+31B, U+323, U+326-328, U+32C, U+337-338, U+342-343, U+346-3D7, U+3DC-3DD, U+3F0-3F6, U+3F9-3FA, U+3FC-479, U+480-49D, U+4A0-4FF, U+1D00, U+1D0D, U+1D1B, U+1D43, U+1D47-1D49, U+1D4D, U+1D4F-1D50, U+1D52, U+1D56-1D58, U+1D5B, U+1D62-1D65, U+1D9C, U+1DA0, U+1DBB, U+1DBF-200B, U+2012-2026, U+2030-2044, U+207F-20AF, U+20B1-214D, U+2153-2195, U+2202-2212, U+221A-221E, U+222B-2260, U+2264-2265, U+25A0-25AA, U+25B2-25CB, U+25CF, U+25E6, U+263C, U+2665, U+266A-266B",
   "assets/fonts/Jost-500.any-second-now.woff2 in assets/fonts/Jost-500.any-second-now.woff2 assets/fonts/Jost-600.any-second-now.woff2": "U+20-A0, U+B7, U+2013, U+2018-2019, U+201C-201D, U+2026, U+2039-203A, U+2212",
   "assets/fonts/Jost-600.any-second-now.woff2 in assets/fonts/Jost-500.any-second-now.woff2 assets/fonts/Jost-600.any-second-now.woff2": "U+20-A0, U+B7, U+2013, U+2018-2019, U+201C-201D, U+2026, U+2039-203A, U+2212",
-  "assets/fonts/InterVariable.core.woff2 in assets/fonts/InterVariable.core.woff2": "U+20-AC, U+AE-148, U+14A-17F, U+192, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+394, U+3A3, U+3C3, U+2000-200B, U+2012-2026, U+2030-2044, U+20AC, U+2122, U+2190-2195, U+2202-2212, U+221A-221E, U+222B-2260, U+2264-2265, U+25A0-25AA, U+25B2-25CB, U+25CF, U+25E6",
+  "assets/fonts/InterVariable.core.woff2 in assets/fonts/InterVariable.core.woff2 assets/fonts/InterVariable.first.woff2": "U+20-AC, U+AE-148, U+14A-17F, U+192, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+394, U+3A3, U+3C3, U+2000-200B, U+2012-2026, U+2030-2044, U+20AC, U+2122, U+2190-2195, U+2202-2212, U+221A-221E, U+222B-2260, U+2264-2265, U+25A0-25AA, U+25B2-25CB, U+25CF, U+25E6",
+  "assets/fonts/InterVariable.first.woff2 in assets/fonts/InterVariable.core.woff2 assets/fonts/InterVariable.first.woff2": "U+20-AC, U+AE-148, U+14A-17F, U+192, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+394, U+3A3, U+3C3, U+2000-200B, U+2012-2026, U+2030-2044, U+20AC, U+2122, U+2190-2195, U+2202-2212, U+221A-221E, U+222B-2260, U+2264-2265, U+25A0-25AA, U+25B2-25CB, U+25CF, U+25E6",
   "miners/fonts/BricolageGrotesque-ExtraBold.miners.woff2 in miners/fonts/BricolageGrotesque-ExtraBold.miners.woff2": "U+20-A0, U+B7, U+D7, U+2013-2014, U+2018-2019, U+201C-201D, U+2026, U+2212",
   "assets/fonts/BigShouldersDisplay-800.benchmarks.woff2 in assets/fonts/BigShouldersDisplay-800.benchmarks.woff2": "U+20-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-323, U+2013-2014, U+2018-201A, U+201C-201E, U+2022-2026, U+2032-2033, U+2039-203A, U+2044-2074, U+20AC, U+2122, U+2212-2215",
   "assets/fonts/Fraunces.blog.woff2 in assets/fonts/Fraunces.blog.woff2": "U+20-7E, U+A0-FF, U+2013-2014, U+2018-201A, U+201C-201E, U+2022-2026, U+2212",
@@ -2649,8 +2651,6 @@
   "assets/fonts/Gabarito-600.size.woff2 in assets/fonts/Gabarito-600.size.woff2 assets/fonts/Gabarito-800.size.woff2": "U+20-A0, U+2019, U+2039-203A",
   "assets/fonts/Gabarito-800.size.woff2 in assets/fonts/Gabarito-600.size.woff2 assets/fonts/Gabarito-800.size.woff2": "U+20-A0, U+2019, U+2039-203A",
   "assets/fonts/YoungSerif.sponsors.woff2 in assets/fonts/YoungSerif.sponsors.woff2": "U+20-AC, U+AE-FF, U+2013-2014, U+2018-2019, U+201C-201D, U+2026",
-  "assets/fonts/InterVariable.core.woff2 in assets/fonts/InterVariable.core.woff2 assets/fonts/InterVariable.first.woff2 assets/fonts/InterVariable.rest.woff2": "U+20-AC, U+AE-148, U+14A-1C3, U+1C5-254, U+256-27B, U+27E-284, U+286-290, U+292-2A4, U+2A6-304, U+306-30A, U+30C, U+30F, U+313, U+315, U+31B, U+323, U+326-328, U+32C, U+337-338, U+342-343, U+346-3D7, U+3DC-3DD, U+3F0-3F6, U+3F9-3FA, U+3FC-479, U+480-49D, U+4A0-4FF, U+1D00, U+1D0D, U+1D1B, U+1D43, U+1D47-1D49, U+1D4D, U+1D4F-1D50, U+1D52, U+1D56-1D58, U+1D5B, U+1D62-1D65, U+1D9C, U+1DA0, U+1DBB, U+1DBF-200B, U+2012-2026, U+2030-2044, U+207F-20AF, U+20B1-214D, U+2153-2195, U+2202-2212, U+221A-221E, U+222B-2260, U+2264-2265, U+25A0-25AA, U+25B2-25CB, U+25CF, U+25E6, U+263C, U+2665, U+266A-266B",
-  "assets/fonts/InterVariable.first.woff2 in assets/fonts/InterVariable.core.woff2 assets/fonts/InterVariable.first.woff2 assets/fonts/InterVariable.rest.woff2": "U+20-AC, U+AE-148, U+14A-1C3, U+1C5-254, U+256-27B, U+27E-284, U+286-290, U+292-2A4, U+2A6-304, U+306-30A, U+30C, U+30F, U+313, U+315, U+31B, U+323, U+326-328, U+32C, U+337-338, U+342-343, U+346-3D7, U+3DC-3DD, U+3F0-3F6, U+3F9-3FA, U+3FC-479, U+480-49D, U+4A0-4FF, U+1D00, U+1D0D, U+1D1B, U+1D43, U+1D47-1D49, U+1D4D, U+1D4F-1D50, U+1D52, U+1D56-1D58, U+1D5B, U+1D62-1D65, U+1D9C, U+1DA0, U+1DBB, U+1DBF-200B, U+2012-2026, U+2030-2044, U+207F-20AF, U+20B1-214D, U+2153-2195, U+2202-2212, U+221A-221E, U+222B-2260, U+2264-2265, U+25A0-25AA, U+25B2-25CB, U+25CF, U+25E6, U+263C, U+2665, U+266A-266B",
   "tide/gabarito-500.woff2 in tide/gabarito-500.woff2": "U+20-A0, U+A2, U+2019, U+2026",
   "assets/fonts/NationalPark-Bold.trail.woff2 in assets/fonts/NationalPark-Bold.trail.woff2": "U+20, U+24-25, U+2C, U+2E, U+30-39, U+41-42, U+44-46, U+48-4F, U+52-55, U+57, U+61-69, U+6B-70, U+72-77, U+79, U+2013, U+2019, U+2026, U+2212"
  }
