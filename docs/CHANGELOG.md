@@ -70,8 +70,9 @@ In short, since v2026.12.4:
 
 - **If you only visit the site:** Tide, a new page, shows the payments waiting for a block as stones on a beach. The Catalog
   is new: Bitcoin today in seven subjects. Explorer shows a new block about a second after the server has it, and no longer
-  calls change sent or received ("Website" below). Studio can chart the new series, and the Changes page
-  ([/changes/](https://bitview.space/changes/)) says what to ask instead of more former series names.
+  calls change sent or received. Thirteen pages are ready to use sooner on a slow line ("Website" below). Studio can chart
+  the new series, and the Changes page ([/changes/](https://bitview.space/changes/)) says what to ask instead of more
+  former series names.
 - **New, in the API (no page shows the new routes yet):** how much bitcoin matches a rule of your own, by when it last
   moved and the price then; what each payment in a block sent, and what kinds of notes the block carried; what to pay
   now to be in a block within the hour or within the day, and how soon each of many fee rates would get in; where the
