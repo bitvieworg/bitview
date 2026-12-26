@@ -18,7 +18,8 @@ All notable changes to Bitview will be documented in this file.
 - An address where nothing is has a search over all pages, which also opens a block, a transaction or an address.
 - Tide's beach looks like real shingle now, and nothing covers the large stones or your own. A stone you touch says how
   much bitcoin it moves at least, with what may be change left out.
-- A link to Bitview's home shows a new picture: its name in tall letters, with its logo and things from its pages on top.
+- A link to Bitview's home shows a new picture: its name in tall letters, with its logo and things from its pages on top
+  and behind.
 
 ## [v2026.12.5](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.5) - 2026-12-26
 
