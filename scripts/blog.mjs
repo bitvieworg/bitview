@@ -44,7 +44,8 @@
 // ending on each day of that span (days closed before the post's); every day a post quotes, its own too, has closed; its
 // text must be the value as that format writes it (website/blog/format.js), or the run fails saying what it should
 // read. A number written without <data> is its day's, checked before its release, never again.
-// <bitview-chart series="id id…" from="YYYY-MM-DD" format="pct" label="…"> is a chart of served series; its text is
+// <bitview-chart series="id id…" from="YYYY-MM-DD" format="pct" label="…"> is a chart of served series (a daily
+// sum by its last 24 hours, id_sum_24h, so it never ends on a day just begun); its text is
 // the claim the chart makes; its `names`, one a series split by "|", name each line at its end (a chart of two or more
 // lines has them, so no colour needs a key; the lead chart too, its first the figure's name in its since line). The lead
 // chart's claim writes its first series' value on the published day: the post's figure, the panel's headline and end
@@ -376,7 +377,13 @@ const at = (id, date) => {
 /** @type {Map<string, Promise<unknown>>} */
 const servedIds = new Map();
 /** A series served by day, asked once each; else an error naming it. @param {string} id */
-const served = (id) => servedIds.get(id) ?? servedIds.set(id, get(id, 0, 1)).get(id);
+const served = (id) => servedIds.get(id) ?? servedIds.set(id, get(id, 0, 1).then(() => wholeDays(id))).get(id);
+/** Refuses a sum by calendar day, which a chart would end on the day just begun, near 0: its last 24 hours' sum, served beside it, reads the same at each close. @param {string} id */
+async function wholeDays(id) {
+  const day = `${id}_sum_24h`, { status } = await fetch(`${SERVER}/api/series/${day}/day1?start=0&end=1`);
+  if (status === 200) throw new Error(`${id} is a sum by calendar day, whose last day is still running: chart ${day}`);
+  if (status !== 404) throw new Error(`${day}: ${status} from ${SERVER}`);
+}
 
 /**
  * A series' `span`-day changes, one ending on each day from `from` to `to`: their median, or with `least` the least of
@@ -425,7 +432,7 @@ async function checked(post) {
       problems.push(`${post.path}: ${whole}: ${/** @type {Error} */ (error).message}`);
     }
   }
-  // (Each chart's series served by day, and its first day a served one.)
+  // (Each chart's series served by day, never a sum by calendar day, and its first day a served one.)
   for (const b of post.blocks.filter((b) => b.tag === "bitview-chart")) {
     if (b.attrs.from && !days.has(b.attrs.from)) problems.push(`${post.path}: the chart of ${b.attrs.series}: from="${b.attrs.from}" isn't a day on ${SERVER}`);
     await Promise.all(b.attrs.series.split(" ").map((id) => served(id).catch((/** @type {Error} */ error) => problems.push(`${post.path}: the chart of ${b.attrs.series}: ${error.message}`))));
