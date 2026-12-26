@@ -1,46 +1,110 @@
 // @ts-check
-// Home: the sentences, the arrows and keys, the way out and back; what runs by itself is hero.js's. What stands on the page is page.js's; how it looks and moves is home.css's.
-import APPS from "./apps.json" with { type: "json" };
-import { cards, name } from "./card.js";
-import { hero } from "./hero.js";
-import { readAll, sentence } from "./lines.js";
-import { draw, row } from "./page.js";
+// Home: the sentences, the pictures as one comes to them, the arrows and keys, the way out and back; what runs by itself is hero.js's. What stands in the big place is page.js's; how it looks and moves is home.css's.
 import { always, tab } from "./store.js";
+import { hero } from "./hero.js";
+import { BIG, draw, got, view } from "./page.js";
+import { enliven } from "./living.js";
 
-const $ = (/** @type {string} */ s) => /** @type {HTMLElement} */ (document.querySelector(s)), all = (/** @type {string} */ s) => /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(s));
+const $ = (/** @type {string} */ s) => /** @type {HTMLElement} */ (document.querySelector(s)), all = (/** @type {string} */ s, from = /** @type {ParentNode} */ (document)) => /** @type {NodeListOf<HTMLElement>} */ (from.querySelectorAll(s));
 const big = $(".big"), shows = $(".shows"), under = $(".under"), reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const upTo = (/** @type {Event} */ e, /** @type {string} */ s) => /** @type {HTMLElement | null} */ (/** @type {Element} */ (e.target).closest?.(s) ?? null);
 const left = /** @type {any} */ (globalThis).left;
 
-const place = hero(big, under, reduced), card = cards(place, reduced, () => { dressRows($(".about")); rest($(".about")); });
+/** What the first screen shows has come: the top's next pictures and figures wait for it. */
+const first = Promise.withResolvers();
+let stands = false;
+first.promise.then(() => { stands = true; });
+const place = hero(big, under, reduced, first.promise);
 let above = true;
 new IntersectionObserver(([it]) => { above = it.isIntersecting; }).observe(under);
 
-// ── The sentences ──
+// ── The sentences: read as one comes near, and anew every minute the page is seen. One that can't be read leaves the figure that stands ──
 
-// (Read anew every minute the page is seen, and as soon as it is seen again: "right now" is said of the live price.)
-let reads = false, readAt = 0;
-function read() {
-  if (reads || document.hidden || Date.now() - readAt < 30_000) return;
-  reads = true;
-  readAt = Date.now();
-  readAll((app) => {
-    place.tell(app);
-    card.tell(app);
+/** Which were asked for, and when each has been said, or couldn't be. */
+const told = /** @type {Map<string, Promise<void>>} */ (new Map());
+const tell = (/** @type {string} */ app) => { told.set(app, say(app)); };
+async function say(/** @type {string} */ app) {
+  try {
+    const { figures, sentence } = await import("./lines.js"); // (asked for with the first sentence: with its dozen modules it stood in the first picture's way)
+    const its = await figures(app), card = sentence(app, its), top = sentence(app, its, true);
+    for (const it of all(`[data-line="${app}"]`)) { const words = it.matches(".value") ? top : card; if (it.innerHTML !== words) it.innerHTML = words; }
+    got.set(app, its ?? null);
     for (const it of all(`[data-drawn="${app}"]`)) draw(it);
-    for (const it of all(`[data-line="${app}"]`)) { const now = sentence(app, it.closest(".show, .wide") ? "long" : "short"); if (it.innerHTML !== now) it.innerHTML = now; }
-  }).finally(() => { reads = false; if (!readAt) read(); }); // (a line that came back meanwhile: what hung on the lost one is asked for again)
+    for (const it of all(`[data-views][data-app="${app}"]`)) look(it);
+    place.tell(app);
+    if (app === "rate") await flaps();
+    if (app === "calendar") await squares();
+  } catch (error) { console.warn(`${app}: its figure couldn't be read`, error); }
 }
-read();
-setInterval(read, 60_000);
-document.addEventListener("visibilitychange", read);
-addEventListener("pageshow", read);
-addEventListener("online", () => { readAt = 0; read(); });
+/** Rate's board shows what its caption says, whatever that is: the last known figure, the one the page was left with, a new one. */
+async function flaps() {
+  const { show } = await import("./board.js"), figure = $('[data-line="rate"] b').textContent ?? "";
+  for (const it of all(".board")) show(it, figure);
+}
+/** A card whose picture goes by its figures takes the one they ask for: before any was asked for just its name, else the other once it is whole. @param {HTMLElement} card */
+function look(card) {
+  const { app = "", view: was } = card.dataset, name = view(app), old = /** @type {HTMLElement} */ (card.querySelector("picture:last-of-type, :scope > img:last-of-type"));
+  if (name === was) return;
+  const as = (/** @type {string} */ text) => text.replace(new RegExp(`/${was}([^/?]*\\.webp)(\\?[^\\s",]*)?`, "g"), `/${name}$1`); // (its file, never a folder; and a version that was the other's)
+  card.dataset.view = name, card.dataset.again = as(card.dataset.again ?? "");
+  if (!card.matches(".on")) return void (old.outerHTML = as(old.outerHTML));
+  old.insertAdjacentHTML("afterend", as(old.outerHTML));
+  const next = /** @type {HTMLElement} */ (old.nextElementSibling), img = next.querySelector("img") ?? next;
+  img.style.visibility = "", img.classList.remove("in"); // (the other's: this one is yet to come)
+  img.addEventListener("load", () => { old.remove(); enliven(card); }, { once: true });
+  img.addEventListener("error", () => next.remove(), { once: true });
+}
+/** Calendar's squares are drawn by the page, over its picture, from the days its caption is read from: on New Year's morning too the last row is the year's. Without them the picture stands. */
+const squared = /** @type {WeakMap<HTMLElement, any[]>} */ (new WeakMap());
+async function squares() {
+  const [{ draw: drawn }, { days }, { over }] = await Promise.all([import("./squares.js"), import("./lines.js"), import("./living.js")]), closes = await days();
+  for (const card of all(".p.calendar.on:not(.grow *)")) {
+    const img = /** @type {HTMLImageElement} */ (card.querySelector("img")), { naturalWidth: w, naturalHeight: h, currentSrc } = img, [of, on] = squared.get(card) ?? [];
+    if (!w || (of === closes && on === currentSrc)) continue;
+    squared.set(card, [closes, currentSrc]);
+    card.querySelector(".over")?.remove();
+    const canvas = document.createElement("canvas");
+    over({ place: card, img, name: "calendar", lives() {} }, [w, h], [0, 0, w, h], canvas);
+    drawn(canvas, closes, w < h ? "tall" : "wide");
+  }
+}
+const again = () => { if (!document.hidden) for (const app of told.keys()) tell(app); };
+setInterval(again, 60_000);
+document.addEventListener("visibilitychange", again);
+addEventListener("online", again);
+
+// ── The pictures: the big one has the line to itself; then a row's, when it is less than half a screen away: first what it shows, then what it is swiped to ──
+
+/** One that doesn't come leaves its tiny copy standing; one asked for anew, as when the screen is turned meanwhile, comes all the same. */
+const comes = async (/** @type {HTMLElement} */ card) => {
+  // (Its figures say which picture: they are waited for, a little, so that one is fetched and not two. Not on the first screen: there the one the page was written with comes at once.)
+  if (card.dataset.views && stands) await Promise.race([told.get(card.dataset.app ?? ""), new Promise((done) => setTimeout(done, 1500))]);
+  const img = /** @type {HTMLImageElement} */ (card.querySelector("img")), there = () => img.complete && img.naturalWidth > 0, lives = () => { enliven(card); if (card.matches(".calendar")) squares().catch(() => {}); }; // (days that can't be read are its caption's to tell)
+  card.classList.add("on");
+  if (card.querySelector(".board")) flaps();
+  img.loading = "eager"; // (lazy until here: unseen, it would be fetched all the same)
+  img.addEventListener("error", () => { img.style.visibility = "hidden"; }); // (or its broken frame lay over the tiny copy)
+  img.addEventListener("load", () => { img.style.visibility = ""; lives(); });
+  if (there()) lives();
+  else await new Promise((done) => { for (const it of ["load", "error"]) img.addEventListener(it, done, { once: true }); });
+};
+const near = new IntersectionObserver(async (rows) => {
+  const come = rows.filter((it) => it.isIntersecting).map((it) => it.target), cards = come.flatMap((row) => [...all(".p", row)]), shown = cards.filter((it) => it.getBoundingClientRect().left < innerWidth);
+  for (const row of come) if (near.unobserve(row), row.querySelector("h2 [data-line]")) told.has("price") || tell("price");
+  for (const some of [shown, cards.filter((it) => !shown.includes(it))]) {
+    for (const { dataset: { app = "" } } of some) told.has(app) || tell(app);
+    await Promise.all(some.map(comes));
+    first.resolve(null);
+  }
+}, { rootMargin: "50% 0%" });
+/** @param {ParentNode} [within] */
+const dress = (within = document) => { for (const it of all(".row", within)) arrows(it, /** @type {HTMLElement} */ (it.querySelector("ul"))), near.observe(it); };
 
 // ── A mouse or a keyboard: an arrow at each side of the big picture and of every row, and the arrow keys. (A finger swipes: no arrow there.) ──
 
-/** The arrows of what scrolls in a box; one that has nowhere to go is off. @param {HTMLElement} box @param {HTMLElement} scroller @param {number} share how much of what is seen one press moves */
-function arrows(box, scroller, share) {
+/** The arrows of what scrolls in a box; one that has nowhere to go is off. @param {HTMLElement} box @param {HTMLElement | null} scroller @param {number} [share] how much of what is seen one press moves */
+function arrows(box, scroller, share = 0.8) {
+  if (!scroller) return;
   // (Pressed again on the way, it goes on from where it is going, not from where it is: five quick presses are five.)
   let aim = /** @type {number | null} */ (null);
   scroller.addEventListener("scrollend", () => { aim = null; });
@@ -62,93 +126,45 @@ function arrows(box, scroller, share) {
 }
 // The keys turn the big picture while it is on the screen; on a row they go from poster to poster.
 addEventListener("keydown", (e) => {
-  const way = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0, card = upTo(e, ".row li");
+  const way = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0, card = upTo(e, ".row .p");
   if (!way || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
-  if (card) /** @type {HTMLElement | null} */ ((way < 0 ? card.previousElementSibling : card.nextElementSibling)?.querySelector("a") ?? null)?.focus();
-  else if (above && !document.querySelector("dialog[open]")) $(way < 0 ? ".big > .before" : ".big > .after").click();
+  if (card) { const its = [...all(".p", /** @type {Element} */ (card.closest(".row")))]; its[its.indexOf(card) + way]?.focus(); }
+  else if (above) $(way < 0 ? ".big > .before" : ".big > .after").click();
   else return;
   e.preventDefault();
 });
 
 // ── "Go back to": the apps last opened from here, newest first, once they fill a phone's row; but none that stands right beside it, in the big picture one comes to or in the next row. Written when one comes to the page, never when one comes back to it: it stands as it was left ──
 
-const KEY = "opened", opened = () => /** @type {import("./page.js").App[]} */ ((always.get(KEY) ?? "").split(",").filter((app) => Object.hasOwn(APPS, app)));
-const beside = [...all(".scene.front, #again + .row li")].map((it) => it.dataset.app), again = opened().filter((app) => !beside.includes(app)).slice(0, 8);
-if (!left && again.length > 2) $("#again").innerHTML = row({ name: "Go back to", size: "small", apps: again });
-addEventListener("pagehide", () => tab.set("home-place", JSON.stringify({ top: scrollY, lines: [...all("main [data-line]")].map((it) => it.dataset.line).join(), said: [...all("main [data-line]")].map((it) => it.innerHTML), along: [...all(".shows, .row ul")].map((it) => it.scrollLeft), again: $("#again").innerHTML.replace(/<button.*?<\/button>/g, "").replaceAll(' class="in"', "") })));
+const KEY = "opened", opened = () => (always.get(KEY) ?? "").split(",").filter((app) => app && document.querySelector(`main .p[data-app="${CSS.escape(app)}"]`));
+/** An app's poster once more, small: its upright picture and its name. */
+function small(/** @type {string} */ app) {
+  const card = /** @type {HTMLElement} */ ($(`main .row:not(#again *) .p[data-app="${app}"]`).cloneNode(true)), [night, day] = (card.dataset.again ?? "").split(" ");
+  card.classList.remove("held"), card.removeAttribute("style"), card.querySelector(".t")?.remove(), card.querySelector(".n")?.remove(), card.querySelector(".over")?.remove();
+  /** @type {Element} */ (card.querySelector("picture, :scope > img")).outerHTML = day ? `<picture><source media="(prefers-color-scheme: light)" srcset="${day}"><img src="${night}" alt="" draggable="false"></picture>` : `<img src="${night}" alt="" draggable="false">`;
+  return `<li>${card.outerHTML}</li>`;
+}
+const beside = new Set([...all(".scene.front, #again + .row .p")].map((it) => it.dataset.app)), back = opened().filter((app) => !beside.has(app)).slice(0, 8);
+if (!left && back.length > 2) $("#again").innerHTML = `<section class="row small-again"><h2>Go back to</h2><ul>${back.map(small).join("")}</ul></section>`;
+// (Of the page itself alone: a card on its way to its app lies over it in a copy of all it stood in, grow.js.)
+addEventListener("pagehide", () => {
+  const page = $("body > main"), lines = [...all("[data-line]", page)];
+  tab.set("home-place", JSON.stringify({ top: scrollY, lines: lines.map((it) => it.dataset.line).join(), said: lines.map((it) => it.innerHTML), along: [...all(".shows, .row ul", page)].map((it) => it.scrollLeft), again: $("#again").innerHTML.replace(/<button.*?<\/button>/g, "") }));
+});
+
+arrows(big, shows, 1);
+/** @type {HTMLImageElement} */ (document.querySelector(".scene.front .pic img")).decode().catch(() => {}).then(() => { tell(BIG[0]); dress(); return first.promise; }).then(() => BIG.forEach((app) => told.has(app) || tell(app)));
 
 // ── A press answers in the next frame, and lets go when the finger turns out to swipe (the browser then cancels it) ──
 
 let held = /** @type {Element | null} */ (null);
 const press = (/** @type {Element | null} */ link) => { held?.classList.remove("held"), (held = link), held?.classList.add("held"); };
-addEventListener("pointerdown", (e) => { if (e.isPrimary && !e.button) press(upTo(e, "a, button")); const app = /** @type {HTMLElement | null} */ (held)?.dataset.about; if (app) name(app); });
+addEventListener("pointerdown", (e) => { if (e.isPrimary && !e.button) press(upTo(e, "a, button")); });
 for (const end of ["pointerup", "pointercancel"]) addEventListener(end, () => press(null));
-/** The words under a picture open its app's card over the page, unless a new tab was asked for. */
+/** An app opened from here comes back in "Go back to". How its picture grows into it, and back, is grow.js's, fetched once the first screen stands: until then a picture is a plain link. */
 addEventListener("click", (e) => {
-  const words = upTo(e, "[data-about]");
-  if (!words || e.metaKey || e.ctrlKey || e.shiftKey) return;
-  e.preventDefault();
-  card.open(/** @type {import("./page.js").App} */ (words.dataset.about), /** @type {HTMLElement} */ (words.parentElement));
-});
-/** Whether an app was asked for, and has not come yet. */
-let leaving = false, asked = /** @type {HTMLElement | null} */ (null);
-/** A picture opens its app. */
-addEventListener("click", (e) => {
-  if (e.defaultPrevented || !e.isTrusted) return; // (the link pressed by the page itself, below)
-  const link = upTo(e, "[data-opens]");
-  if (!link) return;
-  const app = link.dataset.opens ?? "";
-  always.set(KEY, [app, ...opened().filter((a) => a !== app)].join());
-  if (e.metaKey || e.ctrlKey || e.shiftKey) return;
-  if (link.closest(".every")) return void (/** @type {any} */ (globalThis).tapped = null); // (A name has no picture to grow, or to shrink back into.)
-  press(link);
-  leaving = true;
-  // What is named `poster` here goes on as the picture named so on the page that opens; until a page is there, a poster grows over the screen, whatever it opens.
-  const poster = link.matches(".card"), from = poster ? link : $(link.closest(".about") ? ".about .pic" : ".scene.front .pic"), picture = /** @type {HTMLElement} */ (from.querySelector("video.in") ?? from.querySelector("img, .land"));
-  asked = picture;
-  /** @type {any} */ (globalThis).tapped = from.querySelector("img, .land"); // (what the app shrinks back into: a film is gone by then)
-  if (!poster || reduced.matches) return void (picture.style.viewTransitionName = "poster");
-  // (Safari starts no animation once a page is asked for: the poster stood still until the app came. So it is asked for in the frame after the poster has begun to grow;
-  // by its link: after `location.assign` from there Safari 27.2 keeps no size or place for this page, works out a scale of 0/0 on the way Back, and ends it, twice: "A problem repeatedly occurred".)
-  e.preventDefault();
-  const copy = grow(picture);
-  copy.getAnimations()[0].ready.then(() => requestAnimationFrame(() => { if (leaving) link.click(); }), () => {});
-});
-/** A copy of the poster, grown until it covers the screen. @param {HTMLElement} poster */
-function grow(poster) {
-  const { x, y, width, height } = poster.getBoundingClientRect(), copy = /** @type {HTMLElement} */ (poster.cloneNode());
-  copy.className = "grows";
-  /** (Again when the screen is turned meanwhile: it covered the screen as it had been.) */
-  const cover = () => { copy.style.cssText = `left: ${x}px; top: ${y}px; width: ${width}px; height: ${height}px; view-transition-name: poster; --to: ${(innerWidth - width) / 2 - x}px ${(innerHeight - height) / 2 - y}px; --much: ${Math.max(innerWidth / width, innerHeight / height)}`; };
-  cover(), (onresize = cover);
-  (poster.closest("dialog") ?? document.body).append(copy);
-  return copy;
-}
-/** The picture is put back, when the page is left as when it isn't after all. */
-function release() {
-  leaving = false;
-  for (const it of all(".grows")) it.remove();
-  asked?.style.removeProperty("view-transition-name");
-}
-/** The app is no longer waited for. (Stopped, or while it is still asked for no animation runs: a card closed meanwhile lay over the page for good.) */
-const stay = () => { if (leaving) stop(), release(); };
-/** The poster covers the screen, and still no app: a press gives the page back, whatever lies beneath. (Once a page is asked for, WebKit tells of no animation's end, and a press falls through the poster grown.) */
-addEventListener("click", (e) => {
-  const poster = document.querySelector(".grows");
-  if (!poster || !e.isTrusted) return;
-  e.preventDefault();
-  e.stopImmediatePropagation();
-  if (poster.getAnimations()[0]?.playState !== "running") stay();
+  const app = upTo(e, "[data-opens]")?.dataset.opens;
+  if (app) always.set(KEY, [app, ...opened().filter((a) => a !== app)].join());
 }, true);
-for (const it of ["pagehide", "pageshow"]) addEventListener(it, release);
-addEventListener("popstate", stay);
-addEventListener("keydown", (e) => { if (e.key === "Escape") stay(); });
 addEventListener("pageshow", () => press(null));
-
-/** A row's arrows. @param {HTMLElement} within */
-function dressRows(within) { for (const it of /** @type {NodeListOf<HTMLElement>} */ (within.querySelectorAll(".row"))) arrows(it, /** @type {HTMLElement} */ (it.querySelector("ul")), 0.8); }
-arrows(big, shows, 1);
-dressRows($("main"));
-// Every poster is here before one comes to it. The first screen and what every row shows at once are asked for with the page; once those are in, the ones a row is swiped to. (Left to the browser, those came under the finger.)
-function rest(/** @type {HTMLElement} */ within) { for (const it of within.querySelectorAll(".row img[loading]")) it.removeAttribute("loading"); }
-document.readyState === "complete" ? rest($("main")) : addEventListener("load", () => rest($("main")));
+first.promise.then(() => import("./grow.js"));

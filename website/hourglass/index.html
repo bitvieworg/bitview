@@ -41,6 +41,8 @@
     <meta property="og:image:alt" content="Hourglass: orange sand, most of it fallen, a little still above" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/svg+xml" href="/assets/favicon/favicon.svg" />
+    <link rel="preload" as="image" fetchpriority="high" media="(prefers-color-scheme: light)" href="/hourglass/still-day.jpg" />
+    <link rel="preload" as="image" fetchpriority="high" media="(prefers-color-scheme: dark)" href="/hourglass/still-night.jpg" />
     <style>
       /* craft rules */
       /* Written into every page by home.mjs: headings balance their lines and text pretties its last, so no one-word last
@@ -333,6 +335,16 @@
     <!-- /place -->
   </head>
   <body>
+  <script>
+    // From its poster on Home, the same glass, that stands until this one is there, 150 ms at most. main.js waits for it: hidden, the glass has no size.
+    ((body) => {
+      if (document.documentElement.dataset.fromPoster === undefined) return;
+      body.style.display = "none";
+      const glass = new Image();
+      glass.src = matchMedia("(prefers-color-scheme: dark)").matches ? "/hourglass/still-night.jpg" : "/hourglass/still-day.jpg";
+      window.hourglassShown = Promise.race([glass.decode(), new Promise((done) => setTimeout(done, 150))]).catch(() => {}).finally(() => { body.style.display = ""; body.offsetHeight; scrollTo(0, scrollY + 1); scrollTo(0, scrollY - 1); });
+    })(document.body);
+  </script>
   <header class="glass">
   <a class="brand" href="/"><img src="/assets/logo/logo.svg" alt="">Bitview</a>
   <canvas id="sand" role="img" aria-label="An hourglass of orange sand: most of it has fallen, a little is left above."></canvas>

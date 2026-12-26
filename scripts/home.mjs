@@ -1,7 +1,9 @@
-// Home and what hangs on the list of apps. Home is written here (website/index.html: its <main> and the lists at its end, from
-// assets/home/page.js, lines.js, apps.json and foot.js, so the page is whole before any script), and what it says is checked:
-// each app's name against its own page's title, every page in the repository on it, its pictures, titles and films there, and each
-// line's figure read from the server as a visitor's browser reads it; every Studio address any page links to (Studio's facts), every series of the server's in the Catalog and none that has gone, the pool logos' list
+// Home and what hangs on the list of apps. Home is written here (website/index.html: its <style id="rows">, its <main> and the
+// lists at its end), whole before any script: the rows and the posters from home-rows.mjs, their sizes, colours and small copies
+// from home-pictures.mjs, the top from assets/home/page.js, each name from its app's own page, each line from lines.js with the
+// figures the server gives, read as a visitor's browser reads them (kept in home-figures.json, which --check writes the page
+// with), and the foot from foot.js. Checked: every page in the repository on it, every picture, title and film it asks for there
+// and none beside them; every Studio address any page links to (Studio's facts), every series of the server's in the Catalog and none that has gone, the pool logos' list
 // every page draws from (assets/pools/logos.js) against that folder's files; who sponsors Bitview
 // (assets/sponsors/list.js) and who uses it (assets/used-by/list.js) against their logos, and written where they're
 // shown (docs/README.md, /api's lines, /support's for its sponsors, and /sponsors' wall for its users). With --pictures, every page's
@@ -12,7 +14,7 @@
 // Home's lists, every preloaded file there, every module a page's scripts import preloaded in its head (none twice), fallback fonts kept inline in every page that uses them and the craft rules (balanced headings, pretty text, equal-width digits, a place kept while it builds) in every page, the motion curves in every page that moves on one, the reader's place put right once built in every page that builds after it loads, the stars on GitHub written into every page that counts them, and /about/'s rows of how Bitview grew written from the changelog, as is /self-host/'s and the READMEs' install command, and Terms' and Privacy's numbers, contents and what changed (legal.mjs says how to change a clause). Run it after changing an app, and
 // before a release:
 //
-//   bun scripts/home.mjs [server]              writes Home, Bottoms' stored ranking and Exposed's Who'd be first room (by the server's data), then checks
+//   bun scripts/home.mjs [server]              writes Home with the server's figures, Bottoms' stored ranking and Exposed's Who'd be first room (by the server's data), then checks
 //   bun scripts/home.mjs --check [server]      fails if Home isn't what it'd be now, the stored ranking reads other
 //                                                than the code makes it of that server's data to its day, the room can't
 //                                                be made (its markers or its words), or a check fails
@@ -33,6 +35,8 @@ import { told as midlinesTold, described } from "../website/midlines/study.js";
 import { feesSince } from "../website/oops/fees.js";
 import { BLOCK_NAMES, FALLBACKS, REMAKE, launchOf, movedOf, pageAddress, pageFaces, sectionsOf, tags, withBlocks, withoutFallbacks } from "./page-blocks.mjs";
 import { LINE, everyApp } from "./home-index.mjs";
+import { postersIn } from "./home-pictures.mjs";
+import { APPS, POSTERS, proportions, rows } from "./home-rows.mjs";
 import { ROOM_PAGE, withPapers, withRoom } from "./exposed-room.mjs";
 import { LEGAL, withLegal } from "./legal.mjs";
 
@@ -49,7 +53,7 @@ if (flag("--help")) {
 const unknown = args.find((arg) => arg.startsWith("-") && !OPTIONS.includes(arg));
 if (unknown) throw new Error(`${unknown}: not an option (${OPTIONS.join(", ")})`);
 const check = flag("--check"), icons = flag("--icons"), pictures = flag("--pictures") && !icons;
-const PAGE = join(SITE, "index.html"), HOME = join(SITE, "assets", "home");
+const PAGE = join(SITE, "index.html"), HOME = join(SITE, "assets", "home"), FIGURES = join(REPO, "scripts", "home-figures.json");
 const onlyAt = args.indexOf("--only"), ONLY = onlyAt >= 0 ? args[onlyAt + 1] : null;
 const dataAt = args.indexOf("--data"), DATA = dataAt >= 0 ? args[dataAt + 1] : PROD;
 if (!/^https?:\/\//.test(DATA ?? "")) throw new Error(`--data ${DATA ?? ""}: not a server's address`);
@@ -77,52 +81,73 @@ const plain = (/** @type {string} */ text, /** @type {string} */ where) =>
 const escape = (/** @type {string} */ text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 // (Home's modules import as the browser does, from the site's root.)
 Bun.plugin({ name: "site", setup(build) { build.onResolve({ filter: /^\// }, ({ path }) => (path.startsWith(REPO) || !existsSync(join(SITE, path)) ? undefined : { path: join(SITE, path) })); } });
-const homePage = /** @type {typeof import("../website/assets/home/page.js")} */ (await import(join(HOME, "page.js"))), { APPS, BIG, SUBJECTS, logo, main, still } = homePage;
+const { BIG, big, called, logo, PLACES, still } = /** @type {typeof import("../website/assets/home/page.js")} */ (await import(join(HOME, "page.js")));
 const { GROUPS, foot } = /** @type {typeof import("../website/assets/home/foot.js")} */ (await import(join(HOME, "foot.js")));
-const { LINES, asks, readAll } = /** @type {typeof import("../website/assets/home/lines.js")} */ (await import(join(HOME, "lines.js")));
-const appNames = Object.keys(APPS), apps = appNames.map((app) => `/${app}/`);
+const { LINES, figures, sentence } = /** @type {typeof import("../website/assets/home/lines.js")} */ (await import(join(HOME, "lines.js")));
+/** An app's name, as its page's title has it, before " · Bitview"; Studio's, whose title is of all its places, as its launch tag does. (The Satoshi Trail stands on Home as Trail.) */
+const nameOf = (/** @type {string} */ app) => {
+  const text = readFileSync(join(SITE, app, "index.html"), "utf8"), title = plain(/<title>([^<]*)<\/title>/i.exec(text)?.[1] ?? "", app);
+  return title.endsWith(" · Bitview") ? title.slice(0, -" · Bitview".length) : plain(launchOf(text)?.tag["data-app"] ?? "", app);
+};
+const NAMES = Object.fromEntries(APPS.map((app) => [app, nameOf(app)])), onHome = (/** @type {string} */ app) => NAMES[app].replace("The Satoshi ", "");
+const asks = (/** @type {string} */ app) => LINES[app].asks, apps = APPS.map((app) => `/${app}/`);
+
+// ── The figures its sentences say, read from the server as a visitor's browser reads them. The page is written with them and keeps them in home-figures.json, so a check later doesn't ask for the same minute ──
+
+/** @type {Record<string, any[] | null>} */
+const said = existsSync(FIGURES) ? JSON.parse(readFileSync(FIGURES, "utf8")) : {};
 {
-  const missing = BIG.filter((app) => !APPS[app]).map((app) => `apps.json: no ${app}, which page.js has in the big place`);
-  for (const app of appNames) {
-    const it = APPS[app], big = BIG.includes(app);
-    for (const key of ["name", "subjects", "why", "foot", "still", ...(big ? ["glow"] : [])]) if (!it[key]) missing.push(`apps.json: ${app} has no "${key}"`);
-    for (const one of it.subjects ?? []) if (!SUBJECTS[one]) missing.push(`apps.json: ${app} is of "${one}", no subject in page.js`);
+  const real = globalThis.fetch;
+  globalThis.fetch = Object.assign((/** @type {any} */ url, /** @type {any} */ init) => {
+    if (typeof url !== "string" || !url.startsWith("/")) return real(url, init);
+    const file = join(SITE, url);
+    return existsSync(file) ? Promise.resolve(new Response(Bun.file(file))) : real(SERVER + url, init);
+  }, real);
+  await Promise.all(Object.keys(LINES).filter((line) => LINES[line].read).map(async (line) => {
+    try { const now = (await figures(line)) ?? null; if (!check || !(line in said)) said[line] = now; }
+    catch (error) { problems.push(`Home's line, ${line} (${SERVER}): ${/** @type {Error} */ (error).message}`); }
+  }));
+  globalThis.fetch = real;
+  const now = `{\n${Object.keys(LINES).filter((line) => line in said).map((line) => `${JSON.stringify(line)}: ${JSON.stringify(said[line])}`).join(",\n")}\n}\n`;
+  if (!check && (!existsSync(FIGURES) || readFileSync(FIGURES, "utf8") !== now)) writeFileSync(FIGURES, now), console.log("scripts/home-figures.json written");
+}
+{
+  const missing = BIG.filter((app) => !APPS.includes(app)).map((app) => `home-rows.mjs: no ${app}, which page.js has in the big place`);
+  for (const app of APPS) {
     if (!LINES[app]) missing.push(`lines.js: no line for ${app}`);
+    else if (!asks(app).endsWith("?") || asks(app).length > LINE) missing.push(`lines.js: ${app}'s question for the list from A to Z ("asks") is "${asks(app)}": it ends in "?" and has ${LINE} letters at most`);
+    if (LINES[app]?.read && !(app in said)) missing.push(`lines.js: ${app}'s figures were never read: is ${SERVER} up?`);
     if (!existsSync(join(HOME, "titles", `${app}.svg`))) missing.push(`titles/${app}.svg: no such file`);
   }
-  for (const app of appNames.filter((app) => LINES[app])) if (!asks(app).endsWith("?") || asks(app).length > LINE) missing.push(`lines.js: ${app}'s question for the list from A to Z ("asks") is "${asks(app)}": it ends in "?" and has ${LINE} letters at most`);
-  if (missing.length) throw new Error(`Home can't be written, assets/home/ lacks:\n  - ${missing.join("\n  - ")}`);
-  const art = Object.fromEntries(BIG.map((app) => [app, readFileSync(join(HOME, "titles", `${app}.svg`), "utf8").trim()]));
-  const parts = /** @type {[RegExp, string][]} */ ([[/<header class="top">[\s\S]*?<\/header>/, `<header class="top">${logo("a")}</header>`], [/<main>[\s\S]*<\/main>/, `<main>${main(art)}</main>`], [/<nav class="ends"[\s\S]*?<\/nav>/, foot()]]);
+  if (missing.length) throw new Error(`Home can't be written:\n  - ${missing.join("\n  - ")}`);
+  const posters = await postersIn(HOME, check, (what) => void problems.push(what)), title = (/** @type {string} */ app) => readFileSync(join(HOME, "titles", `${app}.svg`), "utf8").trim();
+  /** (An answer it has no picture for yet leaves the first one standing.) */
+  const view = (/** @type {string} */ app) => { const { views } = POSTERS[app], name = views && said[app] ? called(app, said[app]) : app; return !views || views.includes(name) ? name : views[0]; };
+  // How wide a text stands at 1 px, from its letters' widths (fallback-fonts.py measures them).
+  const faces = ["text", "strong"].map((face) => { const { of, thousandths } = FALLBACKS.fonts[`assets/home/fonts/${face}.woff2`].advances, wide = thousandths.split(" ").map(Number); return new Map([...of].map((letter, i) => [letter, wide[i] / 1000])); });
+  const wide = (/** @type {string} */ text, /** @type {boolean} */ strong) => { const face = faces[Number(strong)]; return [...text].reduce((sum, letter) => sum + (face.get(letter) ?? face.get("n") ?? 0), 0); };
+  const { css, html: all, flag: stands } = rows({ named: onHome, view, title, wide, posters, said: (line) => sentence(line, said[line]), figures: (line) => said[line], wrong: (what) => void problems.push(what) });
+  await posters.keep();
+  const top = big(Object.fromEntries(BIG.map((app) => [app, { name: onHome(app), title: title(app).replace("<svg", `<svg style="--shape:${proportions(title(app)).ratio.toFixed(2)}"`), said: sentence(app, said[app], true) }])), stands);
+  const parts = /** @type {[RegExp, string][]} */ ([[/<style id="rows">[\s\S]*?<\/style>/, `<style id="rows">${css}</style>`], [/<header class="top">[\s\S]*?<\/header>/, `<header class="top">${logo("a")}</header>`], [/<main>[\s\S]*<\/main>/, `<main>\n${top}\n${all}\n${everyApp(APPS, onHome, asks)}</main>`], [/<nav class="ends"[\s\S]*?<\/nav>/, foot()]]);
   let now = html;
   for (const [place, text] of parts) {
     if (!place.test(now)) throw new Error(`No ${place} in ${PAGE}: is it Home?`);
     now = now.replace(place, () => text);
   }
   now = now.replace(/(<meta property="og:title" content=")[^"]*/, (_, tag) => tag + /<title>([^<]*)/.exec(now)?.[1]);
-  now = now.replace("</main>", () => `${everyApp(homePage, asks)}</main>`);
   if (now !== html) {
     if (check) problems.push("index.html isn't what Home's lists say now: run bun scripts/home.mjs");
-    else (writeFileSync(PAGE, now), (html = now), console.log(`index.html written: ${appNames.length} apps`));
+    else (writeFileSync(PAGE, now), (html = now), console.log(`index.html written: ${APPS.length} apps`));
   }
-  for (const app of appNames) {
-    const page = join(SITE, app, "index.html");
-    if (!existsSync(page)) { problems.push(`assets/home/apps.json: no page /${app}/`); continue; }
-    const text = readFileSync(page, "utf8"), title = plain(/<title>([^<]*)<\/title>/i.exec(text)?.[1] ?? "", app), launch = launchOf(text)?.tag["data-app"] ?? "", name = APPS[app].name;
-    // (Its title before " · Bitview", else its launch tag's app: Studio's title is of all its places.)
-    if ((title.endsWith(" · Bitview") ? title.slice(0, -" · Bitview".length) : plain(launch, app)) !== name) problems.push(`assets/home/apps.json: ${app} is "${name}", its page's title "${title}"`);
-  }
-  // Every file Home asks for is there: those the page names, and those a card asks for by itself (its name's drawing, its big picture, the small poster of "Go back to" and
-  // "More like this", its film). And nothing beside them that no visitor is ever sent.
-  const names = (/** @type {string} */ text) => [...text.matchAll(/\/assets\/home\/((?:posters|hero)\/[^" ]+)/g)].map(([, file]) => file);
-  const asked = new Set([...names(html), ...appNames.flatMap((app) => {
-    const looks = Array.isArray(APPS[app].foot) ? ["-light", "-dark"] : [""];
-    // (Where an app's picture goes by what its sentence says, one of each, and its own for when it says nothing: that one has no film.)
-    const views = Object.values(APPS[app].views ?? {}), filmed = views.length ? views : [app];
-    return [`titles/${app}.svg`, `posters/${app}-small.webp`, ...("day" in APPS[app] ? [`posters/${app}-day-small.webp`] : []), ...[app, ...views].flatMap((view) => names(still(app, false, view))), ...("film" in APPS[app] ? filmed.flatMap((view) => ["tall", "wide"].flatMap((shape) => looks.map((look) => `films/${view}-${shape}${look}.bin`))) : [])];
-  })]);
+  // Every file Home asks for is there: those the page and its style name, those a card puts in their place on another answer, and those a script names by itself. And nothing beside them that no visitor is ever sent.
+  const names = (/** @type {string} */ text) => [...text.matchAll(/\/assets\/home\/((?:posters|films)\/[\w./-]+\.\w+)/g)].map(([, file]) => file), looks = (/** @type {string} */ app) => (PLACES[app].foot.length > 1 ? ["-light", "-dark"] : [""]);
+  const cards = [...html.matchAll(/<a class="p [\s\S]*?<\/a>/g)].flatMap(([card]) => { const [, was, all] = /data-view="([^"]+)" data-views="([^"]+)"/.exec(card) ?? [, "", ""]; return names(card).flatMap((file) => [file, ...all.split(" ").filter(Boolean).map((name) => file.replace(`/${was}-`, `/${name}-`))]); });
+  const asked = new Set([...names(html), ...names(readFileSync(join(HOME, "home.css"), "utf8")), ...cards, ...APPS.map((app) => `titles/${app}.svg`), "titles/any-second-now-card.svg",
+    ...BIG.flatMap((app) => { const { views = {}, film } = PLACES[app], all = POSTERS[app].views ?? [app]; return [...all.flatMap((name) => names(still(app, { name }))), ...(film ? (Object.values(views).length ? Object.values(views) : [app]).flatMap((name) => ["tall", "wide"].flatMap((shape) => looks(app).map((look) => `films/${name}-${shape}${look}.bin`))) : [])]; }),
+    "posters/studio-broad-lamps.webp", ...["never-tall", "never-gap", "never-gap-tall"].map((name) => `films/${name}.bin`)]);
   for (const file of asked) if (!existsSync(join(HOME, file))) problems.push(`Home asks for assets/home/${file}: no such file`);
-  for (const folder of ["posters", "hero", "titles", "films"]) for (const file of readdirSync(join(HOME, folder))) if (!asked.has(`${folder}/${file}`)) problems.push(`assets/home/${folder}/${file}: no screen asks for it`);
+  for (const folder of ["posters", "posters/small", "titles", "films"]) for (const file of readdirSync(join(HOME, folder))) if (file !== "small" && !asked.has(`${folder}/${file}`)) problems.push(`assets/home/${folder}/${file}: no screen asks for it`);
 }
 
 // ── The sitemap: every public page (Home, its apps and every page of ours its end links to), and the pool pages
@@ -636,10 +661,10 @@ const UNLISTED = ["/ledger/"];
 for (const href of UNLISTED) if ([...apps, ...footer].includes(href)) problems.push(`${href}: on Home and in UNLISTED (take it out of UNLISTED)`);
 for (const name of folders)
   if (![...apps, ...footer, ...UNLISTED].includes(`/${name}/`))
-    problems.push(`/${name}/: a page not on Home (an app: a row of its own in assets/home/apps.json; another page: GROUPS in assets/home/foot.js; or add it to UNLISTED, or name its folder _${name} to keep it off)`);
+    problems.push(`/${name}/: a page not on Home (an app: a poster in POSTERS and a place in ROWS, scripts/home-rows.mjs; another page: GROUPS in assets/home/foot.js; or add it to UNLISTED, or name its folder _${name} to keep it off)`);
 
-// ── The missing page's list: every public page but the front one and the pools', by the name Home gives it (an app's in
-// apps.json, another page's in foot.js) and one line (an app's question on
+// ── The missing page's list: every public page but the front one and the pools', by the name Home gives it (an app's
+// from its own page, another page's in foot.js) and one line (an app's question on
 // Home's list from A to Z, another page's description's first sentence): what its search finds and its guess corrects to ──
 
 {
@@ -648,9 +673,9 @@ for (const name of folders)
   const items = sitemapPages.filter((href) => href !== "/" && !poolPages.includes(href)).map((href) => {
     const app = href.slice(1, -1), page = join(SITE, href, "index.html");
     // (/mcp is the server's own page: no file here has its description.)
-    const about = APPS[app] ? asks(app) : href === "/mcp" ? "Bitview for Claude, Codex, Cursor, Gemini CLI and other MCP clients." : short(plain(/<meta\s+name="description"\s+content="([^"]*)"/.exec(sources.get(page) ?? "")?.[1] ?? "", href));
+    const about = APPS.includes(app) ? asks(app) : href === "/mcp" ? "Bitview for Claude, Codex, Cursor, Gemini CLI and other MCP clients." : short(plain(/<meta\s+name="description"\s+content="([^"]*)"/.exec(sources.get(page) ?? "")?.[1] ?? "", href));
     if (!about) problems.push(`${href}: no description, which the missing page lists it by`);
-    return `<li><a href="${href}"><b>${escape(APPS[app]?.name ?? links[href])}</b> <span>${escape(about)}</span></a></li>`;
+    return `<li><a href="${href}"><b>${escape(NAMES[app] ?? links[href])}</b> <span>${escape(about)}</span></a></li>`;
   });
   if (!marked.test(was)) problems.push(`404.html: no "<!-- pages -->" block for its list`);
   const now = was.replace(marked, () => `<!-- pages -->\n        ${items.join("\n        ")}\n        <!-- /pages -->`);
@@ -800,21 +825,6 @@ for (const path of studioPaths) if (!studioAddresses.has(path)) problems.push(`/
   for (const v of VOICES) if (v.user && !USERS.find((u) => u.name === v.user)?.logo) problems.push(`${at}: the voice of ${v.who} names ${v.user}, not in assets/used-by/list.js with a logo`);
   // (The page sets this month before the month after the last grant, and the funding chart runs to END past both.)
   if (!grantEnd || TODAY > grantEnd || grantEnd >= END) problems.push(`${at}: this month, ${TODAY}, must be at most the last grant's end, ${grantEnd}, and that before END, ${END}`);
-}
-
-// ── Each line's figure, read as the page reads it, from the server ──
-
-{
-  const real = globalThis.fetch, missed = /** @type {string[]} */ ([]), warn = console.warn;
-  globalThis.fetch = Object.assign((/** @type {any} */ url, /** @type {any} */ init) => {
-    if (typeof url !== "string" || !url.startsWith("/")) return real(url, init);
-    const file = join(SITE, url);
-    return existsSync(file) ? Promise.resolve(new Response(Bun.file(file))) : real(SERVER + url, init);
-  }, real);
-  console.warn = (/** @type {string} */ what, /** @type {Error} */ error) => void missed.push(`Home's line, ${what} (${SERVER}): ${error?.message ?? ""}`);
-  await readAll(() => {});
-  (globalThis.fetch = real), (console.warn = warn);
-  problems.push(...missed);
 }
 
 // ── The Catalog's names (its subjects/*.json) against the server's: a number it leaves out can't be found there, one that has gone opens on nothing ──
