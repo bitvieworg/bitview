@@ -483,7 +483,7 @@ const write = (marker, source, blocks) => {
 }
 
 // ── How Bitview grew, written into /about/ from the changelog (its first release, the first from the mono repository,
-// where Bitcoin Research Kit became Bitview, and its latest, with the count) and when work began (sponsors/data.js):
+// where the project took the name Bitview, and its latest, with the count) and when work began (sponsors/data.js):
 // the page ships its four rows, never the whole changelog. The latest release also names the install command ──
 
 {
@@ -498,7 +498,7 @@ const write = (marker, source, blocks) => {
     write("grew", "docs/CHANGELOG.md", [[join(SITE, "about", "index.html"), [
       row(START, "Work on it begins."),
       row(first.date, `${first.version}, the first release in the <a href="/changes/">changelog</a>.`),
-      row(moved.date, `${moved.version}: Bitcoin Research Kit becomes Bitview.`),
+      row(moved.date, `${moved.version}: the project takes the name Bitview.`),
       row(latest.date, `${latest.version}, the latest of the changelog’s ${dated.length} releases.`),
     ].join("\n")]]);
     // The install command, as /self-host/, /dev/ and the READMEs give it, built from the latest release's tag while crates.io
