@@ -11,9 +11,10 @@ All notable changes to Bitview will be documented in this file.
 ### Wrong numbers put right
 
 The first start after the upgrade reads every block again to count these right, before the site opens. **Bitview is shut
-meanwhile:** @FILL_M6@ on an Apple M6 (measured), about @FILL_SSD@ on a SATA SSD and about @FILL_HDD@ on a hard drive (worked
-out from how much there is to read, not measured), and then for the rest of the start, as below. The page at Bitview's
-address and the log say how far it is and how long it still takes. If you stop it, the next start goes on where it was.
+meanwhile:** about 4 minutes on an Apple M6, the rest of the start included (measured), about half an hour on a SATA SSD
+and about an hour and a half on a hard drive (worked out from how much there is to read, not measured). The page at
+Bitview's address and the log say how far it is and how long it still takes. If you stop it, the next start goes on where
+it was.
 
 **Bitcoin Core must still be able to read every block.** An earlier version of Bitview also starts when an old block in Core's
 files is damaged; this one can't count without it. The start then ends, and the log names the block, its file and what to
@@ -22,8 +23,9 @@ data: only a copy of its folder, made before the upgrade, does.
 
 **If your Bitcoin Core is pruned and Bitview is still running,** leave it running and don't upgrade until Core has every
 block again. Bitview reads the chain's first block at each start, and no version since v2026.12.0 starts without it. This
-one then changes nothing: its page and the log say what is missing, and it starts by itself once Core has every block. Core puts blocks it
-downloads again at other places in its files, and Bitview then makes its data again from the first one.
+one then changes nothing: its page and the log say what is missing, and it starts by itself once Core has every block.
+Core puts blocks it downloads again at other places in its files, and Bitview then makes its data again from the first
+one.
 
 **From v2026.12.3 or earlier, have 50 GB of free disk before you upgrade** (December 2026; it grows with the chain). With
 less it changes nothing, says how much is missing and waits: make room and it goes on by itself, or start the version you
@@ -89,11 +91,12 @@ In short, since v2026.12.4:
   - The series search reads "half a year" and "not moved in a year" differently.
   - Not a change yet: in January 2027 the kind `inscription` of `/api/txs/day/{date}` is planned to split in two ("API"
     below).
-- **If you run Bitview:** there is nothing you must set. The first start after the upgrade takes TO MEASURE minutes and
-  TO MEASURE more disk. It takes less memory, it no longer waits for Bitcoin Core to catch up before it answers ("Fixes"
-  below), and it says when Core has lost its connections (if you set `rpcwhitelist` in Core, add `getconnectioncount` to
-  it, or it can't tell). If you run it with `--cdn`, purge the CDN's cache after the upgrade: the past rows it keeps still have
-  the old `op_return_*` and `relative_height_locktime_tx_count` numbers.
+- **If you run Bitview:** there is nothing you must set. The first start after the upgrade takes about 4 minutes on an
+  Apple M6, and next to no more disk; from v2026.12.3 or earlier it takes longer, and needs the room named above. It takes
+  less memory, it no longer waits for Bitcoin Core to catch up before it answers ("Fixes" below), and it says when Core
+  has lost its connections (if you set `rpcwhitelist` in Core, add `getconnectioncount` to it, or it can't tell). If you
+  run it with `--cdn`, purge the CDN's cache after the upgrade: the past rows it keeps still have the old `op_return_*`
+  and `relative_height_locktime_tx_count` numbers.
 - **If you want to go back:** v2026.12.4 and every version before it read the whole chain again, with the site shut, unless
   you copied the folder first (above).
 - **If you build on the Rust crates or the Rust client:** some signatures change ("Crates" below), and a bulk answer's item
