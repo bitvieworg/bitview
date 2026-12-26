@@ -8,6 +8,15 @@ All notable changes to Bitview will be documented in this file.
 
 ## Unreleased
 
+### Breaking Changes
+
+#### Crates
+
+- `ComputePluginSet` requires `Traversable`, and `bitview::Extended` the same of its plugin: after each publication the runner
+  writes the rows that any plugin's vectors held back in memory until then (`AnyStoredVec::hold`, which `ComputeVec`'s methods
+  use). A stop before that drops them and the next start computes them again, so a plugin that saves state of its own beside
+  its vectors must be able to resume from the vectors' lengths, or call `write`.
+
 ### Website
 
 - Any second now and Explorer say so 5 seconds after the server stops answering. Any second now took a minute, and
@@ -17,11 +26,23 @@ All notable changes to Bitview will be documented in this file.
 - Oops? shows how a huge fee happens: the same payment twice, once with the change written down and once without.
 - An address where nothing is has a search over all pages, which also opens a block, a transaction or an address.
 
+### API
+
+- The descriptions of an address's whole transactions (`/api/address/{address}/txs`, `/txs/chain` and
+  `/txs/chain/{after_txid}`) name the two smaller lists, `/txs/brief` and `/txs/summary`, and say what each leaves out:
+  about 140 bytes a transaction, where a whole one can take tens of KB.
+
 ### Performance
 
 - **Long answers wait less for each other:** an address's summary, a day's transactions, old coins, the unspent set's
   flows, the mining statistics and the audit files each have places of their own, so a busy moment for one no longer holds
   up the others.
+- **A new block is out sooner after a quiet spell:** Bitview has it published in 34 ms where it took 461, on an Apple M6 with
+  16 GB (the middle of 11 blocks). It now writes the block's rows to disk right after, not before.
+- **The first block after a restart is out about two and a half times sooner** (0.6 to 1.8 s where it took 1.5 to 5.2, on an M6
+  busy with other work): Bitview looks for it right after the last block it has, and no longer works out again which blocks
+  are likely Satoshi's.
+- The memory a start loads the waiting payments through is given back: about 13 MB (measured on mainnet).
 
 ## [v2026.12.5](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.5) - 2026-12-26
 

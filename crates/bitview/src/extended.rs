@@ -31,7 +31,7 @@ impl<Base, P: Extends<Base>> Extended<Base, P> {
     }
 }
 
-impl<Base: ComputePluginSet, P: Extends<Base>> ComputePluginSet for Extended<Base, P> {
+impl<Base: ComputePluginSet, P: Extends<Base> + Traversable> ComputePluginSet for Extended<Base, P> {
     fn bootstrap_compute(&mut self, context: UpdateContext<'_>) -> Result<BootstrapAction> {
         self.base
             .bootstrap_compute(context)?

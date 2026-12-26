@@ -156,6 +156,10 @@ impl<V: Variant> Subject<V> {
     /// Closes the vector as a restart does. A plain write since the last checkpoint is
     /// checkpointed first: undo records cannot follow it across a restart.
     fn close(mut self, rng: &mut Rng, bump: bool) -> State {
+        if rng.chance(2) {
+            self.vec.write_held().unwrap();
+            self.state.model.write_held();
+        }
         if self.state.model.disk != self.state.model.disk_base {
             checkpoint(&mut self.vec, &mut self.state.model, rng);
         }
@@ -243,6 +247,16 @@ impl<V: Variant> Subject<V> {
                 model.written();
                 assert!(!vec.is_dirty());
             }
+            86..=92 if !model.truncated => {
+                if vec.hold().unwrap() {
+                    model.hold();
+                } else {
+                    model.written();
+                }
+            }
+            93..=95 => {
+                assert_eq!(vec.write_held().unwrap(), model.write_held());
+            }
             77..=79 => {
                 let target = (model.stamp + 1).saturating_sub(rng.below(8) as u64).max(1);
                 let landing = model.landing(target);
@@ -302,7 +316,7 @@ impl<V: Variant> Subject<V> {
         }
         // Written: the header on disk too, and clones (one kept across writes, one fresh and
         // erased) see it all.
-        assert_eq!(model.cur, model.disk);
+        assert_eq!(&model.cur, model.held.as_ref().unwrap_or(&model.disk));
         let header = Header::read_unverified(self.vec.region()).unwrap();
         assert_eq!(
             (header.stamp(), header.computed_version()),
@@ -366,6 +380,8 @@ struct Model {
     /// The state at the last checkpoint or rollback: the next undo record returns to it.
     base: Vec<Option<u64>>,
     disk: Vec<Option<u64>>,
+    /// What will be on disk once the held rows are written: a restart before loses them.
+    held: Option<Vec<Option<u64>>>,
     /// The base of what is on disk: a plain write since a checkpoint makes them differ.
     disk_base: Vec<Option<u64>>,
     stamp: u64,
@@ -381,7 +397,18 @@ struct Model {
 }
 
 impl Model {
+    fn hold(&mut self) {
+        if self.cur != *self.held.as_ref().unwrap_or(&self.disk) {
+            self.held = Some(self.cur.clone());
+        }
+    }
+
+    fn write_held(&mut self) -> bool {
+        self.held.take().map(|rows| self.disk = rows).is_some()
+    }
+
     fn written(&mut self) {
+        self.held = None;
         if self.unwritten {
             self.disk_base = self.base.clone();
         }
@@ -451,6 +478,7 @@ impl Model {
             *self = Self::default();
             return;
         }
+        self.held = None;
         self.cur = self.disk.clone();
         self.base = self.disk.clone();
         self.stamp = self.disk_stamp;
@@ -801,7 +829,7 @@ fn concurrent<V: Variant>(db: &Database, rng: &mut Rng) {
                 deleted.iter().for_each(|&i| expect[i] = None);
                 vec.delete(&deleted.into_iter().collect::<Vec<_>>());
             }
-            for i in expect.len()..expect.len() + rng.below(600) {
+            for i in expect.len()..expect.len() + if rng.chance(2) { 1 } else { rng.below(600) } {
                 vec.push(whole(i, generation));
                 expect.push(Some(whole(i, generation)));
             }
@@ -809,7 +837,10 @@ fn concurrent<V: Variant>(db: &Database, rng: &mut Rng) {
             if truncated || rng.chance(2) {
                 vec.stamped_write_maybe_with_changes(Stamp::from(generation), rng.chance(2))
                     .unwrap();
+            } else if rng.chance(2) {
+                vec.hold().unwrap();
             } else {
+                vec.write_held().unwrap();
                 vec.write().unwrap();
             }
         }

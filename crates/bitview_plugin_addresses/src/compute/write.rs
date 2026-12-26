@@ -5,7 +5,7 @@ use std::{sync::Arc, time::Instant};
 use bitview_primitives::Height;
 use rayon::prelude::*;
 use tracing::info;
-use vecdb::Stamp;
+use vecdb::{AnyStoredVec, Stamp};
 
 use crate::{
     Vecs,
@@ -29,9 +29,11 @@ pub fn write(
 
     let stamp = Stamp::from(height);
 
-    // The series resume and roll back by length: only the state and the caps carry the stamp.
+    // The series resume and roll back by length: only the state and the caps carry the stamp. They
+    // wait for the publication only if a quit before it, which leaves the caps ahead, can undo them.
+    let write = if with_changes { AnyStoredVec::hold } else { AnyStoredVec::write };
     vecs.loop_vecs_mut()
-        .try_for_each(|v| v.write().map(drop))?;
+        .try_for_each(|v| write(v).map(drop))?;
     if !publish_state {
         let stable = vecs.state.stable();
         let mut stable = stable.write();

@@ -361,6 +361,16 @@ where
         self.write_inner()
     }
 
+    /// Values change in place: nothing is held.
+    fn hold(&mut self) -> Result<bool> {
+        self.write()?;
+        Ok(false)
+    }
+
+    fn write_held(&mut self) -> Result<bool> {
+        Ok(false)
+    }
+
     fn db(&self) -> Database {
         self.compact.db()
     }

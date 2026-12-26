@@ -112,10 +112,10 @@ pub fn undo_chunks(range: Range<usize>) -> impl Iterator<Item = (Range<usize>, b
         .chain((tail < range.end).then_some((tail..range.end, range.end > 1)))
 }
 
-/// Writes a group of appended outputs under the exit lock: a soft quit never persists part of
-/// it. They resume by length and version ([`prepare_computed`]), so they carry no stamp; only a
-/// store rewritten in place writes one, with its undo. A pending shutdown then ends the
-/// computation, which a next run resumes from this write.
+/// Writes a group of appended outputs under the exit lock. They resume by length and version
+/// ([`prepare_computed`]), so they carry no stamp; only a store rewritten in place writes one, with
+/// its undo. An update's few rows wait in memory for its publication: [`AnyStoredVec::hold`] says
+/// what that asks of them. A pending shutdown then ends the computation, which a next run resumes.
 pub fn write_locked<'a, V: AnyStoredVec + ?Sized + 'a>(
     outputs: impl IntoIterator<Item = &'a mut V>,
     exit: &Exit,
@@ -123,7 +123,7 @@ pub fn write_locked<'a, V: AnyStoredVec + ?Sized + 'a>(
     {
         let _lock = exit.lock();
         for vec in outputs {
-            vec.write()?;
+            vec.hold()?;
         }
     }
     exit.check()?;

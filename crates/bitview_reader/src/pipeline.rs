@@ -117,8 +117,8 @@ fn locate(
         to_parsers,
         in_order,
     };
-    // An update right after the previous one: its blocks are appended after the last one
-    // located, in the same file or, once Core rolls over, the next.
+    // An update right after the previous one, or a start: its blocks are appended after the last
+    // one located or indexed, in the same file or, once Core rolls over, the next.
     if let Some(position) = reader.append_position()
         && canonical.anchor() == Some(&position.hash)
     {

@@ -1,6 +1,5 @@
 use std::ops::Range;
 
-use bitview_compute::write_locked;
 use bitview_plugin::{ComputePlugin, UpdateContext, compute_items};
 use bitview_error::{Error, Result};
 use bitview_exit::Exit;
@@ -81,7 +80,14 @@ impl ComputePlugin for Vecs {
                 self.end_spent_outputs_filter_index
                     .push(FilterByteIndex::from(self.spent_outputs_filter.len()));
             }
-            write_locked(self.stored_mut(), exit)?;
+            // Written, never held: the rows and the per-block ends that count them go to disk together.
+            {
+                let _lock = exit.lock();
+                for vec in self.stored_mut() {
+                    vec.write()?;
+                }
+            }
+            exit.check()?;
         }
         Ok(())
     }

@@ -85,6 +85,16 @@ where
         self.write_inner(true)
     }
 
+    /// Values change in place: nothing is held.
+    fn hold(&mut self) -> Result<bool> {
+        self.write()?;
+        Ok(false)
+    }
+
+    fn write_held(&mut self) -> Result<bool> {
+        Ok(false)
+    }
+
     #[inline]
     fn db(&self) -> Database {
         self.vec.db()

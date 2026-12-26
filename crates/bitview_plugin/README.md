@@ -36,7 +36,10 @@ adds its typed compute schedule (`bootstrap_compute`, which returns a
 `commit`, which publishes the computed state, and `write_published`, which
 persists what the publication served from memory and hands readers the state
 that waited for it: the runner calls it after
-publication, under the exit guard, before the next update.
+publication, under the exit guard, before the next update. Then the runner itself
+writes the rows that any plugin's vectors held back until the publication, which is
+why a composition is `Traversable`. `compute_to` and `write_locked` hold rows back:
+`AnyStoredVec::hold` in `vecdb` says what that asks of a plugin.
 [`bitview::Extended`](https://docs.rs/bitview) adds one plugin to a composition and
 forwards all of these. `bitview` drives the lifecycle (bootstrap, then one update per new tip).
 

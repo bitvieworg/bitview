@@ -66,10 +66,11 @@ pub struct StoredSeries<T: PcoVecValue> {
     midnights: Option<LastBlocks<Midnight, T>>,
 }
 
-/// The most rows a [`LastBlocks`] holds for after the publication: at the tip a midnight closes one
-/// day and keeps the blocks of its last 90 minutes. Anything more (a sync, the first write over data
-/// from before these rows) is written with the blocks.
-const HELD_ROWS: usize = 64;
+/// The most ranges a write leaves to close to [`AnyStoredVec::write_held`]: at the tip a midnight
+/// closes one day and keeps the blocks of its last 90 minutes. More are closed with the write:
+/// a sync's blocks are then still in memory, and the first write over data from before these rows
+/// reads its whole history once.
+const CLOSED_LATER: usize = 64;
 
 /// A per-block vector's values at the last block of each range of `starts`: row `r` is the value
 /// right before `starts[r + 1]`, for the ranges the stored blocks close.
@@ -93,8 +94,9 @@ impl<I: VecIndex, T: PcoVecValue> LastBlocks<I, T> {
 
     /// Before `height` is written: removes the rows its blocks on disk no longer back (after a
     /// truncation, reset or rollback), so a stop between the writes leaves the rows short, which
-    /// readers fall back from, never stale. Then pushes the rows its pushed blocks close.
-    fn prepare(&mut self, height: &HeightVec<T>) -> vecdb::Result<()> {
+    /// readers fall back from, never stale. Then pushes the rows its blocks close, if they are more
+    /// than `later`.
+    fn prepare(&mut self, height: &HeightVec<T>, later: usize) -> vecdb::Result<()> {
         let starts = self.starts.load();
         let stored = height.stored_len();
         let backed = starts.closed(stored);
@@ -105,7 +107,7 @@ impl<I: VecIndex, T: PcoVecValue> LastBlocks<I, T> {
 
         let pushed = height.pushed();
         let closing = self.rows.len()..starts.closed(stored + pushed.len());
-        if closing.is_empty() {
+        if closing.len() <= later {
             return Ok(());
         }
         // A range before the first block has no last block: its row is never read and holds the
@@ -117,7 +119,7 @@ impl<I: VecIndex, T: PcoVecValue> LastBlocks<I, T> {
             .collect::<Vec<_>>();
         let on_disk = last_blocks.partition_point(|&block| block < stored);
         let (stored_blocks, pushed_blocks) = last_blocks.split_at(on_disk);
-        if closing.start == 0 && on_disk > 0 {
+        if closing.start == 0 && on_disk > CLOSED_LATER {
             say_filling();
         }
         // One sorted read, whatever the number of ranges: the first write over existing data
@@ -146,13 +148,9 @@ impl<I: VecIndex, T: PcoVecValue> LastBlocks<I, T> {
         Ok(())
     }
 
-    /// Writes the rows [`Self::prepare`] pushed if they are more than `held`. Returns whether it did.
-    fn write_over(&mut self, held: usize) -> vecdb::Result<bool> {
-        let writes = self.rows.pushed().len() > held;
-        if writes {
-            self.rows.write()?;
-        }
-        Ok(writes)
+    /// Writes the rows [`Self::prepare`] pushed. Returns whether there were any.
+    fn write(&mut self) -> vecdb::Result<bool> {
+        Ok(!self.rows.pushed().is_empty() && self.rows.write()?)
     }
 
     fn read_only_clone(&self) -> LastBlocksReader<I, T> {
@@ -173,27 +171,32 @@ fn say_filling() {
 }
 
 impl<T: PcoVecValue> StoredSeries<T> {
-    /// Runs one `write` of the per-block vector and keeps the last blocks' rows in step with it.
-    /// Those a midnight adds are held for [`AnyStoredVec::write_held`], which runs once the update
-    /// is published: they land in pages last written a day ago, and reading those back from disk
-    /// must not delay the block. Readers take those blocks from the per-block vector until then.
+    /// Runs one `write` of the per-block vector and keeps the last blocks' rows in step with it. The
+    /// few a midnight adds are left to [`AnyStoredVec::write_held`]: the blocks they copy may have to
+    /// be read back from disk, which must not delay the block. Readers take those from the per-block
+    /// vector until then.
     fn write_with<R>(
         &mut self,
         write: impl FnOnce(&mut HeightVec<T>) -> vecdb::Result<R>,
     ) -> vecdb::Result<R> {
-        self.day_closes.prepare(&self.height)?;
-        if let Some(midnights) = &mut self.midnights {
-            midnights.prepare(&self.height)?;
-        }
+        self.prepare_last_blocks(CLOSED_LATER)?;
         let result = write(&mut self.height)?;
-        self.write_last_blocks_over(HELD_ROWS)?;
+        self.write_last_blocks()?;
         Ok(result)
     }
 
-    fn write_last_blocks_over(&mut self, held: usize) -> vecdb::Result<bool> {
-        let mut wrote = self.day_closes.write_over(held)?;
+    fn prepare_last_blocks(&mut self, later: usize) -> vecdb::Result<()> {
+        self.day_closes.prepare(&self.height, later)?;
         if let Some(midnights) = &mut self.midnights {
-            wrote |= midnights.write_over(held)?;
+            midnights.prepare(&self.height, later)?;
+        }
+        Ok(())
+    }
+
+    fn write_last_blocks(&mut self) -> vecdb::Result<bool> {
+        let mut wrote = self.day_closes.write()?;
+        if let Some(midnights) = &mut self.midnights {
+            wrote |= midnights.write()?;
         }
         Ok(wrote)
     }
@@ -230,8 +233,14 @@ impl<T: PcoVecValue> AnyStoredVec for StoredSeries<T> {
         self.write_with(AnyStoredVec::write)
     }
 
+    fn hold(&mut self) -> vecdb::Result<bool> {
+        self.write_with(AnyStoredVec::hold)
+    }
+
     fn write_held(&mut self) -> vecdb::Result<bool> {
-        self.write_last_blocks_over(0)
+        let wrote = self.height.write_held()?;
+        self.prepare_last_blocks(0)?;
+        Ok(self.write_last_blocks()? || wrote)
     }
 
     fn any_write_checkpoint(&mut self, stamp: Stamp) -> vecdb::Result<()> {

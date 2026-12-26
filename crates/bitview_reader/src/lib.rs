@@ -17,7 +17,7 @@ use bitview_error::{Error, IoAt, Result};
 use bitview_rpc::{Client, ConnectArgs};
 use bitview_primitives::{BlkPosition, BlockHash, Chain, Height, sha256d};
 use canonical::CanonicalRange;
-use reader_inner::{BlkFile, ReaderInner};
+use reader_inner::{AppendPosition, BlkFile, ReaderInner};
 
 mod blk_index_to_blk_path;
 mod canonical;
@@ -316,6 +316,16 @@ impl Reader {
                 None => pipeline::failed(Error::Internal("anchor is no longer on the best chain")),
             },
         )
+    }
+
+    /// Looks for the blocks after `hash` right after it first: `len` bytes at `position`, where the
+    /// caller has checked it lies.
+    pub fn go_on_after(&self, hash: BlockHash, position: BlkPosition, len: usize) {
+        self.0.retain_append_position(AppendPosition {
+            hash,
+            blk_index: position.blk_index(),
+            end: position.offset() as usize + len,
+        });
     }
 }
 

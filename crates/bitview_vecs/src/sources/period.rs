@@ -137,6 +137,14 @@ impl<I: VecIndex, T: PcoVecValue, W: PeriodWord> AnyStoredVec for PeriodVec<I, T
         self.closed.write()
     }
 
+    fn hold(&mut self) -> vecdb::Result<bool> {
+        self.closed.hold()
+    }
+
+    fn write_held(&mut self) -> vecdb::Result<bool> {
+        self.closed.write_held()
+    }
+
     fn any_write_checkpoint(&mut self, stamp: Stamp) -> vecdb::Result<()> {
         self.closed.any_write_checkpoint(stamp)
     }

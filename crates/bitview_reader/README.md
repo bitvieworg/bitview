@@ -60,7 +60,7 @@ canonical chain ──► Locate ──► Parsers ──► BlockReceiver
    nothing. Each block's `prev_blockhash` is checked against the canonical chain, and against the
    anchor for the first.
    Where the hop starts:
-   * right after the last block located, for an update that follows the previous call: only the
+   * right after the last block located (after a start, indexed), for what follows it: only the
      frames appended since are read, with no directory scan;
    * otherwise at a file whose first block is no newer than the anchor (a binary search over
      the files' first blocks), 21 files back (the margin for out-of-order writes), or at the

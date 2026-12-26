@@ -335,7 +335,7 @@ fn push_chunk(
         if (h + 1).is_multiple_of(WRITE_INTERVAL) || h + 1 == end {
             let _lock = exit.lock();
             for vec in targets.stored_mut() {
-                vec.write()?;
+                vec.hold()?;
             }
             created.commit()?;
         }

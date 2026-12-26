@@ -2,7 +2,9 @@ use std::time::Instant;
 
 use bitview_plugin::{BootstrapAction, ComputePluginSet, UpdateContext};
 use bitview_error::Result;
+use rayon::prelude::*;
 use tracing::{error, info};
+use vecdb::AnyStoredVec;
 
 /// Performs one complete steady-state update and publishes it, unless its chain did not move:
 /// returns whether it published. `on_publish` runs as readers first see the publication.
@@ -81,5 +83,22 @@ where
     plugins
         .write_published()
         .map_err(|error| error.context("write published state"))?;
+    write_held(plugins).map_err(|error| error.context("write held rows"))?;
     Ok(output)
+}
+
+/// Writes what every plugin's vectors held back until the update was published: its rows and a
+/// midnight's. In parallel, as their pages may come back from disk one by one.
+fn write_held(plugins: &mut impl ComputePluginSet) -> Result<()> {
+    let start = Instant::now();
+    let wrote = plugins
+        .iter_any_stored_mut()
+        .collect::<Vec<_>>()
+        .into_par_iter()
+        .map(AnyStoredVec::write_held)
+        .try_reduce(|| false, |a, b| Ok(a | b))?;
+    if wrote {
+        info!("Wrote held rows in {:.2?}", start.elapsed());
+    }
+    Ok(())
 }

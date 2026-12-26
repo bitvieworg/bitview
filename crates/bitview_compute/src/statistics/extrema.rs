@@ -110,8 +110,8 @@ where
         }
         {
             let _lock = exit.lock();
-            min.write()?;
-            max.write()?;
+            min.hold()?;
+            max.hold()?;
         }
         exit.check()?;
     }

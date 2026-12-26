@@ -140,7 +140,7 @@ impl Consumer for AgeConsumer<'_> {
             .iter_any_stored_mut()
             .collect::<Vec<_>>()
             .into_par_iter()
-            .try_for_each(|v| v.write().map(drop))?;
+            .try_for_each(|v| v.hold().map(drop))?;
         Ok(())
     }
 }

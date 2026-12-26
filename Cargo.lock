@@ -212,6 +212,7 @@ dependencies = [
  "bitview_traversable",
  "lexopt",
  "libc",
+ "rayon",
  "serde",
  "serde_json",
  "tokio",
@@ -1025,7 +1026,6 @@ name = "bitview_plugin_silent_payments"
 version = "2026.12.5"
 dependencies = [
  "bitcoin",
- "bitview_compute",
  "bitview_error",
  "bitview_exit",
  "bitview_plugin",

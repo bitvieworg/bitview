@@ -232,7 +232,7 @@ impl Vecs {
         }
 
         let _lock = exit.lock();
-        self.block_pool.write()?;
+        self.block_pool.hold()?;
         Ok(min)
     }
 
