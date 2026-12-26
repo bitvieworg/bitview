@@ -78,7 +78,7 @@ export const begins = (life) => Math.max(0, life.findIndex((v) => v));
  * @returns {{ high: number, says: string, near: boolean }} high: the place of the highest day, the first of several alike; near: the last day is as high, or nearly. Nothing is said of what is no amount */
 export function standing(type, days, start) {
   const values = days.map(Number), now = values[values.length - 1], top = Math.max(...values), high = values.indexOf(top), near = now === top || (now > 0 && top / now < 1.05);
-  return { high, near, says: /^(Timestamp|Flag|Height)$/.test(type) || top <= 0 ? "" : now === top ? "The highest yet." : near ? "Close to the record." : `The record is ${brief(type, top, now)}, set in ${dateOf(start + high).slice(-4)}.` };
+  return { high, near, says: /^(Timestamp|Flag|Height|PlanStep)$/.test(type) || top <= 0 ? "" : now === top ? "The highest yet." : near ? "Close to the record." : `The record is ${brief(type, top, now)}, set in ${dateOf(start + high).slice(-4)}.` };
 }
 
 /** Types a line writes shorter than the number's own page does: what it is divided by, and what stands after it. @type {Record<string, [number, string]>} */
@@ -121,7 +121,7 @@ const SPANS = [[1, "day"], [7, "week"], [30, "month"], [365, "year"]];
  * @returns {{ says: string, from: string } | null} */
 export function change(type, days, now) {
   const last = days.length - 1, at = (/** @type {number} */ i) => Number(days[i]), passes = type === "Days" && [0, 1, 2].every((k) => Math.round(Math.abs(at(last - k) - at(last - k - 1))) === 1);
-  if (/^(Timestamp|Flag|Height|Boolean)$/.test(type) || passes || typeof now !== "number") return null;
+  if (/^(Timestamp|Flag|Height|Boolean|PlanStep)$/.test(type) || passes || typeof now !== "number") return null;
   const lived = days.length - begins(days), fits = SPANS.filter(([span]) => lived > 2 * span);
   const mostly = (/** @type {number} */ span) => { const n = Math.min(365, lived - span); let moved = 0; for (let i = last; i > last - n; i--) if (at(i) !== at(i - span) && Math.abs(at(i) - at(i - span)) >= 0.005 * Math.max(Math.abs(at(i)), Math.abs(at(i - span)))) moved++; return 2 * moved >= n; };
   const [span, word] = fits.find(([span]) => mostly(span)) ?? fits.at(-1) ?? [0, ""], was = days[last - span];
