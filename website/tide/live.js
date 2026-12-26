@@ -42,6 +42,8 @@ class Pool {
     Object.assign(this, columns, rest);
     return news;
   }
+  /** A number of its own, out of its ID: what it is drawn as, here and at the next visit. @param {number} n */
+  seed(n) { const at = 32 * n; return this.#ids[at] | this.#ids[at + 1] << 8 | this.#ids[at + 2] << 16; }
   /** How much stands before one of those known one by one, in vB; null when it isn't among them. @param {number} n */
   aheadOf(n) {
     const at = this.order.indexOf(n);
@@ -83,7 +85,7 @@ export function follow(told, figured) {
       figured?.();
     } else told(pool.hear(data), pool);
   };
-  /** @param {"find" | "since"} ask @param {string | number} of @returns {Promise<any>} */ const question = (ask, of) => new Promise((done, failed) => { asked.set(++ticket, { done, failed }); worker?.postMessage({ ask, of, ticket }); });
+  /** @param {"find" | "since" | "open"} ask @param {string | number} of @returns {Promise<any>} */ const question = (ask, of) => new Promise((done, failed) => { asked.set(++ticket, { done, failed }); worker?.postMessage({ ask, of, ticket }); });
   const seen = () => worker?.postMessage({ hidden: document.hidden });
   document.addEventListener("visibilitychange", seen);
   const start = async () => {
@@ -111,5 +113,7 @@ export function follow(told, figured) {
     },
     /** Since when a payment waits, in ms; undefined when the server doesn't know. @param {number} n @returns {Promise<number | undefined>} */
     since: (n) => question("since", n),
+    /** A payment whole, as the server has it. @param {string} id @returns {Promise<Parameters<typeof import("/assets/moved.js")["opened"]>[0]>} */
+    open: (id) => question("open", id),
   });
 }
