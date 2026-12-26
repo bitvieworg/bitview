@@ -19,6 +19,7 @@ pub use api::*;
 pub use r#async::*;
 #[cfg(feature = "full-api")]
 pub(crate) use error::{OptionData, read_range, read_sorted};
+pub use disk::dir_size;
 pub use error::{Error, Result, SeriesNotFound};
 pub(crate) use pin::check_bound;
 #[cfg(feature = "full-api")]

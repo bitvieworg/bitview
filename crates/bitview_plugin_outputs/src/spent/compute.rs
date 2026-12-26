@@ -8,7 +8,7 @@ use bitview_error::Result;
 use bitview_exit::Exit;
 use bitview_primitives::Height;
 use tracing::{info, warn};
-use vecdb::{AnyVec, ReadableVec, Stamp, VecIndex};
+use vecdb::{AnyVec, ReadableVec, Stamp, VecIndex, free_space};
 
 use super::{Vecs, bootstrap, index::LateSpend};
 
@@ -105,7 +105,11 @@ impl Vecs {
             starting_lengths.height
         );
 
-        if self.spending_txin_index.late_spends_len() > bootstrap::MAX_LATE_SPENDS {
+        // It writes the whole index again beside the old one. Put off where the disk lacks the room, as only the memory of
+        // those spends asks for it: 4 bytes an output, 2.5 for the new one (10 GB at block 981,000) and the rest left free.
+        if self.spending_txin_index.late_spends_len() > bootstrap::MAX_LATE_SPENDS
+            && free_space(&self.spending_txin_index.db_path())? > 4 * self.spending_txin_index.len() as u64
+        {
             self.spending_txin_index
                 .refreeze(indexer, dep_version, min_height, exit)?;
         }

@@ -3,8 +3,9 @@ use std::{collections::HashSet, fs, path::Path, thread::sleep, time::Duration};
 use bitview_plugin::{
     BootstrapAction, ComputePluginSet, ImportContext, PluginId, PluginStorage, UpdateContext,
 };
-use bitview_error::{Error, IoAt, Result};
+use bitview_error::{Error, IoAt, NoRoom, Result};
 use bitview_logger::NOW;
+use bitview_query::dir_size;
 use tracing::{info, warn};
 use vecdb::free_space;
 
@@ -33,8 +34,32 @@ fn sync_plugin_dirs(
     )
 }
 
-/// Says what lacks room on the disk of `dir`, if that is why the start failed, and waits until the disk has it.
-fn wait_for_room(error: Error, dir: &Path, context: UpdateContext<'_>) -> Result<()> {
+/// What every update finds free. A block takes next to none of it; a store that is merged or a column that moves to a
+/// larger place takes some GB, now and then.
+const RESERVE: u64 = 5_000_000_000;
+/// What a missing block adds, more than a full one takes.
+const BLOCK: u64 = 1_000_000;
+
+/// Fails where the disk of `dir`, the plugins' folder, may lack room for `missing` blocks: a write that finds none can
+/// leave wrong rows. `chain`: the bytes of the node's block files.
+pub(crate) fn check_room(dir: &Path, missing: u32, chain: u64) -> Result<()> {
+    let free = free_space(dir).at(dir)?;
+    let mut bytes = RESERVE + u64::from(missing) * BLOCK;
+    if free < bytes {
+        // The early blocks are small: a whole first sync takes 30% of the chain, its work files included (270 GB at 981,000).
+        bytes = bytes.min(RESERVE + (chain / 10 * 3).saturating_sub(dir_size(dir, &[])?));
+    }
+    if free < bytes { Err(NoRoom { why: "Reading new blocks needs", bytes }.into()) } else { Ok(()) }
+}
+
+/// Says what lacks room on the disk of `dir`, if that is why the start or an update failed, and waits until the disk has
+/// it, with `meanwhile` every 5 seconds.
+pub(crate) fn wait_for_room(
+    error: Error,
+    dir: &Path,
+    context: UpdateContext<'_>,
+    meanwhile: impl Fn() -> Result<()>,
+) -> Result<()> {
     let Some(room) = error.no_room() else {
         return Err(error);
     };
@@ -50,11 +75,12 @@ fn wait_for_room(error: Error, dir: &Path, context: UpdateContext<'_>) -> Result
     loop {
         context.exit().park_if_shutting_down();
         sleep(Duration::from_secs(5));
+        meanwhile()?;
         if free_space(dir).at(dir)? >= room.bytes {
             break;
         }
     }
-    info!(target: NOW, "The room is there, loading the data");
+    info!(target: NOW, "The room is there, going on");
     Ok(())
 }
 
@@ -93,7 +119,7 @@ where
         let (plugins, action) = match start() {
             Ok(started) => started,
             Err(error) => {
-                wait_for_room(error, &PluginStorage::plugins_path(import_context), update_context)?;
+                wait_for_room(error, &PluginStorage::plugins_path(import_context), update_context, || Ok(()))?;
                 continue;
             }
         };
