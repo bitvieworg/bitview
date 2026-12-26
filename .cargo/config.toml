@@ -10,7 +10,7 @@ prod = "run --release -p bitviewd"
 # Dead or unnecessary `pub` (cargo-hawk). Its instrumented builds go to hawk's default, target/hawk, inside the checkout's
 # target, so they are pruned with it. The client, the crates it re-exports wholesale, and vendored forks are external
 # API boundaries.
-visibility = "hawk check --exclude-crate bitview_client --exclude-crate bitview_api --exclude-crate bitview_catalog --exclude-crate bitview_cohort --exclude-crate bitview_primitives --exclude-crate pco --exclude-crate fjall --exclude-crate lsm_tree --exclude-crate byteview"
+visibility = "hawk check --exclude-crate bitview_client --exclude-crate bitview_api --exclude-crate bitview_catalog --exclude-crate bitview_cohort --exclude-crate bitview_primitives --exclude-crate pco --exclude-crate fjall --exclude-crate lsm_tree"
 
 [registry]
 # Supply chain: resolve only crate versions published at least 3 days ago, so a hijacked release is usually

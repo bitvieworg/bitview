@@ -1,7 +1,7 @@
 [package]
 name = "bitview_fjall"
 description = "Bitview-maintained fork of Fjall 3.1.13, an embeddable log-structured key-value storage engine"
-license.workspace = true
+license = "MIT OR Apache-2.0"
 version.workspace = true
 edition.workspace = true
 readme = "README.md"

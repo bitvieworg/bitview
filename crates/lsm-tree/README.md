@@ -15,3 +15,7 @@ compaction.
 This is a specialized fork of
 [`lsm-tree`](https://github.com/fjall-rs/lsm-tree), maintained for the
 [Bitview](https://bitview.space).
+
+Its byte slice, `Slice` (`src/byteview`), comes from
+[`byteview`](https://github.com/fjall-rs/byteview) 0.10.2, Copyright (c) 2024
+fjall-rs, MIT OR Apache-2.0.

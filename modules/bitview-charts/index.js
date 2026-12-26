@@ -72,18 +72,21 @@ const loseTouches = (ids) => {
   if (failed) throw error;
 };
 const listen = { capture: true, passive: true };
-addEventListener("pointerdown", (event) => {
-  if (event.pointerType !== "touch") return;
-  try { if (touchesDown.has(event.pointerId)) loseTouches([event.pointerId]); }
-  finally { touchesDown.add(event.pointerId), touchesNew.add(event.pointerId); }
-}, listen);
-for (const type of ["pointerup", "pointercancel"]) addEventListener(type, (event) => touchesDown.delete(/** @type {PointerEvent} */ (event).pointerId), listen);
-for (const type of ["touchstart", "touchend", "touchcancel"]) addEventListener(type, (event) => {
-  const { touches, changedTouches } = /** @type {TouchEvent} */ (event);
-  try {
-    if (touches.length === (type === "touchstart" ? changedTouches.length : 0)) loseTouches([...touchesDown].filter((id) => !touchesNew.has(id)));
-  } finally { touchesNew.clear(); }
-}, listen);
+// (A site that renders its pages on a server loads this there too, where nothing can be heard.)
+if (globalThis.addEventListener) {
+  addEventListener("pointerdown", (event) => {
+    if (event.pointerType !== "touch") return;
+    try { if (touchesDown.has(event.pointerId)) loseTouches([event.pointerId]); }
+    finally { touchesDown.add(event.pointerId), touchesNew.add(event.pointerId); }
+  }, listen);
+  for (const type of ["pointerup", "pointercancel"]) addEventListener(type, (event) => touchesDown.delete(/** @type {PointerEvent} */ (event).pointerId), listen);
+  for (const type of ["touchstart", "touchend", "touchcancel"]) addEventListener(type, (event) => {
+    const { touches, changedTouches } = /** @type {TouchEvent} */ (event);
+    try {
+      if (touches.length === (type === "touchstart" ? changedTouches.length : 0)) loseTouches([...touchesDown].filter((id) => !touchesNew.has(id)));
+    } finally { touchesNew.clear(); }
+  }, listen);
+}
 /**
  * Every press goes through here, as iOS can drop a touch's end. `end` is told once: (event, false) or (null, lost).
  * @param {PointerEvent} down its pointerdown, or the move that made it one

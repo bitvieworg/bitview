@@ -44,6 +44,8 @@ macro_rules! unwrap {
     ($x:expr) => {{ $x.expect("should read") }};
 }
 
+mod byteview;
+
 #[doc(hidden)]
 mod cache;
 

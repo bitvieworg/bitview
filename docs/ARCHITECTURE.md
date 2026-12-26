@@ -34,7 +34,7 @@ Roughly from the bottom up. No crate depends on itself through another. What eac
 - [`statedb`](../crates/statedb) keeps, for each block, how many of the coins it created are still
   unspent.
 - [`bitview_store`](../crates/bitview_store) keeps the lookups (transaction ids, addresses) in a key-value store.
-- `pco`, `fjall`, `lsm-tree` and `byteview` are forks, cut down to what Bitview uses.
+- `pco`, `fjall` and `lsm-tree` are forks, cut down to what Bitview uses. `lsm-tree` holds the fork of `byteview` too.
 
 ### Bitcoin
 

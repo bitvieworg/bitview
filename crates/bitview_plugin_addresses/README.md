@@ -38,3 +38,5 @@ had not spent, in that transaction included: a chain of payments within a block 
 first step alone.
 
 This plugin stores its records and scalar checkpoints in `addresses`.
+
+The crate holds a second plugin, `Exposed`, with a folder of its own, `exposed`.

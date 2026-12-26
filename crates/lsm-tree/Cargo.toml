@@ -1,7 +1,7 @@
 [package]
 name = "bitview_lsm_tree"
 description = "Bitview-maintained fork of lsm-tree 3.1.10, a minimal log-structured merge tree implementation"
-license.workspace = true
+license = "MIT OR Apache-2.0"
 version.workspace = true
 edition.workspace = true
 readme = "README.md"
@@ -16,7 +16,6 @@ doctest = false
 [dependencies]
 arc-swap = "1.9.5"
 byteorder = { package = "byteorder-lite", version = "0.1.0" }
-byteview = { workspace = true }
 interval-heap = "0.0.5"
 log = { workspace = true }
 lz4_flex = { workspace = true, features = ["checked-decode"] }

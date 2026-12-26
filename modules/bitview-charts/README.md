@@ -11,11 +11,6 @@ with one dependency, its own bitview-motion.
 npm install bitview-charts
 ```
 
-```js
-import { createChart } from "bitview-charts";                   // from npm
-import { createChart } from "/modules/bitview-charts/index.js"; // on bitview.space, beside the pages
-```
-
 Every module is importable by its file name (`bitview-charts/navigator.js`, `bitview-charts/scale.js`), the same names
 as on the site.
 
@@ -36,6 +31,10 @@ bitview.space. So the two packages must sit side by side, as an install puts the
 
 With [bitview-client](https://www.npmjs.com/package/bitview-client) (`npm install bitview-client`):
 
+```html
+<div id="chart" style="height: 400px"></div>
+```
+
 ```js
 import { BitviewClient } from "bitview-client";
 import { createChart } from "bitview-charts";
@@ -43,7 +42,7 @@ import { createChart } from "bitview-charts";
 const client = new BitviewClient("https://bitview.space");
 const price = await client.series.price.close.by.day1.last(2000).fetch();
 
-const chart = createChart(document.querySelector("#chart")); // a box with a size
+const chart = createChart(document.querySelector("#chart")); // the chart fills the box, so give it a height
 chart.setTimes(Float64Array.from(price.dates(), (date) => date.getTime() / 1000));
 chart.addPane({ scale: { mode: "log" } }).addLine({ values: Float64Array.from(price.data, (v) => v ?? NaN), color: "#f7931a" });
 chart.show(365);

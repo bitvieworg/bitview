@@ -67,7 +67,7 @@ waits for new blocks.
 ## Generating clients during development
 
 From the workspace, `cargo dev` regenerates the clients and starts the daemon; see the
-Regenerating section of [`bitview_bindgen`](https://crates.io/crates/bitview_bindgen) for
+Regenerating section of [`bitview_bindgen`](../bitview_bindgen/README.md#regenerating) for
 `cargo bindgen` and `cargo prod`.
 
 ## First sync

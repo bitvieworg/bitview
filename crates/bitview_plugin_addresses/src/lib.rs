@@ -8,6 +8,7 @@ mod checkpoint;
 mod compute;
 mod days;
 mod dependencies;
+mod exposed;
 mod exposure;
 mod has;
 mod holding;
@@ -17,6 +18,7 @@ mod state;
 
 pub use addr::{AddrStateRead, FundedAddressData};
 pub use dependencies::Dependencies;
+pub use exposed::{Dependencies as ExposedDependencies, ID as EXPOSED_ID, Vecs as Exposed};
 pub use has::HasAddresses;
 pub use room::check_room;
 pub use state::{BalanceTables, Breakdown};

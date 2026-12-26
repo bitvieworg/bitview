@@ -11,14 +11,30 @@ and flicks with, and what the pages of [bitview.space](https://bitview.space) mo
 npm install bitview-motion
 ```
 
-```js
-import { spring, glide, thrown, rubber, velocityTracker, motionTime, reduced, whenReduced } from "bitview-motion";
-import { spring } from "bitview-motion/physics.js";            // or one module
-import { spring } from "/modules/bitview-motion/physics.js";   // on bitview.space, beside the pages
+A box that springs 200 px to the right, going a little past it and back:
+
+```html
+<div id="box" style="width: 80px; height: 80px; background: orange"></div>
 ```
 
-- `spring({ from, to, velocity?, duration?, bounce?, rest? })`: Apple's spring (WWDC23 10158), `bounce` from -1 to 1
-  (0, critically damped). Returns `{ at(t), velocity(t), done(t) }`, `t` in ms since it began.
+```js
+import { spring, motionTime } from "bitview-motion";
+
+const box = document.querySelector("#box");
+const path = spring({ from: 0, to: 200, duration: 600, bounce: 0.3 }); // where it is, for any time
+const time = motionTime();                                             // ms since the first frame
+
+requestAnimationFrame(function frame(now) {
+  const t = time(now);
+  box.style.translate = `${path.at(t)}px`;
+  if (!path.done(t)) requestAnimationFrame(frame);
+});
+```
+
+Each module can be imported alone too: `bitview-motion/physics.js`, `clock.js` and `reduced.js`.
+
+- `spring({ from, to, velocity?, duration?, bounce?, rest? })`: Apple's spring (WWDC23 10158), `bounce` between -1
+  and 1, neither included (0, critically damped). Returns `{ at(t), velocity(t), done(t) }`, `t` in ms since it began.
 - `glide({ from, velocity, rate, least? })`: a let-go glide slowing at `rate` (-ln of the speed kept a millisecond).
   Returns `{ to, duration, at(t), velocity(t), done(t) }`.
 - `FLICK_RATE`, `FLICK_LEAST`: a finger's flick slows at `FLICK_RATE`; one let go slower than `FLICK_LEAST` px a

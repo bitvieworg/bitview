@@ -271,10 +271,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "bitview_byteview"
-version = "2026.12.5"
-
-[[package]]
 name = "bitview_catalog"
 version = "2026.12.5"
 dependencies = [
@@ -361,7 +357,6 @@ dependencies = [
  "bitview_plugin_coinflow",
  "bitview_plugin_cointime",
  "bitview_plugin_entry",
- "bitview_plugin_exposed",
  "bitview_plugin_holders",
  "bitview_plugin_indexer",
  "bitview_plugin_inputs",
@@ -491,7 +486,6 @@ name = "bitview_lsm_tree"
 version = "2026.12.5"
 dependencies = [
  "arc-swap",
- "bitview_byteview",
  "byteorder-lite",
  "interval-heap",
  "libc",
@@ -730,19 +724,6 @@ dependencies = [
  "bitview_cohort",
  "bitview_compute",
  "bitview_distribution",
- "bitview_error",
- "bitview_plugin",
- "bitview_plugin_mappings",
- "bitview_primitives",
- "bitview_traversable",
- "bitview_vecs",
- "vecdb",
-]
-
-[[package]]
-name = "bitview_plugin_exposed"
-version = "2026.12.5"
-dependencies = [
  "bitview_error",
  "bitview_plugin",
  "bitview_plugin_mappings",
@@ -1277,7 +1258,6 @@ dependencies = [
 name = "bitview_store"
 version = "2026.12.5"
 dependencies = [
- "bitview_byteview",
  "bitview_error",
  "bitview_exit",
  "bitview_fjall",

@@ -3,8 +3,7 @@ use std::path::Path;
 use bitview_error::Result;
 use bitview_exit::Exit;
 use bitview_primitives::Version;
-use byteview::ByteView;
-use fjall::{Database, Keyspace};
+use fjall::{Database, Keyspace, Slice};
 
 use crate::meta::checked_open;
 
@@ -23,23 +22,23 @@ impl<const N: usize> ByteStore<N> {
             path,
             name,
             version,
-            || Ok(db.keyspace::<[u8; N], ByteView>(name, std::convert::identity)?),
+            || Ok(db.keyspace::<[u8; N], Slice>(name, std::convert::identity)?),
         )?;
         Ok(Self { keyspace, _database: db.clone() })
     }
 
-    pub fn get(&self, key: &[u8; N]) -> Result<Option<ByteView>> {
+    pub fn get(&self, key: &[u8; N]) -> Result<Option<Slice>> {
         Ok(self.keyspace.get_as(key)?)
     }
 
-    pub fn prefix(&self, prefix: &[u8]) -> impl Iterator<Item = Result<([u8; N], ByteView)>> + use<N> {
+    pub fn prefix(&self, prefix: &[u8]) -> impl Iterator<Item = Result<([u8; N], Slice)>> + use<N> {
         self.keyspace.read_view().prefix_as(prefix).map(|row| Ok(row?))
     }
 
     /// `records` must be in strictly increasing key order.
     pub fn ingest(&mut self, records: impl IntoIterator<Item = ([u8; N], Vec<u8>)>) -> Result<()> {
         debug_assert!(Exit::is_locked(), "store ingestion outside the exit lock");
-        let mut ingest = self.keyspace.start_ingestion_as::<[u8; N], ByteView>()?;
+        let mut ingest = self.keyspace.start_ingestion_as::<[u8; N], Slice>()?;
         for (key, value) in records {
             ingest.write(key, value)?;
         }
