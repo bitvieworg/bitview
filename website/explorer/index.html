@@ -60,6 +60,7 @@
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/dates.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/fee-rate/index.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-client/core.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/modules/live/index.js" />
     <!-- /modules -->
     <style>
       /* word rules */
@@ -2051,12 +2052,13 @@
       import { clock, dated, local, monthDay, weekday } from "/modules/bitview-charts/dates.js";
       import { ceilRate, cheapestRate, LIKELY, RATE_SAYS, rateNum } from "/modules/fee-rate/index.js";
       import { BitviewClientBase } from "/modules/bitview-client/core.js";
+      import { watchTip } from "/modules/live/index.js";
       // Reads stay on the server that answered: a forming block's diffs follow its copy.
       const client = new BitviewClientBase({ baseUrl: location.origin, memCache: false, browserCache: false });
       // Shot as its share card (data-card, set before any script): each place draws its picture for it, bare of words.
       const CARD = document.documentElement.hasAttribute("data-card");
-      const get = async (path, options) => {
-        const r = await client.get(`/api${path}`, options);
+      const get = async (path) => {
+        const r = await client.get(`/api${path}`);
         return r.headers.get("content-type")?.includes("json") ? r.json() : r.text();
       };
       // Reads asked with the tip, counted from each series' end: the first read of a series takes its one, if it holds the range.
@@ -2352,6 +2354,7 @@
         next: null,
         view: null,
         alike: new Map(),
+        silentSince: 0, // when the server last answered (ms since the epoch), while it doesn't
       };
 
       // One read of each kind at a time: a slow answer is never overtaken by the next tick's.
@@ -2369,12 +2372,14 @@
         if (state.view?.kind === "block" && /^next-\d+$/.test(state.view.ref)) viewQueued(Number(state.view.ref.slice(5)), true).catch(() => {});
         recheckTx().catch(() => {});
       });
-      // By hash, so a block replaced at the same height is seen too.
-      const readTip = alone(async () => {
-        if (state.tipHash !== undefined && (await get("/blocks/tip/hash", { within: 0 })) === state.tipHash) return;
+      // Reads the newest blocks and draws them: as the page opens, then for each new block, by its hash (`watchTip`).
+      const readTip = async (hash) => {
+        if (hash && hash === state.tipHash) return;
         const was = { hash: state.tipHash, tip: state.tip };
         const shot = state.tipHash === undefined ? null : snapshot();
         const latest = await get("/v1/blocks");
+        // (From before the block: asked again in a second.)
+        if (latest[0].id === state.tipHash) return false;
         state.confirmed = latest;
         state.tip = latest[0].height;
         state.tipHash = latest[0].id;
@@ -2383,7 +2388,8 @@
         readProjected().catch(() => {});
         await renderAgain();
         if (latest[0].previousblockhash === was.hash && latest[0].height === was.tip + 1) fly(shot, latest[0]);
-      });
+        return latest[0].id === hash;
+      };
       let flight = null;
       function snapshot() {
         const c = $("map");
@@ -2562,7 +2568,8 @@
       function drawForming() {
         if (state.view?.kind !== "home" || !$("answer")) return;
         const last = state.confirmed[0];
-        if (last) $("forming").textContent = `Forming for ${nowS() - last.timestamp < 60 ? "under a minute" : span(nowS() - last.timestamp)}`;
+        if (state.silentSince) $("forming").textContent = `No answer since ${clockTime(state.silentSince / 1000)}`;
+        else if (last) $("forming").textContent = `Forming for ${nowS() - last.timestamp < 60 ? "under a minute" : span(nowS() - last.timestamp)}`;
         const s = state.next?.stats;
         if (s) {
           const fresh = state.next.txs.filter((t) => t.born && performance.now() - t.born < 60000).length;
@@ -3497,7 +3504,9 @@
         const v = state.view;
         if (!v?.waiting) return;
         const { mempool_stats } = await get(`/address/${v.address}`);
-        if (state.view === v && JSON.stringify(mempool_stats) !== v.waiting) await render(true);
+        if (JSON.stringify(mempool_stats) === v.waiting) return;
+        // (What a new block changed is drawn once, with the block.)
+        if ((await get("/blocks/tip/hash")) === state.tipHash && state.view === v) await render(true);
       });
       async function viewTx(txid) {
         const v = state.view;
@@ -4094,11 +4103,21 @@
       const follow = () => !document.hidden && showsNext() && readNext().catch(() => {});
       setInterval(follow, 4000);
       document.addEventListener("visibilitychange", follow);
-      // The tip each second, as a CDN answers it for everyone; the view each ten, as its reads are the visitor's own.
-      const lookTip = async () => document.hidden || readTip().catch(() => {});
-      setInterval(lookTip, 1000);
-      // The address after the tip: a payment that's in the new block is drawn once.
-      const look = () => lookTip().then(recheckView).catch(() => {});
+      // The home view says so once the server has been silent for 15 s, and until it answers.
+      let answered = Date.now();
+      // (Nothing is asked while the page is hidden: that silence isn't the server's.)
+      document.addEventListener("visibilitychange", () => document.hidden || state.silentSince || (answered = Date.now()));
+      watchTip(readTip, {
+        looked(ok) {
+          if (ok) answered = Date.now();
+          const silentSince = !ok && Date.now() - answered > 15_000 ? answered : 0;
+          if (silentSince === state.silentSince) return;
+          state.silentSince = silentSince;
+          drawForming();
+        },
+      });
+      // The view each ten seconds, as its reads are the visitor's own.
+      const look = () => recheckView().catch(() => {});
       setInterval(look, 10000);
       document.addEventListener("visibilitychange", look);
       setInterval(() => readProjected().catch(() => {}), 10000);

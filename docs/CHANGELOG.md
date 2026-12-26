@@ -22,8 +22,9 @@ All notable changes to Bitview will be documented in this file.
   one. The orange stone is yours: drag it to see what each place costs, or tap it for how often that is enough. Tap any
   stone, or find a payment by its transaction ID. On a phone at 1.6 Mbit/s the fee stands there after
   2.4 seconds and the first stones after 3.1.
-- Explorer: an open page shows a new block about a second after the server has it. It asked every ten seconds, now every
-  second, and only while the page can be seen.
+- Explorer and Any second now: an open page shows a new block, or rings for it, about a second after the server has it.
+  They asked every ten seconds, now every second, and only while the page can be seen or its bell is set. When the server
+  stops answering, Explorer's home says "No answer since 02:09" instead of counting on.
 - An amount with change in it is no longer said to be sent or received. Explorer's address page says what came in and went
   out, "change back to itself counted in both", and names the payments by which an address only paid itself. Gain and loss
   says "moved, change included".

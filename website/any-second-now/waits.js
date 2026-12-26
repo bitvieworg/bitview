@@ -51,6 +51,12 @@ function measure() {
   years = yearly();
 }
 
+/** Whether the newest block, by its hash, is among those read: a server a moment behind has another one. @param {string} hash */
+export async function holds(hash) {
+  const { start, data } = await ask("series/blockhash/height?start=-1");
+  return data[0] === hash && start <= height;
+}
+
 /** @type {{ asked: number, answer: Promise<{ since?: number } | undefined> }} */ let health = { asked: 0, answer: Promise.resolve(undefined) };
 /** Whether the server itself lags, or hears nothing from its node, and since when (ms): then a long wait may be its own. Asked once for the timer and the payments. */
 export function behind() {
