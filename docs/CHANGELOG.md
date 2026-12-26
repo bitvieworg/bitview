@@ -18,6 +18,8 @@ All notable changes to Bitview will be documented in this file.
   its vectors must be able to resume from the vectors' lengths, or call `write`.
 - `bitview_plugin_exposed` is no longer published: its plugin is in `bitview_plugin_addresses`, as `Exposed`, with
   `ExposedDependencies` and `EXPOSED_ID`. Its id and stored data stay.
+- `bitview_byteview` is no longer published: its `ByteView` is `lsm_tree::Slice`, which `bitview_fjall` now exports too,
+  as `fjall::Slice`.
 
 ### Website
 

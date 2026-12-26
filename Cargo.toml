@@ -109,7 +109,6 @@ bitview_reader = { version = "2026.12.5", path = "crates/bitview_reader" }
 bitview_rpc = { version = "2026.12.5", path = "crates/bitview_rpc" }
 bitview_secp256k1_sys = { version = "2026.12.5", path = "crates/bitview_secp256k1_sys" }
 bitview_store = { version = "2026.12.5", path = "crates/bitview_store" }
-byteview = { package = "bitview_byteview", version = "2026.12.5", path = "crates/byteview" }
 cc = "1.2"
 crossbeam-channel = "0.5.17"
 derive_more = { version = "2.1.1", features = ["add_assign", "deref", "deref_mut"] }

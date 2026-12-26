@@ -1,6 +1,6 @@
 use std::ops::{Deref, DerefMut};
 
-use crate::ByteView;
+use super::ByteView;
 
 /// A builder for a [`ByteView`] that allows mutation before freezing it.
 pub struct Builder(ByteView);

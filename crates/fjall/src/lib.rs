@@ -45,5 +45,5 @@ pub use {
     database::Database,
     error::{Error, Result},
     keyspace::{Ingestion, Keyspace, ReadView},
-    lsm_tree::{Config as KeyspaceConfig, FORMAT_VERSION, RecordBytes, set_nocache},
+    lsm_tree::{Config as KeyspaceConfig, FORMAT_VERSION, RecordBytes, Slice, set_nocache},
 };

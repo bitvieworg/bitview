@@ -2,6 +2,11 @@
 // This source code is licensed under both the Apache 2.0 and MIT License
 // (found in the LICENSE-* files in the repository)
 
+//! Bitview's immutable byte slice.
+//!
+//! Small keys and values are stored inline. Larger values and their subslices
+//! share one reference-counted allocation. Lengths are limited to 4 GiB.
+
 use std::{
     alloc::{Layout, alloc, alloc_zeroed, dealloc, handle_alloc_error},
     cmp::{Ord, Ordering as CmpOrdering, PartialEq, PartialOrd},
@@ -14,10 +19,9 @@ use std::{
     sync::atomic::{AtomicU64, Ordering, fence},
 };
 
-#[path = "builder.rs"]
 mod builder;
 
-pub use builder::Builder;
+use builder::Builder;
 
 const INLINE_SIZE: usize = 12;
 
@@ -426,8 +430,8 @@ impl ByteView {
     /// # Examples
     ///
     /// ```
-    /// # use byteview::ByteView;
-    /// let slice = ByteView::from("helloworld_thisisalongstring");
+    /// # use lsm_tree::Slice;
+    /// let slice = Slice::from("helloworld_thisisalongstring");
     /// let copy = slice.slice(11..);
     /// assert_eq!(b"thisisalongstring", &*copy);
     /// ```
