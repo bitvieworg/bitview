@@ -26,6 +26,7 @@ All notable changes to Bitview will be documented in this file.
 ### Website
 
 - On an iPhone, swiping back from an app shows Home under the finger at once. It was a bare colored ground for a moment.
+- The page about the Rust crates, `/brk/`, is gone. Its address opens `/dev/`, which names the crates to start from.
 - A shared link to Any second now no longer shows how long it had been since the last block when its picture was made.
 - A shared link to the blog, the API or Benchmarks is titled like the other pages': the page's name, then Bitview.
 - Bitview has a new home page. Every app has its own picture, with its figure of the moment, and a tapped picture grows
