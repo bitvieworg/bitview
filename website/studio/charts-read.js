@@ -10,7 +10,7 @@ import { isColor, PALETTE } from "/studio/color.js";
 import { INTERVAL_LABEL, RANGES, DEFAULT_RANGE, AVERAGES, INTERVAL_ORDER } from "/studio/intervals.js";
 import { EDGES, DASHES, GRADIENT_LEAST, GRADIENT_MOST, FORMULA_MAX, blankChart, MAX_PANES, STACKS, HEAT_GRADIENTS, HEAT_WEIGHTS, HEAT_MEASURES, DEFAULT_MEASURE, HEAT_ROWS, TYPES, WIDTHS, OPACITIES, defaultOpacity, SHAPES, BUBBLE_SIZES, BUBBLE_SIZE, BUBBLE_HIDES, BUBBLE_HIDE, MARK_PLACES, makeLayer, markable, letterAt, kindColor, placedOn } from "/studio/vocabulary.js";
 import { windowShort } from "/studio/words.js";
-import { $ } from "/studio/dom.js";
+import { $ } from "/studio/elements.js";
 import { forgetSpans, resolve } from "/studio/chart.js";
 import { chart, chartShown, shownView, openingView, openView, timeAt, indexAt, chartWindow, firstLook, firstForm, isView, viewsNow, putViews, library, takeView, normalize } from "/studio/app.js";
 /** @import { Layer } from "/studio/vocabulary.js" */

@@ -1,27 +1,30 @@
 // @ts-check
-import { askRest, command, gestures, grid, heatmaps, inspector, linkUnheard, loadRest, menus, pen, presetsEdit, waitsForRest, withRest, xkcd } from "/studio/later.js";
+import { askRest, command, gestures, grid, heatmaps, inspector, loadRest, menus, pen, presetsEdit, waitsForRest, withRest, xkcd } from "/studio/later.js";
 import { BitviewClientBase, _endpoint, dateToIndex, indexToDate } from "/modules/bitview-client/core.js";
 import { Navigator, windowOn } from "/modules/bitview-charts/navigator.js";
 import { createChart, press, picture as chartPicture, Candles, Gradient, Levels, compact as libraryWords, lastIn, LINE_WIDTH, latestView, latestViewFrom } from "/modules/bitview-charts/index.js";
 import { barCorner as BAR_CORNER } from "/modules/bitview-charts/bar-style.js";
 import { clock, dated, local, monthDay, monthName, monthYear } from "/modules/bitview-charts/dates.js";
 import { holderColor, recencyColor, wheelColor } from "/studio/palette.js";
-import { hexToOklch, nameDistance, ofPalette, onCurve, pageInk, SWATCHES, TONE, warmLift, isColor } from "/studio/color.js";
+import { hexToOklch, nameDistance, ofPalette, pageInk, SWATCHES, toned, isColor } from "/studio/color.js";
 import { AGES, ALL_TIME, HOLDERS, capitalized, dimensionBand, holderName, isLeaf, isWindowKey, windowAdjective, windowMeaning, windowNamed, windowSaid, windowShort } from "/studio/words.js";
 import { presetsKept } from "/studio/presets-kept.js";
 import { initialsOf, initialsWord } from "/studio/initials.js";
 import { aside, catalogWalk, isSeriesName } from "/studio/catalog-walk.js";
 import { startWorker } from "/studio/workers.js";
 import {
-  $, all$, CLICK, closest, composing, drawKeys, erasing, escapeHtml, holdPage, KEY_STEPS, keycaps, keysOf, keyText,
-  MAC, MEDIA, NAMED_KEY, scrollsY, SLOP, stepIn, TOUCH, typing, upDown, viewport, focusKey, restoreFocus, isOpen, onClosed, fadeOut, cutFade, fading, scrolled, fixedOrigin, placeFixed,
+  all$, CLICK, closest, composing, drawKeys, erasing, holdPage, KEY_STEPS, keycaps, keysOf, keyText,
+  MAC, MEDIA, NAMED_KEY, scrollsY, SLOP, stepIn, TOUCH, upDown, viewport, focusKey, restoreFocus, isOpen, onClosed, fadeOut, cutFade, fading, scrolled, fixedOrigin, placeFixed,
 } from "/studio/dom.js";
+import { $, escapeHtml, typing } from "/studio/elements.js";
+import { linkUnheard } from "/studio/presses.js";
+import { blockFigure, drawPulse, GROUP_OF, GROUPS, liveFigure, priceFigure, takeHome } from "/studio/home.js";
 import { motionClock } from "/modules/bitview-motion/clock.js";
 import { reduced as motionReduced, whenReduced } from "/modules/bitview-motion/reduced.js";
 import { until, whenIdle, serial } from "/studio/timing.js";
 import { clamp, hashOf, lowerBound, uid, onScaleAll, meansOf } from "/studio/math.js";
 import {
-  ago, dollarsAndCents, format, FORMATS, grouped, humanize, humanizeKey, plural, showsTimes, toTheCent,
+  ago, dollarsAndCents, format, FORMATS, grouped, humanize, humanizeKey, plural, showsTimes,
   UNIT_NAMES, unitOf,
 } from "/studio/format.js";
 import { CHEVRON, dashGlyph, ICONS } from "/studio/icons.js";
@@ -208,8 +211,7 @@ let studioVersion = "";
 withRest(() => client.getVersion().then((said) => {
   studioVersion = typeof said === "string" ? said : "";
   $("home-version").textContent = studioVersion;
-}).catch(() => {}));
-for (const element of all$("[data-icon]")) element.insertAdjacentHTML("afterbegin", ICONS[element.dataset.icon] ?? "");
+}).catch(() => {}).then(() => studioVersion || $("home-version").remove()));
 
 const timeAt = (/** @type {string} */ index, /** @type {number} */ i) => indexToDate(/** @type {"day1"} */ (index), i).getTime() / 1000;
 /** @type {Map<string, number[]>} */
@@ -227,8 +229,8 @@ const indexAt = (/** @type {string} */ index, /** @type {number} */ time) => dat
  */
 let light = false;
 function shownOklch(/** @type {string} */ color) {
-  const [l, c, h] = oklchOf(color);
-  return /** @type {[number, number, number]} */ (light && !pageInk(color) && ofPalette(color) ? [onCurve(TONE, l) + warmLift(c, h), c, h] : [l, c, h]);
+  const own = oklchOf(color);
+  return light && !pageInk(color) && ofPalette(color) ? toned(own) : own;
 }
 /** @type {{ name: string, l: number, c: number, h: number }[] | null} */
 let names = null;
@@ -1142,9 +1144,7 @@ function trimSteps(/** @type {{ past: ChartStep[], future: ChartStep[] }} */ ste
 let revision = 0;
 let saves = 0, toasts = 0;
 let chartChanged = false;
-/** @typedef {"recent" | "previews" | "library" | "presets"} Group */
-const GROUPS = /** @type {Group[]} */ (["recent", "previews", "library", "presets"]);
-const GROUP_OF = /** @type {Record<Group, [string, Place]>} */ ({ recent: ["Recent", { recent: true }], previews: ["Previews", { previews: true }], library: ["Library", { folder: "" }], presets: ["Presets", { path: [] }] });
+/** @import { Group } from "/studio/home.js" */
 function readPrefs(/** @type {any} */ stored) {
   return {
     sidebar: stored.sidebar === "collapsed" || stored.sidebar === "expanded" ? stored.sidebar : tablet.matches ? "collapsed" : "expanded",
@@ -1175,11 +1175,6 @@ function savePrefs() {
   return written;
 }
 /** Set before the first paint (see the page's first script), and here. */
-const THEMES = /** @type {const} */ ([
-  ["system", "System", "computer", "As the device is set, and as it changes."],
-  ["light", "Light", "sun", "Light surfaces; the palette's colors deepened to read on white, any other as given."],
-  ["dark", "Dark", "moon", "Dark surfaces; the data's colors as they are."],
-]);
 const deviceLight = matchMedia(MEDIA.light);
 const themeColors = /** @type {NodeListOf<HTMLMetaElement>} */ (document.querySelectorAll('meta[name="theme-color"]'));
 // (The theme's, kept till it changes: the page coming or going reads no style for it, mid-change.)
@@ -5036,6 +5031,14 @@ $("gallery").addEventListener("keydown", (event) => {
   if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
   grid.walkCards($("gallery"), event);
 });
+function renderTabs() {
+  /** @type {HTMLElement} */ ($("mobile-add").querySelector(".label")).textContent = home ? "New chart" : "Add";
+  $("mobile-layers").disabled = home || !chart.layers.length;
+  if (home) $("mobile-charts").setAttribute("aria-current", "page");
+  else $("mobile-charts").removeAttribute("aria-current");
+  if (home) $("mobile-add").removeAttribute("aria-haspopup");
+  else $("mobile-add").setAttribute("aria-haspopup", "dialog");
+}
 function renderCharts() {
   // (None while a link is read: start() draws then.)
   if (!chart || waitsForRest(renderCharts)) return;
@@ -5048,12 +5051,7 @@ function renderCharts() {
   renderChartPath();
   $("preset-reset").hidden = $("preset-note").hidden || !presetEdited(chart);
   $("chart-more").hidden = !home && isPreview(chart) && !chart.layers.length;
-  /** @type {HTMLElement} */ ($("mobile-add").querySelector(".label")).textContent = home ? "New chart" : "Add";
-  $("mobile-layers").disabled = home || !chart.layers.length;
-  if (home) $("mobile-charts").setAttribute("aria-current", "page");
-  else $("mobile-charts").removeAttribute("aria-current");
-  if (home) $("mobile-add").removeAttribute("aria-haspopup");
-  else $("mobile-add").setAttribute("aria-haspopup", "dialog");
+  renderTabs();
   grid.keepNaming();
   renderHome();
   if (presets && !$("empty").hidden && grid.recommendedKey() !== grid.recommendedDrawn) grid.renderRecommended();
@@ -7861,7 +7859,7 @@ $("shortcuts").addEventListener("click", (event) => {
   if (button && (button.dataset.singleKeys === "on") !== prefs.keys) setSingleKeys(button.dataset.singleKeys === "on");
 });
 
-let liveHeight = 0, liveAt = 0, livePrice = 0;
+let { height: liveHeight, at: liveAt, price: livePrice } = takeHome();
 // (Its drawings and the halvings to come are on the chart past its data: a view goes on to them. Told here, where all
 // they're read from is declared.)
 engine.time.drawnTo = drawnReach;
@@ -7869,8 +7867,6 @@ let answeredAt = Date.now();
 const offline = () => !navigator.onLine || Date.now() - answeredAt > 60_000;
 // (Written only as it changes: it's a live region, and the same words written again at each price are said again.)
 const sayUnreached = () => ((text) => $("unreached-text").textContent !== text && ($("unreached-text").textContent = text))(navigator.onLine ? `Couldn't reach ${SERVER_HOST}` : "This device is offline");
-/** @param {string} icon @param {string} name @param {string} text */
-const liveFigure = (icon, name, text) => `<span class="live-figure"><span role="img" aria-label="${name}">${icon}</span>${escapeHtml(text)}</span>`;
 let saidLost = /** @type {boolean | null} */ (null);
 function updateStatus() {
   sayUnreached();
@@ -7892,17 +7888,12 @@ function updateStatus() {
   grid?.renderHorizon();
   const said = {
     status: lost ? '<span class="live-off">Offline</span>' : "",
-    block: liveHeight ? liveFigure(ICONS.cube, "Block", grouped.format(liveHeight)) : "",
-    price: !lost && livePrice ? liveFigure(ICONS.dollar, "Price in dollars", toTheCent.format(livePrice)) : at ? liveFigure(ICONS.clock, "Last heard at", clock(local(at))) : "",
+    block: liveHeight ? blockFigure(liveHeight) : "",
+    price: !lost && livePrice ? priceFigure(livePrice) : at ? liveFigure(ICONS.clock, "Last heard at", clock(local(at))) : "",
   };
   $("home-live").innerHTML = [said.status, said.block, said.price].filter(Boolean).join(" ");
   const block = liveHeight ? `Last block ${grouped.format(liveHeight)}${at ? `, ${ago(at.getTime())}` : ""}` : "";
-  $("home-pulse").replaceChildren(...[[[said.status, said.block].filter(Boolean).join(" "), block], [said.price, lost ? "Last heard" : "Price, as it trades"]].map(([html, tip]) => {
-    const half = document.createElement("span");
-    half.innerHTML = html;
-    if (tip) half.dataset.tip = tip;
-    return half;
-  }));
+  drawPulse([[[said.status, said.block].filter(Boolean).join(" "), block], [said.price, lost ? "Last heard" : "Price, as it trades"]]);
   liveTip(lost ? "offline" : "live", state, ...(lost ? [block, "Trying again until it answers"] : [livePrice ? `Price ${dollarsAndCents(livePrice)}, as it trades` : "", block, "A new block shows within seconds"]));
 }
 /** @param {string} state @param {...string} lines */
@@ -9225,6 +9216,7 @@ async function start() {
   if (home || !chart.layers.length) await loadRest().catch((error) => (document.body.toggleAttribute("data-offline", true), Promise.reject(error)));
   // (Onto the grid, its chart drawn once it's opened: the grid's first moments its own, not shared with a chart's
   // build out of sight: see redrawChart.)
+  renderTabs();
   refresh(!home);
   // (Rendered: the page shown, settling in whole; opened from a home screen, there whole at once, under its launch's
   // orange, which drawing back is its way in: see /assets/launch/app.js.)
@@ -9266,7 +9258,7 @@ export {
   EMPTY, emptyYours, engine, EXAMPLE, exporting, firstForm, firstLook, fitMargins, flowsAt, FOLDER_ICONS, folderAgain,
   folderMark, folderNow, footPinned, formatName, formulaFit, formulaLine, fromLetters, fromShort, fromSpan, fromUnfit,
   galleryAhead, galleryPlace, galleryShown, galleryTilesAhead, galleryTilesSeen, gesturePointer, goneLayer, goTo,
-  goToDate, goToTime, GROUP_OF, GROUPS, grow, handsHeld, HEAT_AGES, HEAT_COHORTS, HEAT_HOLDERS, HEAT_PICTURE_AGG,
+  goToDate, goToTime, grow, handsHeld, HEAT_AGES, HEAT_COHORTS, HEAT_HOLDERS, HEAT_PICTURE_AGG,
   HEAT_PICTURE_GRID, HEAT_PICTURE_ROWS, HEAT_TILE_COLUMNS, heatAt, heatCohort, heatKnown, heldUpright, hideBelt,
   hideDrawings, hideTip, histories, historyFor, holding, home, homeAt, homeScroll, homeScroller, hoverTime,
   importCharts, indexAt, indexCatalog, inLibrary, isDeleted, isOhlc, isPreview, isView, isYours, keepChart, keepDrawing,
@@ -9287,7 +9279,7 @@ export {
   showGuide, showList, showLook, shownDrawings, shownOklch, shownView, showPalette, showRange, showShortcuts, sideLight,
   sidePresets, signalShown, signedSignal, sizeChart, sizeHeld, SLIDERS, SPAN, spanKey, spanParts, spotlight,
   STACKED_ONLY, started, startLabel, startTyping, storage, studioVersion, supportedIntervals, submenus, subSetups, syncUndo, tabletHead,
-  tagLit, takenAt, takeUp, takeView, THEMES, thumbs, timeAt, timesAt, toast, togglePanel, toggleSidebar, tokensMedia, tokensNow,
+  tagLit, takenAt, takeUp, takeView, thumbs, timeAt, timesAt, toast, togglePanel, toggleSidebar, tokensMedia, tokensNow,
   tool, toolKept, touched, track, tree, trendShort, typingIn, undoLast, undoLibrary, undoToast, UNREAD,
   updatePaletteKeys, updateRowChanges, used, viewed, VIEWED, viewMoving, viewOn, viewsNow, viewTimes, widest,
   windowTooLong, within, writeSideList, writing, yourTilesSeen, zeroFit, THUMBS, PRESET_MARKS, validDrawingKey, validChartMark, validThumb, PREVIEWS, validPreview, SHELF, GALLERY_PAGE, SIDE_PRESETS, MARK_VERSION, validLevel, validLines, validMark, validYs, MARK_KINDS, PLOT_NEEDS, THUMB_POINTS, isPath, USED, keepFocus, nodeAt, aheadOf, bezierOf, logRows, placingPath, fullOn, writeEntry,

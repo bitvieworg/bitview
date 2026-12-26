@@ -3021,79 +3021,6 @@ body[data-home] #charts-nav[aria-current="page"] {
   background: var(--press);
 }
 
-/* Marked on what scrolls, not on the page: a copy of it fading out as another page comes in keeps its own look (see
-   goTo). */
-.home-scroll.at-home {
-  .home-inner {
-    display: flex;
-    flex-direction: column;
-    min-height: 100%;
-  }
-
-  .home-head {
-    margin: 0;
-
-    h1 {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-    }
-  }
-
-
-  :is(.home-start, .home-doors) {
-    width: min(640px, 100%);
-    margin-inline: auto;
-  }
-
-  .home-start {
-    position: relative;
-    margin-top: max(96px, calc(38dvh - var(--home-top) - 24px));
-    text-align: center;
-  }
-
-  .home-over {
-    position: absolute;
-    inset: auto 0 100%;
-  }
-
-  .home-doors {
-    margin-top: 4px;
-  }
-
-  .home-device {
-    display: none;
-  }
-}
-
-.live-off {
-  color: var(--danger);
-}
-
-.live-figure {
-  white-space: nowrap;
-
-  :is(.live-off, .live-figure) + & {
-    margin-left: 0.5em;
-  }
-
-  svg {
-    width: 16px;
-    height: 16px;
-    margin-right: 5px;
-    vertical-align: -0.2em;
-  }
-}
-
-.doors {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px 4px;
-}
-
 .grid-tiles {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
@@ -3883,10 +3810,6 @@ svg.plot {
       display: flex;
       gap: 2px;
     }
-  }
-
-  .home-new {
-    display: none;
   }
 
   .shelf-empty {

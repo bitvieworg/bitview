@@ -2,7 +2,7 @@
 import { bandNames, inBands } from "/studio/bands.js";
 import { chart, engine, EXAMPLE, flowsAt, indexAt, supportedIntervals, timeAt, tree, windowTooLong } from "/studio/app.js";
 import { isSeriesName } from "/studio/catalog-walk.js";
-import { escapeHtml } from "/studio/dom.js";
+import { escapeHtml } from "/studio/elements.js";
 import { grouped } from "/studio/format.js";
 import { failing } from "/studio/vocabulary.js";
 import {

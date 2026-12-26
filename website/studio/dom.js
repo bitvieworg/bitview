@@ -1,12 +1,11 @@
 // @ts-check
-// The page's means: its elements found and made, text made safe as HTML, keys and pointers read.
+// The page's means: its elements found and made, keys and pointers read.
+import { escapeHtml } from "/studio/elements.js";
 import { KEY_GLYPHS, keyGlyph } from "/studio/icons.js";
 import { clamp } from "/studio/math.js";
 import { grid } from "/studio/later.js";
 import { MOTION, reduced } from "/studio/app.js";
 
-/** @type {(id: string) => any} */
-const $ = (id) => document.getElementById(id);
 // Copies of the layouts' are in the stylesheet and the page's first script: keep them alike.
 const MEDIA = {
   phone: "(max-width: 760px), (max-height: 500px)", light: "(prefers-color-scheme: light)", moreContrast: "(prefers-contrast: more)", noHover: "(hover: none)",
@@ -28,7 +27,6 @@ function erasing(event) {
 }
 /** @returns {HTMLElement[]} */
 const all$ = (selector, root = /** @type {ParentNode} */ (document)) => [...root.querySelectorAll(selector)];
-const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 // Anything but what's listed stays escaped text, never markup of its own.
 function proseHtml(/** @type {string} */ markdown) {
   // Code first: what's in it is as written.
@@ -127,7 +125,6 @@ function drawKeys(/** @type {ParentNode} */ root) {
     if (name) control.setAttribute("aria-keyshortcuts", name);
   }
 }
-const typing = (target) => (target instanceof HTMLInputElement && !["checkbox", "radio", "button"].includes(target.type)) || target instanceof HTMLTextAreaElement || target?.isContentEditable;
 const holders = new Set(), heldParts = /** @type {HTMLElement[]} */ ([]);
 /**
  * Inert is inherited style: the page restyles once a hold begins and once it ends, not at each holder.
@@ -275,6 +272,6 @@ const fading = new Map();
 /** @param {HTMLElement} element */
 const cutFade = (element) => (fading.get(element)?.remove(), fading.delete(element));
 export {
-  $, all$, CLICK, closest, composing, drawKeys, erasing, escapeHtml, holdPage, KEY_STEPS, keycaps, keysOf, keyText,
-  MAC, MEDIA, NAMED_KEY, proseHtml, scrollsY, SLOP, stepIn, TOUCH, typing, upDown, viewport, focusKey, keyOf, restoreFocus, isOpen, onClosed, cutFade, fadeOut, fading, scrolled, outOfSight, twinIn, fixedOrigin, placeFixed,
+  all$, CLICK, closest, composing, drawKeys, erasing, holdPage, KEY_STEPS, keycaps, keysOf, keyText,
+  MAC, MEDIA, NAMED_KEY, proseHtml, scrollsY, SLOP, stepIn, TOUCH, upDown, viewport, focusKey, keyOf, restoreFocus, isOpen, onClosed, cutFade, fadeOut, fading, scrolled, outOfSight, twinIn, fixedOrigin, placeFixed,
 };

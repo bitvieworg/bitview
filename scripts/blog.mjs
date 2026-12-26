@@ -160,12 +160,15 @@ const children = (html) => {
 function readUpdates(list, published, wrong) {
   const items = children(list.inner);
   if (items.rest.trim()) wrong(`text in the updates outside an <li>: "${items.rest.trim().slice(0, 60)}"`);
-  /** @type {{ date: string, text: string, note: string }[]} */
+  /** @type {{ date: string, text: string, html: string, note: string }[]} */
   const updates = [];
   for (const li of items.list) {
     const [stamp] = children(li.inner).list, inner = li.inner.trimStart();
     if (li.tag !== "li" || stamp?.tag !== "time" || !inner.startsWith(stamp.whole)) wrong(`an update isn't <li><time datetime="YYYY-MM-DD">…</time> what changed</li>: "${plain(li.whole).slice(0, 60)}"`);
-    else updates.push({ date: stamp.attrs.datetime ?? "", text: stamp.inner, note: plain(inner.slice(stamp.whole.length)) });
+    else {
+      const html = inner.slice(stamp.whole.length).trim();
+      updates.push({ date: stamp.attrs.datetime ?? "", text: stamp.inner, html, note: plain(html) });
+    }
   }
   for (const [i, u] of updates.entries()) {
     if (!isDay(u.date) || u.date < published) wrong(`update "${u.date}" isn't a day, YYYY-MM-DD, on or after ${published}`);
@@ -525,7 +528,7 @@ for (const f of readdirSync(join(REPO, "website/assets/cards/blog")).filter((f) 
   if (check) problems.push(`website/assets/cards/blog/${f}: no post's card: run bun scripts/blog.mjs`);
   else if (!only) (rmSync(join(REPO, "website/assets/cards/blog", f)), console.log(`website/assets/cards/blog/${f} deleted`));
 }
-const updateLine = (/** @type {{ date: string, note: string }} */ u, /** @type {number} */ i) => `<p class="update"${i ? "" : ' id="update"'}><time datetime="${u.date}">Updated ${monthDay(u.date)}</time>: ${escape(u.note)}</p>`;
+const updateLine = (/** @type {{ date: string, html: string }} */ u, /** @type {number} */ i) => `<p class="update"${i ? "" : ' id="update"'}><time datetime="${u.date}">Updated ${monthDay(u.date)}</time>: ${u.html}</p>`;
 /**
  * A post's lead, the one shape it opens on, on its page and on the index alike, in the order it's read: its title, its
  * since line (its figure, the value its lead chart claims on its day, as written, a number tied to its chart, named and

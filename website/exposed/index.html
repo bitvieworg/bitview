@@ -1,6 +1,6 @@
 <!doctype html>
 <!-- (data-drawing until it's drawn: home.mjs waits on it before shooting the page.) -->
-<html lang="en" data-drawing>
+<html lang="en" data-drawing data-modules-first>
   <head>
     <meta charset="utf-8" />
     <script src="/assets/launch/launch.js" data-app="Exposed" data-wait></script>
@@ -35,51 +35,51 @@
     <link rel="preload" href="/assets/fonts/InterVariable.core.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/assets/fonts/Unbounded-600.exposed.woff2" as="font" type="font/woff2" crossorigin />
     <!-- modules -->
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/index.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/exposed/data.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/dates.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/exposed/papers.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/exposed/first.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitcoin-amount/index.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/exposed/story.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/exposed/breakdown.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/annotations.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/points.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/timeline.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/controller.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/pane.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/axis.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/crosshair.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/color.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/line.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/width.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/band.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/bars.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/candles.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/bubbles.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/shade.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/grid.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/rows.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/profile.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/stack.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/custom.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/marks.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/levels.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/legend.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/picture.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/scale.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/format.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-client/core.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/ends.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/broken.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/layer.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-motion/physics.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-motion/clock.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-motion/reduced.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/tags.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/summary.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/recorder.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/bar-style.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/index.js" />
+    <link rel="modulepreload" href="/exposed/data.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/dates.js" />
+    <link rel="modulepreload" href="/exposed/papers.js" />
+    <link rel="modulepreload" href="/exposed/first.js" />
+    <link rel="modulepreload" href="/modules/bitcoin-amount/index.js" />
+    <link rel="modulepreload" href="/exposed/story.js" />
+    <link rel="modulepreload" href="/exposed/breakdown.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/annotations.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/points.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/timeline.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/controller.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/pane.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/axis.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/crosshair.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/color.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/line.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/width.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/band.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/bars.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/candles.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/bubbles.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/shade.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/grid.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/rows.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/profile.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/stack.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/custom.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/marks.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/levels.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/legend.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/picture.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/scale.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/format.js" />
+    <link rel="modulepreload" href="/modules/bitview-client/core.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/ends.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/broken.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/layer.js" />
+    <link rel="modulepreload" href="/modules/bitview-motion/physics.js" />
+    <link rel="modulepreload" href="/modules/bitview-motion/clock.js" />
+    <link rel="modulepreload" href="/modules/bitview-motion/reduced.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/tags.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/summary.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/recorder.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/bar-style.js" />
     <!-- /modules -->
     <style>
       /* word rules */
@@ -2137,10 +2137,13 @@
       $("sent").addEventListener("click", (e) => { const s = /** @type {HTMLElement | null} */ (/** @type {Element} */ (e.target).closest("[data-sent]"))?.dataset.sent; if (s) (picked.sent = s), yoursWrite(); });
       /** A read that fails in its own section, the rest still drawn. @template T @param {Promise<T>} read @returns {Promise<T | Error>} */
       const orError = (read) => read.catch((/** @type {unknown} */ e) => (e instanceof Error ? e : new Error(String(e))));
-      /** @type {[Awaited<ReturnType<typeof history>>, Awaited<ReturnType<typeof year>>, Awaited<ReturnType<typeof days>> | Error, Awaited<ReturnType<typeof blocks>> | Error, Awaited<ReturnType<typeof locks>> | Error]} */
+      // (Asked at once, in the order the page needs them: the top stands on the first two, its sentence ends with the third.)
+      const historyRead = history(), yearRead = year(), daily = totals(yearRead), belowRead = Promise.all([orError(days()), orError(blocks(MONTH)), orError(locks())]);
+      daily.catch(() => {}); // (said where it's shown: paceFailed)
+      /** @type {[Awaited<typeof historyRead>, Awaited<typeof yearRead>]} */
       let read;
       try {
-        read = await Promise.all([history(), year(), orError(days()), orError(blocks(MONTH)), orError(locks())]);
+        read = await Promise.all([historyRead, yearRead]);
       } catch (error) {
         // (Failed isn't drawn: data-drawing stays, so a page shot fails. What it would have drawn goes: keys and captions over nothing.)
         document.querySelector("main")?.classList.add("failed");
@@ -2148,7 +2151,7 @@
         /** @type {any} */ (window).bitviewLaunch?.ready();
         throw error;
       }
-      const [h, y, dGot, chainGot, pqGot] = read;
+      const [h, y] = read;
       /** What draws at a width and in a theme, each added by its section once it has its data: all drawn again when either
        * changes. @type {((look: Record<string, string>) => void)[]} */
       const drawings = [];
@@ -3027,6 +3030,18 @@
        * held half of them. @param {Awaited<ReturnType<typeof lockBlocks>>} l */
       const spentSays = (l) => !l.total ? `None in the week's ${count(l.blocks, "block")}.`
         : `Half of the week's came in ${btc.format(l.half)} of its ${count(l.blocks, "block")}, ${btc.format(l.most.count)} in block <a href="/explorer/block/${l.most.height}">${btc.format(l.most.height)}</a> alone, on ${monthDay(l.most.time)}.`;
+      // The top and what else the first two reads draw, before the page waits for the rest.
+      drawings.push(paceDraw);
+      const draw = () => { const look = looks(); for (const drawing of drawings) drawing(look); };
+      draw();
+      matchMedia("(prefers-color-scheme: dark)").addEventListener("change", draw);
+      // Drawn again at a new width (a rotation, a window resized): every drawing is laid out in px for the width it had.
+      let width = $("env").clientWidth;
+      new ResizeObserver(() => $("env").clientWidth !== width && ((width = $("env").clientWidth), requestAnimationFrame(draw))).observe(document.body);
+      const above = drawings.length, paced = daily.then(paceInit, paceFailed);
+      paced.then(() => /** @type {any} */ (window).bitviewLaunch?.ready());
+      const [dGot, chainGot, pqGot] = await belowRead;
+
       // Locked against quantum: the locks made and opened, 7 days a row back from today, so the first is the headline's;
       // then the locks still holding coins and the latest transactions.
       section(pqGot, "pqbody", ({ date, total, made, opened }) => {
@@ -3200,7 +3215,7 @@
        * the chart's. @param {string} id @param {Record<string, string>} look @param {string[]} dates @param {{ values: Float64Array, color: string, label?: string, parts?: Float64Array[] }[]} bands `parts`, what a band adds up, each edge a fainter hairline
        * @param {(i: number | null) => void} read @param {string} says what its whole is @param {{ from: number, to: number } | null} at @param {{ top: number, bottom: number }} room
        * @param {(v: number) => string} [tick] a value as its axis says it */
-      const stacked = (id, look, dates, bands, read, says, at, room, tick = (v) => (v < 0 ? `−${compact(-v)}` : compact(v))) => {
+      function stacked(id, look, dates, bands, read, says, at, room, tick = (v) => (v < 0 ? `−${compact(-v)}` : compact(v))) {
         const box = $(`${id}plot`), c = pageChart(box, look, { axis: labelSize(box) * 3 }), N = dates.length, flat = bands.every((b) => b.values.every((v) => Math.abs(v) < 1));
         read(null);
         c.setTimes(Float64Array.from(dates, (iso) => Date.parse(iso) / 1000));
@@ -3225,7 +3240,7 @@
         c.onCrosshair((index, _p, _y, input) => input && read(Number.isNaN(index) ? null : index));
         settle(c, says, () => c.time.shown(N), at);
         return c;
-      };
+      }
       /** The groups switched on, the oldest at the foot. @param {Record<string, string>} look @param {{ from: number, to: number } | null} [at] */
       /** The groups switched on, the oldest at the foot, each clipped to the years asked (one with none of them left out)
        * and named by them.
@@ -3847,9 +3862,8 @@
         patDraw(looks()), drawings.push(patDraw);
       };
 
-      drawings.push(paceDraw);
-      const draw = () => { const look = looks(); for (const drawing of drawings) drawing(look); };
-      draw();
+      const look = looks();
+      for (const drawing of drawings.slice(above)) drawing(look);
       // The sections under these once their data lands, a failure said in its section's place. (Read once the rest is drawn:
       // they're under the fold, and the top's reads go first.)
       /** (A show that throws is a bug, left uncaught on purpose: its page is then never drawn, and its shot fails naming
@@ -3859,8 +3873,8 @@
       /** A read for words alone that failed, said in place of the sentence that holds them (its list or block when none).
        * @param {string} id @param {string} what */
       const unsaid = (id, what) => (/** @type {unknown} */ error) => (($(id).closest("p") ?? $(id)).textContent = `${what} didn't load (${error instanceof Error ? error.message : error}).`);
-      const daily = totals(y), blockMoves = blockFlows(), patRead9 = pattern(), balances = Promise.all([exposedBalances(), hashCost(), halfAddresses()]), signedRead = lastSigned(2008 + YEARS.length), flowsRead = flows(), sentRead = hiddenSpent();
-      const landing = [daily.then(paceInit, paceFailed), Promise.try(() => story.cite(y)).catch(unsaid("copyline", "The latest block's figures")), Promise.try(() => story.unmoved(y)).catch(unsaid("p2pkleft", "Pay to key's coins")),
+      const blockMoves = blockFlows(), patRead9 = pattern(), balances = Promise.all([exposedBalances(), hashCost(), halfAddresses()]), signedRead = lastSigned(2008 + YEARS.length), flowsRead = flows(), sentRead = hiddenSpent();
+      const landing = [paced, Promise.try(() => story.cite(y)).catch(unsaid("copyline", "The latest block's figures")), Promise.try(() => story.unmoved(y)).catch(unsaid("p2pkleft", "Pay to key's coins")),
         daily.then((got) => story.numbers(got, y), (e) => ["stairs", "lately"].forEach((id) => unsaid(id, "The days since 2009")(e))),
         land(blockMoves, "whysec", (got) => ((perBlock = got), $("whycsv").setAttribute("href", got.csv), whyDraw(looks()), drawings.push(whyDraw)), "The past 30 days' blocks"),
         signedRead.catch(unfigured(["idle"], "The years last active")), land(signedRead, "idlesec", (got) => ((signed9 = got), idleInit(), idleDraw(looks()), drawings.push(idleDraw)), "The years last active"),
@@ -3875,14 +3889,9 @@
         sentRead.then((got) => dayFigure("hidden", got.date, got.hidden), unfigured(["hidden"], "The year's sends")), land(sentRead, "movesec", moveInit, "The year's sends"),
         patRead9.catch((e) => (unfigured(["pattern"], "The pattern's blocks")(e), unsaid("patmoved", "The pattern's blocks")(e), $("patlive").closest("li")?.remove(), $("patwakes").closest("li")?.remove())),
         land(patRead9, "patsec", patInit, "The pattern's blocks"), ...late];
-      matchMedia("(prefers-color-scheme: dark)").addEventListener("change", draw);
-      // Drawn again at a new width (a rotation, a window resized): every drawing is laid out in px for the width it had.
-      let width = $("env").clientWidth;
-      new ResizeObserver(() => $("env").clientWidth !== width && ((width = $("env").clientWidth), requestAnimationFrame(draw))).observe(document.body);
       // (Built once every section has landed, so a reload's place is kept till the page is as the reader left it.)
       // (An answer whose section failed says so, its room kept: the section says why.)
       Promise.all(landing).then(() => (boardSays(), requestAnimationFrame(() => document.documentElement.removeAttribute("data-drawing"))));
-      /** @type {any} */ (window).bitviewLaunch?.ready();
     </script>
     <noscript><!-- page-info-body --><!-- /page-info-body --></noscript>
   </body>

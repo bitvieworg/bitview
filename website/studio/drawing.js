@@ -5,7 +5,8 @@ import {
   beltStop, chart, chosen, commit, engine, hideBelt, magnifying, MOTION, phone, prefs, reduced, renderBelt, resolved,
   savePrefs, selected, selectingArea, shownDrawings, takeUp, timeAt, tool,
 } from "/studio/app.js";
-import { $, all$, escapeHtml, keyText, MAC } from "/studio/dom.js";
+import { all$, keyText, MAC } from "/studio/dom.js";
+import { $, escapeHtml } from "/studio/elements.js";
 import { clamp, uid } from "/studio/math.js";
 import { glyphSvg, ICONS } from "/studio/icons.js";
 import { paints, placedOn } from "/studio/vocabulary.js";

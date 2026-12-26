@@ -3,7 +3,8 @@
 // swallows; the click given to a control that slid from under a still pointer.
 import { press } from "/modules/bitview-charts/index.js";
 import { hideTip, MOTION, reduced } from "/studio/app.js";
-import { all$, closest, SLOP, TOUCH, typing } from "/studio/dom.js";
+import { all$, closest, SLOP, TOUCH } from "/studio/dom.js";
+import { typing } from "/studio/elements.js";
 import { clamp } from "/studio/math.js";
 import { hideMenu } from "/studio/menus.js";
 

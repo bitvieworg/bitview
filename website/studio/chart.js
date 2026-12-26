@@ -18,7 +18,8 @@ import {
   subSetups, tagLit, timeAt, timesAt, tokensNow, tool, updateRowChanges, viewMoving, viewTimes, widest, windowTooLong,
   within, keepFocus, heatAt,
 } from "/studio/app.js";
-import { $, all$, closest, escapeHtml, keyText, focusKey, restoreFocus } from "/studio/dom.js";
+import { all$, closest, keyText, focusKey, restoreFocus } from "/studio/dom.js";
+import { $, escapeHtml } from "/studio/elements.js";
 import { motionTime } from "/modules/bitview-motion/clock.js";
 import { dated, monthYear, timed } from "/modules/bitview-charts/dates.js";
 import { layer as canvasLayer } from "/modules/bitview-charts/layer.js";

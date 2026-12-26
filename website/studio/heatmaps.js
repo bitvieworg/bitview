@@ -7,7 +7,8 @@ import {
   keyTime, lensAt, light, moving, notice, picks, placing, profileColor, profileLit, renderBelt, reshape, reshaped,
   resolved, startLabel, startTyping, syncUndo, takeUp, toolKept, undoToast, writing, keepFocus, logRows, placingPath,
 } from "/studio/app.js";
-import { $, escapeHtml, TOUCH, isOpen, onClosed } from "/studio/dom.js";
+import { TOUCH, isOpen, onClosed } from "/studio/dom.js";
+import { $, escapeHtml } from "/studio/elements.js";
 import { clamp, lowerBound, uid } from "/studio/math.js";
 import { until } from "/studio/timing.js";
 import { format, plural } from "/studio/format.js";

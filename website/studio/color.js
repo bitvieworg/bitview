@@ -10,6 +10,8 @@ function onCurve(/** @type {[number, number][]} */ knots, /** @type {number} */ 
   return clamp(y0 + ((x - x0) * (y1 - y0)) / (x1 - x0), Math.min(y0, y1), Math.max(y0, y1));
 }
 const warmLift = (/** @type {number} */ c, /** @type {number} */ h) => (h > 55 && h < 120 ? 0.1 * Math.sin(((h - 55) / 65) * Math.PI) * Math.min(1, c / 0.1) : 0);
+/** A palette color as the light theme has it. @param {[number, number, number]} oklch @returns {[number, number, number]} */
+const toned = ([l, c, h]) => [onCurve(TONE, l) + warmLift(c, h), c, h];
 const SWATCHES = ["ink", "gray", "red", "orange", "amber", "yellow", "avocado", "lime", "green", "emerald", "teal", "cyan", "sky", "blue", "indigo", "violet", "purple", "fuchsia", "pink", "rose"];
 const PALETTE = ["ink", "orange", "blue", "green", "purple", "red", "teal", "yellow", "sky", "pink", "lime", "gray"];
 const OKLCH_TEXT = /^oklch\((0|1|0?\.\d+) (0|0?\.\d+) (\d{1,3}(\.\d+)?)\)$/;
@@ -76,5 +78,5 @@ function hexToOklch(hex) {
 
 export {
   gamma, hexToOklch, inside, isColor, isNamed, ofPalette, pageInk, limit, maxChroma, nameDistance, oklchToHex, oklchToLinear, onCurve,
-  PALETTE, SWATCHES, TONE, warmLift,
+  PALETTE, SWATCHES, TONE, toned, warmLift,
 };

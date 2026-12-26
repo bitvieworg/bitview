@@ -5,7 +5,8 @@ import {
   measure, menuNameOf, MOTION, navigations, notice, onRail, openView, phone, railed, railMenu, reduced, resolved, revision, ROUTED,
   saveView, SHARES_IMAGES, shownView, showRange, storage, submenus, supportedIntervals, toast, UNREAD,
 } from "/studio/app.js";
-import { $, all$, closest, drawKeys, escapeHtml, holdPage, KEY_STEPS, keyText, stepIn, keyOf, restoreFocus, cutFade, fadeOut, fixedOrigin, placeFixed } from "/studio/dom.js";
+import { all$, closest, drawKeys, holdPage, KEY_STEPS, keyText, stepIn, keyOf, restoreFocus, cutFade, fadeOut, fixedOrigin, placeFixed } from "/studio/dom.js";
+import { $, escapeHtml } from "/studio/elements.js";
 import { clamp } from "/studio/math.js";
 import { grouped, plural } from "/studio/format.js";
 import { ICONS } from "/studio/icons.js";

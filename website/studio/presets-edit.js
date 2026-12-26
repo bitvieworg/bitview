@@ -8,7 +8,8 @@ import {
   previousChart, relist, renderCharts, resolved, retryPresets, save, saveView, sectionMark, showPalette, storage,
   thumbs, toast, undoToast, viewed, VIEWED, keepFocus, fullOn,
 } from "/studio/app.js";
-import { $, all$, escapeHtml, isOpen } from "/studio/dom.js";
+import { all$, isOpen } from "/studio/dom.js";
+import { $, escapeHtml } from "/studio/elements.js";
 import { inSlices } from "/studio/timing.js";
 import { monthYear } from "/modules/bitview-charts/dates.js";
 import { plural } from "/studio/format.js";

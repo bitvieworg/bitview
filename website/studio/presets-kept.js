@@ -8,11 +8,12 @@ import { startWorker } from "/studio/workers.js";
 /** @import { Presets } from "./presets.js" */
 
 /**
- * Failed before it is asked for: let go of, read anew.
+ * Failed before it is asked for: let go of, read anew. Home's first screen says nothing of them:
+ * there the app asks, once that stands.
  * @type {Promise<Presets> | null}
  */
-let started = read();
-started.catch(() => (started = null));
+let started = /** @type {any} */ (window).homeAsked ? null : read();
+started?.catch(() => (started = null));
 
 export function presetsKept() {
   const reading = started ?? read();
@@ -31,7 +32,9 @@ export function presetsKept() {
 async function read() {
   try {
     if (typeof caches === "undefined") return JSON.parse((await made()).text);
-    const [store, hash] = await Promise.all([caches.open("bitview-studio:presets"), fetch(import.meta.resolve("/studio/presets.hash")).then((response) => (response.ok ? response.text() : Promise.reject(new Error(`/studio/presets.hash: ${response.status}`))))]);
+    const store = await caches.open("bitview-studio:presets");
+    // (Nothing kept: made at once, the hash only to keep them by.)
+    const [hash, first] = await Promise.all([fetch(import.meta.resolve("/studio/presets.hash")).then((response) => (response.ok ? response.text() : Promise.reject(new Error(`/studio/presets.hash: ${response.status}`)))), store.keys?.().then((keys) => (keys.length ? null : made()))]);
     const key = new URL(`presets-${hash.trim()}.json`, location.origin).href, kept = await store.match(key);
     // Kept alone, with the facts they were made by; made without them (they didn't come) they aren't kept.
     const keep = (/** @type {{ text: string, said: string, client: string }} */ result) => (result.said ? Promise.all([...(store.keys ? [store.keys().then((keys) => Promise.all(keys.filter((request) => request.url !== key).map((request) => store.delete(request))))] : []), store.put(key, new Response(result.text, { headers: { "content-type": "application/json", "x-facts": result.said, "x-client": result.client } }))]) : undefined);
@@ -40,7 +43,7 @@ async function read() {
       setTimeout(() => made(kept.headers.get("x-facts") ?? "").then((result) => result && keep(result)).catch(() => {}), 5000);
       return JSON.parse(await kept.text());
     }
-    const result = await made();
+    const result = await (first ?? made());
     void keep(result)?.catch(() => {});
     return JSON.parse(result.text);
   } catch (error) {

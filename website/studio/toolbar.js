@@ -1,7 +1,8 @@
 // @ts-check
 // The chart's toolbar as it shows: its title field, and its interval, window and ranges.
 import { ICONS, CHEVRON } from "/studio/icons.js";
-import { focusKey, $, restoreFocus, escapeHtml } from "/studio/dom.js";
+import { focusKey, restoreFocus } from "/studio/dom.js";
+import { $, escapeHtml } from "/studio/elements.js";
 import { chart, chartWindow, windowComing, phone } from "/studio/app.js";
 import { capitalized, windowShort, windowSaid } from "/studio/words.js";
 import { presetFits, periodOf, presetShown, shownRange } from "/studio/chart.js";

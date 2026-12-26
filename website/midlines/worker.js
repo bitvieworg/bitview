@@ -24,6 +24,8 @@ async function main() {
   const lined = known.then(async (b) => (b ? [...b.rows, ...b.unranked] : midLines(await catalog(NAMED))));
   // (Read beside the price but awaited after it: its failure is said once, where it's awaited.)
   lined.catch(() => {});
+  // (The line that is the closest so far, asked for beside the price: found in the numbers first, it would come a round later. Used once: read again, it is asked for again.)
+  /** @type {ReturnType<typeof read> | undefined} */ let early = read([HALVED], SHOWN); early.catch(() => {});
   const [price] = await read([PRICE], 0), n = price.start + price.data.length, last = n - 1;
   /** (As a day begins, the server can name it before it has its values: unread, then.) */
   const current = (/** @type {string} */ id, /** @type {Float64Array} */ values) => { if (!(values[last] > 0)) throw new Error(`${id}: no value for today yet`); };
@@ -43,7 +45,7 @@ async function main() {
     const live = board(close, made, got);
     return post({ type: "ranked", live: true, ...live }), live;
   });
-  const named = () => layer("named", numbers.then((b) => draw([ranking(b.rows)[0].row.id])));
+  const named = () => layer("named", numbers.then((b) => { const { id } = ranking(b.rows)[0].row; const ahead = id === HALVED ? early : undefined; early = undefined; return draw([id], ahead); }));
   // (Every candidate by week, the chart's crowd, each ask's lines sent as they land; read again, only those not sent.)
   const from = weekOf(SHOWN), weeks = weekOf(last) - from + 1, sent = new Set();
   const send = (/** @type {import("../assets/lines/read.js").Body[]} */ bodies, /** @type {string[]} */ some) => {

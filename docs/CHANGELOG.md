@@ -29,6 +29,9 @@ All notable changes to Bitview will be documented in this file.
 - Oops: what was sent no longer counts what came back to an address it came from, and the list is chosen by it: 211 fees
   instead of 205. It says "at most", as change can also go to a new address, and "to itself" where all of it came back.
 - Pendulum's chart comes sooner on a slow line: 3.9 seconds instead of 5.3 on a phone at 1.6 Mbit/s.
+- Five more pages can be used sooner on a phone at 1.6 Mbit/s: Globe after 2.3 seconds instead of 7.1, Exposed 3.5 instead
+  of 4.8, Bedrock 4.1 instead of 5.1, Midlines 3.2 instead of 3.5 and Studio's Home 4.4 instead of 5.4, where the price's
+  line now shows after 1.6. Globe opens on a smaller picture of the Earth and swaps in the sharp one once it is there.
 
 ## [v2026.12.4](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.4) - 2026-12-25
 
