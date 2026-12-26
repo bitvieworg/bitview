@@ -6,9 +6,11 @@ ROOT_DIR="$SCRIPT_DIR/.."
 
 cd "$ROOT_DIR"
 
-# Only that cargo has a token: crates.io documents no way to test one short of publishing, and answers this for any.
+# Only that cargo has a token (crates.io documents no way to test one short of publishing, and answers this for any), and that
+# the site's pictures and films fit crates.
 if [ "${1:-}" = --check ]; then
     cargo owner --list bitviewd >/dev/null
+    bun scripts/pack-website.mjs
     exit 0
 fi
 
@@ -96,22 +98,30 @@ publish_release_selection "bitview_logger" --package bitview_logger
 publish_release_selection "bitview_http" --package bitview_http
 
 PUBLISH_LOG=$(mktemp -t brk-rust-publish)
-MANIFEST_BACKUP=
+PACKING=$(mktemp -d -t brk-rust-packing)
 BITVIEWD_MANIFEST=crates/bitviewd/Cargo.toml
-# Leaves the tree as it was, also when a publish fails or the script is interrupted.
-restore() {
-    rm -f "$PUBLISH_LOG"
-    if [ -n "$MANIFEST_BACKUP" ]; then
-        cp "$MANIFEST_BACKUP" "$BITVIEWD_MANIFEST"
-        rm -f "$MANIFEST_BACKUP"
+# The files changed for a packaging only are kept first, and put back: also when a publish fails or the script is interrupted.
+keep() {
+    mkdir -p "$PACKING/kept"
+    tar -cf "$PACKING/kept/tree.tar" "$@"
+}
+put_back() {
+    if [ -f "$PACKING/kept/tree.tar" ]; then
+        tar -xf "$PACKING/kept/tree.tar"
+        rm "$PACKING/kept/tree.tar"
     fi
+}
+restore() {
+    put_back
+    rm -rf "$PUBLISH_LOG" "${PACKING:?}"
 }
 trap restore EXIT
 
 publish_allow_dirty() {
     local package="$1"
+    shift
     while true; do
-        if CARGO_TERM_COLOR=always cargo publish --package "$package" --allow-dirty 2>&1 | tee "$PUBLISH_LOG"; then
+        if CARGO_TERM_COLOR=always cargo publish --package "$package" --allow-dirty "$@" 2>&1 | tee "$PUBLISH_LOG"; then
             return 0
         elif grep -q "already exists on" "$PUBLISH_LOG"; then
             echo "$package is already published; skipping"
@@ -124,13 +134,18 @@ publish_allow_dirty() {
     done
 }
 
-# (The pictures and films it embeds first, through the same symlinks.)
-for media in crates/bitview_website_media_*; do
-    publish_allow_dirty "${media##*/}"
+# Its pictures and films first, in crates made here (README.md there, "On crates.io"): it asks for them only as it is packed,
+# so its manifest, media.rs and the lock change for that and are put back.
+bun scripts/pack-website.mjs "$PACKING/media"
+for media in "$PACKING"/media/[0-9]*/; do
+    publish_allow_dirty bitview_website_media --manifest-path "${media}Cargo.toml"
 done
+keep crates/bitview_website/Cargo.toml crates/bitview_website/media.rs Cargo.lock
+cp "$PACKING"/media/bitview_website/* crates/bitview_website/
 publish_allow_dirty bitview_website
+put_back
 
-publish_release_selection "Rust workspace" --workspace --exclude bitviewd
+publish_release_selection "Rust workspace" --workspace --exclude bitviewd --exclude bitview_website
 
 # Cargo drops the workspace's [profile] tables from a package, and `cargo install bitviewd` builds with
 # the package's own: a self-hoster would get no LTO, 16 codegen units and unwinding panics, where prod
@@ -141,8 +156,7 @@ if grep -q '^\[profile' "$BITVIEWD_MANIFEST"; then
     echo "$BITVIEWD_MANIFEST has a [profile] table: the root's release profile is the only copy" >&2
     exit 1
 fi
-MANIFEST_BACKUP=$(mktemp -t brk-bitviewd-manifest)
-cp "$BITVIEWD_MANIFEST" "$MANIFEST_BACKUP"
+keep "$BITVIEWD_MANIFEST"
 release_profile=$(awk '/^\[profile\.release\]$/ { on = 1 } on && /^\[/ && !/^\[profile\.release\]$/ { exit } on' Cargo.toml)
 [ -n "$release_profile" ] || { echo "Cargo.toml has no [profile.release]" >&2; exit 1; }
 printf '\n%s\n' "$release_profile" >>"$BITVIEWD_MANIFEST"
