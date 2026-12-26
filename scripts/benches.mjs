@@ -147,8 +147,9 @@ function serialCompute(content, file) {
     total: total ? [total[1], total[2]] : null,
   };
 }
-/** The first block of each year from 2010 (UTC), from the chain: where a run's years split. */
-const YEARS = [[2010, 32490], [2011, 100410], [2012, 160037], [2013, 214563], [2014, 277996], [2015, 336861], [2016, 391182], [2017, 446033], [2018, 501961], [2019, 556459], [2020, 610691], [2021, 663913], [2022, 716599], [2023, 769787], [2024, 823786], [2025, 877259], [2026, 930341]];
+const DATA = join(import.meta.dir, "../website/benchmarks/data.js");
+/** The first block of each year from 2010 (UTC), where a run's years split: the server's, kept in data.js for --check. @type {number[]} */
+const YEARS = process.argv.includes("--check") ? (await import(DATA)).default.years : (await (await fetch("https://bitview.space/api/series/first_height/year1?start=1")).json()).data;
 
 /** What a run's samples files hold, the parts of a run only its opening view needs: the series, their thinned curves
  * and the disk breakdown, with the tables the figures read. */
@@ -196,9 +197,9 @@ export function read(folder, contents) {
     indexed_from: indexingEnd_s > 0 ? heights.values[0] ?? null : null,
     // The height initial indexing reached, at most the chain's: what two runs are cut at to compare.
     tip: Math.min(facts.chain_height ?? Infinity, lastIndexed(heights, indexingEnd_s) ?? NaN),
-    // When initial indexing from block 0 reached the first block of each year (YEARS), in seconds, null past its tip: the
+    // When initial indexing from block 0 reached the first block of each year (YEARS), in seconds, up to its tip: the
     // run's splits, in every run's figures so the years draw without its curves.
-    years: indexingEnd_s > 0 && heights.values[0] === 0 ? YEARS.map(([, height]) => reached(heights, indexingEnd_s, height)).map((t) => (t == null ? null : round(t, 1))) : null,
+    years: indexingEnd_s > 0 && heights.values[0] === 0 ? YEARS.map((height) => reached(heights, indexingEnd_s, height)).filter((t) => t != null).map((t) => round(t, 1)) : null,
     peak_memory: peak ? { name: peak[0], bytes: peak[1] } : null,
     memory_end: samples.memory.values.at(-1) ?? null,
     read_bytes: io.growth("read_bytes"),
@@ -341,7 +342,7 @@ function shownRun(r, drawn, { releases, committed }) {
 const shownCapacity = (r) => ({ label: r.label, revision: r.revision, dirty: r.dirty, profile: r.profile, chain_height: r.chain_height, rule: r.rule, p99Bound: r.p99Bound, idleMin: r.idleMin, cells: r.cells });
 /** website/benchmarks/data.js's text: a module, so the page's modules block preloads it in every browser. */
 const dataText = ({ capacityOnly, machines, ...git }) =>
-  `// Written by scripts/benches.mjs from benches/: run it, never edit this.\nexport default {"capacity_only":${JSON.stringify(capacityOnly)},"machines":[${machines.map((m) => `\n{"name":${JSON.stringify(m.name)},"skipped":${JSON.stringify(m.skipped)},"capacity":${list(m.capacity.map(shownCapacity))},"runs":${list(m.runs.map((r) => shownRun(r, r === shown(m.runs), git)))}}`).join(",")}\n]};\n`;
+  `// Written by scripts/benches.mjs from benches/: run it, never edit this.\nexport default {"years":${JSON.stringify(YEARS)},"capacity_only":${JSON.stringify(capacityOnly)},"machines":[${machines.map((m) => `\n{"name":${JSON.stringify(m.name)},"skipped":${JSON.stringify(m.skipped)},"capacity":${list(m.capacity.map(shownCapacity))},"runs":${list(m.runs.map((r) => shownRun(r, r === shown(m.runs), git)))}}`).join(",")}\n]};\n`;
 /** The newest full sync, `height,seconds` every 20,000 blocks to the last it indexed, then `0,` and its end. */
 function wholeChain(machines) {
   const run = machines.flatMap((m) => m.runs.filter(isFull)).sort(byTime).at(-1), { times, values } = run.samples.height;
