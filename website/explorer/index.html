@@ -4069,14 +4069,14 @@
       const follow = () => !document.hidden && showsNext() && readNext().catch(() => {});
       setInterval(follow, 4000);
       document.addEventListener("visibilitychange", follow);
-      // The home view says so once the server has been silent for 15 s, and until it answers.
+      // The home view says so once the server has been silent for a while (`watchTip`), and until it answers.
       let answered = Date.now();
       // (Nothing is asked while the page is hidden: that silence isn't the server's.)
       document.addEventListener("visibilitychange", () => document.hidden || state.silentSince || (answered = Date.now()));
       watchTip(readTip, {
         looked(ok) {
           if (ok) answered = Date.now();
-          const silentSince = !ok && Date.now() - answered > 15_000 ? answered : 0;
+          const silentSince = ok ? 0 : answered;
           if (silentSince === state.silentSince) return;
           state.silentSince = silentSince;
           drawForming();

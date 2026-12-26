@@ -13,7 +13,7 @@ const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.get
 const clock = dial($("dial"), { now: waits.now });
 const POSED = 19.5; // the minutes on its share card and on Home's pictures (scripts/home.mjs marks both)
 const posed = ["card", "picture"].some((mark) => mark in document.documentElement.dataset);
-const LOOK = 10_000, LOST = 60_000, SAID = 9_000, CHECK = 10; // how often it asks for what changes without a block, and for how long it asks for a block in vain before it says so; how long it speaks of a block that came; minutes of waiting after which it asks whether the server itself is behind
+const LOOK = 10_000, AWAY = 60_000, SAID = 9_000, CHECK = 10; // how often it asks for what changes without a block, after how long away it no longer goes by the last block it knew; how long it speaks of a block that came; minutes of waiting after which it asks whether the server itself is behind
 const at = (/** @type {number} */ ms) => hours(local(ms));
 
 let renew = () => {}; // the parts below, after each reading once the year is in
@@ -109,7 +109,7 @@ async function land(/** @type {string} */ id) {
 const from = () => (posed ? clock.time() - POSED * 60_000 : waits.last());
 /** Reads a new block. One that comes while the page is watched counts from now, any other, like the old ones of a server that catches up, from the minute its maker wrote on it. The bell rings for a new block alone, never for an answer that comes back. @param {string} [hash] @returns whether that one is among those read */
 async function look(hash) {
-  const live = known && !away && !document.hidden && Date.now() - answered < 2.5 * LOOK, first = !known;
+  const live = known && !gone && !away && !document.hidden && Date.now() - answered < 2.5 * LOOK, first = !known;
   if (await waits.look()) {
     known = true; gone = false; answered = Date.now();
     const seen = live && waits.now() - waits.last() < 3 * SLACK, waited = clock.block(seen ? clock.time() : from(), seen ? "seen" : first && !opened ? "opening" : undefined);
@@ -120,7 +120,7 @@ async function look(hash) {
   }
   return !hash || waits.holds(hash);
 }
-/** After each look at the newest block. @param {boolean} ok this page has it; else it couldn't be read */
+/** After each look at the newest block. @param {boolean} ok this page has it; else it hasn't for a while */
 function looked(ok) {
   failed = !ok;
   if (ok) { if (gone) { gone = false; clock.block(from()); say(); } answered = Date.now(); away = false; check(); }
@@ -146,10 +146,10 @@ async function recall() {
 /** The parts below can't tell anything yet, and say so. */
 function lost() { document.body.classList.add("lost"); built(); }
 const built = () => document.documentElement.removeAttribute("data-drawing");
-/** After a minute without an answer, a sleep included, nothing is known of the last block any more. */
-function lapse() { if (known && !gone && Date.now() - answered > LOST) { gone = true; clock.dark(); } }
-setInterval(() => { lapse(); tend(); if (!document.hidden) { say(); wall(); } }, 1000);
-document.addEventListener("visibilitychange", () => { away = true; checked = 0; doubt(); lapse(); say(); awake(); });
+/** So long without an answer, a sleep included, that nothing is known of the last block any more. */
+function lapse(long = 0) { if (known && !gone && Date.now() - answered > long) { gone = true; clock.dark(); } }
+setInterval(() => { lapse(AWAY); tend(); if (!document.hidden) { say(); wall(); } }, 1000);
+document.addEventListener("visibilitychange", () => { away = true; checked = 0; doubt(); lapse(AWAY); say(); awake(); });
 
 // ---- the clock alone, left on: the whole screen, kept awake, dim at night
 
