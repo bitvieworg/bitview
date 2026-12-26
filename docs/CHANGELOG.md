@@ -49,6 +49,7 @@ All notable changes to Bitview will be documented in this file.
   2.9, Changes 2.3 to 2.0 and Trail 4.4 to 4.2. Globe opens on a smaller picture of the Earth and swaps in the sharp one
   once it has loaded. The file of the typeface most pages share is 39 KB instead of 72; the full one loads only for a rare
   character.
+- Bottoms scrolls smoothly on a slower phone, and its page no longer grows and shrinks on the way down.
 - Rate stops calling a price live once 2.5 seconds pass without an answer, where it took ten, and says when the price was
   last read.
 - Several pages, Patina and Miners among them, ask twice more, over about four seconds, before they say that the server
