@@ -10,7 +10,7 @@ body { font: 15px/1.3 Gabarito, "Gabarito Fallback", system-ui, sans-serif; colo
 #beach > div { position: absolute; left: 0; right: 0; pointer-events: none; }
 #sand { inset: 0; background: var(--sand) url(/tide/sand-light.webp) 0 0 / 256px; }
 #stones canvas { position: absolute; left: 0; display: block; }
-#stones, #loose, #amounts, #you { transition: opacity .24s; } html:not([data-ready]) :is(#stones, #loose, #amounts, #you) { opacity: 0; } /* they come together, each in its place */
+#stones, #loose, #you { transition: opacity .24s; } html:not([data-ready]) :is(#stones, #loose, #you) { opacity: 0; } /* they come together, each in its place */
 /* Where the words after the next wave stand, from the first paint on: shore.js lets that wave end there, whatever it takes. */
 #marks { padding-top: calc(168px + 46svh); } @media (orientation: landscape) { #marks { padding-top: calc(155px + 38.5svh); } }
 #stones::before { content: ""; position: absolute; inset: auto 0 100%; height: 300px; background: var(--wet); }
@@ -18,7 +18,6 @@ body { font: 15px/1.3 Gabarito, "Gabarito Fallback", system-ui, sans-serif; colo
 #loose div { position: absolute; left: 0; right: 0; background: url(/tide/grains-light.webp); -webkit-mask: linear-gradient(transparent, #000 44px, #000 calc(100% - 22px), transparent); mask: linear-gradient(transparent, #000 44px, #000 calc(100% - 22px), transparent); }
 #loose i { position: absolute; background: url(/tide/rock-light.webp) center / 100% 100%; }
 #loose b { position: absolute; left: calc(var(--left) - 2px); width: 28px; height: 26px; background: radial-gradient(circle at 50% 50%, var(--grain) 1.8px, transparent 2.6px), radial-gradient(circle at 57% 60%, var(--shade) 2px, transparent 4px), radial-gradient(closest-side, var(--shade), transparent); }
-#amounts span { position: absolute; translate: -50% -50%; line-height: 1; white-space: nowrap; color: rgb(14 24 28); text-shadow: 1px 1px rgb(255 255 255 / .75), 0 0 4px rgb(255 255 255 / .5); } #amounts .pale { color: #fff; text-shadow: -1px -1px rgb(0 0 0 / .8), 0 0 4px rgb(0 0 0 / .8); }
 #film { background: linear-gradient(transparent, var(--film) 40px); opacity: 0; }
 #marks p { position: absolute; left: var(--left); color: var(--mark); font-size: 15px; white-space: nowrap; }
 /* The sea is one painted sheet with its shore at the bottom: at rest most of it lies above the page, and a block pulls it down over the beach. */
@@ -73,7 +72,7 @@ header { right: var(--right); display: flex; justify-content: space-between; poi
 /* Its share card (scripts/home.mjs sets data-card): the price over the sea, and the stones of the next wave. */
 [data-card] {
   --card: own; --card-dated: yes;
-  :is(header, #you, #one, #marks, #amounts, #after) { display: none; }
+  :is(header, #you, #one, #marks, #after) { display: none; }
   #line { top: 88px; left: 72px; width: 1000px; font-size: 44px; line-height: 1.15; }
   #line::before { content: "Tide"; display: block; font-size: 112px; line-height: 1; }
 }

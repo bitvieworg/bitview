@@ -226,7 +226,7 @@ export async function find(id) {
 
 onmessage = async ({ data }) => {
   if ("hidden" in data) { hidden = data.hidden; away ||= hidden; wake(); }
-  if (data.ask) postMessage({ found: data.ticket, ...(await { find, since: (/** @type {number} */ n) => since([line.idOf(n)]).then(([at]) => at) }[/** @type {"find" | "since"} */ (data.ask)](data.of).then((answer) => ({ answer }), (error) => ({ error: String(error.message ?? error) }))) });
+  if (data.ask) postMessage({ found: data.ticket, ...(await { find, since: (/** @type {number} */ n) => since([line.idOf(n)]).then(([at]) => at), open: (/** @type {string} */ id) => json(`/api/tx/${id}`, PATIENCE) }[/** @type {"find" | "since" | "open"} */ (data.ask)](data.of).then((answer) => ({ answer }), (error) => ({ error: String(error.message ?? error) }))) });
 };
 self.addEventListener("online", () => wake());
 run();
