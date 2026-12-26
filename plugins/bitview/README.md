@@ -1,6 +1,8 @@
 # Bitview
 
-Live and historical Bitcoin data for Claude Code from [Bitview](https://bitview.space), a free, open-source data server read from a full node. It covers on-chain metrics such as MVRV, realized price, SOPR, holder cohorts and supply by age, as well as blocks, transactions, addresses, mempool and fees, mining and difficulty, and the BTC/USD price, computed from the chain since 2015.
+Ask Claude about Bitcoin and get answers from real data. The data comes from [Bitview](https://bitview.space), a free, open-source server. Bitview works it out from its own full copy of the Bitcoin blockchain, the public record of every payment.
+
+You can ask about blocks, transactions, addresses, fees and mining. You can also ask about market measures such as price, realized price and MVRV. From 2015 on, the US dollar price is estimated from the blockchain itself.
 
 ## Install
 
@@ -9,22 +11,35 @@ claude plugin marketplace add bitvieworg/bitview#prod --sparse .claude-plugin pl
 claude plugin install bitview@bitview
 ```
 
+## Try asking
+
+- **"What happened in Bitcoin block 840,000?"** A block is a batch of payments. Claude tells you when it was added, how many payments it holds and who added it.
+- **"What fee should I pay to send bitcoin right now?"** Claude gives current rates for faster and slower payments.
+- **"What is Bitcoin's realized price, and is the market price above or below it?"** Realized price is the average of what each coin was worth when it last moved.
+
 ## What it adds
 
-- **The `bitview` skill.** It shows Claude how to read a series (id, index, range, units) and the mistakes to avoid, and lists every endpoint. Two references load only when needed: every operation with its parameters, and a map of the series by topic.
-- **The `bitview` MCP server** at `https://bitview.space/mcp`. It is remote, stateless and read-only, and offers a tool for most API operations.
+- **The `bitview` skill.** It is a guide that shows Claude how to read Bitview's data and avoid common mistakes.
+- **The `bitview` MCP server.** MCP is a way for Claude to use outside tools. The server is at `https://bitview.space/mcp`. Its tools only read data.
 
 ## What it runs and sends
 
-The plugin runs nothing on your machine.
+The plugin runs no code on your computer.
 
-When Claude uses Bitview, it sends HTTPS requests to `bitview.space`: GET requests to the API, and requests to the MCP server at `/mcp`. These carry only the query: the series ids, indexes, ranges, block hashes, transaction ids or addresses being looked up.
+When Claude uses Bitview, it sends requests to `bitview.space` over HTTPS, an encrypted connection. A request holds only what is being looked up, such as a date or an address. You need no account, API key or password.
 
-- No account, API key or credential is needed or read.
-- Request logs keep no IP address, user agent or other client detail.
+- Bitview's own logs record what was asked, not who asked. They hold no IP address and no browser details.
+- The last 1,000 requests are public. Anyone can see what was looked up, including an address.
+- Cloudflare handles every connection to Bitview. It keeps each request for about a month, with your IP address and browser details.
+
+Read the full [privacy policy](https://bitview.space/privacy/).
+
+## If something fails
+
+In Claude Code, type `/mcp` to check that `bitview` is connected, and reconnect it there. If it still fails, email support@bitview.space with what you asked and when.
 
 ## Source
 
-The skill and the plugin manifest are generated from Bitview's OpenAPI document and series catalog by `crates/bitview_bindgen` in <https://github.com/bitvieworg/bitview>. The project is MIT licensed.
+The code is at <https://github.com/bitvieworg/bitview>, under the MIT license. The skill and the plugin's settings file are generated there.
 
 Support: support@bitview.space
