@@ -59,9 +59,8 @@ const touchOwners = new Set();
 const touchRecoveries = new Set();
 /** Every owner lets go before any press is replayed. @param {number[]} ids */
 const loseTouches = (ids) => {
-  let error, failed = false;
   const attempt = (/** @type {() => void} */ action) => {
-    try { action(); } catch (cause) { if (!failed) error = cause, failed = true; }
+    try { action(); } catch (error) { reportError(error); }
   };
   for (const id of ids) {
     touchesDown.delete(id);
@@ -69,22 +68,20 @@ const loseTouches = (ids) => {
   }
   for (const recover of touchRecoveries) attempt(recover);
   touchRecoveries.clear();
-  if (failed) throw error;
 };
 const listen = { capture: true, passive: true };
 // (A site that renders its pages on a server loads this there too, where nothing can be heard.)
 if ("addEventListener" in globalThis) {
   addEventListener("pointerdown", (event) => {
     if (event.pointerType !== "touch") return;
-    try { if (touchesDown.has(event.pointerId)) loseTouches([event.pointerId]); }
-    finally { touchesDown.add(event.pointerId), touchesNew.add(event.pointerId); }
+    if (touchesDown.has(event.pointerId)) loseTouches([event.pointerId]);
+    touchesDown.add(event.pointerId), touchesNew.add(event.pointerId);
   }, listen);
   for (const type of ["pointerup", "pointercancel"]) addEventListener(type, (event) => touchesDown.delete(/** @type {PointerEvent} */ (event).pointerId), listen);
   for (const type of ["touchstart", "touchend", "touchcancel"]) addEventListener(type, (event) => {
     const { touches, changedTouches } = /** @type {TouchEvent} */ (event);
-    try {
-      if (touches.length === (type === "touchstart" ? changedTouches.length : 0)) loseTouches([...touchesDown].filter((id) => !touchesNew.has(id)));
-    } finally { touchesNew.clear(); }
+    if (touches.length === (type === "touchstart" ? changedTouches.length : 0)) loseTouches([...touchesDown].filter((id) => !touchesNew.has(id)));
+    touchesNew.clear();
   }, listen);
 }
 /**
@@ -806,12 +803,10 @@ export class Chart {
     // of the chart's, so it stays the page's zoom.)
     if (this.embedded) element.addEventListener("touchmove", (event) => (held !== -1 || (!this.fixed && down.size > 1)) && event.cancelable && event.preventDefault(), { passive: false, signal });
     const recover = () => {
-      let error, failed = false;
       for (const [id, at] of [...down]) if (at.beside && touchesDown.has(id) && touchesNew.has(id)) {
         down.delete(id), at.stop(), down.size || (twoFingers = false);
-        try { take(at.beside); } catch (cause) { if (!failed) error = cause, failed = true; }
+        try { take(at.beside); } catch (error) { reportError(error); }
       }
-      if (failed) throw error;
     };
   }
 
