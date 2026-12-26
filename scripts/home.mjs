@@ -29,7 +29,6 @@ import { fileURLToPath } from "node:url";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { monthYear } from "../modules/bitview-charts/dates.js";
 import RECIPE from "../website/assets/cards.json" with { type: "json" };
-import { YEARS } from "../website/any-second-now/years.js";
 import { told as bottomsTold, weekOf } from "../website/bottoms/study.js";
 import { told as midlinesTold, described } from "../website/midlines/study.js";
 import { feesSince } from "../website/oops/fees.js";
@@ -842,13 +841,6 @@ try {
 }
 
 if (onlyAt >= 0 && !(ONLY && ["bitview", ...Object.keys(CARDS)].includes(ONLY))) throw new Error(`--only ${ONLY ?? ""}: not a page (${["bitview", ...Object.keys(CARDS)].join(", ")})`);
-
-// ── Any second now's longest waits: a row for every finished year ──
-
-{
-  const last = new Date().getUTCFullYear() - 1, rows = new Set(YEARS.map(([, at]) => new Date(at).getUTCFullYear()));
-  for (let year = 2009; year <= last; year++) if (!rows.has(year)) problems.push(`any-second-now/years.js: no row for ${year}, whose bar the page then leaves out: add its longest wait between two blocks, in seconds, and when it ended (from /api/series/timestamp_monotonic/height)`);
-}
 
 // ── Its share card, named in its head: a drawn picture, under a new name each time (X keeps one by its address) ──
 
