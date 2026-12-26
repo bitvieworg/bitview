@@ -1,7 +1,7 @@
 #![doc = include_str!("../README.md")]
 
 use bitview_plugin::PluginSet;
-use bitview_plugin_addresses::Vecs as Addresses;
+use bitview_plugin_addresses::{Exposed, Vecs as Addresses};
 use bitview_plugin_age::Vecs as Age;
 use bitview_plugin_bedrock::Vecs as Bedrock;
 use bitview_plugin_blocks::Vecs as Blocks;
@@ -9,7 +9,6 @@ use bitview_plugin_blocks_v1::Vecs as BlocksV1;
 use bitview_plugin_coinflow::Vecs as Coinflow;
 use bitview_plugin_cointime::Vecs as Cointime;
 use bitview_plugin_entry::Vecs as Entry;
-use bitview_plugin_exposed::Vecs as Exposed;
 use bitview_plugin_holders::Vecs as Holders;
 use bitview_plugin_indexer::Indexer;
 use bitview_plugin_inputs::Vecs as Inputs;

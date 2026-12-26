@@ -8,7 +8,9 @@ use bitview_distribution::walk::{Reader, Sources};
 
 use bitview_cohort::SpendableTypeId;
 use bitview_plugin::{BootstrapAction, ComputePlugin, ComputePluginSet, PluginId, UpdateContext};
-use bitview_plugin_addresses::{Dependencies as AddressesDependencies, Vecs as Addresses};
+use bitview_plugin_addresses::{
+    Dependencies as AddressesDependencies, ExposedDependencies, Vecs as Addresses,
+};
 use bitview_plugin_age::{AgeConsumer, ID as AGE_ID, Vecs as Age};
 use bitview_plugin_bedrock::{
     Dependencies as BedrockDependencies, ID as BEDROCK_ID,
@@ -21,7 +23,6 @@ use bitview_plugin_coinflow::{
 };
 use bitview_plugin_cointime::{Dependencies as CointimeDependencies, ID as COINTIME_ID};
 use bitview_plugin_entry::Dependencies as EntryDependencies;
-use bitview_plugin_exposed::Dependencies as ExposedDependencies;
 use bitview_plugin_holders::{Dependencies as HoldersDependencies, Vecs as Holders};
 use bitview_plugin_inputs::{
     Dependencies as InputsDependencies, ID as INPUTS_ID, Spends, Vecs as Inputs,

@@ -16,6 +16,8 @@ All notable changes to Bitview will be documented in this file.
   writes the rows that any plugin's vectors held back in memory until then (`AnyStoredVec::hold`, which `ComputeVec`'s methods
   use). A stop before that drops them and the next start computes them again, so a plugin that saves state of its own beside
   its vectors must be able to resume from the vectors' lengths, or call `write`.
+- `bitview_plugin_exposed` is no longer published: its plugin is in `bitview_plugin_addresses`, as `Exposed`, with
+  `ExposedDependencies` and `EXPOSED_ID`. Its id and stored data stay.
 
 ### Website
 

@@ -70,7 +70,6 @@ bitview_plugin_blocks_v1 = { version = "2026.12.5", path = "crates/bitview_plugi
 bitview_plugin_coinflow = { version = "2026.12.5", path = "crates/bitview_plugin_coinflow" }
 bitview_plugin_cointime = { version = "2026.12.5", path = "crates/bitview_plugin_cointime" }
 bitview_plugin_entry = { version = "2026.12.5", path = "crates/bitview_plugin_entry" }
-bitview_plugin_exposed = { version = "2026.12.5", path = "crates/bitview_plugin_exposed" }
 bitview_plugin_holders = { version = "2026.12.5", path = "crates/bitview_plugin_holders" }
 bitview_plugin_indexer = { version = "2026.12.5", path = "crates/bitview_plugin_indexer" }
 bitview_plugin_inputs = { version = "2026.12.5", path = "crates/bitview_plugin_inputs" }

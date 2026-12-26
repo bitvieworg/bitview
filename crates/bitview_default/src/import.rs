@@ -2,7 +2,9 @@ use std::{thread, time::Instant};
 
 use bitview_distribution::metrics::ShareTotals;
 use bitview_plugin::{ImportContext, Plugin};
-use bitview_plugin_addresses::{ID as ADDRESSES_ID, Vecs as Addresses, check_room};
+use bitview_plugin_addresses::{
+    EXPOSED_ID, Exposed, ID as ADDRESSES_ID, Vecs as Addresses, check_room,
+};
 use bitview_plugin_age::{ID as AGE_ID, Vecs as Age};
 use bitview_plugin_bedrock::{ID as BEDROCK_ID, Vecs as Bedrock};
 use bitview_plugin_blocks::{ID as BLOCKS_ID, Vecs as Blocks};
@@ -10,7 +12,6 @@ use bitview_plugin_blocks_v1::{ID as BLOCKS_V1_ID, Vecs as BlocksV1};
 use bitview_plugin_coinflow::{ID as COINFLOW_ID, Vecs as Coinflow};
 use bitview_plugin_cointime::{ID as COINTIME_ID, Vecs as Cointime};
 use bitview_plugin_entry::{ID as ENTRY_ID, Vecs as Entry};
-use bitview_plugin_exposed::{ID as EXPOSED_ID, Vecs as Exposed};
 use bitview_plugin_holders::{ID as HOLDERS_ID, Vecs as Holders};
 use bitview_plugin_indexer::{ID as INDEXER_ID, Indexer};
 use bitview_plugin_inputs::{ID as INPUTS_ID, Vecs as Inputs};
