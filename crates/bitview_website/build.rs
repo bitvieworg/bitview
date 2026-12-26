@@ -22,7 +22,7 @@ fn main() {
     // (Cargo writes that file into a crate it packs.)
     assert!(
         !media::MEDIA.is_empty() || !manifest_dir.join("Cargo.toml.orig").exists(),
-        "bitview_website was published without its pictures and films: scripts/rust-publish.sh publishes it with them"
+        "bitview_website was published without its pictures and films: scripts/publish.mjs publishes it with them"
     );
     entries.sort_unstable();
     if let Some(twice) = entries.windows(2).find(|pair| pair[0].0 == pair[1].0) {
