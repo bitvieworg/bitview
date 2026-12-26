@@ -5,8 +5,8 @@
 // every page draws from (assets/pools/logos.js) against that folder's files; who sponsors Bitview
 // (assets/sponsors/list.js) and who uses it (assets/used-by/list.js) against their logos, and written where they're
 // shown (docs/README.md, /api's lines, /support's for its sponsors, and /sponsors' wall for its users). With --pictures, every page's
-// share card (assets/cards/NAME.jpg, as website/assets/cards.json makes it; Home's own is drawn, as its
-// posters are, and checked here); Bitview's icon (the touch icons at /apple-touch-icon.png and its
+// share card (assets/cards/NAME.jpg, as website/assets/cards.json makes it) and Home's own (assets/home/og.jpg, 1200×630: the first big
+// picture with Bitview's mark and name); Bitview's icon (the touch icons at /apple-touch-icon.png and its
 // -precomposed twin, the installed app's, and the MCP server's) and the favicon at /favicon.ico. Each
 // page's head checked as a link to it previews and a search engine reads it, the sitemap (sitemap.xml) written from
 // Home's lists, every preloaded file there, every module a page's scripts import preloaded in its head (none twice), fallback fonts kept inline in every page that uses them and the craft rules (balanced headings, pretty text, equal-width digits, a place kept while it builds) in every page, the motion curves in every page that moves on one, the reader's place put right once built in every page that builds after it loads, the stars on GitHub written into every page that counts them, and /about/'s rows of how Bitview grew written from the changelog, as is /self-host/'s and the READMEs' install command, and Terms' and Privacy's numbers, contents and what changed (legal.mjs says how to change a clause). Run it after changing an app, and
@@ -19,7 +19,7 @@
 //   bun scripts/home.mjs --pictures [server]   also makes the share cards again (a Chromium: CHROMIUM=path, if not found), shot from this checkout's pages with bitview.space's data (server serves only the figures' check); an API answer that fails, fails the run
 //   ... --pictures --data URL                    shot with that server's data instead (a page reading what bitview.space doesn't serve yet)
 //   bun scripts/home.mjs --icons [server]      also makes Bitview's icon and the favicon again, the cards left
-//   ... --pictures --only ID                     that page's card alone
+//   ... --pictures --only ID                     that page's card alone; home: Home's own
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, posix, relative, resolve } from "node:path";
@@ -99,7 +99,6 @@ const appNames = Object.keys(APPS), apps = appNames.map((app) => `/${app}/`);
     if (!place.test(now)) throw new Error(`No ${place} in ${PAGE}: is it Home?`);
     now = now.replace(place, () => text);
   }
-  now = now.replace(/(<meta property="og:title" content=")[^"]*/, (_, tag) => tag + /<title>([^<]*)/.exec(now)?.[1]);
   now = now.replace("</main>", () => `${everyApp(homePage, asks)}</main>`);
   if (now !== html) {
     if (check) problems.push("index.html isn't what Home's lists say now: run bun scripts/home.mjs");
@@ -831,7 +830,24 @@ try {
   problems.push(`catalog/subjects unchecked (${SERVER}): ${/** @type {Error} */ (error).message}`);
 }
 
-if (onlyAt >= 0 && !(ONLY && ["bitview", ...Object.keys(CARDS)].includes(ONLY))) throw new Error(`--only ${ONLY ?? ""}: not a page (${["bitview", ...Object.keys(CARDS)].join(", ")})`);
+/** The cards' quality, Chromium's own encoder (JPEG: links to them are read by X, which takes no WebP). */
+const QUALITY = RECIPE.quality;
+if (onlyAt >= 0 && !(ONLY && ["bitview", "home", ...Object.keys(CARDS)].includes(ONLY))) throw new Error(`--only ${ONLY ?? ""}: not a page (${["bitview", "home", ...Object.keys(CARDS)].join(", ")})`);
+
+/** Home's own share card's page: its first big picture full bleed, darkened left, where Bitview's mark, name and line sit. */
+const SHARE_CARD = `<!doctype html><meta charset="utf-8"><style>
+  @font-face { font-family: Home; src: url(/assets/home/fonts/strong.woff2); font-weight: 650; }
+  @font-face { font-family: Home; src: url(/assets/home/fonts/text.woff2); font-weight: 400; }
+  html, body { margin: 0; width: ${RECIPE.width}px; height: ${RECIPE.height}px; overflow: hidden; background: #000; }
+  body { position: relative; font: 400 34px/1.35 Home, sans-serif; color: #fff; -webkit-font-smoothing: antialiased; }
+  img.art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 70% 0; }
+  .shade { position: absolute; inset: 0; background: linear-gradient(to right, #000 0, rgb(0 0 0 / 0.8) 30%, transparent 62%); }
+  .words { position: absolute; left: 72px; bottom: 72px; width: 560px; }
+  .brand { display: flex; align-items: center; gap: 22px; font-size: 92px; font-weight: 650; line-height: 1; letter-spacing: -0.03em; }
+  .brand img { width: 74px; height: 86px; }
+  p { margin: 20px 0 0; }
+</style><img class="art" src="/assets/home/hero/${BIG[0]}-wide-dark.webp"><div class="shade"></div>
+<div class="words"><div class="brand"><img src="/assets/logo/logo.svg">Bitview</div><p>Bitcoin’s numbers, drawn</p></div>`;
 
 // ── Any second now's longest waits: a row for every finished year ──
 
@@ -840,17 +856,10 @@ if (onlyAt >= 0 && !(ONLY && ["bitview", ...Object.keys(CARDS)].includes(ONLY)))
   for (let year = 2009; year <= last; year++) if (!rows.has(year)) problems.push(`any-second-now/years.js: no row for ${year}, whose bar the page then leaves out: add its longest wait between two blocks, in seconds, and when it ended (from /api/series/timestamp_monotonic/height)`);
 }
 
-// ── Its share card, named in its head: a drawn picture, under a new name each time (X keeps one by its address) ──
+// ── Its share card, named in its head ──
 
-{
-  const [, file] = /<meta property="og:image" content="https:\/\/bitview\.space\/(assets\/home\/[^"]+\.jpg)"/.exec(html) ?? [];
-  if (!file || !existsSync(join(SITE, file))) problems.push(`The page's og:image isn't a picture of assets/home/: ${file}`);
-  else {
-    // (A JPEG's size stands in its first frame's header, after FF C0: its height, then its width.)
-    const jpeg = readFileSync(join(SITE, file)), at = jpeg.indexOf(Buffer.from([0xff, 0xc0])), size = at < 0 ? "no plain JPEG" : `${jpeg.readUInt16BE(at + 7)}×${jpeg.readUInt16BE(at + 5)}`;
-    if (size !== `${RECIPE.width}×${RECIPE.height}`) problems.push(`${file}: ${size}, not ${RECIPE.width}×${RECIPE.height}`);
-  }
-}
+if (!/<meta property="og:image" content="https:\/\/bitview\.space\/assets\/home\/og\.jpg"/.test(html)) problems.push("The page's og:image isn't its share card, /assets/home/og.jpg");
+if (!existsSync(join(SITE, "assets", "home", "og.jpg"))) problems.push("No share card, assets/home/og.jpg: run with --pictures --only home");
 
 if (pictures || icons) await makePictures();
 // (Bitview's icon, the favicon, and every card, once any were made.)
@@ -868,7 +877,7 @@ console.log(`In step: ${apps.length} apps and ${footerPages.length} other pages,
  * --data says. Pictures are this checkout's pages with the data readers see; SERVER's own node may be behind or at another
  * tip, and its numbers would be in every card. A worker's fetches are relative, so only an origin of its own can send them
  * there. An API answer that fails is said, the first of each page asking (it would be pictured failing). `own`: pages made
- * here (an icon), each at its path, on the site's origin for its files. */
+ * here (an icon, the share card), each at its path, on the site's origin for its files. */
 function serveSite(/** @type {Map<string, string>} */ own) {
   /** The pages already said to be asking what fails. @type {Set<string>} */
   const failing = new Set();
@@ -900,12 +909,13 @@ function serveSite(/** @type {Map<string, string>} */ own) {
 async function makePictures() {
   const binary = process.env.CHROMIUM ?? ["/Applications/Chromium.app/Contents/MacOS/Chromium", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/chromium", "/usr/bin/google-chrome"].find(existsSync);
   if (!binary) return void problems.push("No Chromium for --pictures or --icons: set CHROMIUM to one");
-  // (Bitview's icon at 512 px, the favicon at 16, 32 and 48, clear around it: pages of their own.)
+  // (Bitview's icon at 512 px, the favicon at 16, 32 and 48, clear around it, and the share card: pages of their own.)
   const icon = readFileSync(join(SITE, "assets", "favicon", "app-icon.svg"), "utf8").replace("<svg", '<svg width="512" height="512"');
   const favicon = readFileSync(join(SITE, "assets", "favicon", "favicon.svg"), "utf8"), sizes = [16, 32, 48];
   const own = new Map([
     ["/_pictures/icon.html", `<!doctype html><style>body { margin: 0 } svg { display: block }</style>${icon}`],
     ...sizes.map((size) => [`/_pictures/favicon-${size}.html`, `<!doctype html><style>html, body { margin: 0; background: transparent } svg { display: block }</style>${favicon.replace("<svg", `<svg width="${size}" height="${size}"`)}`]),
+    ["/_pictures/share-card.html", SHARE_CARD],
   ]);
   const site = serveSite(/** @type {Map<string, string>} */ (own)), origin = String(site.url).replace(/\/$/, "");
   const profile = mkdtempSync(join(tmpdir(), "home-pictures-"));
@@ -959,6 +969,16 @@ async function makePictures() {
       }
     }
     if (shot.length) console.log(`cards: ${shot.length - missed.length} of ${shot.length} made in ${((performance.now() - started) / 1000).toFixed(1)} s${missed.length ? `; NOT made, their old picture kept: ${missed.join(", ")}` : ""}`);
+    // (Home's own share card.)
+    if (!pictures || (ONLY && ONLY !== "home")) return;
+    const card = await screen(port, `${origin}/_pictures/share-card.html`, [RECIPE.width, RECIPE.height], 2);
+    try {
+      const shot = await card.send("Page.captureScreenshot", { format: "jpeg", quality: QUALITY, clip: { x: 0, y: 0, width: RECIPE.width, height: RECIPE.height, scale: 0.5 } });
+      writeFileSync(join(HOME, "og.jpg"), Buffer.from(shot.data, "base64"));
+      console.log("made og.jpg");
+    } finally {
+      await card.close();
+    }
   } catch (error) {
     problems.push(`--pictures: ${/** @type {Error} */ (error).message}`);
   } finally {
