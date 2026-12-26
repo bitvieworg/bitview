@@ -39,7 +39,7 @@ After the first sync, keep 50 GB free: some upgrades work a part of the data out
 
 <!-- install -->
 ```bash
-rustup update && RUSTFLAGS="-C target-cpu=native" cargo install --locked bitviewd --tag v2026.12.4 --git https://github.com/bitvieworg/bitview
+rustup update && RUSTFLAGS="-C target-cpu=native" cargo install --locked bitviewd --tag v2026.12.5 --git https://github.com/bitvieworg/bitview
 ```
 <!-- /install -->
 
