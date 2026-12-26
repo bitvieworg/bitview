@@ -65,7 +65,7 @@ export function parts(box, { list, at, sure, last, unmoved }, today) {
       said(`People still send bitcoin to its address: more than 84,000 payments so far, nearly 58 bitcoin together. Whoever has the key to it could spend what they sent. So far, nobody has.`)),
 
     `<section class="end">
-      <picture>${room("first", "dark")}${room("first", "light")}<img src="./film/tall-dark-first.webp" alt="The desk and the block from the beginning. The computer’s screen comes on." loading="lazy" /></picture>
+      <picture>${room("first", "dark")}${room("first", "light")}<img src="./film/tall-dark-first.webp" alt="The desk and the block from the beginning. The computer’s screen is on." loading="lazy" /></picture>
       <picture>${room("lit")}<img class="lit" src="./film/tall-lit.webp" alt="" loading="lazy" /></picture>
       <div class="told"><h2>What if somebody comes back?</h2><p>Nobody knows why they were left. Whoever has the key to a block can spend it.</p></div>
       <span>What it might look like</span>
@@ -79,6 +79,4 @@ export function parts(box, { list, at, sure, last, unmoved }, today) {
     <button data-send="./">Send this page</button><a href="/api/series/is_patoshi">How the blocks are picked</a>
     <a class="name" href="/" aria-label="Bitview">${picture("name", 402, "")}</a>
   </footer>`;
-  const ending = /** @type {HTMLElement} */ (box.querySelector(".end"));
-  new IntersectionObserver(([seen]) => ending.classList.toggle("on", seen.isIntersecting), { threshold: 0.6 }).observe(ending);
 }

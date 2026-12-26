@@ -121,12 +121,10 @@
       .far input::-webkit-slider-thumb { appearance: none; width: 22px; height: 22px; border-radius: 3px; background: var(--lamp); }
       .far input::-moz-range-thumb { width: 22px; height: 22px; border: 0; border-radius: 3px; background: var(--lamp); }
 
-      /* The end: the first room again, and what its screen adds to it once it's on. */
+      /* The end: the first room again, with its screen on: what somebody coming back would look like. */
       .end { position: relative; margin-top: 104px; height: 100svh; min-height: 480px; overflow: clip; container-type: inline-size; }
       .end img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-      .end .lit { mix-blend-mode: plus-lighter; opacity: 0; }
-      .end.on .lit { opacity: 1; animation: on 1.1s 1.2s backwards; }
-      @keyframes on { from { opacity: 0; } 12% { opacity: 0.55; } 24% { opacity: 0.2; } }
+      .end .lit { mix-blend-mode: plus-lighter; }
       .end::after { content: ""; position: absolute; inset: auto 0 0; height: 22%; background: linear-gradient(to top, var(--ground), transparent); }
       .end .told { padding-top: 24px; }
       .end span { position: absolute; z-index: 1; bottom: 24px; inset-inline: var(--left) var(--right); text-align: center; font-size: 16px; }
@@ -149,16 +147,6 @@
       .rest span { max-width: 40%; }
       .rest span:first-of-type { margin-left: calc((1.1em - 1lh) * 3); }
       .rest img { margin-top: calc((1lh - 1.45em) * 7); }
-      /* Each picture comes up as it's scrolled to: what runs through the years from its first year on, the rest as a lamp is turned up. */
-      @property --lit { syntax: "<number>"; inherits: false; initial-value: 1; }
-      @keyframes lit { from { --lit: 0; } }
-      @supports (animation-timeline: view()) {
-        @media (prefers-reduced-motion: no-preference) {
-          .part .hall { animation: lit linear both; animation-timeline: view(); animation-range: entry 25% cover 50%; opacity: var(--lit); }
-          .part :is(.worth, .road) { opacity: 1; mask-image: linear-gradient(to right, #000 calc(var(--lit) * 140% - 40%), transparent calc(var(--lit) * 140%)); }
-          .part .road { mask-image: linear-gradient(to top, #000 calc(var(--lit) * 140% - 40%), transparent calc(var(--lit) * 140%)); }
-        }
-      }
       footer { margin-top: 72px; padding: 0 0 var(--foot); font-size: 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; }
       footer > :not(.name) { margin-left: var(--left); }
       footer span { flex-basis: 100%; margin-right: var(--right); text-wrap: pretty; }
