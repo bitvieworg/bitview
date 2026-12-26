@@ -279,6 +279,9 @@ def main():
                 if file not in web:
                     web[file] = Web(SITE / file)
                     table["fonts"][file] = {"sha256": hashlib.sha256((SITE / file).read_bytes()).hexdigest(), "weights": web[file].weights}
+                    # (Home's, each character's too: home-rows.mjs reckons with them how many lines a sentence takes.)
+                    if file.startswith("assets/home/fonts/"):
+                        table["fonts"][file]["advances"] = {"of": "".join(map(chr, web[file].cmap)), "thousandths": " ".join(str(round(web[file].font["hmtx"][g][0] / web[file].upm * 1000)) for g in web[file].cmap.values())}
                 name, weight, stretch = key(file, rule, web[file].weights)
                 if name not in table["faces"]:
                     table["faces"][name] = {"vertical": [round(v, 5) for v in web[file].vertical], "bands": face_bands(web[file], weight, stretch)}

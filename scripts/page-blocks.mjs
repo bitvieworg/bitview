@@ -1,11 +1,12 @@
 // The blocks home.mjs and blog.mjs keep written into every page, inline: its fallback fonts, the craft rules, the motion
-// curves, green and red, the reader's place kept while it builds, the launch tag's app, the modules it loads, preloaded, and where a
+// curves, green and red, the reader's place kept while it builds, the launch tag's app, the modules it loads, preloaded, how it takes over from the picture on Home that opened it, and where a
 // page ends on it the word BITVIEW with its rules, each between its own markers.
 // One builder (`withBlocks`), so a page written by either is as the other would leave it. home.mjs writes them into every
 // page and checks them; blog.mjs writes them into the pages it makes.
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { APPS } from "./home-rows.mjs";
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SITE = join(REPO, "website");
@@ -545,6 +546,13 @@ const laterBlock = (/** @type {string} */ page, /** @type {string} */ file) => {
   return [`<!-- later -->`, ...loaded([siteFile(root, file, false)]).filter((href) => !have.has(href)).map((href) => `<link rel="modulepreload" fetchpriority="low" href="${href}" />`), `<!-- /later -->`].join("\n      ");
 };
 
+// ── A page a picture on Home opens ──
+
+// (The picture has grown to the whole screen by then (assets/home/grow.js) and stays until the page is drawn, its root without data-drawing, 600 ms at most; then the one fades into the other, and so on the way back. Without it a
+// page still reading showed itself empty for a moment: Never 150 ms, Satoshi a black field for 250. Home leaves the picture's colour as it goes: a page come to from elsewhere opens as ever.)
+const ARRIVES = `<!-- arrives -->\n    <script>\n${readFileSync(join(SITE, "assets/home/arrives.js"), "utf8").replace(/^\/\/.*\n/gm, "").trimEnd().replace(/^/gm, "      ")}\n    </script>\n    <!-- /arrives -->`;
+const opened = new Set(APPS.map((app) => join(SITE, app, "index.html")));
+
 // ── The blocks home.mjs and blog.mjs write into pages ──
 
 // (Each its markers (a CSS comment unless said), its text for the page (null: nothing to write there, and a page without
@@ -557,6 +565,7 @@ const atFirstStyle = (/** @type {string} */ page, /** @type {string} */ block) =
 // (A page whose headings sectionsOf refuses keeps the block: home.mjs's sections step says what's wrong with them.)
 const hasSections = (/** @type {string} */ page) => { try { return sectionsOf(page).length > 0; } catch { return true; } };
 const keepsPlace = (/** @type {string} */ page) => (/<html[^>]*\sdata-drawing[\s>]/.test(page) || hasSections(page)) && !/<html[^>]*\sdata-own-place[\s>]/.test(page);
+const atHeadEnd = (/** @type {string} */ page, /** @type {string} */ block) => (/\n *<\/head>/.test(page) ? page.replace(/\n( *)<\/head>/, (_, indent) => `\n    ${block}\n${indent}</head>`) : null);
 const BLOCKS = [
   { name: "fallback fonts", text: fallbackFonts, place: atFirstStyle },
   { name: "craft rules", text: () => craftRules, place: atFirstStyle },
@@ -566,8 +575,9 @@ const BLOCKS = [
   { name: "word", marks: ["<!-- word -->", "<!-- /word -->"], text: (/** @type {string} */ page) => (holdsWord(page) ? `<!-- word -->${WORD}<!-- /word -->` : null) },
   {
     name: "place", marks: ["<!-- place -->", "<!-- /place -->"], text: (/** @type {string} */ page, /** @type {string} */ file) => (keepsPlace(page) ? placeKept(page, file) : null),
-    place: (/** @type {string} */ page, /** @type {string} */ block) => (/\n {2}<\/head>/.test(page) ? page.replace(/\n {2}<\/head>/, `\n    ${block}\n  </head>`) : null),
+    place: atHeadEnd,
   },
+  { name: "arrives", marks: ["<!-- arrives -->", "<!-- /arrives -->"], text: (/** @type {string} */ page, /** @type {string} */ file) => (opened.has(file) && !launchOf(page) ? ARRIVES : null), place: atHeadEnd },
   {
     name: "launch", marks: ["<!-- launch -->", "<!-- /launch -->"], text: launchApp,
     place: (/** @type {string} */ page, /** @type {string} */ block) => {

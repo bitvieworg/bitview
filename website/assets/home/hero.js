@@ -1,73 +1,122 @@
 // @ts-check
 // The big place runs by itself, app after app, each for its turn (turn.js); a swipe comes at any time and begins the turn of the app it brings.
 import { BIG, sky, still, turned } from "./page.js";
-import { RUSH, broad, night, say, turn, unload, wanted } from "./turn.js";
+import { enliven } from "./living.js";
+import { broad, night, say, turn, unload, wanted } from "./turn.js";
 
-/** @param {HTMLElement} big @param {HTMLElement} under the strip of pills and the button @param {MediaQueryList} reduced */
-export function hero(big, under, reduced) {
+/** @param {HTMLElement} big @param {HTMLElement} under the strip of pills and the button @param {MediaQueryList} reduced @param {Promise<any>} first what must be there before the pictures beside the one in front are asked for (a swipe asks for them at once) */
+export function hero(big, under, reduced, first) {
   const find = (/** @type {string} */ s, from = big) => /** @type {HTMLElement} */ (from.querySelector(s)), shows = find(".shows"), stage = find(".stage"), button = find(".runs", under), strip = find(".strip", under);
   const scenes = /** @type {NodeListOf<HTMLElement>} */ (stage.querySelectorAll(".scene")), pills = /** @type {NodeListOf<HTMLElement>} */ (under.querySelectorAll(".strip i")), last = BIG.length - 1;
   const pic = (/** @type {number} */ i) => find(".pic", scenes[i]), after = (/** @type {number} */ i) => (i === last ? 0 : i + 1);
-  let width = shows.clientWidth, front = -1, seen = true, covered = false, finger = false, over = false, focused = false, now = /** @type {ReturnType<typeof turn> | null} */ (null);
+  let width = shows.clientWidth, front = -1, seen = true, finger = false, over = false, focused = false, now = /** @type {ReturnType<typeof turn> | null} */ (null), ready = false, melts = /** @type {Animation[]} */ ([]), due = false, soon = 0;
+  /** Whether the scroll itself draws the curtain; where it doesn't, each step of it says where a scene stands. */
+  const drawn = CSS.supports("animation-timeline: --swipe");
 
   function begin() {
     now?.end();
-    over = false;
-    for (const i of [front, after(front), front - 1]) bring(i);
+    over = due = false;
+    bring(front); if (!melts.length) around();
     now = turn(pic(front), BIG[front], {
       pill: find("b", pills[front]),
-      over: () => { over = true; if (!finger) next(); },
+      over: () => { over = true; if (due) return; if (stands()) go(); else if (!finger) next(); },
     });
     go();
+    raise();
   }
-  /** Behind a phone's clock the page goes on as the picture begins; under a card, card.js says how. */
+  /**
+   * The curtain goes up while all stands still, so nothing is left to do when a finger lands: any change on the stage costs an iPhone two or three frames. Each picture is drawn first (`ahead`), and
+   * behind the curtain only then: Safari showed one just brought at the wrong place.
+   */
+  const raise = () => { clearTimeout(soon); soon = setTimeout(() => { if (!melts.length && rests() && !ready) { ready = true; draw(); } }, 350); };
+  /** The pictures one may come to next: here before they are asked for, but not while one gives way: it takes those frames. */
+  const around = () => first.then(() => { for (const i of [after(front), front - 1]) bring(i); });
+  /** Behind a phone's clock the page goes on as the picture begins. */
   const behind = () => { document.documentElement.style.backgroundColor = seen ? sky(BIG[front]) : ""; };
-  const go = () => { if (!covered) behind(); now?.run(wanted.is && seen && !covered && !focused && !document.hidden); };
-  function bring(/** @type {number} */ i) { if (scenes[i] && !scenes[i].querySelector("picture")) pic(i).insertAdjacentHTML("afterbegin", still(BIG[i])); }
+  /** Nothing moves, and nothing will by itself. */
+  const stands = () => wanted.is === "none" || (over && wanted.is === "one");
+  const go = () => { behind(); say(button, !stands()); now?.run(!stands() && seen && !focused && !melts.length && !document.hidden); };
+  function bring(/** @type {number} */ i) { if (scenes[i] && !scenes[i].querySelector("picture")) pic(i).insertAdjacentHTML("afterbegin", still(BIG[i])); if (scenes[i]) enliven(pic(i)); }
 
-  const next = () => show(after(front));
-  /** The one beside comes by a glide; any other, as the first after the last, by a fade: a glide over all between would be a rush. */
+  /** By itself nothing travels: the one gives way where it stands. */
+  const next = () => melt(after(front));
+  /** Asked for, the one beside comes by a glide, as under a finger; any other melts in: a glide over all between would be a rush. */
   function show(/** @type {number} */ i) {
     if (Math.abs(i - front) === 1 && !reduced.matches) return shows.scrollTo({ left: i * width, behavior: "smooth" });
+    melt(i);
+  }
+  /**
+   * The words go; then the next picture lies where this one was, and this one, still as it was, clears over it, while the next one's words come. Only then does the next begin to move: its first
+   * moment is the picture that came. A finger ends it at once. @param {number} i
+   */
+  async function melt(i) {
+    if (melts.length) return;
     bring(i);
-    const parts = [stage, shows], out = parts.map((it) => it.animate({ opacity: [1, 0] }, { duration: RUSH / 2, fill: "forwards" }));
-    out[0].onfinish = () => {
+    clearTimeout(soon); ready = false; draw();
+    const old = scenes[front], from = front, out = shows.animate({ opacity: [1, 0] }, { duration: 220, easing: "ease-in", fill: "forwards" });
+    melts = [out];
+    await Promise.allSettled([out.finished, pic(i).querySelector("img")?.decode()]);
+    if (!finger && front === from) {
+      old.classList.add("clears"); // (over the others, wherever the swipe under it now stands)
       shows.scrollTo({ left: i * width, behavior: "instant" });
-      for (const it of out) it.cancel();
-      for (const it of parts) it.animate({ opacity: [0, 1] }, RUSH);
-    };
+      draw();
+      pic(from).classList.add("pours");
+      melts = [old.animate({ opacity: [1, 0] }, { duration: reduced.matches ? 300 : 1000, easing: "cubic-bezier(.4,0,.5,1)", fill: "forwards" }), shows.animate({ opacity: [0, 0, 1] }, { duration: reduced.matches ? 300 : 800, easing: "ease-out" })];
+      out.cancel();
+      await melts[0].finished;
+      old.classList.remove("clears"); pic(from).classList.remove("pours"); melts[0].cancel(); draw();
+    } else out.cancel();
+    melts = [];
+    go();
+    // (One thing after another: together they took three frames.)
+    for (const then of [tidy, around, raise]) { await new Promise((done) => setTimeout(done, 250)); if (!melts.length) then(); }
   }
   /** Where the swipe stands says who is in front. */
   function arrive() {
     const i = Math.min(last, Math.max(0, Math.round(shows.scrollLeft / width))); // (the width it was last laid at: a turn of the screen changes no app)
     if (i === front) return;
     front = i;
+    behind();
     scenes.forEach((scene, k) => scene.classList.toggle("front", k === i));
     pills.forEach((pill, k) => pill.classList.toggle("front", k === i));
     under.classList.toggle("own", scenes[i].classList.contains("own"));
     // (Turned by the arrow keys: Enter opens the app one sees.)
     const at = /** @type {HTMLElement | null} */ (document.activeElement), its = at?.closest(".show"), shown = shows.children[i];
-    if (its && its !== shown) /** @type {HTMLElement} */ (shown.querySelector(at?.matches(".lead") ? ".lead" : ".value")).focus({ preventScroll: true });
-    begin();
+    if (its && its !== shown) /** @type {HTMLElement} */ (shown.querySelector(".lead")).focus({ preventScroll: true });
+    // (Under way its turn waits for the end of the swipe: films, pictures and the pill together took it five frames, half-way.)
+    if (rests()) begin(); else due = true;
   }
   const rests = () => Math.abs(shows.scrollLeft / width - front) < 0.02;
   /** Only what the swipe has brought to the screen is drawn: the one app, or on the way from one to the next the two. */
   function draw() {
     arrive();
-    const at = shows.scrollLeft / width, on = rests() ? [front] : [Math.floor(at), Math.ceil(at)];
-    scenes.forEach((scene, i) => scene.classList.toggle("drawn", on.includes(i)));
-    stage.classList.toggle("moves", on.length > 1);
+    const at = shows.scrollLeft / width, on = rests() ? [front] : [Math.floor(at), Math.ceil(at)], moves = ready || on.length > 1;
+    scenes.forEach((scene, i) => {
+      const clears = scene.classList.contains("clears"), beside = !clears && rests() && (i === after(front) || i === front - 1), ahead = beside && !ready;
+      scene.classList.toggle("ahead", ahead);
+      scene.classList.toggle("drawn", on.includes(i) || beside || clears);
+      if (!moves || !drawn) scene.style.setProperty("--off", String(ahead || clears ? 0 : i - at));
+    });
+    on.forEach(bring);
+    stage.classList.toggle("moves", moves);
   }
   shows.addEventListener("scroll", draw, { passive: true });
+  // (A finger that lands before it is up: now. Made with its first movement, the next picture came three frames after its words, and at once.)
+  shows.addEventListener("touchstart", () => { clearTimeout(soon); if (!ready) { ready = true; draw(); } }, { passive: true });
+  /** What is out of reach gives its memory back, its picture too: an open Duo held 60 MB more with every app that had passed. (Not one that still clears: it would be seen to jump.) */
+  const tidy = () => scenes.forEach((_, i) => { if (i !== front) unload(pic(i)); if (Math.abs(i - front) > 1 && i !== after(front)) pic(i).replaceChildren(); });
   shows.addEventListener("scrollend", () => {
-    // (What is out of reach gives its memory back, its picture too: an open Duo held 60 MB more with every app that had passed.)
-    scenes.forEach((_, i) => { if (i !== front) unload(pic(i)); if (Math.abs(i - front) > 1 && i !== after(front)) pic(i).replaceChildren(); });
+    if (melts.length) return;
+    if (due) { ready = false; begin(); draw(); }
+    else raise();
+    tidy();
     if (over && !finger) begin(); // (a glide stopped by a finger, and gone back: the same app once more)
   });
   // Nothing turns by itself while a finger is on the page.
   for (const kind of ["touchstart", "touchend", "touchcancel"]) addEventListener(kind, (e) => {
     finger = /** @type {TouchEvent} */ (e).touches.length > 0;
-    if (!finger && over && rests()) next();
+    for (const it of melts) it.finish();
+    if (!finger && over && !stands() && rests()) next();
   }, { passive: true });
 
   // The keyboard is in it: it stands, so that Enter opens what one has read.
@@ -77,7 +126,12 @@ export function hero(big, under, reduced) {
     const far = [...pills].map((pill) => { const { left, right } = pill.getBoundingClientRect(); return Math.abs(clientX - (left + right) / 2); }), i = far.indexOf(Math.min(...far));
     if (i !== front) show(i);
   });
-  button.addEventListener("click", () => { wanted.is = !wanted.is; say(button, wanted.is); go(); });
+  button.addEventListener("click", () => { wanted.is = stands() ? "all" : "none"; go(); if (over && !stands()) next(); });
+  // Whoever has touched the top leads it from then on: what they bring plays once, and nothing comes after it until they press Play.
+  // (An arrow key too: home.js makes it a click on an arrow, wherever the keyboard stands.)
+  for (const kind of ["pointerdown", "wheel", "click"]) for (const it of [big, strip]) it.addEventListener(kind, (/** @type {any} */ e) => {
+    if (wanted.is === "all" && (kind !== "wheel" || Math.abs(e.deltaX) > Math.abs(e.deltaY))) { wanted.is = "one"; go(); }
+  }, { passive: true });
   new IntersectionObserver(([it]) => { seen = it.isIntersecting; go(); }, { threshold: 0.4 }).observe(big);
   document.addEventListener("visibilitychange", go);
   // (A film in a page the browser keeps is emptied, and lay black over its picture: it is put away, and the turn begins anew.)
@@ -85,13 +139,9 @@ export function hero(big, under, reduced) {
   addEventListener("pageshow", (e) => (e.persisted ? begin() : go()));
   for (const it of [night, broad]) it.addEventListener("change", begin);
   new ResizeObserver(() => { if (shows.clientWidth !== width) (width = shows.clientWidth), (shows.scrollLeft = front * width); }).observe(shows);
-  say(button, wanted.is);
   draw();
   return {
-    behind,
-    /** Something lies over the page, or no longer does. */
-    cover(/** @type {boolean} */ is) { covered = is; say(button, wanted.is); go(); },
     /** What an app's sentence says has come: its picture may be another one now. */
-    tell(/** @type {string} */ app) { const i = BIG.indexOf(/** @type {typeof BIG[number]} */ (app)); if (i >= 0 && turned(pic(i), BIG[i]) && i === front) begin(); },
+    tell(/** @type {string} */ app) { const i = BIG.indexOf(app); if (i >= 0 && turned(pic(i), BIG[i])) { enliven(pic(i)); if (i === front) begin(); } },
   };
 }

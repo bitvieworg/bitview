@@ -1,6 +1,5 @@
-// Home's last part, every app from A to Z, written into index.html by home.mjs from the same apps.json as the rows above it.
+// Home's last part, every app from A to Z, written into index.html by home.mjs from the same list as the rows above it.
 
-/** @typedef {import("../website/assets/home/page.js").App} App */
 /** How wide home.css sets a question on an open Duo, in letters: a longer one would take a second line, and every row is to be as high. */
 export const LINE = 34;
 /** Its own site, not a page here: it has no row and no pictures, only its place in the list. */
@@ -18,9 +17,9 @@ function begins(letters, of) {
   }
 }
 
-/** @param {typeof import("../website/assets/home/page.js")} page @param {(app: string) => string} asks */
-export function everyApp({ APPS, named }, asks) {
-  const apps = [...Object.keys(APPS).map((app) => ({ name: named(/** @type {App} */ (app)), asks: asks(app), link: `href="/${app}/" data-opens="${app}"` })), STATS].sort((a, b) => a.name.localeCompare(b.name, "en"));
+/** @param {string[]} all @param {(app: string) => string} named @param {(app: string) => string} asks */
+export function everyApp(all, named, asks) {
+  const apps = [...all.map((app) => ({ name: named(app), asks: asks(app), link: `href="/${app}/" data-opens="${app}"` })), STATS].sort((a, b) => a.name.localeCompare(b.name, "en"));
   const letters = [...Map.groupBy(apps, ({ name }) => name[0].toUpperCase())], breaks = [2, 3, 4].map((of) => ({ of, first: begins(letters, of) }));
   const begun = (/** @type {string} */ letter) => breaks.filter(({ first }) => first.includes(letter)).map(({ of }) => of).join(" ");
   const row = (/** @type {typeof STATS} */ { name, asks, link }) => `<li><a ${link}><strong>${name}</strong> <span>${asks}</span></a></li>`;
