@@ -33,6 +33,10 @@ All notable changes to Bitview will be documented in this file.
 - Five more pages can be used sooner on a phone at 1.6 Mbit/s: Globe after 2.3 seconds instead of 7.1, Exposed 3.5 instead
   of 4.8, Bedrock 4.1 instead of 5.1, Midlines 3.2 instead of 3.5 and Studio's Home 4.4 instead of 5.4, where the price's
   line now shows after 1.6. Globe opens on a smaller picture of the Earth and swaps in the sharp one once it is there.
+- So can six others: the Blog after 2.2 seconds instead of 3.1 and its posts 2.5 instead of 3.2, Changes 1.3 instead of
+  3.6, Never 2.2 instead of 2.7, Growth 2.5 instead of 2.8, Stack 2.3 instead of 2.5 and Miners 2.3 instead of 2.9.
+- Several pages, Patina and Miners among them, ask twice more, over about four seconds, before they say that the server
+  can't be reached.
 
 ## [v2026.12.4](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.4) - 2026-12-25
 

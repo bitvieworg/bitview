@@ -1,8 +1,9 @@
 <!doctype html>
 <!-- (data-drawing until every chart is drawn: shots wait on it, and the reader's place is kept till then.) -->
-<html lang="en" data-drawing>
+<html lang="en" data-drawing data-modules-first>
   <head>
     <meta charset="utf-8" />
+    <script>window.asked = {}; for (const url of ["../bottoms/ranking.json", "study.json", "/api/series/price_close/day1", "/api/series/first_height/day1"]) (window.asked[url] = fetch(url)).catch(() => {}); // (read.js takes each; a site file from its folder, as data.js names it: the server adds a version to one from the root)</script>
     <script src="/assets/launch/launch.js" data-app="Growth" data-wait></script>
     <!-- launch -->
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -35,16 +36,16 @@
     <link rel="preload" href="/assets/fonts/InterVariable.core.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/assets/fonts/Fraunces.growth.woff2" as="font" type="font/woff2" crossorigin />
     <!-- modules -->
-    <link rel="modulepreload" fetchpriority="low" href="/growth/page.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/assets/lines/lines.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/growth/law.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/growth/data.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/dates.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/growth/plot.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/growth/field.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/width.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-client/core.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/assets/days.js" />
+    <link rel="modulepreload" href="/growth/page.js" />
+    <link rel="modulepreload" href="/assets/lines/lines.js" />
+    <link rel="modulepreload" href="/growth/law.js" />
+    <link rel="modulepreload" href="/growth/data.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/dates.js" />
+    <link rel="modulepreload" href="/growth/plot.js" />
+    <link rel="modulepreload" href="/growth/field.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/width.js" />
+    <link rel="modulepreload" href="/assets/read.js" />
+    <link rel="modulepreload" href="/assets/days.js" />
     <!-- /modules -->
     <style>
       /* word rules */

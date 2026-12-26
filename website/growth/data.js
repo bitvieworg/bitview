@@ -2,7 +2,7 @@
 // What the page reads: the price and Bottoms' #1 line (the floor) by day; the tunnel, a rough guide, refitted every
 // month since 2016 on the days before that month, drawn and scored from FREEZE_FROM, each day against the version in
 // force that day, its record by year; the range of its trend's k; and some of the paths price could take from today.
-import { BitviewClientBase } from "/modules/bitview-client/core.js";
+import { json } from "../assets/read.js";
 import { inSentence, dayOf, dateOf } from "../assets/lines/lines.js";
 import { tunnel, band, months, edges, at, paths, FREEZE_FROM } from "./law.js";
 import { fieldOf } from "./field.js";
@@ -12,19 +12,11 @@ import { completed } from "../assets/days.js";
 /** The first monthly refit: the page shows where each put the end of 2032, and how the year before FREEZE_FROM fared. */
 const REFIT_FROM = dayOf("2016-01-01");
 
-/** A JSON file the page reads, failing with its address. */
-const json = async (/** @type {string} */ url) => {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`growth: ${url} answered ${res.status}`);
-  return res.json();
-};
-
 export async function load() {
-  const client = new BitviewClientBase({ baseUrl: location.origin, memCache: false, browserCache: false });
-  const ranking = /** @type {{ ranked: { row: any }[], lows: { peak: number, low: number, open: boolean }[] }} */ (await json("/bottoms/ranking.json"));
+  const ranking = /** @type {{ ranked: { row: any }[], lows: { peak: number, low: number, open: boolean }[] }} */ (await json("../bottoms/ranking.json"));
   const row = ranking.ranked[0].row;
-  const ask = async (/** @type {string} */ id) => Float64Array.from(/** @type {{ data: (number | null)[] }} */ (await client.getJson(`/api/series/${id}/day1`)).data, (v) => v ?? NaN);
-  const [[close, floor, height], study] = await Promise.all([Promise.all(["price_close", row.id, "first_height"].map(ask)), json("/growth/study.json")]);
+  const ask = async (/** @type {string} */ id) => Float64Array.from(/** @type {{ data: (number | null)[] }} */ (await json(`/api/series/${id}/day1`)).data, (v) => v ?? NaN);
+  const [[close, floor, height], study] = await Promise.all([Promise.all(["price_close", row.id, "first_height"].map(ask)), json("study.json")]);
   // Whatever the page says or marks as now reads the last day served, `latest`; whatever it counts reads completed days,
   // up to `done`.
   const latest = Math.min(close.length, floor.length) - 1, done = completed(dateOf(latest).toISOString().slice(0, 10)) ? latest : latest - 1;

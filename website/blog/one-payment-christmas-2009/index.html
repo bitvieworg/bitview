@@ -1,7 +1,8 @@
 <!doctype html>
-<html lang="en" data-drawing>
+<html lang="en" data-drawing data-modules-first>
   <head>
     <meta charset="utf-8" />
+    <script>window.asked = {}; for (const url of ["/api/series/tx_count_sum_24h/day1?start=2009-01-09"]) (window.asked[url] = fetch(url)).catch(() => {}); // (the first chart's; read.js takes each)</script>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="routes" content="listed" />
     <!-- page-info-head -->
@@ -30,49 +31,7 @@
     <link rel="icon" type="image/svg+xml" href="/assets/favicon/favicon.svg" />
     <link rel="preload" href="/assets/fonts/Literata.blog.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/assets/fonts/Fraunces.blog.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/assets/fonts/Literata-Italic.blog.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/blog/style.css" />
-    <!-- modules -->
-    <link rel="modulepreload" fetchpriority="low" href="/blog/blog.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-client/core.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/index.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/annotations.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/dates.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/blog/format.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/timeline.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/controller.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/pane.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/axis.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/crosshair.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/color.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/line.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/width.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/band.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/bars.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/candles.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/bubbles.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/shade.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/grid.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/rows.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/profile.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/stack.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/custom.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/marks.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/levels.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/legend.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/picture.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/scale.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/format.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/layer.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitcoin-amount/index.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-motion/physics.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-motion/clock.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-motion/reduced.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/tags.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/summary.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/recorder.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/bar-style.js" />
-    <!-- /modules -->
     <style>
       /* word rules */
       svg.bitview-word {
@@ -484,6 +443,49 @@
       }
       /* /fallback fonts */
     </style>
+    <!-- (Low: the scripts, whose chart comes first, go ahead of it.) -->
+    <link rel="preload" href="/assets/fonts/Literata-Italic.blog.woff2" as="font" type="font/woff2" crossorigin fetchpriority="low" />
+    <!-- modules -->
+    <link rel="modulepreload" href="/blog/blog.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/index.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/annotations.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/dates.js" />
+    <link rel="modulepreload" href="/assets/read.js" />
+    <link rel="modulepreload" href="/blog/format.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/timeline.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/controller.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/pane.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/axis.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/crosshair.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/color.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/line.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/width.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/band.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/bars.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/candles.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/bubbles.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/shade.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/grid.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/rows.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/profile.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/stack.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/custom.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/marks.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/levels.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/legend.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/picture.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/scale.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/format.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/layer.js" />
+    <link rel="modulepreload" href="/modules/bitcoin-amount/index.js" />
+    <link rel="modulepreload" href="/modules/bitview-motion/physics.js" />
+    <link rel="modulepreload" href="/modules/bitview-motion/clock.js" />
+    <link rel="modulepreload" href="/modules/bitview-motion/reduced.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/tags.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/summary.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/recorder.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/bar-style.js" />
+    <!-- /modules -->
     <!-- place -->
     <script>
       // Written into the page by home.mjs. The page puts the reader's place back itself, kept for each history entry as a

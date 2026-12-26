@@ -3,6 +3,7 @@
 <html lang="en" data-drawing>
   <head>
     <meta charset="utf-8" />
+    <script>window.asked = {}; for (const url of ["/api/series/price/day1"]) (window.asked[url] = fetch(url)).catch(() => {}); // (read.js takes each)</script>
     <script src="/assets/launch/launch.js" data-app="Stack"></script>
     <!-- launch -->
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -2098,13 +2099,12 @@
         let level = (/** @type {number} */ k, /** @type {number} */ d) => NaN;
         let since = 0;
 
-        async function prepare(/** @type {(id: string) => Promise<{ start: number, data: (number | null)[] }>} */ read) {
-          const ids = [
-            ...FLOORS.map(([p]) => `bedrock_mobile_supply_floor_${p}`),
-            `${young}_capitalized_price`,
-            `${young}_median_capitalized_price`,
-          ];
-          const all = await Promise.all(ids.map(read));
+        /** The plan's series, by `ask`. */
+        const read = (/** @type {(id: string) => Promise<{ start: number, data: (number | null)[] }>} */ ask) => Promise.all(
+          [...FLOORS.map(([p]) => `bedrock_mobile_supply_floor_${p}`), `${young}_capitalized_price`, `${young}_median_capitalized_price`].map(ask),
+        );
+        /** Once the prices are in. */
+        function prepare(/** @type {Awaited<ReturnType<typeof read>>} */ all) {
           // The server publishes a series from the day it can say one (a floor, only once it has history to rank), so
           // plans start once every one has begun. From then each is whole: a day missing would change the rule's answer.
           since = Math.max(first, ...all.map((series) => series.start + series.data.findIndex((v) => v !== null)));
@@ -2210,7 +2210,7 @@
           plan: "on the smart plan",
           fine: "The floors are the first five of Bedrock's seven, counted in coins: the prices at which a larger share of coins would be at a loss than at 95%, 98%, 99%, 99.5% and 99.9% of past blocks. Coins of an age that rarely moves count for less there (Coinflow's mobile weight). What young coins cost is their capitalized price, in which a coin that cost more weighs more, as an average and as a median. Every four-year smart plan begun on a month's first day in 2017 or later ended ahead of the plain plan. One begun earlier could end a little behind. A shorter one that ends in a bull run can end far behind, because its savings are still waiting for the next floor. All this is three cycles, seen in hindsight.",
         };
-        return { prepare, start, today, words, since: () => since };
+        return { read, prepare, start, today, words, since: () => since };
       })();
 
       $("steps").replaceChildren(...Smart.words.steps.map(([name, does]) => {
@@ -3187,6 +3187,8 @@
           const read = async (/** @type {string} */ id, /** @type {AbortSignal | undefined} */ signal = undefined) =>
             /** @type {{ start: number, data: (number | null)[] }} */ (await json(`/api/series/${id}/day1`, { signal }));
           // The smart plan's series only for it: a stalled answer never holds the plain calculator.
+          const signal = AbortSignal.timeout(8000), smart = Smart.read((id) => read(id, signal));
+          smart.catch(() => {}); // (said below)
           const prices = await read("price");
           const data = prices.data, start = prices.start;
           let gap = data.length - 1;
@@ -3195,8 +3197,7 @@
           last = start + data.length - 1;
           price = new Float64Array(last + 1);
           for (let day = first; day <= last; day++) price[day] = /** @type {number} */ (data[day - start]);
-          const signal = AbortSignal.timeout(8000);
-          const why = await Smart.prepare((id) => read(id, signal)).then(() => "", (error) => (signal.aborted ? "Its series didn't answer in time." : error instanceof Error ? error.message : "Its series couldn't be read."));
+          const why = await smart.then(Smart.prepare).then(() => "", (error) => (signal.aborted ? "Its series didn't answer in time." : error instanceof Error ? error.message : "Its series couldn't be read."));
           comparable = !why;
           // One first day for the whole page: every plan on it has both to compare.
           if (comparable) first = Smart.since();

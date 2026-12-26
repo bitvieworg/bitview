@@ -1,8 +1,9 @@
 <!doctype html>
 <!-- (data-drawing until the release shown is read: home.mjs waits on it before shooting the page.) -->
-<html lang="en" data-drawing>
+<html lang="en" data-drawing data-modules-first>
   <head>
     <meta charset="utf-8" />
+    <script>window.asked = {}; for (const url of ["./CHANGELOG.md"]) (window.asked[url] = fetch(url, { priority: "low" })).catch(() => {}); // (read.js takes it; low, as the scripts that show it come first)</script>
     <script src="/assets/launch/launch.js" data-app="Changes"></script>
     <!-- launch -->
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -10,10 +11,10 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <!-- /launch -->
     <!-- modules -->
-    <link rel="modulepreload" fetchpriority="low" href="/changes/changelog.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/changes/box.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/assets/read.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/dates.js" />
+    <link rel="modulepreload" href="/changes/changelog.js" />
+    <link rel="modulepreload" href="/changes/box.js" />
+    <link rel="modulepreload" href="/assets/read.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/dates.js" />
     <!-- /modules -->
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content="What changed in each release of Bitview: its notes, the API endpoints and parameters that changed or are gone, and every series id that was renamed or removed, with what to use instead." />
@@ -1476,8 +1477,8 @@
 
       const minorOf = (/** @type {string} */ version) => version.replace(/^v/, "").split(".").slice(0, 2).join(".");
 
-      /** @param {Release[]} notes */
-      function tabsOf(notes) {
+      /** @param {Release[]} notes the newest releases @param {boolean} [whole] and all others */
+      function tabsOf(notes, whole = true) {
         /** @type {Tab[]} */
         const tabs = [];
         for (const release of notes) {
@@ -1487,9 +1488,9 @@
           tab.notes.push(release);
         }
         for (const [from, to] of RELEASES) {
-          const tab = tabs.find((tab) => tab.name === minorOf(to)) ?? tabs.find((tab) => tab.name === "unreleased");
+          const tab = tabs.find((tab) => tab.name === minorOf(to));
           if (tab) tab.api ??= [from, to];
-          else tabs.push({ name: minorOf(to), label: versions(from, to).join(" → "), notes: [], api: [from, to] });
+          else if (whole) tabs.push({ name: minorOf(to), label: versions(from, to).join(" → "), notes: [], api: [from, to] });
         }
         return tabs;
       }
@@ -1516,15 +1517,18 @@
         if (past > 0) row.scrollLeft += past;
       }
 
-      let opening = 0;
+      let opening = 0, unread = false; // the changelog, or its older part
+      /** @type {Tab | undefined} */
+      let shown;
       /** @param {Tab} tab */
       function open(tab) {
         const request = ++opening;
+        shown = tab;
         const url = new URL(location.href);
         if (tab === tabs[0]) url.searchParams.delete("release");
         else url.searchParams.set("release", tab.name);
         // Without the changelog the tab asked for may be missing: the address stays, for a reload to ask again.
-        if (changelog !== null) history.replaceState(history.state, "", url);
+        if (!unread) history.replaceState(history.state, "", url);
         showTabs(tab);
         // (Drawn once its comparison is in; failed isn't drawn, so data-drawing stays and a page shot fails.)
         return load(tab, request).then(
@@ -1549,13 +1553,13 @@
               ? `What ${version(released[0])} changed`
               : `What each ${escape(tab.name)} release changed, ${version(/** @type {Release} */ (released.at(-1)))} to ${version(released[0])}`;
         // Without a changelog no tab has notes, which is said at once.
-        const unread = changelog === null ? "The release notes couldn't be read: reload to try again. " : "";
-        if (!tab.api) return `${notes}. Type an old series id above to see where it went.`;
-        if (!changes) return notes ? `${notes}.` : unread;
+        const failed = unread ? `The ${notes ? "older " : ""}release notes couldn't be read: reload to try again. ` : "";
+        if (!tab.api) return `${failed}${notes}. Type an old series id above to see where it went.`;
+        if (!changes) return notes ? `${failed}${notes}.` : failed;
         const [from, to] = versions(changes.from, changes.to);
         const api = `what ${escape(to)} changes of ${escape(from)}'s API. Type an id from ${escape(from)} above to see where it went.`;
-        if (notes) return `${notes}: its notes, then ${api}`;
-        return unread + api[0].toUpperCase() + api.slice(1);
+        if (notes) return `${failed}${notes}: its notes, then ${api}`;
+        return failed + api[0].toUpperCase() + api.slice(1);
       }
 
       /** @param {Tab} tab */
@@ -1799,12 +1803,28 @@
       box(dayOf);
       const params = new URLSearchParams(location.search), asked0 = params.get("id"), wanted = params.get("release");
       if (asked0) /** @type {HTMLInputElement} */ ($("q")).value = asked0;
-      const changelog = await answered("./CHANGELOG.md").then((response) => (response.ok ? response.text() : null)).catch(() => null);
-      tabs = tabsOf(releases(changelog ?? ""));
-      // A share card shows the newest release, not what's coming.
-      const newest = !CARD ? tabs[0] : tabs.find((tab) => tab.notes.some((release) => release.version));
-      if (tabs.length) open(tabs.find((tab) => tab.name === wanted) ?? newest ?? tabs[0]);
-      else $("lead").textContent = "No release yet.";
+      // The newest releases come first: the one asked for is shown once it's in, the older ones join the row when they are.
+      let text = "";
+      try {
+        const response = await answered("./CHANGELOG.md"), decoder = new TextDecoder();
+        if (!response.ok) throw new Error(`The changelog: the server answered ${response.status}.`);
+        for await (const piece of response.pieces()) {
+          const had = text.length;
+          text += decoder.decode(piece, { stream: true });
+          // (One is whole when the next has begun; the last of them may still be coming.)
+          if (CARD || shown || !text.includes("\n## ", Math.max(0, had - 3))) continue;
+          const whole = tabsOf(releases(text), false).slice(0, -1), first = wanted ? whole.find((tab) => tab.name === wanted) : whole[0];
+          if (first) (tabs = whole), open(first);
+        }
+      } catch (error) {
+        console.error(error);
+        unread = true;
+      }
+      // (A tab made already stays the same one.) A share card shows the newest release, not what's coming.
+      if (!unread || !shown) tabs = tabsOf(releases(text)).map((tab) => tabs.find((had) => had.name === tab.name) ?? tab);
+      if (!shown) open(tabs.find((tab) => tab.name === wanted) ?? (CARD ? tabs.find((tab) => tab.notes.some((release) => release.version)) : undefined) ?? tabs[0]);
+      else if (unread) $("lead").innerHTML = leadOf(shown);
+      else showTabs(shown), asked0 && lookUp(); // (its answer names releases by their day)
     </script>
   </body>
 </html>
