@@ -73,7 +73,7 @@ const loseTouches = (ids) => {
 };
 const listen = { capture: true, passive: true };
 // (A site that renders its pages on a server loads this there too, where nothing can be heard.)
-if (globalThis.addEventListener) {
+if ("addEventListener" in globalThis) {
   addEventListener("pointerdown", (event) => {
     if (event.pointerType !== "touch") return;
     try { if (touchesDown.has(event.pointerId)) loseTouches([event.pointerId]); }

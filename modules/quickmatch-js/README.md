@@ -36,9 +36,8 @@ subject to the same limit. Union fallback defaults to `true`.
 ## Development and releases
 
 Each release publishes this package with the workspace version
-(`scripts/js-publish.sh`, which stages the versions the registry lacks for the
-owner to approve). Published versions are skipped; registry and authentication
-errors stop the release. The versioned `0.5.0` directory is a
+(`scripts/js-publish.sh`, which publishes the versions the registry lacks).
+Registry and authentication errors stop the release. The versioned `0.5.0` directory is a
 historical browser dependency; new consumers use `quickmatch-js/src/index.js`.
 
 Studio imports this source directly through its `modules` symlink.

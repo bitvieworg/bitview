@@ -97,7 +97,6 @@ bitview_api = { version = "2026.12.5", path = "crates/bitview_api" }
 bitview_urpd = { version = "2026.12.5", path = "crates/bitview_urpd" }
 bitview_vecs = { version = "2026.12.5", path = "crates/bitview_vecs" }
 bitview_website = { version = "2026.12.5", path = "crates/bitview_website" }
-# (Exactly its own version's: which of them holds a file can change with any release.)
 bitview_alloc = { version = "2026.12.5", path = "crates/bitview_alloc" }
 bitview_cpfp = { version = "2026.12.5", path = "crates/bitview_cpfp" }
 bitview_error = { version = "2026.12.5", path = "crates/bitview_error" }
@@ -158,13 +157,11 @@ zerocopy = "0.8.63"
 
 
 [workspace.metadata.release]
+# `cargo release VERSION --execute` writes the version everywhere and commits it, nothing else: scripts/publish.mjs publishes
+# and tags that commit, once it was read and served.
 shared-version = "workspace"
-tag-name = "v{{version}}"
 pre-release-commit-message = "release: v{{version}}"
-tag-message = "release: v{{version}}"
 allow-branch = ["main", "next"]
-
-[workspace.metadata.release.rate-limit]
-# Set never to bind: crates.io pacing lives in scripts/rust-publish.sh's 429 wait, not in these ceilings.
-new-packages = 1000
-existing-packages = 1000
+publish = false
+tag = false
+push = false

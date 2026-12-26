@@ -3,7 +3,7 @@
 // crates.io").
 //   bun scripts/pack-website.mjs DIR   writes the crates to publish first, DIR/1, DIR/2 and on, and in DIR/bitview_website the
 //                                      Cargo.toml and media.rs that ask for them, for that crate's packaging only
-//                                      (rust-publish.sh)
+//                                      (publish.mjs)
 //   bun scripts/pack-website.mjs       says how full each would be, writes nothing
 // Both exit 1 when a file fits no crate. The same commit gives the same crates, so a publishing that stopped goes on.
 import { cpSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";

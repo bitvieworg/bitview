@@ -5,6 +5,7 @@ description = "Python client for Bitview's free Bitcoin data API, no key needed:
 readme = "README.md"
 requires-python = ">=3.9"
 license = "MIT"
+license-files = ["LICENSE"]
 keywords = ["bitcoin", "bitcoin-api", "blockchain", "on-chain", "onchain-analytics", "metrics", "time-series", "realized-price", "mvrv", "sopr", "mempool", "block-explorer", "api-client", "cryptocurrency", "data"]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
