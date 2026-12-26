@@ -21,6 +21,7 @@ const sources = /** @type {HTMLSourceElement[]} */ ([...document.querySelectorAl
 /** The shown hall's picture, at the address the page has it: the server writes a version into that, and by another one it would load a second time. */
 const shownNow = () => /** @type {string} */ (sources.find((s) => matchMedia(s.media).matches)?.srcset ?? find(".today").getAttribute("src"));
 let live = /** @type {number | undefined} */ (undefined); // the cases there now, once the server has said
+let today = 0; // the server's day, counted from FIRST: the line ends there
 let recount = () => {}; // tells the hand, once it's there
 
 /** The hall that is shown now, with any number of cases, any of them on its way. @returns {Promise<any>} */
@@ -108,7 +109,6 @@ async function hall() {
 async function hand() {
   let [{ left, last }, scene] = await Promise.all([json(import.meta.resolve("/lost/hall/left.json")), hall()]);
   scene.enter();
-  say({ year: new Date(FIRST + last * DAY).getUTCFullYear() }); // the last month there is, whatever the server's day
   const slide = /** @type {HTMLInputElement} */ (find(".hand input")), rail = find(".rail"), knob = find(".knob"), then = find(".then");
   // The line is time and nothing else. Of the 56 cases that left, 28 went in its first fifteenth, so the hall has a time of its own, in which any two are APART:
   // days[i] is when a case went, plays[i] the same moment in the hall's own ms. However fast the finger is, the hall plays no faster than the clock.
@@ -120,15 +120,18 @@ async function hand() {
   recount = () => {
     const were = scene.count - left.length, gone = Math.max(0, were - (live ?? were)); // since the pictures were made: when exactly isn't known, so they go at the very end
     scene.until(were - gone);
-    const today = at === end;
+    const ends = at === end, until = Math.max(last, today); // the pictures' day, until the server has said its own
+    to = to === 1 ? 1 : (to * last) / until; // a hand in the past stays on its day
+    last = until;
+    say({ year: new Date(FIRST + last * DAY).getUTCFullYear() });
     days = [0, ...left, ...Array(gone).fill(last), last];
     plays = days.map((d, i) => Math.min(i, days.length - 2) * APART + (d / last) * YEARS);
     end = plays[plays.length - 1];
-    if (today) at = end;
+    if (ends) at = end;
     if (to === 1 || !slide.disabled) move(to);
   };
   let to = 1, at = 0, end = 0, there = /** @type {number[]} */ ([]), frame = 0, before = 0; // where the finger is, 0 to 1, where the hall is and where its today is, in its own ms, and how far each case is
-  const month = (/** @type {number} */ v) => { const d = new Date(FIRST + v * last * DAY + 1), t = d.getUTCDate() < 24 ? -1 : 0; return (d.getUTCFullYear() - 2011) * 12 + d.getUTCMonth() - 11 + t; }; // months since December 24, 2011
+  const month = (/** @type {number} */ v) => { const d = new Date(FIRST + v * last * DAY + 1), t = v < 1 && d.getUTCDate() < 24 ? -1 : 0; return (d.getUTCFullYear() - 2011) * 12 + d.getUTCMonth() - 11 + t; }; // months since December 24, 2011; today counts for its own
   const of = (/** @type {number} */ m) => clamp((Date.UTC(2011, 11 + m, 24) - FIRST) / DAY / last); // where the hand stands for a month
   let said = "";
   const words = () => {
@@ -200,10 +203,10 @@ async function hand() {
 
   slide.addEventListener("input", () => move(Number(slide.value), true)); // VoiceOver
   slide.addEventListener("keydown", (e) => {
-    const m = to === 1 ? 180 : month(to), by = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -12, PageUp: 12, Home: -999, End: 999 }[e.key];
+    const m = month(to), by = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -12, PageUp: 12, Home: -999, End: 999 }[e.key];
     if (!by || e.metaKey || e.altKey || e.ctrlKey) return;
     e.preventDefault();
-    move(m + by >= 180 ? 1 : of(Math.max(0, m + by)), true);
+    move(m + by >= month(1) ? 1 : of(Math.max(0, m + by)), true);
   });
   // The finger is followed here: under Safari's own slider a press beside the knob does nothing, and lifting a finger that had rested sent it back.
   // It can start anywhere on the line: the knob goes as far as the finger does, as when one scrubs through photos. A tap sends the knob there.
@@ -236,8 +239,9 @@ async function hand() {
 async function count() {
   const [now, miner, price] = await Promise.all([json("/api/utxo-set?index=day1"), json("/api/series/patoshi_supply/height/latest"), json("/api/series/price/height/latest")]);
   const before = (/** @type {number} */ year) => now.origins.supply.slice(0, (Date.UTC(year, 11, 24) - Date.UTC(2009, 0, 1)) / DAY).reduce((/** @type {number} */ a, /** @type {number} */ b) => a + b, 0); // a line for each day since 2009 began
-  const inCases = (/** @type {number} */ bitcoin) => Math.round(bitcoin / 1e5), left = before(2011), cases = inCases(left), changed = cases !== live;
+  const inCases = (/** @type {number} */ bitcoin) => Math.round(bitcoin / 1e5), left = before(2011), cases = inCases(left), day = (Date.parse(now.date) - FIRST) / DAY, changed = cases !== live || day !== today;
   live = cases;
+  today = day;
   say({ still: million(left), cases, ten: inCases(before(2016)), sixteen: inCases(before(2010)), miner: whole(miner), fifty: `$${million(50 * price)} million`, when: `, ${dated(now.date, true)}, block ${whole(now.height)}` });
   if (changed) recount();
 }
