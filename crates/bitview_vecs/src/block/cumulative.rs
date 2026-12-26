@@ -36,7 +36,7 @@ where
         indexes: &IndexSources,
     ) -> Result<Self> {
         Ok(Self {
-            cumulative: PerBlock::import(db, &format!("{name}_cumulative"), version, indexes)?,
+            cumulative: PerBlock::import_windowed(db, &format!("{name}_cumulative"), version, indexes)?,
             last: Default::default(),
         })
     }

@@ -3,11 +3,11 @@ use std::ops::{AddAssign, Range, SubAssign};
 use bitview_cohort::{
     AGE_RANGE_COUNT, Age, AgeRange, AgeRangeId, age_boundary_positions, for_each_age_crossing,
 };
-use bitview_compute::{WRITE_INTERVAL, write_locked};
+use bitview_compute::{WRITE_INTERVAL, reserve_blocks, write_locked};
 use bitview_vecs::first_price_height;
 use bitview_error::Result;
 use bitview_exit::Exit;
-use bitview_primitives::{Cents, CentsSats, Height, Sats, Timestamp};
+use bitview_primitives::{Cents, CentsSats, Sats, Timestamp};
 use statedb::{BlockDiff, Reader};
 use vecdb::ReadableVec;
 
@@ -81,14 +81,17 @@ type Cells = Modes<Measures<EntryLayers<AgeRange<Holding>>>>;
 /// Each block's weight of each age range per mode at a height (none: unweighted).
 pub type ModeWeights = Modes<Option<AgeRange<f64>>>;
 
+/// Every block's price, its outputs' creation price, and monotonic time.
+#[derive(Clone, Copy)]
+pub struct Blocks<'a> {
+    pub prices: &'a [Cents],
+    pub timestamps: &'a [Timestamp],
+}
+
 /// The unspent outputs, by the layer each version placed their creation block in and by age range,
 /// less what has been spent since.
 #[derive(Default)]
 pub struct EntrySupply {
-    /// Each block's spot price: its outputs' creation price.
-    prices: Vec<Cents>,
-    /// Each block's monotonic time.
-    timestamps: Vec<Timestamp>,
     /// Each block's layer per version: where its outputs are held.
     layers: Vec<Modes<Measures<EntryLayerId>>>,
     /// Per version, the first classified block with a depth: the floors' first, from which every
@@ -113,11 +116,8 @@ impl EntrySupply {
         range: &Range<usize>,
         modes: &Modes<ModeVecs>,
         history: &Reader<'_>,
-        prices: &dyn ReadableVec<Height, Cents>,
-        timestamps: &dyn ReadableVec<Height, Timestamp>,
+        blocks: Blocks<'_>,
     ) -> Result<()> {
-        self.prices.truncate(range.start);
-        self.timestamps.truncate(range.start);
         self.layers.truncate(range.start);
         for from in self.floors_from.versions_mut() {
             if from.is_some_and(|from| from >= range.start) {
@@ -125,8 +125,7 @@ impl EntrySupply {
             }
         }
         let (from, end) = (self.layers.len(), range.end);
-        self.prices.extend(prices.collect_range_dyn(from, end));
-        self.timestamps.extend(timestamps.collect_range_dyn(from, end));
+        reserve_blocks(&mut self.layers, end);
         self.layers.resize(end, Modes::from_versions_fn(|_, _| EntryLayerId::BeforeFloors));
         // One version at a time bounds the memory a long rebuild takes.
         for &mode in ModeId::ALL {
@@ -148,14 +147,15 @@ impl EntrySupply {
             let counted = range.start;
             self.cells = Cells::default();
             self.amounts.clear();
-            self.positions = age_boundary_positions(&self.timestamps[..counted]);
+            self.positions = age_boundary_positions(&blocks.timestamps[..counted]);
             if counted > 0 && holds_outputs() {
                 let state = history.state_at(range.start)?;
+                reserve_blocks(&mut self.amounts, counted);
                 self.amounts.extend_from_slice(&state.sats()[..counted]);
-                let now = self.timestamps[counted - 1];
+                let now = blocks.timestamps[counted - 1];
                 for origin in 0..counted {
-                    let age = AgeRangeId::from(Age::new(now, self.timestamps[origin]));
-                    let held = Holding::of(self.prices[origin], self.amounts[origin]);
+                    let age = AgeRangeId::from(Age::new(now, blocks.timestamps[origin]));
+                    let held = Holding::of(blocks.prices[origin], self.amounts[origin]);
                     for cells in self.cells_of(origin) {
                         *age.select_mut(cells) += held;
                     }
@@ -173,6 +173,7 @@ impl EntrySupply {
         &mut self,
         range: Range<usize>,
         history: &Reader<'_>,
+        blocks: Blocks<'_>,
         modes: &mut Modes<ModeVecs>,
         mut weights_at: impl FnMut(usize) -> ModeWeights,
         exit: &Exit,
@@ -189,7 +190,7 @@ impl EntrySupply {
                 let diff = diffs
                     .advance()?
                     .expect("history covers the computed blocks");
-                self.apply(height, &diff);
+                self.apply(height, blocks, &diff);
             }
             let weights = weights_at(height);
             for (&mode, vecs) in ModeId::ALL.iter().zip(modes.iter_mut()) {
@@ -228,19 +229,17 @@ impl EntrySupply {
     /// Block `block`, in the order the age cohorts take it: what aged past a
     /// boundary since the block before moves to the older range as it stood, the block's outputs
     /// arrive under an hour old, and its spends leave the range of their origin's age.
-    fn apply(&mut self, block: usize, diff: &BlockDiff<'_>) {
-        let now = self.timestamps[block];
-        let mut positions = self.positions;
+    fn apply(&mut self, block: usize, blocks: Blocks<'_>, diff: &BlockDiff<'_>) {
+        let now = blocks.timestamps[block];
         let mut crossings = Vec::new();
         for_each_age_crossing(
-            &self.timestamps[..block],
+            &blocks.timestamps[..block],
             now,
-            &mut positions,
+            &mut self.positions,
             |origin, younger, older, _| crossings.push((origin, younger, older)),
         );
-        self.positions = positions;
         for (origin, younger, older) in crossings {
-            let held = Holding::of(self.prices[origin], self.amounts[origin]);
+            let held = Holding::of(blocks.prices[origin], self.amounts[origin]);
             for cells in self.cells_of(origin) {
                 *younger.select_mut(cells) -= held;
                 *older.select_mut(cells) += held;
@@ -249,14 +248,14 @@ impl EntrySupply {
         let created = diff.created.sats;
         debug_assert_eq!(self.amounts.len(), block);
         self.amounts.push(created);
-        let held = Holding::of(self.prices[block], created);
+        let held = Holding::of(blocks.prices[block], created);
         for cells in self.cells_of(block) {
             *AgeRangeId::Under1H.select_mut(cells) += held;
         }
         for (origin, amount) in diff.removed() {
             let origin = origin as usize;
-            let age = AgeRangeId::from(Age::new(now, self.timestamps[origin]));
-            let held = Holding::of(self.prices[origin], amount.sats);
+            let age = AgeRangeId::from(Age::new(now, blocks.timestamps[origin]));
+            let held = Holding::of(blocks.prices[origin], amount.sats);
             for cells in self.cells_of(origin) {
                 *age.select_mut(cells) -= held;
             }

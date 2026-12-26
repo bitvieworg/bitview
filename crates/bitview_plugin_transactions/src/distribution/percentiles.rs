@@ -1,20 +1,18 @@
 use bitview_primitives::choices;
 use std::ops::Range;
 
-use bitview_compute::NumericValue;
+use bitview_compute::{NumericValue, prepare_computed, write_locked};
 use bitview_error::Result;
 use bitview_exit::Exit;
 use bitview_primitives::{Day1, Height, Month1, TxIndex, VSize, Version, Week1, Year1};
 use bitview_traversable::{Traversable, Whole};
-use bitview_vecs::{
-    BlockSeries, IndexSources, Open, OpenPeriods, PeriodVec, compute_whole,
-};
+use bitview_vecs::{BlockSeries, IndexSources, OpenPeriods, PeriodVec, RangeMapVec};
 use schemars::JsonSchema;
 use vecdb::{
-    Database, ImportableVec, Pco, PcoVec, PcoVecValue, ReadableVec, Rw, StorageMode, VecIndex,
+    AnyStoredVec, AnyVec, Database, ImportableVec, Pco, PcoVec, PcoVecValue, ReadableVec, Rw, StorageMode, VecIndex,
 };
 
-use super::{Kind, Tally};
+use super::{Kind, PeriodTallies};
 
 /// Blocks whose transactions are read at once.
 const READ_BLOCKS: usize = 64;
@@ -61,7 +59,7 @@ where
     #[traversable(choice = "90% at or below")]
     pub p90: Percentile<T, M>,
     /// The values of the day, week, month and year open at the tip.
-    open: M::WriteOnly<[Open<Tally<T, K>>; 4]>,
+    open: M::WriteOnly<PeriodTallies<T, K>>,
 }
 
 impl<T: PcoVecValue + JsonSchema> Percentile<T> {
@@ -80,6 +78,45 @@ impl<T: PcoVecValue + JsonSchema> Percentile<T> {
             year1: PeriodVec::import(db, name, periods, book)?,
         })
     }
+
+    fn periods_mut(&mut self) -> [&mut dyn AnyStoredVec; 4] {
+        [&mut self.day1, &mut self.week1, &mut self.month1, &mut self.year1]
+    }
+}
+
+/// Cuts `outputs` back to the first period that `blocks`, those new or changed in this update, reach, or that isn't
+/// stored: the blocks of each from there on, the last being open.
+fn left<I: VecIndex, T: PcoVecValue>(
+    outputs: [&mut PeriodVec<I, T, Whole>; 5],
+    first_height: &RangeMapVec<I, Height>,
+    version: Version,
+    blocks: &Range<usize>,
+    exit: &Exit,
+) -> Result<Vec<Range<usize>>> {
+    let periods = first_height.load();
+    // The period of the last unchanged block: a replaced block can have been in it.
+    let first = prepare_computed(
+        outputs,
+        version + first_height.version(),
+        periods.reached(blocks.start).saturating_sub(1),
+        exit,
+    )?;
+    Ok((first..periods.reached(blocks.end))
+        .map(|period| periods.range(period, blocks.end))
+        .collect())
+}
+
+/// Pushes the next periods' percentiles, all closed, or the `open` one's.
+fn push<I: VecIndex, T: PcoVecValue>(
+    mut outputs: [&mut PeriodVec<I, T, Whole>; 5],
+    periods: impl IntoIterator<Item = [T; 5]>,
+    open: bool,
+) {
+    for values in periods {
+        for (output, value) in outputs.iter_mut().zip(values) {
+            output.push_period(value, open);
+        }
+    }
 }
 
 /// Where a value is, by transaction, and what each transaction counts for.
@@ -93,10 +130,10 @@ pub struct Rows<'a, V, F> {
 }
 
 impl<V, F> Rows<'_, V, F> {
-    /// Adds every value of `blocks` to `tally`.
-    fn gather<T, K>(&self, tally: &mut Tally<T, K>, blocks: Range<usize>)
+    /// Gives `each` every value of `blocks`, with what it counts for.
+    pub fn each<T>(&self, blocks: Range<usize>, mut each: impl FnMut(T, u64))
     where
-        T: PcoVecValue + Pco<NumberType = u64>,
+        T: PcoVecValue,
         V: ReadableVec<TxIndex, T>,
         F: ReadableVec<Height, TxIndex>,
     {
@@ -118,11 +155,11 @@ impl<V, F> Rows<'_, V, F> {
                 let txs = block[0].to_usize() - first + self.skipped..block[1].to_usize() - first;
                 if self.vsizes.is_some() {
                     for (&value, &vsize) in values[txs.clone()].iter().zip(&vsizes[txs]) {
-                        tally.add(value, u64::from(vsize));
+                        each(value, u64::from(vsize));
                     }
                 } else {
                     for &value in &values[txs] {
-                        tally.add(value, 1);
+                        each(value, 1);
                     }
                 }
             }
@@ -164,8 +201,7 @@ where
         .into_iter()
     }
 
-    /// Each period's percentiles, from the first that `blocks`, those new in this update, reach:
-    /// each counts every value for itself, so none depends on another's.
+    /// Each period's percentiles, from the first that `blocks`, those new in this update, reach.
     pub fn compute_periods<V, F>(
         &mut self,
         rows: &Rows<'_, V, F>,
@@ -177,35 +213,38 @@ where
         V: ReadableVec<TxIndex, T>,
         F: ReadableVec<Height, TxIndex>,
     {
+        if blocks.end == 0 {
+            return Ok(());
+        }
         let version = rows.first_tx.version()
             + rows.values.version()
             + rows.vsizes.map_or(Version::ZERO, |vsizes| vsizes.version());
-        let Self {
-            p10,
-            p25,
-            median,
-            p75,
-            p90,
-            open: [day1, week1, month1, year1],
-        } = self;
+        let first_height = &indexes.first_height;
+        let Self { p10, p25, median, p75, p90, open } = self;
         let mut percentiles = [p10, p25, median, p75, p90];
-        macro_rules! periods {
-            ($($period:ident)*) => {
-                $(compute_whole(
-                    percentiles.each_mut().map(|percentile| &mut percentile.$period),
-                    $period,
-                    version,
-                    &indexes.first_height.$period,
-                    blocks.clone(),
-                    |tally, blocks| {
-                        rows.gather(tally, blocks);
-                        Ok(())
-                    },
-                    exit,
-                )?;)*
+        macro_rules! of {
+            ($period:ident) => {
+                percentiles.each_mut().map(|percentile| &mut percentile.$period)
             };
         }
-        periods!(day1 week1 month1 year1);
+        let left = [
+            left(of!(day1), &first_height.day1, version, blocks, exit)?,
+            left(of!(week1), &first_height.week1, version, blocks, exit)?,
+            left(of!(month1), &first_height.month1, version, blocks, exit)?,
+            left(of!(year1), &first_height.year1, version, blocks, exit)?,
+        ];
+        let [day, week, month, year] =
+            open.count(&left, blocks.start, &first_height.day1, rows, |[days, weeks, months, years]| {
+                push(of!(day1), days.drain(..), false);
+                push(of!(week1), weeks.drain(..), false);
+                push(of!(month1), months.drain(..), false);
+                push(of!(year1), years.drain(..), false);
+                write_locked(percentiles.iter_mut().flat_map(|percentile| percentile.periods_mut()), exit)
+            })?;
+        push(of!(day1), [day], true);
+        push(of!(week1), [week], true);
+        push(of!(month1), [month], true);
+        push(of!(year1), [year], true);
         Ok(())
     }
 }

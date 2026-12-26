@@ -99,9 +99,9 @@ impl Query {
         check_bound(&pin, end - 1, pin.lengths().height.to_usize())?;
         let end = end.min(self.histogram_bound(&pin.lengths()));
         if end <= start {
-            return Err(Error::NotFound(format!(
+            return Err(self.absent(Error::NotFound(format!(
                 "no oracle payments from height {start} yet"
-            )));
+            ))));
         }
         self.check_histogram_height(end - 1, pin.lengths())?;
         Ok(ResolvedOracleBlocks {
@@ -311,6 +311,7 @@ impl Query {
     /// blended in as a final slot when a mempool is configured.
     fn live_oracle(&self) -> Result<LiveOracle> {
         let (mempool, pin) = self.mempool_then_pin()?;
+        self.check_caught_up(&pin)?;
         let tip = pin.tip();
         // Capture the completed mempool publication while the confirmed anchor
         // is held stable, before doing potentially expensive window work. A pool
@@ -381,9 +382,9 @@ impl Query {
     /// The height must have a published oracle reading.
     fn check_histogram_height(&self, height: usize, safe: Lengths) -> Result<()> {
         if height >= self.histogram_bound(&safe) {
-            return Err(Error::NotFound(format!(
+            return Err(self.absent(Error::NotFound(format!(
                 "no oracle reading at height {height} yet"
-            )));
+            ))));
         }
         Ok(())
     }

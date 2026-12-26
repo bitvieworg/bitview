@@ -28,6 +28,8 @@ pub(crate) struct DatabaseInner {
     /// Whether space may await punching: set by every change that frees space (under the
     /// mutation barrier), cleared by compaction (which holds it exclusively).
     pub(crate) reclaim_pending: AtomicBool,
+    /// Whether a region was removed since the last compaction, or since opening.
+    pub(crate) removed_region: AtomicBool,
     /// Whether `regions` or `data` was mutated since `.compacted` was last written.
     pub(crate) compacted_dirty: AtomicBool,
 }

@@ -24,6 +24,7 @@ mod progress;
 pub use confirmed::ResolvedConfirmedTx;
 pub use info::ResolvedTransaction;
 pub use outspend::BATCH_OUTSPENDS;
+pub(crate) use progress::Stands;
 pub use kind::{KIND_TXS_PER_REQUEST, ResolvedKindTxs};
 
 impl Query {
@@ -34,7 +35,7 @@ impl Query {
         check_bound(&pin, index, published.tx_index)?;
         let out_of_range = || Error::OutOfRange("Transaction index out of range".into());
         if index >= published.tx_index {
-            return Err(out_of_range());
+            return Err(self.absent(out_of_range()));
         }
         let txid = self
             .indexer()
@@ -59,7 +60,7 @@ impl Query {
                 let status = self.confirmed_status_at_bounded(height, lengths)?;
                 Ok((status, lengths.is_settled(height)))
             }
-            Err(Error::UnknownTxid) => Ok((TxStatus::UNCONFIRMED, false)),
+            Err(Error::UnknownTxid) => self.check_present().map(|()| (TxStatus::UNCONFIRMED, false)),
             Err(error) if Self::pool_answers(&error, read.pin()) => {
                 let pending = self.with_pending(mempool.as_deref(), read.pin(), |mempool, view| {
                     mempool.is_pending(txid, view)
@@ -74,23 +75,16 @@ impl Query {
         }
     }
 
-    /// Resolve txid to its outputs as published at `pin`: the tip transaction's outputs end at
-    /// the published output length, never at the writer's unpublished one.
+    /// [`Self::resolve_txs_outputs`] of one.
     fn resolve_tx_outputs(&self, txid: &Txid, pin: &SafeLengths) -> Result<OutputRange> {
-        let tx_index = self.resolve_tx_index_bounded(txid, pin)?;
-        self.indexer()
-            .output_ranges(pin.lengths())
-            .get(tx_index)
-            .ok_or(Error::Internal(
-                "Transaction outputs outside published data",
-            ))
+        self.resolve_txs_outputs(from_ref(txid), pin)?.pop().data()?
     }
 
     pub fn merkleblock_proof_resolved(&self, tx: ResolvedConfirmedTx) -> Result<String> {
         let ResolvedConfirmedTx { pin, txid, height, .. } = tx;
         let pin = self.read_pin(pin);
         let header = self.read_block_header_at(height, &pin)?;
-        let txids = self.block_txids_by_height(height, None, &pin)?;
+        let txids = self.block_txids_by_height(height, &pin)?;
         drop(pin);
 
         let target: BitcoinTxid = (&txid).into();
@@ -115,7 +109,7 @@ impl Query {
         // The transaction is in its block.
         debug_assert!(tx_index >= first_tx);
         let pos = tx_index.to_usize() - first_tx.to_usize();
-        let txids = self.block_txids_by_height(height, None, &pin)?;
+        let txids = self.block_txids_by_height(height, &pin)?;
         drop(pin);
         debug_assert!(pos < txids.len());
 
@@ -126,12 +120,15 @@ impl Query {
         })
     }
 
-    /// [`Self::resolve_tx_outputs`] of each, their pages asked for together first.
+    /// Each txid's outputs as published at `pin`, or why it has none, read together: the tip
+    /// transaction's outputs end at the published output length, never at the writer's
+    /// unpublished one.
     fn resolve_txs_outputs(
         &self,
         txids: &[Txid],
         pin: &SafeLengths,
     ) -> Result<Vec<Result<OutputRange>>> {
+        let ranges = self.indexer().output_ranges(pin.lengths());
         if txids.len() > 1 {
             let (stores, vecs) = (self.indexer().stores(), self.indexer().vecs());
             let mut found = Vec::with_capacity(txids.len());
@@ -141,9 +138,19 @@ impl Query {
             found.sort_unstable();
             let rows: Vec<usize> = found.iter().map(|tx| tx.to_usize()).collect();
             vecs.transactions.txid.prefetch_all_at(&rows);
-            self.indexer().output_ranges(pin.lengths()).prefetch_all(found);
+            ranges.prefetch_all(&found);
         }
-        Ok(txids.iter().map(|txid| self.resolve_tx_outputs(txid, pin)).collect())
+        let indexes: Vec<Result<TxIndex>> =
+            txids.iter().map(|txid| self.resolve_tx_index_bounded(txid, pin)).collect();
+        let found: Vec<TxIndex> = indexes.iter().flatten().copied().collect();
+        let mut outputs = ranges.get_all(&found).into_iter();
+        let outputs = indexes.into_iter().map(|index| {
+            index?;
+            outputs.next().flatten().ok_or(Error::Internal(
+                "Transaction outputs outside published data",
+            ))
+        });
+        Ok(outputs.collect())
     }
 
     /// Verifies that the `.blk` transaction hash matches `requested`. On mismatch, checks
@@ -212,6 +219,13 @@ impl Query {
             return Err(Error::UnknownTxid);
         }
         self.plugins().mappings.tx_heights.get(tx_index).data()
+    }
+
+    /// The height of the block of each of `txs`.
+    pub(crate) fn confirmed_heights(&self, txs: &[TxIndex]) -> Result<Vec<Height>> {
+        let tx_heights = self.plugins().mappings.tx_heights.load();
+        let mut tx_heights = tx_heights.cursor();
+        txs.iter().map(|&tx| tx_heights.get(tx).data()).collect()
     }
 
     fn confirmed_status_at_bounded(

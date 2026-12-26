@@ -20,13 +20,14 @@ use bitview_error::Result;
 use bitview_primitives::Version;
 use vecdb::{Database, PcoVecValue};
 
-use bitview_vecs::{CachedSeries, IndexSources, import_cached};
+use bitview_vecs::{CachedSeries, IndexSources, import_windowed};
 
+/// A stored series that trailing windows are made from.
 pub(crate) fn import_stored<T: PcoVecValue>(
     db: &Database,
     name: &str,
     version: Version,
     indexes: &IndexSources,
 ) -> Result<CachedSeries<T>> {
-    import_cached(db, name, version + Version::TWO, indexes)
+    import_windowed(db, name, version + Version::TWO, indexes)
 }

@@ -1,6 +1,6 @@
 //! How long a walk over the whole chain still takes: what this release's own recorded one still had to do at the same
-//! block, as much slower or faster as this machine has been since the block it began with. And how long the addresses'
-//! data does where a start works it out again: what is left, at the pace since it began.
+//! block, as much slower or faster as this machine has been since the block it began with. And how long a long step of
+//! another start does ([`Step`]): what is left, at the pace since it began.
 
 use std::{
     sync::mpsc::{Receiver, RecvTimeoutError},
@@ -9,7 +9,7 @@ use std::{
 
 use bitview_exit::Exit;
 use bitview_logger::NOW;
-use bitview_plugin::Progress;
+use bitview_plugin::{Progress, Step};
 use tracing::info;
 
 use crate::SAY_EVERY;
@@ -22,8 +22,8 @@ const SETTLED: f64 = 15.0;
 
 /// Says how far the walk is, then that the rest computes, until the start is over or the run is to end; on mainnet, whose
 /// walks are the recorded ones, with the share of the recorded one behind it and how long it still takes. One that goes
-/// on where an earlier run stopped has the share only: it looks spent outputs up in the store, the recorded one in
-/// memory, so how fast it goes doesn't tell how fast this machine is.
+/// on where an earlier run stopped has the share only: its minutes were up to 55% off while it looked spent outputs up in
+/// the store. It has them in memory since, as the recorded one does, but its minutes were not measured again.
 pub fn tell(progress: &Progress, is_mainnet: bool, over: &Receiver<()>, exit: &Exit) {
     let mut recorded: Vec<(f64, f64)> = RECORDED
         .lines()
@@ -41,16 +41,17 @@ pub fn tell(progress: &Progress, is_mainnet: bool, over: &Receiver<()>, exit: &E
     };
 
     let (mut from, mut since) = (0.0, Instant::now());
-    let (mut read, mut replaying) = (None, None);
+    let mut read = None;
+    let mut stepping: Option<(Step, f64, Instant)> = None;
     while over.recv_timeout(SAY_EVERY) == Err(RecvTimeoutError::Timeout) && !exit.is_shutting_down() {
         let first = progress.first();
         // (A first sync's walk holds it, and its minutes too.)
-        let replayed = progress.replayed().filter(|_| first != Some(0)).map(f64::from);
-        if replayed.is_none() {
-            replaying = None;
-        }
-        if let Some(share) = replayed {
-            let (from, began) = *replaying.get_or_insert((share, Instant::now()));
+        let step = progress.step().filter(|_| first != Some(0));
+        // (Another one has a pace of its own.)
+        stepping = stepping.filter(|(begun, ..)| step.is_some_and(|(step, _)| step == *begun));
+        if let Some((step, share)) = step {
+            let share = f64::from(share);
+            let (_, from, began) = *stepping.get_or_insert((step, share, Instant::now()));
             let done = share - from;
             // (A tenth, before it tells anything of the pace.)
             let about = if done < 0.1 {
@@ -58,7 +59,11 @@ pub fn tell(progress: &Progress, is_mainnet: bool, over: &Receiver<()>, exit: &E
             } else {
                 left(began.elapsed().as_secs_f64() * (1.0 - share) / done)
             };
-            info!(target: NOW, { internal.share = share }, "Working out the data of every address{about}, then the charts");
+            let doing = match step {
+                Step::Recount => "Reading every block again, to put OP_RETURN kinds and relative locks right",
+                Step::Addresses => "Working out the data of every address",
+            };
+            info!(target: NOW, { internal.share = share }, "{doing}{about}, then the charts");
             continue;
         }
         let Some((height, end)) = progress.get() else {

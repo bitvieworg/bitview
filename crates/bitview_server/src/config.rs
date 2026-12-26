@@ -106,7 +106,7 @@ impl Serialize for PublicUrl {
     }
 }
 
-/// The site's public URL (`--siteurl`), an origin: what the MCP server at `<URL>/mcp` names itself by.
+/// The site's public URL (`--siteurl`), an origin: what the MCP server at `<URL>/mcp` names itself by, and `/openapi.json` its server.
 #[derive(Debug, Clone)]
 pub struct SiteUrl(String);
 

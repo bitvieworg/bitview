@@ -1,5 +1,4 @@
-//! Works out the values only a period's blocks taken together give: its different addresses, its
-//! median fee.
+//! Works out the values only a period's blocks taken together give: its different addresses.
 
 use std::{mem, ops::Range};
 
@@ -16,7 +15,7 @@ use crate::{PeriodVec, RangeMapVec};
 /// Closed periods worked out side by side between two writes: what a stop waits for, and loses.
 const WAVE: usize = 128;
 
-/// What a period's blocks are gathered into: the addresses seen, a count of each fee.
+/// What a period's blocks are gathered into: the addresses seen.
 pub trait Gather: Default + Send {
     type Value;
 

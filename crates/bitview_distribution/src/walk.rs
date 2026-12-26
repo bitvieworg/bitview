@@ -8,7 +8,7 @@ use std::mem;
 use bitview_cohort::{
     AGE_RANGE_COUNT, Age, AgeRangeId, age_boundary_positions, for_each_age_crossing,
 };
-use bitview_compute::{Inputs, WRITE_INTERVAL};
+use bitview_compute::{Inputs, WRITE_INTERVAL, reserve_blocks};
 use bitview_primitives::CentsCompact;
 use bitview_error::{Error, Result};
 use bitview_primitives::{Cents, Height, Timestamp, Version};
@@ -20,7 +20,10 @@ use vecdb::{AnyVec, ReadableBoxedVec, ReadableVec};
 #[derive(Clone, Copy)]
 pub struct Sources<'a> {
     pub history: &'a Reader<'a>,
-    pub prices: &'a ReadableBoxedVec<Height, Cents>,
+    /// Zero where the chain has no prices.
+    pub prices: &'a [Cents],
+    /// The price series' version.
+    pub price_version: Version,
     pub timestamps: &'a ReadableBoxedVec<Height, Timestamp>,
 }
 
@@ -28,12 +31,18 @@ impl Sources<'_> {
     /// What a computation over the walk reads, under its own `version`: the sources' versions and
     /// the blocks all three cover.
     pub fn inputs(&self, version: Version) -> Inputs {
-        let mut inputs = Inputs::new(
+        // (Versions mix in order: this one is stored.)
+        let versions = [
             version + history_version(self.history),
-            [self.prices as &dyn AnyVec, self.timestamps],
-        );
-        inputs.len = inputs.len.min(self.history.len());
-        inputs
+            self.price_version,
+            self.timestamps.version(),
+        ];
+        Inputs {
+            version: versions.into_iter().sum(),
+            len: (self.prices.len())
+                .min(self.timestamps.len())
+                .min(self.history.len()),
+        }
     }
 }
 
@@ -55,6 +64,7 @@ impl PriceOrder {
     /// Takes in the origins it lacks: `prices` is every origin's, by height.
     fn extend(&mut self, prices: &[Cents]) {
         let known = self.0.len();
+        reserve_blocks(&mut self.0, prices.len());
         self.0.extend(
             (prices.iter().enumerate().skip(known))
                 .map(|(origin, &price)| (CentsCompact::from(price), origin as u32)),
@@ -199,9 +209,8 @@ pub trait Consumer {
 #[derive(Default)]
 pub struct Walk {
     origins: State,
-    prices: Vec<Cents>,
     timestamps: Vec<Timestamp>,
-    /// The origins of `prices` by price.
+    /// The origins by price.
     order: PriceOrder,
     /// The age boundaries' scan positions, valid for `origins`.
     positions: [usize; AGE_RANGE_COUNT - 1],
@@ -215,11 +224,6 @@ pub struct Walk {
 }
 
 impl Walk {
-    /// Every block's price through the last walk's end.
-    pub fn prices(&self) -> &[Cents] {
-        &self.prices
-    }
-
     /// Every block's monotonic time through the last walk's end.
     pub fn timestamps(&self) -> &[Timestamp] {
         &self.timestamps
@@ -248,26 +252,25 @@ impl Walk {
             || !sources.history.resumes(&self.origins, start)?;
         if restore {
             self.origins = sources.history.state_at(start)?;
-            self.prices.clear();
             self.timestamps.clear();
             self.order = PriceOrder::default();
             self.version = version;
         }
+        let prices = &sources.prices[..end];
         let Self {
             origins,
-            prices,
             timestamps,
             order,
             positions,
             crossings,
             ..
         } = self;
-        crate::read_basis_prices(sources.prices, end, prices);
+        reserve_blocks(timestamps, end);
         sources
             .timestamps
             .read_into_at(timestamps.len(), end, timestamps);
-        if prices.len() != end || timestamps.len() != end {
-            return Err(Error::Internal("incomplete walk price or timestamp history"));
+        if timestamps.len() != end {
+            return Err(Error::Internal("incomplete walk timestamp history"));
         }
         if restore {
             *positions = age_boundary_positions(&timestamps[..start]);

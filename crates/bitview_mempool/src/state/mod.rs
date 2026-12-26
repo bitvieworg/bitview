@@ -15,7 +15,9 @@ pub use read_only::ReadOnlyState;
 pub use tx_entry::TxEntry;
 
 use crate::{
-    stores::{AddrTracker, OutpointSpends, TxGraveyard, TxStore, Upkeep, tx_store::TxRecord},
+    stores::{
+        AddrTracker, Middles, OutpointSpends, TxGraveyard, TxStore, Upkeep, tx_store::TxRecord,
+    },
 };
 
 #[derive(Default)]
@@ -33,6 +35,7 @@ pub struct State {
     /// Since when the node's pool is followed without a gap: what came and was mined in one was
     /// never seen.
     pub followed_since: Timestamp,
+    pub middles: Middles,
 }
 
 impl State {

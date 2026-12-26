@@ -1,11 +1,13 @@
 use std::{
     collections::BTreeMap,
     hash::{Hash, Hasher},
+    path::Path,
     sync::Arc,
     thread::available_parallelism,
 };
 
-use bitview_query::Query;
+use bitview_error::IoAt;
+use bitview_query::{Query, Result, Series};
 use bitview_api::{PageSize, SeriesInfo, SeriesListQuery};
 use bitview_primitives::TagHasher;
 use serde_json::to_vec;
@@ -27,16 +29,20 @@ pub struct SeriesBodies {
     /// Formulas apart from series reads: distinct formulas miss the CDN's cache, so a flood of
     /// them slows only formulas. Two at once, each one core, like the share cards.
     pub compute_query: Arc<Semaphore>,
+    /// Rankings: see [`AppState::series_ranking`](crate::AppState::series_ranking).
+    #[cfg(feature = "full-api")]
+    pub ranking_query: Arc<Semaphore>,
     /// Series, formula and search bodies: taken by the large ones only, once built. (The catalog is
     /// one copy all its readers share: it takes none.)
     pub bodies: Arc<Semaphore>,
 }
 
 impl SeriesBodies {
-    pub fn new(query: &Query) -> Self {
+    /// `data_path` holds the catalog's bytes.
+    pub fn new(query: &Query, data_path: &Path) -> Result<Self> {
         let query_capacity = available_parallelism().map_or(1, |count| count.get());
-        let catalog = PreparedJson::new(query.series_catalog());
-        Self {
+        let catalog = PreparedJson::new(query.series_catalog()).on_disk(data_path).at(data_path)?;
+        Ok(Self {
             catalog,
             count: PreparedJson::new(query.series_count()),
             front: PreparedJson::new(query.registry().front()),
@@ -49,15 +55,18 @@ impl SeriesBodies {
                 (
                     name,
                     query
-                        .series_info(&name.into())
+                        .series(&name.into())
+                        .map(Series::info)
                         .expect("registered series info"),
                 )
             })),
             search_query: Arc::new(Semaphore::new(query_capacity)),
             data_query: Arc::new(Semaphore::new(query_capacity)),
             compute_query: Arc::new(Semaphore::new(2)),
+            #[cfg(feature = "full-api")]
+            ranking_query: Arc::new(Semaphore::new(1)),
             bodies: Arc::new(Semaphore::new(RawBodyPermit::BODY_UNITS)),
-        }
+        })
     }
 }
 

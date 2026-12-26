@@ -16,35 +16,7 @@ where
             return;
         }
         buf.reserve(to - from);
-        Strat::fold(&*self.source, &mapping, from, to, (), |(), v| buf.push(v));
-    }
-
-    fn for_each_range_dyn_at(&self, from: usize, to: usize, f: &mut dyn FnMut(O)) {
-        let mapping = self.mapping.load();
-        let to = to.min(Strat::len(&*self.source, &mapping));
-        if from >= to {
-            return;
-        }
-        Strat::fold(&*self.source, &mapping, from, to, (), |(), v| f(v));
-    }
-
-    #[inline]
-    fn try_fold_range_at<B, E, F: FnMut(B, O) -> Result<B, E>>(
-        &self,
-        from: usize,
-        to: usize,
-        init: B,
-        f: F,
-    ) -> Result<B, E>
-    where
-        Self: Sized,
-    {
-        let mapping = self.mapping.load();
-        let to = to.min(Strat::len(&*self.source, &mapping));
-        if from >= to {
-            return Ok(init);
-        }
-        Strat::try_fold(&*self.source, &mapping, from, to, init, f)
+        Strat::read_into(&*self.source, &mapping, from..to, buf);
     }
 
     #[inline]
@@ -68,14 +40,8 @@ where
         }
         if indices.len() > 1 && indices.windows(2).all(|pair| pair[1] == pair[0] + 1) {
             out.reserve(indices.len());
-            Strat::fold(
-                &*self.source,
-                &mapping,
-                indices[0],
-                indices[indices.len() - 1] + 1,
-                (),
-                |(), value| out.push(value),
-            );
+            let periods = indices[0]..indices[indices.len() - 1] + 1;
+            Strat::read_into(&*self.source, &mapping, periods, out);
             return;
         }
         Strat::read_sorted_into(&*self.source, &mapping, indices, out);

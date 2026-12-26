@@ -528,6 +528,7 @@
         <li><code>end</code> is exclusive: one block is start 900000, end 900001; one day is start 2025-01-01, end 2025-01-02.</li>
         <li>A <code>Ratio</code> or <code>Multiple</code> is a plain number (0.55, not 55%); a <code>Percent</code> is already a percent (55 means 55%).</li>
         <li><code>null</code> means missing or undefined (before the data exists), never zero; a period with no block carries the block before it.</li>
+        <li>By hour, day or longer, a block counts at the latest time that it or any block before it gives: miners' clocks differ, and after a block dated ahead, the next ones count at its time until theirs pass it.</li>
       </ul>
       <!-- End of bitview_bindgen: reading-rules -->
 

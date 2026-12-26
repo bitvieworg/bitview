@@ -24,15 +24,15 @@ macro_rules! with_op_return_kinds {
                 "Restricted to OP_RETURN outputs that start with the BIP141 witness commitment header (a 36-byte push beginning `aa21a9ed`), which SegWit-era coinbases carry.",
             Veriblock => veriblock, "VeriBlock",
                 "VeriBlock: another chain's proofs, anchored in Bitcoin (guessed by their size).",
-                "Restricted to otherwise-unmarked OP_RETURN outputs with exactly 82 post-OP_RETURN bytes: a length heuristic for VeriBlock publications, not a protocol marker.",
+                "Restricted to otherwise-unmarked OP_RETURN outputs with exactly 82 post-OP_RETURN bytes that aren't readable text: a length heuristic for VeriBlock publications, not a protocol marker.",
             Omni => omni, "Omni",
                 "Omni: tokens on Bitcoin, Tether's first home.",
                 "Restricted to OP_RETURN outputs whose first non-empty pushed payload starts with the Omni marker `omni`.",
             Stacks => stacks, "Stacks",
                 "Stacks: another chain, anchoring itself in Bitcoin.",
-                "Restricted to OP_RETURN outputs whose first non-empty pushed payload starts with a Stacks marker, `X2` or `X1`.",
+                "Restricted to OP_RETURN outputs whose first non-empty pushed payload starts with the Stacks marker `X2`.",
             Blockstack => blockstack, "Blockstack",
-                "Blockstack: names and identities, Stacks' forerunner. Since April 2025 most of the few counted are swap memos whose first letters match.",
+                "Blockstack: names and identities, Stacks' forerunner.",
                 "Restricted to OP_RETURN outputs whose first non-empty pushed payload starts with the Blockstack marker `id`.",
             Colu => colu, "Colu",
                 "Colu: colored coins, assets issued on Bitcoin.",
@@ -42,7 +42,7 @@ macro_rules! with_op_return_kinds {
                 "Restricted to OP_RETURN outputs whose first non-empty pushed payload starts with the Open Assets marker: `OA`, then the bytes `0x01 0x00`.",
             Komodo => komodo, "Komodo",
                 "Komodo: another chain's notarizations, anchored in Bitcoin (guessed by their size).",
-                "Restricted to otherwise-unmarked OP_RETURN outputs with 36 to 38 post-OP_RETURN bytes: a length heuristic for Komodo notarizations, not a protocol marker.",
+                "Restricted to otherwise-unmarked OP_RETURN outputs with 36 to 38 post-OP_RETURN bytes that aren't readable text: a length heuristic for Komodo notarizations, not a protocol marker.",
             Coinspark => coinspark, "CoinSpark",
                 "CoinSpark: assets and messages on Bitcoin.",
                 "Restricted to OP_RETURN outputs whose first non-empty pushed payload starts with the CoinSpark marker `SPK`.",
@@ -56,14 +56,11 @@ macro_rules! with_op_return_kinds {
                 "Factom: another chain's records, anchored in Bitcoin.",
                 "Restricted to OP_RETURN outputs whose first non-empty pushed payload is a Factom anchor: the marker `Fa` followed by a 6-byte directory-block height and a 32-byte Merkle root (40 bytes).",
             EternityWall => eternity_wall, "Eternity Wall",
-                "Eternity Wall: messages written on Bitcoin. Reads too high: since April 2025 most are swap memos whose first letters match.",
-                "Restricted to OP_RETURN outputs whose first non-empty pushed payload starts with the Eternity Wall marker `EW`.",
-            Memo => memo, "Memo",
-                "Memo: social posts written on Bitcoin.",
-                "Restricted to OP_RETURN outputs whose first non-empty pushed payload starts with a Memo action prefix (byte 0x6d followed by 0x01 to 0x07 or 0x0c): a two-byte heuristic that can also match unrelated payloads.",
+                "Eternity Wall: messages written on Bitcoin.",
+                "Restricted to OP_RETURN outputs whose first non-empty pushed payload starts with the Eternity Wall marker, `EW` and a space.",
             Bitproof => bitproof, "Bitproof",
-                "Bitproof: proofs that a document existed. Wrong for now: it counts outputs that begin with BP, none of them Bitproof's.",
-                "Restricted to OP_RETURN outputs whose first non-empty pushed payload starts with the Bitproof marker.",
+                "Bitproof: proofs that a document existed.",
+                "Restricted to OP_RETURN outputs whose first non-empty pushed payload starts with the Bitproof marker `BITPROOF`.",
             Ascribe => ascribe, "Ascribe",
                 "Ascribe: ownership records for digital art.",
                 "Restricted to OP_RETURN outputs whose first non-empty pushed payload starts with the Ascribe marker `ASCRIBESPOOL`.",
@@ -75,7 +72,7 @@ macro_rules! with_op_return_kinds {
                 "Restricted to OP_RETURN outputs whose one push is a BIP-47 payment code: 80 bytes after `OP_PUSHDATA1`, of version 1 or 2, with a compressed key's sign byte, a nonzero key and chain code, and its reserved last 13 bytes zero.",
             BareHash => bare_hash, "Bare hash",
                 "Bare hashes: a lone 20- or 32-byte hash, often a timestamp of data.",
-                "Restricted to OP_RETURN outputs classified as bare hashes because their first non-empty pushed payload is 20 or 32 bytes, OpenTimestamps calendars' commitments among them.",
+                "Restricted to OP_RETURN outputs classified as bare hashes because their first non-empty pushed payload is 20 or 32 bytes that aren't readable text, OpenTimestamps calendars' commitments among them.",
             Text => text, "Text",
                 "Text: readable messages.",
                 "Restricted to otherwise-unclassified OP_RETURN outputs whose first non-empty pushed payload is at least four bytes and at least 90% printable ASCII.",
@@ -155,7 +152,6 @@ impl OpReturnKind {
             | Self::Docproof
             | Self::Factom
             | Self::EternityWall
-            | Self::Memo
             | Self::Bitproof
             | Self::Ascribe
             | Self::Stampery

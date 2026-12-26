@@ -1,8 +1,12 @@
-//! A waiting transaction's place in the line the projected blocks take, and what a new version of
-//! it would have to pay: both walked per request, a publication keeping only the order.
+//! A waiting transaction's place in the line the projected blocks take, what a new version of it
+//! would have to pay, and the place each fee rate gets: all walked per request, a publication
+//! keeping only the order and, side by side, what the walks read.
 
-use bitview_api::{MempoolPosition, TxBump};
+use std::cmp::Reverse;
+
+use bitview_api::{MempoolPosition, RateNow, TxBump};
 use bitview_primitives::{FeeRate, Sats, Timestamp, VSize, Weight};
+use rustc_hash::FxHashMap;
 
 use super::{Snapshot, TxIndex, partition::MAX_WEIGHT};
 
@@ -10,15 +14,23 @@ use super::{Snapshot, TxIndex, partition::MAX_WEIGHT};
 /// coming until the block is found: of those first seen this far, about 7 in 10 were in the next
 /// one, at 0.9 of a block 1 in 4 (4 to 17 December 2026).
 const FORWARD: Weight = Weight::new(1_197_600);
+/// The least the line grows from one of [`Snapshot::rates`] to the next: a twentieth of a block.
+const STEP: Weight = Weight::new(199_600);
 
 impl Snapshot {
     pub(crate) fn chunk_rate(&self, seed: TxIndex) -> FeeRate {
         self.txs[seed.as_usize()].chunk_rate
     }
 
+    /// When the last of the seed's chunk came: what the chunk pays was offered from then on.
+    pub(crate) fn chunk_came(&self, seed: TxIndex) -> Timestamp {
+        let members = self.chunks.members(self.chunk_of[seed.as_usize()] as usize);
+        members.iter().map(|m| self.txs[m.as_usize()].first_seen).max().expect("a chunk has members")
+    }
+
     /// Each waiting transaction's chunk rate, its size and when it came.
     pub(crate) fn waiting(&self) -> impl Iterator<Item = (FeeRate, VSize, Timestamp)> {
-        self.txs.iter().map(|tx| (tx.chunk_rate, tx.vsize, tx.first_seen))
+        self.waiting.iter().map(|tx| (tx.rate, tx.vsize, tx.came))
     }
 
     /// What a transaction pays and its size.
@@ -47,11 +59,69 @@ impl Snapshot {
             .map(|m| self.txs[m.as_usize()].weight)
             .sum();
         let before = &self.block_stats[..block];
+        let weight = before.iter().map(|b| b.total_weight).sum::<Weight>() + weight;
         MempoolPosition {
-            block: block as u32 + (u64::from(weight) / u64::from(MAX_WEIGHT)) as u32,
-            vsize_ahead: VSize::from(before.iter().map(|b| b.total_weight).sum::<Weight>() + weight),
+            block: self.block_behind(weight),
+            vsize_ahead: VSize::from(weight),
             count_ahead: before.iter().map(|b| b.tx_count).sum::<u32>() + ahead as u32,
         }
+    }
+
+    /// The projected block that what comes behind `ahead` of the line stands in.
+    fn block_behind(&self, mut ahead: Weight) -> u32 {
+        let (_, whole) = self.block_stats.split_last().expect("block 0 is always projected");
+        let mut block = 0;
+        for stats in whole {
+            if ahead < stats.total_weight {
+                return block;
+            }
+            ahead -= stats.total_weight;
+            block += 1;
+        }
+        block + (u64::from(ahead) / u64::from(MAX_WEIGHT)) as u32
+    }
+
+    /// The place each fee rate gets, behind all who pay it or more, the dearest first and no
+    /// `minutes` yet. The next rate told is where the line has grown by [`STEP`], or by a quarter
+    /// where that is more; one that alone takes as much has the rate just above it told too. So
+    /// what a rate between two gets is never worse than the cheaper one's, and better by less than
+    /// that step. The last is the least the node takes.
+    pub(crate) fn rates(&self) -> Vec<RateNow> {
+        // (Some hundreds of rates, of tens of thousands of payments: summed, then sorted.)
+        let mut paid = FxHashMap::<u64, (Weight, u32)>::default();
+        for tx in self.waiting.iter().filter(|tx| tx.rate >= self.min_fee) {
+            let (weight, count) = paid.entry(tx.rate.milli()).or_default();
+            *weight += Weight::from(tx.weight);
+            *count += 1;
+        }
+        let mut paid: Vec<_> = paid.into_iter().collect();
+        paid.sort_unstable_by_key(|&(rate, _)| Reverse(rate));
+
+        let row = |rate, ahead, count_ahead| RateNow {
+            rate,
+            block: self.block_behind(ahead),
+            vsize_ahead: VSize::from(ahead),
+            count_ahead,
+            minutes: None,
+        };
+        let mut rows: Vec<RateNow> = Vec::new();
+        let (mut told, mut line) = (Weight::ZERO, (Weight::ZERO, 0));
+        for (rate, (weight, count)) in paid {
+            let above = line;
+            line = (above.0 + weight, above.1 + count);
+            for (rate, (ahead, before)) in [(rate + 1, above), (rate, line)] {
+                let rate = FeeRate::from_milli(rate);
+                let grown = line.0 - told > STEP.max(Weight::from(u64::from(told) / 4));
+                if grown && rows.last().is_none_or(|last| last.rate > rate) {
+                    rows.push(row(rate, ahead, before));
+                    told = ahead;
+                }
+            }
+        }
+        if rows.last().is_none_or(|last| last.rate > self.min_fee) {
+            rows.push(row(self.min_fee, line.0, line.1));
+        }
+        rows
     }
 
     /// What a new version of `seed` would have to pay. None when the operator ranks any of its

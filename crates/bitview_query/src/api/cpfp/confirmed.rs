@@ -1,14 +1,14 @@
 use bitview_cpfp::Cluster;
-use bitview_primitives::{CpfpClusterTxIndex, Height, SigOps, TxIndex, Txid, Weight};
+use bitview_primitives::{CpfpClusterTxIndex, Height, SigOps, TxIndex, TxOutIndex, Txid, Weight};
 use bitview_api::{ConfirmedCpfp, Cpfp, CpfpEntry};
 use rustc_hash::{FxHashMap, FxHashSet};
 use smallvec::SmallVec;
 use vecdb::{ReadableVec, VecIndex};
 
-use bitview_plugin_indexer::{BlockHint, SafeLengths};
+use bitview_plugin_indexer::SafeLengths;
 use bitview_plugin_outputs::published_spend;
 
-use crate::{Error, OptionData, Query, ResolvedConfirmedTx, Result, block_span};
+use crate::{Error, OptionData, Query, ResolvedConfirmedTx, Result, block_span, read_range};
 
 struct WalkResult {
     graph: Cluster,
@@ -63,15 +63,17 @@ impl Query {
             safe,
             safe.txout_index.to_usize(),
         )?;
+        let first_txouts = &indexer.vecs().transactions.first_txout_index;
+        // The block's first transaction and each one's first output, read at the first parent in it.
+        let mut block_first_txouts: Option<(usize, Vec<TxOutIndex>)> = None;
 
         let mut tx_row = indexer.vecs().transactions.row.cursor();
         let mut input_count = plugins.mappings.tx_index.input_count.cursor();
         let mut spent_txout = indexer.vecs().inputs.txout_index.cursor();
-        let mut first_txout = indexer.vecs().transactions.first_txout_index.cursor();
+        let mut first_txout = first_txouts.cursor();
         let mut output_count = plugins.mappings.tx_index.output_count.cursor();
         let mut spent = plugins.outputs.spent.spending_txin_index.reader();
         let mut spending_tx = indexer.vecs().inputs.tx_index.cursor();
-        let mut block_hint = BlockHint::default();
 
         let mut parents_of = |tx: TxIndex| -> Result<SmallVec<[TxIndex; 2]>> {
             let position = tx.to_usize();
@@ -81,13 +83,20 @@ impl Query {
             for input in first..first + count {
                 let spent = spent_txout.get(input).data()?;
                 if !spent.is_coinbase() && block_outputs.contains(&usize::from(spent)) {
-                    let parent = indexer
-                        .vecs()
-                        .inputs
-                        .outpoint
-                        .resolve_txout_with_hint(spent, &mut block_hint)
-                        .data()?
-                        .tx_index();
+                    let (first_tx, first_txouts) = match &block_first_txouts {
+                        Some(read) => read,
+                        None => {
+                            let txs = block_span(
+                                &indexer.vecs().transactions.first_tx_index,
+                                height,
+                                safe,
+                                safe.tx_index.to_usize(),
+                            )?;
+                            block_first_txouts.insert((txs.start, read_range(first_txouts, txs)?))
+                        }
+                    };
+                    let after = first_txouts.partition_point(|&first| first <= spent);
+                    let parent = TxIndex::from(first_tx + after.checked_sub(1).data()?);
                     // In input order, as the pool lists them.
                     if !parents.contains(&parent) {
                         parents.push(parent);

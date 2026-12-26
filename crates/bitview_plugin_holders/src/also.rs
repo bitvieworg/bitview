@@ -58,5 +58,6 @@ pub const ALSO: &[(&str, &str)] = &[
     ("sth_supply_share", "It says what percentage of bitcoin short-term holders own."),
     ("age_over_4m_supply", "It is all bitcoin held for over 120 days."),
     ("age_over_6m_supply", "It is all bitcoin that hasn't moved in half a year or more."),
-    ("utxo_count_delta_1m", "It shows whether the UTXO set is growing or shrinking."),
+    ("utxo_count_delta_1m", "It shows whether the UTXO set is growing or shrinking.\n\nWhat is causing it to increase or fall shows by type, all of which sum to it: `/api/series/bulk?index=day1&start=-1&series=p2pk_utxo_count_delta_1m,p2pkh_utxo_count_delta_1m,p2sh_utxo_count_delta_1m,p2wpkh_utxo_count_delta_1m,p2wsh_utxo_count_delta_1m,p2tr_utxo_count_delta_1m,p2ms_utxo_count_delta_1m,p2a_utxo_count_delta_1m,unknown_script_utxo_count_delta_1m,empty_script_utxo_count_delta_1m`."),
+    ("age_over_6m_realized_profit", "It is the profit taken on coins held for 6 months or more."),
 ];

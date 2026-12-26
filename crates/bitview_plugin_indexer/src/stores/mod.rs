@@ -23,7 +23,7 @@ use tracing::debug;
 use vecdb::{AnyVec, ReadMode, ReadableVec, VecIndex};
 
 use super::Vecs;
-use crate::{BlockHint, Lengths, constants::overwritten_tx_index};
+use crate::{Lengths, constants::overwritten_tx_index, vecs::BlockHint};
 use checkpoint::StoresCheckpoint;
 use coins::Coins;
 
@@ -114,23 +114,25 @@ impl Stores {
         Ok(MergedAddrHashRange::new(frozen, live))
     }
 
-    pub fn addr_tx_indexes_before(
+    pub fn addr_tx_indexes(
         &self,
         addr_type: OutputType,
         addr_index: TypeIndex,
-        before: TxIndex,
+        range: Range<TxIndex>,
     ) -> Result<impl DoubleEndedIterator<Item = Result<TxIndex>> + '_> {
-        let min = AddrIndexTxIndex::min_for_addr(addr_index);
-        let cursor = AddrIndexTxIndex::from((addr_index, before));
+        let key = |tx_index: TxIndex| AddrIndexTxIndex::from((addr_index, tx_index));
         let live = self
             .addr_type_to_addr_index_and_tx_index
             .get(addr_type)
             .data()?
-            .range(min..cursor)
+            .range(key(range.start)..key(range.end))
             .map(|record| record.map(|(key, _)| key.tx_index()));
         let frozen_arc = self.frozen_a2t.get(addr_type).data()?.load_full();
-        let frozen =
-            LazyFrozenAddrTxIter::new(frozen_arc, u32::from(addr_index), u32::from(before));
+        let frozen = LazyFrozenAddrTxIter::new(
+            frozen_arc,
+            u32::from(addr_index),
+            u32::from(range.start)..u32::from(range.end),
+        );
         Ok(frozen.chain(live))
     }
 
@@ -192,9 +194,12 @@ impl Stores {
         parent.join("stores")
     }
 
-    pub(crate) fn has_blocks(parent: &Path) -> bool {
-        let checkpoint = StoresCheckpoint::new(&Self::path(parent)).read();
-        matches!(checkpoint, Ok(Some(lengths)) if !lengths.height.is_zero())
+    /// What the stores in `parent` hold, by their checkpoint, if they are of that version. Opens nothing.
+    pub(crate) fn stored(parent: &Path, version: Version) -> Option<Lengths> {
+        let path = Self::path(parent);
+        bitview_store::is_of_version(&path, "utxos", version)
+            .then(|| StoresCheckpoint::new(&path).read().ok()?)
+            .flatten()
     }
 
     pub(crate) fn import(parent: &Path, version: Version) -> Result<Self> {

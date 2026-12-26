@@ -19,7 +19,7 @@ pub use plugin::Plugin;
 pub use plugin_data::PluginData;
 pub use plugin_id::PluginId;
 pub use plugin_set::{BootstrapAction, ComputePluginSet, PluginSet};
-pub use progress::Progress;
+pub use progress::{Progress, Step};
 pub use storage::PluginStorage;
 pub use update_context::{CATCH_UP_BLOCKS, UpdateContext};
 

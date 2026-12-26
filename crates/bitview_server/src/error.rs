@@ -7,9 +7,7 @@ use axum::{
 };
 use bitview_http::CachePolicy;
 use bitview_query::{Error as QueryError, SeriesNotFound};
-use bitview_api::{ErrorBody, ErrorCode, ErrorType};
-#[cfg(feature = "full-api")]
-use bitview_api::ItemError;
+use bitview_api::{ErrorBody, ErrorCode, ErrorType, ItemError};
 use bitview_error::{Error as BrkError, Updating};
 use serde_json::to_vec;
 use tracing::error;
@@ -58,7 +56,9 @@ fn error_details(error: &QueryError) -> (StatusCode, ErrorCode) {
             ErrorCode::UnknownAfterTxid,
         ),
         QueryError::UnknownAddress => (StatusCode::NOT_FOUND, ErrorCode::UnknownAddress),
-        QueryError::UnknownTxid => (StatusCode::NOT_FOUND, ErrorCode::UnknownTxid),
+        QueryError::UnknownTxid | QueryError::UnprovenTxid => {
+            (StatusCode::NOT_FOUND, ErrorCode::UnknownTxid)
+        }
         QueryError::UnknownPool => (StatusCode::NOT_FOUND, ErrorCode::UnknownPool),
         QueryError::NotFound(_) => (StatusCode::NOT_FOUND, ErrorCode::NotFound),
         QueryError::OutOfRange(_) => (StatusCode::NOT_FOUND, ErrorCode::OutOfRange),
@@ -116,6 +116,22 @@ impl Error {
         )
     }
 
+    /// One error for several, a line each, under the first one's code; none for none.
+    pub(crate) fn together(errors: Vec<Self>) -> Option<Self> {
+        errors.into_iter().reduce(|all, error| all.and(&error.message))
+    }
+
+    pub(crate) fn message(&self) -> &str {
+        &self.message
+    }
+
+    /// The same error with one more line.
+    pub(crate) fn and(mut self, line: &str) -> Self {
+        self.message.push('\n');
+        self.message.push_str(line);
+        self
+    }
+
     pub(crate) fn bad_request(msg: impl Into<String>) -> Self {
         Self::new(StatusCode::BAD_REQUEST, ErrorCode::BadRequest, msg)
     }
@@ -138,14 +154,12 @@ impl Error {
 }
 
 /// Whether `error` is about what was asked, and not a trouble of the server's own.
-#[cfg(feature = "full-api")]
 pub(crate) fn is_client_error(error: &QueryError) -> bool {
     error_details(error).0.is_client_error()
 }
 
 /// What an item of a list says when it alone can't be answered. An error that isn't about what was asked is given back:
 /// it fails the list, as a cached answer mustn't hold it.
-#[cfg(feature = "full-api")]
 pub(crate) fn item_error(error: QueryError) -> StdResult<ItemError, QueryError> {
     if !is_client_error(&error) {
         return Err(error);

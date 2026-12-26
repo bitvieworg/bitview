@@ -17,7 +17,8 @@ It reads `~/.bitview/config.toml` and accepts the same command-line options as
 `bitviewd`, plus `--skip-serial-recompute` (below). Pass `--bitviewdir <EMPTY_PATH>`
 to measure a complete historical rebuild. Existing data is reused: such a run is
 marked resumed, its times aren't a full sync's, and it skips the serial recompute
-below.
+below. Whole data up to 10,000 blocks behind is computed as it is: the log says how
+many blocks that leaves out of the times.
 
 Each run is written to `<bitviewdir>/benches/<machine>/<revision>/<run-id>/`,
 regardless of the installation method or working directory, the layout of the

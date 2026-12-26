@@ -46,10 +46,10 @@ use bitview_plugin_utxos::{Dependencies as UtxosDependencies, Vecs as Utxos};
 use bitview_traversable::Traversable;
 use bitview_vecs::CachedSeries;
 use bitview_error::Result;
-use bitview_primitives::{Sats, Transaction};
+use bitview_primitives::{Sats, Timestamp, Transaction};
 use rayon::Scope;
 use tracing::info;
-use vecdb::ReadableCloneableVec;
+use vecdb::{AnyVec, ReadableCloneableVec};
 
 use crate::{
     DefaultPlugins,
@@ -65,6 +65,20 @@ const URPD: PluginId = PluginId::new("urpd");
 const WALK: PluginId = PluginId::new("walk");
 /// The shared URPD history walk across Coinflow, Cointime and Bedrock.
 const URPD_WALK: PluginId = PluginId::new("urpd_walk");
+
+/// What the history's chain of plugins leaves to the tail.
+struct HistoryChain<'t> {
+    unspendable_value: &'t CachedSeries<Sats>,
+    history: Arc<Reader<'t>>,
+    /// Each block's monotonic time, the walk's.
+    timestamps: &'t [Timestamp],
+    urpd: &'t UrpdHistory,
+    age: &'t Age,
+    holders: &'t Holders,
+    coinflow: &'t mut Coinflow,
+    /// How long Coinflow's first part took.
+    coinflow_primary: Duration,
+}
 
 impl DefaultPlugins {
     /// Computes the indexer and returns whether its index moved. A reader that failed at the next
@@ -184,15 +198,16 @@ impl DefaultPlugins {
         );
         let tail = Arc::new(Meet::new(
             move |(mining, transactions): (&'t Mining, &'t Transactions),
-                  (unspendable_value, history, urpd, age, holders, coinflow, coinflow_primary): (
-                &'t CachedSeries<Sats>,
-                Arc<Reader<'t>>,
-                &'t UrpdHistory,
-                &'t Age,
-                &'t Holders,
-                &'t mut Coinflow,
-                Duration,
-            )|
+                  HistoryChain {
+                      unspendable_value,
+                      history,
+                      timestamps,
+                      urpd,
+                      age,
+                      holders,
+                      coinflow,
+                      coinflow_primary,
+                  }: HistoryChain<'t>|
                   -> Result<()> {
                 timed_compute(
                     &mut *supply,
@@ -276,6 +291,7 @@ impl DefaultPlugins {
                             BedrockDependencies {
                                 urpd,
                                 history: &history,
+                                timestamps,
                                 price,
                                 indexer,
                                 mappings,
@@ -332,11 +348,11 @@ impl DefaultPlugins {
                 let walk_step = serial::step(WALK);
                 let (history, walk, urpd) = { utxo_set }.walk(spends, creations)?;
                 let history = Arc::new(history);
-                let prices = price.spot.cents.height.read_only_boxed_clone();
                 let timestamps = mappings.timestamp.monotonic.read_only_boxed_clone();
                 let sources = Sources {
                     history: &history,
-                    prices: &prices,
+                    prices: price.by_height(),
+                    price_version: price.spot.cents.height.version(),
                     timestamps: &timestamps,
                 };
                 let mut cells = Timed::new(URPD, || {
@@ -384,7 +400,8 @@ impl DefaultPlugins {
                 fork_branch(threads, failed, "entry", move || {
                     let sources = Sources {
                         history: &entry_history,
-                        prices: &prices,
+                        prices: price.by_height(),
+                        price_version: price.spot.cents.height.version(),
                         timestamps: &timestamps,
                     };
                     timed_compute(
@@ -411,15 +428,16 @@ impl DefaultPlugins {
                         context,
                     )
                 })?;
-                history_tail.right((
+                history_tail.right(HistoryChain {
                     unspendable_value,
                     history,
+                    timestamps: walk.timestamps(),
                     urpd,
                     age,
                     holders,
                     coinflow,
                     coinflow_primary,
-                ))
+                })
             },
         ));
 
@@ -620,6 +638,11 @@ impl DefaultPlugins {
 
 impl ComputePluginSet for DefaultPlugins {
     fn bootstrap_compute(&mut self, context: UpdateContext<'_>) -> Result<BootstrapAction> {
+        // (A stop can have left plugins behind the indexer.)
+        if self.indexer.resume_as_is(context)? {
+            self.compute_dependents(context)?;
+            return Ok(BootstrapAction::Ready);
+        }
         let blocks_behind = if cfg!(debug_assertions) {
             0
         } else {
@@ -635,6 +658,9 @@ impl ComputePluginSet for DefaultPlugins {
         // A pass that moved nothing would reimport the same plugins into the same failure: the
         // steady-state loop retries it every second.
         if self.index(context)? && far_behind {
+            // The compaction it scheduled goes with the reload, and the computing after it needs the room.
+            let _lock = context.exit().lock();
+            self.indexer.vecs().db().compact()?;
             return Ok(BootstrapAction::Reimport);
         }
         self.compute_dependents(context)?;
@@ -681,7 +707,7 @@ impl ComputePluginSet for DefaultPlugins {
         );
         addresses?;
         outputs?;
-        // What the update's writes held back until it was published (a day's closes).
+        // What the update's writes held back until it was published (a midnight's rows).
         let start = Instant::now();
         let mut wrote = false;
         for vec in self.iter_any_stored_mut() {

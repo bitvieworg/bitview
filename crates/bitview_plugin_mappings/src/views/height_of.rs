@@ -34,25 +34,6 @@ impl<I: VecIndex, K: VecIndex + VecValue> HeightOfVec<I, K> {
     fn height(map: &HeightMap<K>, key: Option<K>) -> Option<Height> {
         key.map(|key| map.get(key).expect("block boundaries cover every indexed key"))
     }
-
-    fn try_for_each_value<E>(
-        &self,
-        from: usize,
-        to: usize,
-        mut each: impl FnMut(Option<Height>) -> Result<(), E>,
-    ) -> Result<(), E> {
-        let map = self.heights.load();
-        self.source
-            .try_fold_range_at(from, to, (), |(), key| each(Self::height(&map, key)))
-    }
-
-    // Not through `try_for_each_value`: the source's fallible fold reads chunk by chunk, with
-    // a new reader and decoder for each.
-    fn for_each_value(&self, from: usize, to: usize, mut each: impl FnMut(Option<Height>)) {
-        let map = self.heights.load();
-        self.source
-            .fold_range_at(from, to, (), |(), key| each(Self::height(&map, key)))
-    }
 }
 
 impl<I: VecIndex, K: VecIndex + VecValue> AnyVec for HeightOfVec<I, K> {
@@ -85,7 +66,17 @@ impl<I: VecIndex, K: VecIndex + VecValue> TypedVec for HeightOfVec<I, K> {
 }
 
 impl<I: VecIndex, K: VecIndex + VecValue> ReadableVec<I, Option<Height>> for HeightOfVec<I, K> {
-    vecdb::visitor_read_methods!(Option<Height>, for_each_value, try_for_each_value);
+    fn cursor_chunk_size(&self) -> usize {
+        self.source.cursor_chunk_size()
+    }
+
+    fn read_into_at(&self, from: usize, to: usize, buf: &mut Vec<Option<Height>>) {
+        buf.reserve(to.min(self.visible_len()).saturating_sub(from));
+        let map = self.heights.load();
+        self.source.for_each_chunk_at(from, to, &mut |_, keys| {
+            buf.extend(keys.iter().map(|&key| Self::height(&map, key)));
+        });
+    }
 
     fn collect_one_at(&self, index: usize) -> Option<Option<Height>> {
         let key = self.source.collect_one_at(index)?;

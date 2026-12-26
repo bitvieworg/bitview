@@ -29,6 +29,11 @@ pub struct UtxoSet {
 /// Columnar unspent amounts by creation height, or by creation period.
 #[derive(Debug, Clone, Default, Deserialize, Serialize, JsonSchema)]
 pub struct UtxoOrigins {
+    /// First day of each creation period, UTC, as the series at that index are dated. Read at an `index` of a day or
+    /// longer alone: an epoch is its place in the lists, from 0, and so is a block; a shorter period starts its place
+    /// times its length after 2009-01-01T00:00:00Z.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub date: Option<Vec<Date>>,
     /// Number of unspent outputs per creation height or period.
     pub count: Vec<u64>,
     /// BTC held by the unspent outputs per creation height or period.

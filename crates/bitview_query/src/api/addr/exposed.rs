@@ -159,14 +159,14 @@ impl Query {
     /// past the ones the last entry covered (a block adds a few, 217,587 in 17 years) and merges
     /// them in. A reorg starts over under the cache's lock; so does a pin older than the entry
     /// before the latest, outside the lock, unless that entry holds the same keys. The daemon
-    /// builds the first entry before it serves ([`Self::warm_p2pk_keys`]).
+    /// builds the first entry as it begins to serve ([`Self::warm_p2pk_keys`]).
     fn p2pk_keys(&self, pin: &SafeLengths) -> Result<Arc<P2pkKeys>> {
         self.0
             .p2pk_keys
             .get_or_try_update(pin.revision(), |previous| self.extend_p2pk_keys(pin, previous))
     }
 
-    /// Builds the keys of the published chain, so no request does the first build.
+    /// Builds the keys of the published chain, so no request does the first build: one that comes meanwhile waits for it.
     /// Returns the number of hashes.
     pub fn warm_p2pk_keys(&self) -> Result<usize> {
         Ok(self.p2pk_keys(&self.indexer().pin())?.hashes.len())

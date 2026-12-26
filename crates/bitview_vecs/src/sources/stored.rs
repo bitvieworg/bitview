@@ -1,19 +1,21 @@
+use std::sync::Once;
+
 use bitview_primitives::Day1;
 use bitview_error::Result;
 use bitview_primitives::{Height, Version};
-use rangeindex::RangeMap;
+use rangeindex::SharedRangeMap;
 use schemars::JsonSchema;
+use tracing::info;
 use vecdb::{
     AnyStoredVec, AnyVec, Budgeted, Database, Formattable, ImportableVec, PcoVec, PcoVecValue,
     ReadableBoxedVec, ReadableCloneableVec, ReadableVec, Rw, Stamp, StorageMode, StoredVec,
-    TypedVec, WritableVec,
+    TypedVec, VecIndex, WritableVec,
 };
 
 use super::pass_on::pass_on;
-use crate::{IndexSources, RangeMapVec, read_sorted_optional};
+use crate::{IndexSources, Midnight, read_sorted_optional};
 
 type HeightVec<T> = PcoVec<Height, T, Budgeted>;
-type DayCloses<T> = PcoVec<Day1, T>;
 
 /// A stored per-block series without day closes, for one whose periods aren't its last blocks'
 /// values: its day file is free for the day's own ([`crate::PeriodVec`]).
@@ -30,97 +32,170 @@ pub fn import_cached<T: PcoVecValue>(
 ) -> Result<CachedSeries<T>> {
     Ok(StoredSeries {
         height: PcoVec::import(db, name, version)?,
-        day_closes: PcoVec::import(db, name, version)?,
-        day_starts: indexes.first_height.day1.clone(),
+        day_closes: LastBlocks::import(db, name, version, indexes.first_height.day1.shared())?,
+        midnights: None,
     })
 }
 
-/// A per-block series stored with its value at the last block of every closed day.
+/// [`import_cached`] for a series trailing windows are made from, as a running total: it also
+/// keeps the blocks around midnights, where they start.
+pub fn import_windowed<T: PcoVecValue>(
+    db: &Database,
+    name: &str,
+    version: Version,
+    indexes: &IndexSources,
+) -> Result<CachedSeries<T>> {
+    let midnights = LastBlocks::import(db, name, version, indexes.midnights.clone())?;
+    Ok(StoredSeries {
+        midnights: Some(midnights),
+        ..import_cached(db, name, version, indexes)?
+    })
+}
+
+/// A per-block series stored with its values at the last block of every closed day and, for one
+/// that windows are made from, at the blocks around every midnight.
 ///
 /// A day, week or month view asks for one block per period, and a compressed page holds about a
 /// week of blocks, so reading those from the per-block vector decodes nearly all of it. The day
-/// closes are the same values in a few pages. Readers take a closed day's last block from them
-/// and every other block from the per-block vector ([`SeriesReader`]).
+/// closes are the same values in a few pages. A trailing window over such a view also asks for the
+/// block before each window: one shortly before some midnight ([`crate::Midnights`]). Readers take
+/// a block from the first of the three that has it ([`SeriesReader`]).
 pub struct StoredSeries<T: PcoVecValue> {
     height: HeightVec<T>,
-    /// Row `day`: `height` at the last block of `day`, for the days the stored blocks close.
-    day_closes: DayCloses<T>,
-    day_starts: RangeMapVec<Day1, Height>,
+    day_closes: LastBlocks<Day1, T>,
+    midnights: Option<LastBlocks<Midnight, T>>,
 }
 
-/// The most day rows a series holds for after the publication: an update at the tip closes one
-/// day. Anything more (a sync, a catch-up after an outage, the first write over data from before
-/// the day rows) writes its rows with the blocks.
-const HELD_DAYS: usize = 1;
+/// The most rows a [`LastBlocks`] holds for after the publication: at the tip a midnight closes one
+/// day and keeps the blocks of its last 90 minutes. Anything more (a sync, the first write over data
+/// from before these rows) is written with the blocks.
+const HELD_ROWS: usize = 64;
 
-/// The days `len` blocks close. A day's last block is known once the next day's first block
-/// exists, so that is every day `len` reaches but the last.
-fn closed_days(day_starts: &RangeMap<Height, Day1>, len: usize) -> usize {
-    day_starts.reached(len).saturating_sub(1)
+/// A per-block vector's values at the last block of each range of `starts`: row `r` is the value
+/// right before `starts[r + 1]`, for the ranges the stored blocks close.
+struct LastBlocks<I: VecIndex, T: PcoVecValue> {
+    rows: PcoVec<I, T>,
+    starts: SharedRangeMap<Height, I>,
 }
 
-impl<T: PcoVecValue> StoredSeries<T> {
-    /// Runs one `write` of the per-block vector and keeps the day closes in step with it. Closes
-    /// the blocks on disk no longer back (after a truncation, reset or rollback) go first, so a
-    /// stop between the writes leaves the day closes short, which readers fall back from, never
-    /// stale. The days the write closes are held for [`AnyStoredVec::write_held`], which runs
-    /// once the update is published: their rows land in pages last written a day ago, and reading
-    /// those back from disk must not delay the block. Readers take those blocks from the per-block
-    /// vector until then.
-    fn write_with<R>(
-        &mut self,
-        write: impl FnOnce(&mut HeightVec<T>) -> vecdb::Result<R>,
-    ) -> vecdb::Result<R> {
-        let day_starts = self.day_starts.load();
-        let stored = self.height.stored_len();
-        let kept = closed_days(&day_starts, stored);
-        if kept < self.day_closes.len() {
-            self.day_closes.truncate_if_needed_at(kept)?;
-            self.day_closes.write()?;
+impl<I: VecIndex, T: PcoVecValue> LastBlocks<I, T> {
+    fn import(
+        db: &Database,
+        name: &str,
+        version: Version,
+        starts: SharedRangeMap<Height, I>,
+    ) -> Result<Self> {
+        Ok(Self {
+            rows: PcoVec::import(db, name, version)?,
+            starts,
+        })
+    }
+
+    /// Before `height` is written: removes the rows its blocks on disk no longer back (after a
+    /// truncation, reset or rollback), so a stop between the writes leaves the rows short, which
+    /// readers fall back from, never stale. Then pushes the rows its pushed blocks close.
+    fn prepare(&mut self, height: &HeightVec<T>) -> vecdb::Result<()> {
+        let starts = self.starts.load();
+        let stored = height.stored_len();
+        let backed = starts.closed(stored);
+        if backed < self.rows.len() {
+            self.rows.truncate_if_needed_at(backed)?;
+            self.rows.write()?;
         }
 
-        let pushed = self.height.pushed();
-        let closing = self.day_closes.len()..closed_days(&day_starts, stored + pushed.len());
+        let pushed = height.pushed();
+        let closing = self.rows.len()..starts.closed(stored + pushed.len());
         if closing.is_empty() {
-            return write(&mut self.height);
+            return Ok(());
         }
-        // A day before the first block has no last block: its row is never read and holds the
+        // A range before the first block has no last block: its row is never read and holds the
         // first block's value.
-        let last_blocks = closing
-            .map(|day| usize::from(*day_starts.starts().get(day + 1).unwrap()).max(1) - 1)
+        let last_blocks = starts
+            .starts()
+            .iter(closing.start + 1..closing.end + 1)
+            .map(|start| start.to_usize().max(1) - 1)
             .collect::<Vec<_>>();
         let on_disk = last_blocks.partition_point(|&block| block < stored);
         let (stored_blocks, pushed_blocks) = last_blocks.split_at(on_disk);
-        // One sorted read, whatever the number of days: the first write over existing data
-        // closes every day of its history.
-        let closed = self.day_closes.len();
+        if closing.start == 0 && on_disk > 0 {
+            say_filling();
+        }
+        // One sorted read, whatever the number of ranges: the first write over existing data
+        // closes every range of its history.
         for value in read_sorted_optional(
-            &self.height,
+            height,
             stored_blocks.iter().map(|&block| Some(block)),
             true,
         )
         .flatten()
         {
-            self.day_closes.push(value);
+            self.rows.push(value);
         }
-        if let Some(&block) = stored_blocks.get(self.day_closes.len() - closed) {
-            return Err(vecdb::Error::short_read(&self.height, block));
+        if let Some(&block) = stored_blocks.get(self.rows.len() - closing.start) {
+            return Err(vecdb::Error::short_read(height, block));
         }
         for &block in pushed_blocks {
-            self.day_closes.push(pushed[block - stored]);
+            self.rows.push(pushed[block - stored]);
         }
         debug_assert_eq!(
-            self.day_closes.len(),
-            closed_days(&day_starts, stored + pushed.len()),
-            "{}: the day rows pushed do not end at the last day the blocks close",
-            self.height.name()
+            self.rows.len(),
+            closing.end,
+            "{}: the rows pushed do not end at the last range the blocks close",
+            height.name()
         );
+        Ok(())
+    }
 
-        let result = write(&mut self.height)?;
-        if self.day_closes.pushed().len() > HELD_DAYS {
-            self.day_closes.write()?;
+    /// Writes the rows [`Self::prepare`] pushed if they are more than `held`. Returns whether it did.
+    fn write_over(&mut self, held: usize) -> vecdb::Result<bool> {
+        let writes = self.rows.pushed().len() > held;
+        if writes {
+            self.rows.write()?;
         }
+        Ok(writes)
+    }
+
+    fn read_only_clone(&self) -> LastBlocksReader<I, T> {
+        LastBlocksReader {
+            rows: StoredVec::read_only_clone(&self.rows),
+            starts: self.starts.clone(),
+        }
+    }
+}
+
+/// The first write after an upgrade that keeps a new vector of last blocks takes longer than any
+/// other: said once for all the series.
+fn say_filling() {
+    static SAID: Once = Once::new();
+    SAID.call_once(|| {
+        info!("Filling new day and midnight values from the stored series: once, in this update");
+    });
+}
+
+impl<T: PcoVecValue> StoredSeries<T> {
+    /// Runs one `write` of the per-block vector and keeps the last blocks' rows in step with it.
+    /// Those a midnight adds are held for [`AnyStoredVec::write_held`], which runs once the update
+    /// is published: they land in pages last written a day ago, and reading those back from disk
+    /// must not delay the block. Readers take those blocks from the per-block vector until then.
+    fn write_with<R>(
+        &mut self,
+        write: impl FnOnce(&mut HeightVec<T>) -> vecdb::Result<R>,
+    ) -> vecdb::Result<R> {
+        self.day_closes.prepare(&self.height)?;
+        if let Some(midnights) = &mut self.midnights {
+            midnights.prepare(&self.height)?;
+        }
+        let result = write(&mut self.height)?;
+        self.write_last_blocks_over(HELD_ROWS)?;
         Ok(result)
+    }
+
+    fn write_last_blocks_over(&mut self, held: usize) -> vecdb::Result<bool> {
+        let mut wrote = self.day_closes.write_over(held)?;
+        if let Some(midnights) = &mut self.midnights {
+            wrote |= midnights.write_over(held)?;
+        }
+        Ok(wrote)
     }
 }
 
@@ -132,7 +207,12 @@ impl<T: PcoVecValue> AnyVec for StoredSeries<T> {
     }
 
     fn region_names(&self) -> Vec<String> {
-        [self.height.region_names(), self.day_closes.region_names()].concat()
+        let midnights = self.midnights.iter().flat_map(|m| m.rows.region_names());
+        [self.height.region_names(), self.day_closes.rows.region_names()]
+            .into_iter()
+            .flatten()
+            .chain(midnights)
+            .collect()
     }
 
     vecdb::any_vec_type_methods!(Height, T);
@@ -151,11 +231,7 @@ impl<T: PcoVecValue> AnyStoredVec for StoredSeries<T> {
     }
 
     fn write_held(&mut self) -> vecdb::Result<bool> {
-        if self.day_closes.pushed().is_empty() {
-            return Ok(false);
-        }
-        self.day_closes.write()?;
-        Ok(true)
+        self.write_last_blocks_over(0)
     }
 
     fn any_write_checkpoint(&mut self, stamp: Stamp) -> vecdb::Result<()> {
@@ -163,7 +239,10 @@ impl<T: PcoVecValue> AnyStoredVec for StoredSeries<T> {
     }
 
     fn remove(self) -> vecdb::Result<()> {
-        self.day_closes.remove()?;
+        self.day_closes.rows.remove()?;
+        if let Some(midnights) = self.midnights {
+            midnights.rows.remove()?;
+        }
         self.height.remove()
     }
 
@@ -210,19 +289,86 @@ impl<T: PcoVecValue> StoredVec for StoredSeries<T> {
     fn read_only_clone(&self) -> SeriesReader<T> {
         SeriesReader {
             height: StoredVec::read_only_clone(&self.height),
-            day_closes: StoredVec::read_only_clone(&self.day_closes),
-            day_starts: self.day_starts.clone(),
+            day_closes: self.day_closes.read_only_clone(),
+            midnights: self.midnights.as_ref().map(LastBlocks::read_only_clone),
         }
     }
 }
 
 /// Reads a [`StoredSeries`]: every read returns the per-block vector's values, and a sorted read
-/// takes the blocks that end a closed day from the day closes.
+/// takes the blocks that end a closed day from the day closes, those around midnights from theirs.
 #[derive(Clone)]
 pub struct SeriesReader<T: PcoVecValue> {
     height: <HeightVec<T> as StoredVec>::ReadOnly,
-    day_closes: <DayCloses<T> as StoredVec>::ReadOnly,
-    day_starts: RangeMapVec<Day1, Height>,
+    day_closes: LastBlocksReader<Day1, T>,
+    midnights: Option<LastBlocksReader<Midnight, T>>,
+}
+
+#[derive(Clone)]
+struct LastBlocksReader<I: VecIndex, T: PcoVecValue> {
+    rows: <PcoVec<I, T> as StoredVec>::ReadOnly,
+    starts: SharedRangeMap<Height, I>,
+}
+
+impl<I: VecIndex, T: PcoVecValue> LastBlocksReader<I, T> {
+    /// Appends the values at ascending `blocks` of a vector showing `len`: those that end a closed
+    /// range from its row, the others from `rest`. Ends where `rest`'s values do.
+    fn read_sorted_into(
+        &self,
+        len: usize,
+        blocks: &[usize],
+        out: &mut Vec<T>,
+        rest: impl FnOnce(&[usize], &mut Vec<T>),
+    ) {
+        let starts = self.starts.load();
+        // A row is read only for a range both vectors show closed: the open one, one whose row is
+        // not written yet and a reader bounded below the writer take the block itself.
+        let closed = starts.closed(len).min(self.rows.visible_len());
+        let (Some(&first), true) = (blocks.first(), closed > 0) else {
+            return rest(blocks, out);
+        };
+        // Row `r` is the block right before `starts[r + 1]`.
+        let row = starts
+            .starts()
+            .partition_point_in(1..closed + 1, |start| start.to_usize() <= first)
+            - 1;
+        let mut ends = (row..closed)
+            .zip(starts.starts().iter(row + 1..closed + 1))
+            .map(|(row, end)| (row, end.to_usize()))
+            .peekable();
+        let mut rows = Vec::new();
+        let mut others = Vec::new();
+        let from_rows = blocks
+            .iter()
+            .map(|&block| {
+                while ends.next_if(|&(_, end)| end <= block).is_some() {}
+                let row = ends.peek().filter(|&&(_, end)| end == block + 1);
+                match row {
+                    Some(&(row, _)) => rows.push(row),
+                    None => others.push(block),
+                }
+                row.is_some()
+            })
+            .collect::<Vec<_>>();
+        if rows.is_empty() {
+            return rest(blocks, out);
+        }
+
+        let values = self.rows.read_sorted_at(&rows);
+        if values.len() < rows.len() {
+            // Removed since the map was loaded: a rollback that reopens a day takes the rows around
+            // its midnight, those of blocks it keeps too.
+            return rest(blocks, out);
+        }
+        let mut rows = values.into_iter();
+        let mut others_values = Vec::with_capacity(others.len());
+        rest(&others, &mut others_values);
+        let mut others = others_values.into_iter();
+        out.reserve(blocks.len());
+        out.extend(from_rows.into_iter().map_while(|from_row| {
+            if from_row { rows.next() } else { others.next() }
+        }));
+    }
 }
 
 impl<T: PcoVecValue> AnyVec for SeriesReader<T> {
@@ -233,7 +379,12 @@ impl<T: PcoVecValue> AnyVec for SeriesReader<T> {
     }
 
     fn region_names(&self) -> Vec<String> {
-        [self.height.region_names(), self.day_closes.region_names()].concat()
+        let midnights = self.midnights.iter().flat_map(|m| m.rows.region_names());
+        [self.height.region_names(), self.day_closes.rows.region_names()]
+            .into_iter()
+            .flatten()
+            .chain(midnights)
+            .collect()
     }
 
     vecdb::any_vec_type_methods!(Height, T);
@@ -249,47 +400,14 @@ impl<T: PcoVecValue> ReadableVec<Height, T> for SeriesReader<T> {
     pass_on!(ReadableVec => height);
 
     fn read_sorted_into_at(&self, indices: &[usize], out: &mut Vec<T>) {
-        let day_starts = self.day_starts.load();
-        let starts = day_starts.starts();
-        // A close is read only for a day both vectors show closed: the open day, a day whose
-        // close is not written yet and a reader bounded below the writer take the block itself.
-        let closed =
-            closed_days(&day_starts, self.height.visible_len()).min(self.day_closes.visible_len());
-        let (Some(&first), true) = (indices.first(), closed > 0) else {
-            return self.height.read_sorted_into_at(indices, out);
-        };
-        // Day `next - 1` ends at `block` when day `next` starts right after it.
-        let mut next =
-            starts.partition_point_in(0..closed + 1, |&start| usize::from(start) <= first);
-        let mut days = Vec::new();
-        let mut blocks = Vec::new();
-        let from_days = indices
-            .iter()
-            .map(|&block| {
-                while next <= closed && usize::from(*starts.get(next).unwrap()) <= block {
-                    next += 1;
-                }
-                let ends_day = (1..=closed).contains(&next)
-                    && usize::from(*starts.get(next).unwrap()) == block + 1;
-                if ends_day {
-                    days.push(next - 1);
-                } else {
-                    blocks.push(block);
-                }
-                ends_day
-            })
-            .collect::<Vec<_>>();
-        if days.is_empty() {
-            return self.height.read_sorted_into_at(indices, out);
-        }
-
-        let mut days = self.day_closes.read_sorted_at(&days).into_iter();
-        let mut blocks = self.height.read_sorted_at(&blocks).into_iter();
-        out.reserve(indices.len());
-        // The per-block vector stops at its visible length, and so does the output.
-        out.extend(from_days.into_iter().map_while(|from_day| {
-            if from_day { days.next() } else { blocks.next() }
-        }));
+        let len = self.height.visible_len();
+        let from_height =
+            |blocks: &[usize], out: &mut Vec<T>| self.height.read_sorted_into_at(blocks, out);
+        self.day_closes
+            .read_sorted_into(len, indices, out, |blocks, out| match &self.midnights {
+                Some(midnights) => midnights.read_sorted_into(len, blocks, out, from_height),
+                None => from_height(blocks, out),
+            });
     }
 }
 

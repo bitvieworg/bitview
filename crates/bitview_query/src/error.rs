@@ -33,13 +33,15 @@ pub enum Error {
     #[error("'{series}' {answer}")]
     SeriesUnsupportedIndex { series: String, answer: String },
     #[error(
-        "Request weight {requested} exceeds maximum {max}: ask for at most {max_rows} rows of \
-         this, with start, end or limit, or use a coarser index where it has one"
+        "Request weight {requested} exceeds maximum {max}, which is {max_rows} rows of this: ask the same up to \
+         `end={next}`, then from `start={next}`. Or use a coarser index where it has one"
     )]
     WeightExceeded {
         requested: usize,
         max: usize,
         max_rows: usize,
+        /// The first row those leave out.
+        next: usize,
     },
     #[error("Too many unspent transaction outputs (more than {max})")]
     TooManyUtxos { max: usize },
@@ -55,6 +57,8 @@ pub enum Error {
     UnknownAddress,
     #[error("Transaction not found: this server's node doesn't see it")]
     UnknownTxid,
+    #[error("No proof: this server's node doesn't see this transaction in a block")]
+    UnprovenTxid,
     #[error("This mining pool does not exist: /api/v1/mining/pools lists every pool's slug")]
     UnknownPool,
     #[error("{0}")]
@@ -94,6 +98,17 @@ impl Error {
     #[inline]
     pub fn updating() -> Self {
         Self::StateUpdating(Updating::here())
+    }
+
+    /// A request the caller can fix, closed with one that works.
+    pub(crate) fn with_example(self, example: &str) -> Self {
+        match self {
+            Self::InvalidParam(message) => Self::InvalidParam(format!("{message}. Example: {example}")),
+            Self::LimitExceeded(message) => {
+                Self::LimitExceeded(format!("{message}. Example: {example}").into())
+            }
+            error => error,
+        }
     }
 
     /// Another process holds the database open: transient, never a reason to delete data.

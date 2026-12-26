@@ -484,9 +484,6 @@ fn check_reads<R: ReadableVec<usize, u64>>(v: &R, expect: &[Option<u64>], rng: &
         (u64::MAX, &want[..]),
         "{reader_type}"
     );
-    let mut visited = Vec::new();
-    v.for_each_range_dyn_at(from, to, &mut |value| visited.push(value));
-    assert_eq!(visited, want, "{reader_type}: visit");
     let mut chunks = Vec::new();
     v.for_each_chunk_at(from, to, &mut |at, chunk| {
         assert!(

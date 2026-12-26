@@ -11,7 +11,7 @@ use bitview_api::{BlindbitFilter, BlindbitFilterKind, BlindbitSpentIndex, Blindb
 use bitview_primitives::{BlockHash, Height, OutputType, Sats, SpentOutputHash, Timestamp, Tweak, TxIndex, Vout};
 use vecdb::{ReadableVec, VecIndex};
 
-use crate::{Error, OptionData, Query, ReadPin, Result, block_span, check_bound, end_span};
+use crate::{Error, OptionData, Query, ReadPin, Result, block_span, end_span};
 
 /// A published block the BlindBit routes answer for, with the pin it was resolved under: every
 /// read of the answer stays in that publication.
@@ -201,11 +201,7 @@ impl Query {
     /// A published block by height, pinned until the answer is built.
     pub fn blindbit_block(&self, height: Height) -> Result<BlindbitBlock> {
         let pin = self.pin_safe_lengths()?;
-        let published = pin.lengths().height;
-        check_bound(&pin, height, published)?;
-        if height >= published {
-            return Err(Error::NotFound("Height not indexed".into()));
-        }
+        self.check_published(height, pin.lengths().height, &pin)?;
         let hash = self
             .indexer()
             .vecs()

@@ -62,7 +62,7 @@ impl Query {
     ) -> Option<String> {
         let priced = series
             .iter()
-            .filter(|name| self.resolve_series_info(name).is_some_and(|info| info.is_priced()))
+            .filter(|name| self.series(name).is_some_and(|series| series.is_priced()))
             .map(|name| name.as_str())
             .collect::<Vec<_>>();
         if priced.is_empty() {
@@ -87,11 +87,10 @@ impl Query {
     pub(super) fn figure_in(&self, read: &SeriesRead, series: &SeriesName, index: Index, row: usize) -> Result<Figure> {
         let total = read.rows()?;
         let null_rows = self.get_entry(series, index)?.null_rows;
-        let resolved = self.resolve_series_info(series).ok_or_else(|| self.missing_series_error(series))?;
+        let resolved = self.series(series).ok_or_else(|| self.missing_series_error(series))?;
         let (is_priced, blocks) = (resolved.is_priced(), resolved.blocks());
-        let (window, statistic) = (resolved.window(), resolved.statistic());
-        let measure = resolved.measure().cloned();
-        let info = resolved.into_info();
+        let (window, statistic) = (resolved.window(), resolved.statistic);
+        let info = resolved.info();
 
         if row >= total {
             return Err(Error::NoData);
@@ -124,7 +123,7 @@ impl Query {
             height,
             meaning: info.description.map(|text| text.split("\n\n").next().unwrap_or_default().into()),
             value_type: info.value_type,
-            unit: measure,
+            unit: resolved.measure.clone(),
             index,
             row,
             time,
@@ -250,7 +249,7 @@ impl Figure {
     /// taken over ends at that block, whatever the row.
     fn write_when(&self, f: &mut Formatter<'_>) -> fmt::Result {
         let block = grouped(self.height);
-        let block_day = self.time.map(|time| day(time.into()));
+        let block_day = self.time.map(day);
         let over = match self.window {
             Some(Window::Days(1)) => Some("over the 24 hours to".into()),
             Some(Window::Days(days)) => Some(format!("over the {} days to", grouped(days))),
@@ -306,13 +305,18 @@ impl Figure {
 }
 
 /// Whether a row of `index` is a block or a period no longer than a day.
-fn is_within_a_day(index: Index) -> bool {
+pub(super) fn is_within_a_day(index: Index) -> bool {
     index == Index::Height || matches!(index.calendar(), Some(Calendar::Seconds(_) | Calendar::Days { size: 1, .. }))
 }
 
 /// `22 December 2026`.
-pub(super) fn day(time: JiffTimestamp) -> String {
-    time.strftime("%-d %B %Y").to_string()
+pub fn day(time: impl Into<JiffTimestamp>) -> String {
+    time.into().strftime("%-d %B %Y").to_string()
+}
+
+/// `22 December 2026, 14:05 UTC`.
+pub fn minute(time: impl Into<JiffTimestamp>) -> String {
+    time.into().strftime("%-d %B %Y, %H:%M UTC").to_string()
 }
 
 /// A value of `value_type` as a sentence writes it, and whether that says what the number measures: the unit's own words
@@ -320,13 +324,12 @@ pub(super) fn day(time: JiffTimestamp) -> String {
 pub(super) fn worded(value: &Value, value_type: &str) -> (String, bool) {
     let written = match (value_type, value) {
         ("Date", Value::String(date)) => {
-            date.parse::<Date>().map_or_else(|_| date.clone(), |date| day(Timestamp::from(date).into()))
+            date.parse::<Date>().map_or_else(|_| date.clone(), |date| day(Timestamp::from(date)))
         }
         ("Timestamp", Value::Number(seconds)) => seconds
             .as_u64()
             .and_then(|seconds| u32::try_from(seconds).ok())
-            .map(|seconds| JiffTimestamp::from(Timestamp::new(seconds)))
-            .map_or_else(|| seconds.to_string(), |time| format!("{}, {} UTC", day(time), time.strftime("%H:%M"))),
+            .map_or_else(|| seconds.to_string(), |seconds| minute(Timestamp::new(seconds))),
         ("Hashrate", Value::Number(rate)) => hashrate(rate.as_f64().unwrap_or_default()),
         ("OHLCDollars", Value::Array(prices)) => {
             let [open, high, low, close] = prices.as_slice() else {

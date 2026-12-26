@@ -55,7 +55,7 @@ pub(super) struct Listed<'a> {
 pub struct Found<'a> {
     /// Best first.
     pub series: Vec<Answer<'a>>,
-    /// The words it searched for, where one that nothing holds was read as another.
+    /// The question it searched for, where a word that nothing holds was read as another.
     pub searched_for: Option<String>,
     /// Whether it asks for the past: a series can be what was asked, its latest value isn't.
     pub dated: bool,
@@ -195,7 +195,7 @@ impl<'a> Search<'a> {
     /// that are what was asked. With `full`, only those that are, unless none is.
     pub(super) fn ask(&self, query: &str, itself: Option<&'a str>, limit: usize, full: bool) -> Found<'a> {
         let question = self.read(query);
-        if limit == 0 || asks_for_no_number(query) {
+        if limit == 0 || asks_for_no_number(question.searched_for.as_deref().unwrap_or(query)) {
             return Found::default();
         }
         let mut tally = Tally::default();

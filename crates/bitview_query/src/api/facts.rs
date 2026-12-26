@@ -2,12 +2,13 @@
 //! history, nor a transaction's inputs.
 
 use bitview_api::AddressChainStats;
+use bitview_mempool::Standing;
 use bitview_plugin_pools::pools;
 use bitview_primitives::{Address, BlockHash, Height, PoolSlug, Sats, Timestamp, Txid, VSize};
 use vecdb::{ReadMode, ReadableVec, VecIndex};
 
-use super::{addr::parse_addr, block::check_height};
-use crate::{Error, OptionData, Query, ReadPin, Result};
+use super::{addr::parse_addr, block::check_height, tx::Stands};
+use crate::{Error, OptionData, Query, Result};
 
 /// What names a block.
 pub enum BlockName {
@@ -41,7 +42,7 @@ pub enum TxFacts {
     },
     /// In the mempool.
     Waiting,
-    /// Out of the mempool, its place there taken by another.
+    /// Out of the mempool, its place there taken by another: the last version, when that was replaced too.
     Replaced { by: Txid },
     /// Neither in the chain nor in the mempool: this server's node doesn't see it, which says nothing of others'.
     Unseen,
@@ -64,7 +65,10 @@ impl Query {
             BlockName::Height(height) => check_height(&pin, height).map(|()| height),
             BlockName::Hash(hash) => self.height_by_hash_at(&hash, &pin),
         }
-        .map_err(|error| self.missing_here(error, &pin))?;
+        .map_err(|error| match error {
+            Error::NotFound(_) | Error::OutOfRange(_) if self.is_behind(pin.lengths().height) => Error::updating(),
+            error => error,
+        })?;
         let row = self.plugins().blocks_v1.rows.collect_one(height).data()?;
         let slug = PoolSlug::from(row.pool_slug as u8);
         Ok(BlockFacts {
@@ -82,25 +86,13 @@ impl Query {
         let (mempool, pin) = self.mempool_then_pin()?;
         let read = self.read_indexer_at(pin);
         let pin = read.pin();
-        let (index, height) = match read.resolve_confirmed_position(txid) {
-            Ok(position) => position,
-            Err(error) if Self::pool_answers(&error, pin) => {
-                let view = self.pending_view(mempool.as_deref(), pin)?;
-                let error = match view {
-                    Some((mempool, view)) if mempool.is_pending(txid, &view)? => return Ok(TxFacts::Waiting),
-                    Some((mempool, view)) => match mempool.replacer(txid, &view)? {
-                        Some(by) => return Ok(TxFacts::Replaced { by }),
-                        None => Self::unanswered(error, &view, txid),
-                    },
-                    // (No pool, or one that has stalled: it may be waiting.)
-                    None => Error::updating(),
-                };
-                return match self.missing_here(error, pin) {
-                    Error::UnknownTxid => Ok(TxFacts::Unseen),
-                    error => Err(error),
-                };
-            }
-            Err(error) => return Err(error),
+        let (index, height) = match read.stands(txid, mempool.as_deref())? {
+            Stands::Mined(index, height) => (index, height),
+            Stands::Pool(Standing::Waiting) => return Ok(TxFacts::Waiting),
+            Stands::Pool(Standing::Replaced { by }) => return Ok(TxFacts::Replaced { by }),
+            // While this server is behind its node, it may be in the blocks to come.
+            Stands::Pool(_) if self.is_behind(pin.lengths().height) => return Err(Error::updating()),
+            Stands::Pool(Standing::Dropped | Standing::Unknown) => return Ok(TxFacts::Unseen),
         };
         let lengths = pin.lengths();
         let vecs = self.indexer().vecs();
@@ -139,14 +131,5 @@ impl Query {
             height: pin.lengths().last_height().data()?,
             time: pin.tip_timestamp(),
         })
-    }
-
-    /// The error for something the chain at `pin` doesn't hold: while this server is behind its node, it may be in the
-    /// blocks to come.
-    fn missing_here(&self, error: Error, pin: &ReadPin) -> Error {
-        match error {
-            Error::UnknownTxid | Error::NotFound(_) | Error::OutOfRange(_) if self.is_behind(pin.lengths().height) => Error::updating(),
-            error => error,
-        }
     }
 }

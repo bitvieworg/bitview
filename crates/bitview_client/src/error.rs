@@ -1,6 +1,6 @@
 use std::fmt;
 
-use bitview_api::ErrorCode;
+use bitview_api::{ErrorCode, SeriesItemError};
 
 /// An HTTP error with its status and an optional recognized server code; client-side failures
 /// (connection, decoding, invalid selector) carry neither.
@@ -31,5 +31,15 @@ impl fmt::Display for BitviewError {
 }
 
 impl std::error::Error for BitviewError {}
+
+/// A series a bulk answer couldn't give: `item.into_data()?`.
+impl From<SeriesItemError> for BitviewError {
+    fn from(item: SeriesItemError) -> Self {
+        Self {
+            code: Some(item.error.code),
+            ..Self::new(item.to_string())
+        }
+    }
+}
 
 pub type Result<T> = std::result::Result<T, BitviewError>;

@@ -1,4 +1,4 @@
-use std::marker::PhantomData;
+use std::{marker::PhantomData, ops::Range};
 
 use bitview_traversable::AtLastBlock;
 use rangeindex::RangeMap;
@@ -32,28 +32,18 @@ impl<W: AtLastBlock> AsOf<W> {
 }
 
 impl<T: VecValue, SI: VecIndex, W: AtLastBlock> AggFold<Option<T>, SI, T> for AsOf<W> {
-    #[inline]
-    fn try_fold<
-        MI: VecIndex,
-        S: ReadableVec<SI, T> + ?Sized,
-        B,
-        E,
-        F: FnMut(B, Option<T>) -> Result<B, E>,
-    >(
+    fn read_into<MI: VecIndex, S: ReadableVec<SI, T> + ?Sized>(
         source: &S,
         mapping: &RangeMap<SI, MI>,
-        from: usize,
-        to: usize,
-        init: B,
-        f: F,
-    ) -> Result<B, E> {
+        periods: Range<usize>,
+        out: &mut Vec<Option<T>>,
+    ) {
         let source_len = source.visible_len();
-        read_sorted_optional(
+        out.extend(read_sorted_optional(
             source,
-            (from..to).map(|index| Self::height(mapping, index, source_len)),
+            periods.map(|index| Self::height(mapping, index, source_len)),
             true,
-        )
-        .try_fold(init, f)
+        ));
     }
 
     #[inline]

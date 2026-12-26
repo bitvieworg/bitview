@@ -100,8 +100,6 @@ const PRICE_NAMES = /** @type {Readonly<Record<string, string>>} */ (Object.free
 /** A count summed since the start: its month's color, not gray, which reads as off. */
 const SUM_COLOR = "blue";
 const PER_BLOCK_COLOR = "sky";
-/** OP_RETURN protocols whose counts are wrong until the blocks are read again, what's off said after their name. */
-const MISCOUNTED = /** @type {Readonly<Record<string, string>>} */ (Object.freeze({ bitproof: "all false matches", blockstack: "too high lately", eternityWall: "too high lately", memo: "mostly chance" }));
 /** @param {number} far @param {boolean} good */
 const polarLook = (far, good) => ((t) => ({ color: good ? wheelColor(t, 101, 120, 183) : wheelColor(t, 101, 85, 22) }))(Math.round(100 * Math.max(0, Math.min(1, far))));
 /** @param {string} key */
@@ -926,6 +924,8 @@ export function studioPresets(client, facts, report = (problem) => console.error
   const AMOUNT_EDGES = ["_1To10Sats", "_10To100Sats", "_100To1kSats", "_1kTo10kSats", "_10kTo100kSats", "_100kTo1mSats", "_1mTo10mSats", "_10mTo100mSats", "_1To10Btc", "_10To100Btc", "_100To1kBtc", "_1kTo10kBtc", "_10kTo100kBtc", "over100kBtc"];
 
   const m = t.market, sup = t.supply, mining = t.mining, blocks = t.blocks, tx = t.transactions, ct = t.cointime, cf = t.coinflow;
+  // Bedrock's modes, the branches with its measures: others (its plan, its bear lines) stand beside them.
+  const bedrockModes = entries(t.bedrock).filter(([, node]) => BEDROCK_MEASURES.every((measure) => node[measure]));
   const step = (/** @type {any} */ total) => `diff(${total.cumulative.name}, 1)`, txSteps = `${step(tx.count)} - ${step(blocks.count)}`;
   const underTenthSatVb = [tx.fees.zeroFee.txCount, tx.fees.txCountByFeeRate.under0p1SatVb];
   const underOneSatVb = [...underTenthSatVb, ...(/** @type {const} */ (["_0p1To0p25SatVb", "_0p25To0p5SatVb", "_0p5To1SatVb"])).map((key) => tx.fees.txCountByFeeRate[key])];
@@ -1053,10 +1053,10 @@ export function studioPresets(client, facts, report = (problem) => console.error
       section("Cost basis", market("Cost basis")),
       section("Bedrock", [
         section("Compare", BEDROCK_MEASURES.map((measure) => section(capitalized(measure), [
-          ...entries(entries(t.bedrock)[0][1][measure].floor).map(([key]) => chart(`${percentileLabel(percentile(key))} floor`, `Bedrock ${measure} ${percentileLabel(percentile(key))} floor by mode`, [price(), ...entries(t.bedrock).map(([mode, node], i, all) => series(node[measure].floor[key], modeName(mode), { color: ramp(all.length)[i] }))])),
-          chart("Profit rank by mode", `Bedrock ${measure} profit rank by mode`, [price(), ...entries(t.bedrock).map(([mode, node], i, all) => series(node[measure].inProfitShareRank, modeName(mode), { pane: 2, color: ramp(all.length)[i] }))]),
+          ...entries(bedrockModes[0][1][measure].floor).map(([key]) => chart(`${percentileLabel(percentile(key))} floor`, `Bedrock ${measure} ${percentileLabel(percentile(key))} floor by mode`, [price(), ...bedrockModes.map(([mode, node], i, all) => series(node[measure].floor[key], modeName(mode), { color: ramp(all.length)[i] }))])),
+          chart("Profit rank by mode", `Bedrock ${measure} profit rank by mode`, [price(), ...bedrockModes.map(([mode, node], i, all) => series(node[measure].inProfitShareRank, modeName(mode), { pane: 2, color: ramp(all.length)[i] }))]),
         ]))),
-        ...entries(t.bedrock).map(([mode, node]) => section(modeName(mode), BEDROCK_MEASURES.map((measure) => {
+        ...bedrockModes.map(([mode, node]) => section(modeName(mode), BEDROCK_MEASURES.map((measure) => {
           const version = node[measure], named = `${measure}, ${mode}`;
           // The landscape stops at the 99.9th-percentile floor, as the Bedrock page's; the deeper two are on "Floors".
           const edges = [
@@ -1298,7 +1298,7 @@ export function studioPresets(client, facts, report = (problem) => console.error
             ...parts(["Outputs", "Number of OP_RETURN outputs by protocol"], ["Output share", "Share of OP_RETURN outputs by protocol"], entries(t.opReturn.protocols).map(([key, node], i, all) => series(node.outputCount.sum._1m, protocolName(key), { color: ramp(all.length)[i] })), "_1m"),
             chart("Transaction share", "Share of transactions by OP_RETURN protocol", entries(t.opReturn.protocols).map(([key, node], i, all) => series(node.txShare._1m, protocolName(key), { color: ramp(all.length)[i] })), { window: "_1m" }),
           ]),
-          ...entries(t.opReturn.protocols).map(([key, node]) => section(shownAs(client.OP_RETURN_KIND_NAMES[key], protocolName(key)), opReturnCharts(node, (what) => `OP_RETURN ${what}: ${protocolName(key)}`))),
+          ...entries(t.opReturn.protocols).map(([key, node]) => section(protocolName(key), opReturnCharts(node, (what) => `OP_RETURN ${what}: ${protocolName(key)}`))),
         ]),
         section("Policies", [
           section("Compare", [
@@ -1394,8 +1394,7 @@ export function studioPresets(client, facts, report = (problem) => console.error
   }
   /** @param {string} key */
   function protocolName(key) {
-    const name = client.OP_RETURN_KIND_NAMES[key], off = MISCOUNTED[key];
-    return off ? `${name} (${off})` : name;
+    return client.OP_RETURN_KIND_NAMES[key];
   }
   /** @param {string} key */
   function versionName(key) {

@@ -4,7 +4,7 @@ use crate::{Creations, History, SharedState, Reader, Spends};
 
 /// Read-only files of the published history. Snapshot writes never change what an open view reads;
 /// the caller keeps producers from rewinding below the ceiling it reads at. No writer locks,
-/// truncation, directory creation, or full journal-index copies occur here.
+/// truncation or directory creation occur here.
 pub struct View {
     history: History,
     spends: Spends,

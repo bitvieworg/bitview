@@ -104,11 +104,12 @@ impl Client {
         Ok(Height::from(r.0))
     }
 
-    /// The best chain's tip height and the node's estimate of its block and undo files' bytes
+    /// The height of the best chain of headers, past the blocks while the node catches up, and the node's estimate of its
+    /// block and undo files' bytes
     /// (`size_on_disk`), from one `getblockchaininfo`: one moment, one method the node must allow.
     pub fn get_tip_height_and_blocks_size(&self) -> Result<(Height, u64)> {
         let info = self.get_blockchain_info()?;
-        Ok((Height::from(info.blocks as u64), info.size_on_disk))
+        Ok((Height::from(info.headers as u64), info.size_on_disk))
     }
 
     pub fn get_block_header_info<'a, H>(&self, hash: &'a H) -> Result<GetBlockHeaderVerbose>
@@ -122,6 +123,20 @@ impl Client {
     /// The tip of every branch the node knows, the best chain's included.
     pub fn get_chain_tips(&self) -> Result<Vec<GetChainTip>> {
         self.0.call_with_retry("getchaintips", &NO_ARGS)
+    }
+
+    /// Whether the node knows of 1 to `within` blocks past `last`, each of its best branches going on from the block it has
+    /// connected there: that block then stays while it connects them. False in any doubt, a refused call included.
+    pub fn goes_on_from(&self, last: Height, within: u32) -> bool {
+        let Ok(mut tips) = self.get_chain_tips() else {
+            return false;
+        };
+        // The best by height, whatever else its status: blocks that came and aren't connected yet change it.
+        tips.retain(|tip| tip.status != "invalid");
+        let best = tips.iter().map(|tip| tip.height).max().unwrap_or_default();
+        tips.retain(|tip| tip.height == best);
+        (1..=within).contains(&best.saturating_sub(*last))
+            && tips.iter().all(|tip| tip.height - tip.branchlen >= *last)
     }
 
     /// The canonical block hashes of the inclusive height range `start..=end`, in height order,
@@ -255,11 +270,21 @@ impl Client {
         out
     }
 
+    /// The block of that hash, wherever the node keeps it.
+    pub fn get_block(&self, hash: &BlockHash) -> Result<bitcoin::Block> {
+        let hash: &BitcoinBlockHash = hash.into();
+        let hex: String = self.0.call_with_retry("getblock", &(hash, 0))?;
+        let block: bitcoin::Block = encode::deserialize_hex(&hex)?;
+        // (Core sends what its file holds, unread.)
+        if block.block_hash() != *hash {
+            return Err(Error::NotFound(format!("Bitcoin Core's copy of block {hash} is damaged")));
+        }
+        Ok(block)
+    }
+
     /// Block `hash`'s transactions and what their inputs spend (`getblock` raw, decoded once).
     pub fn get_block_spends(&self, hash: &BlockHash) -> Result<BlockSpends> {
-        let bitcoin_hash: &BitcoinBlockHash = hash.into();
-        let hex: String = self.0.call_with_retry("getblock", &(bitcoin_hash, 0))?;
-        let block: bitcoin::Block = encode::deserialize_hex(&hex)?;
+        let block = self.get_block(hash)?;
         let mut spends = Vec::new();
         let txids = block
             .txdata
@@ -356,6 +381,11 @@ impl Client {
         self.0.silent_since()
     }
 
+    /// How many other nodes the node is connected to, in or out.
+    pub fn get_connection_count(&self) -> Result<u32> {
+        self.0.call_with_retry("getconnectioncount", &NO_ARGS)
+    }
+
     /// Whether the node deletes old block files.
     pub fn is_pruned(&self) -> Result<bool> {
         Ok(self.get_blockchain_info()?.pruned)
@@ -378,6 +408,23 @@ impl Client {
     pub fn check_synced(&self) -> Result<()> {
         let info = self.get_blockchain_info()?;
         if info.synced() { Ok(()) } else { Err(Error::NodeNotReady(info.progress())) }
+    }
+
+    /// Whether the node has every block there is, as far as its peers told it. Just started, it knows what it knew when it
+    /// stopped, and is synced with that. A regtest node has no peers, and one that refuses the call can't be asked.
+    pub fn is_current(&self) -> Result<bool> {
+        #[derive(serde::Deserialize)]
+        struct Peer {
+            /// The last header it has in common with the node, -1 before it sent any.
+            synced_headers: i64,
+        }
+        // The peers first: what one told by then, the headers below count.
+        let told = self
+            .0
+            .call_with_retry::<Vec<Peer>, _>("getpeerinfo", &NO_ARGS)
+            .map_or(true, |peers| peers.iter().any(|peer| peer.synced_headers >= 0));
+        let info = self.get_blockchain_info()?;
+        Ok(info.synced() && (told || info.chain == "regtest"))
     }
 
     /// Waits until the node is [`GetBlockchainInfo::synced`]: a new node answers 0 headers and 0 blocks before it has

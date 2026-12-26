@@ -36,7 +36,7 @@ impl ValuePerBlockCumulativeRolling {
     ) -> Result<Self> {
         let sum_version = version + VERSION;
         let version = sum_version + VERSION;
-        let cumulative = ValuePerBlock::import(db, &format!("{name}_cumulative"), version, indexes)?;
+        let cumulative = ValuePerBlock::import_windowed(db, &format!("{name}_cumulative"), version, indexes)?;
         let (sats, cents) = (&cumulative.sats.resolutions, &cumulative.cents.resolutions);
         Ok(Self {
             block: LazyValueBlock::from_cumulative(name, version, sats, cents),

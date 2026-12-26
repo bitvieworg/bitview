@@ -74,6 +74,10 @@ pub fn parse_canonical_body(
         let tx = Transaction::consensus_decode_from_finite_reader(&mut cursor)?;
         txdata.push(tx);
     }
+    // Bytes left over would be taken for the last transaction's, and its txid hashed over them.
+    if cursor.position() as usize != len {
+        return Err(Error::Internal("Block shorter than its frame"));
+    }
 
     Ok(ReadBlock::new(
         height,

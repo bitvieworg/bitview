@@ -16,7 +16,6 @@ pub struct LiveState<S> {
     hash: Option<BlockHash>,
     version: Version,
     state: S,
-    prices: Vec<Cents>,
 }
 
 /// Hash of the last block before `len`, identifying the chain a replay ends on.
@@ -71,14 +70,14 @@ pub trait Replay {
 
 /// Resumes `plugin`'s replay at the furthest height its outputs, checkpoints and retained state
 /// agree on (rolling back or restarting from genesis otherwise), runs `replay` over the heights
-/// left with the spot prices from genesis, and retains the state for the next update.
+/// left with every block's price (`prices`), and retains the state for the next update.
 pub fn run<R: Replay>(
     plugin: &mut R,
     version: Version,
     indexer: &Indexer,
-    spot: &impl ReadableVec<Height, Cents>,
+    prices: &[Cents],
     exit: &Exit,
-    replay: impl FnOnce(&mut R, &mut R::State, Range<usize>, &[Cents]) -> Result<()>,
+    replay: impl FnOnce(&mut R, &mut R::State, Range<usize>) -> Result<()>,
 ) -> Result<()> {
     let live = plugin.live().take();
     // Read before `validate`, which resets the checkpoints on a version change.
@@ -87,7 +86,7 @@ pub fn run<R: Replay>(
         let _lock = exit.lock();
         plugin.validate(version)?
     };
-    let end = indexer.vecs().blocks.blockhash.len().min(spot.len());
+    let end = indexer.vecs().blocks.blockhash.len().min(prices.len());
     let mut start = resume.map_or(0, |len| {
         usize::from(indexer.compute_start().height)
             .min(end)
@@ -99,7 +98,7 @@ pub fn run<R: Replay>(
         .filter(|s| resume.is_some() && s.end == start && s.hash == hash && s.version == version);
     let reuse = live.is_some();
     let wanted = start;
-    let (mut state, mut prices) = live.map_or_else(Default::default, |s| (s.state, s.prices));
+    let mut state = live.map_or_else(Default::default, |s| s.state);
     if !reuse && start > 0 {
         start = {
             let _lock = exit.lock();
@@ -125,15 +124,12 @@ pub fn run<R: Replay>(
         indexer.rewrite_from(Height::ZERO, || plugin.reset())?;
         state = R::State::default();
     }
-    prices.truncate(start);
-    crate::read_basis_prices(spot, end, &mut prices);
-    replay(plugin, &mut state, start..end, &prices)?;
+    replay(plugin, &mut state, start..end)?;
     *plugin.live() = Some(LiveState {
         end,
         hash: tip_hash(indexer, end),
         version,
         state,
-        prices,
     });
     Ok(())
 }

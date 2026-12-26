@@ -2,7 +2,7 @@
 
 use rustc_hash::FxHashSet;
 
-use super::{Search, index::rarity, words::{Period, Word, asked, asking, length, stem}};
+use super::{Search, index::rarity, words::{Period, Word, asked, asking, length, stem, tokens}};
 
 /// What turns a question round: no series says it answers one of these.
 const TURNS: [&str; 5] = ["not", "no", "isnt", "arent", "without"];
@@ -31,6 +31,7 @@ pub(super) struct Question {
     pub(super) all: f32,
     pub(super) whole: f32,
     pub(super) kind: Option<Kind>,
+    /// The question as it was read, where a word was corrected.
     pub(super) searched_for: Option<String>,
 }
 
@@ -59,14 +60,20 @@ pub(super) enum Kind {
 }
 
 impl Search<'_> {
-    /// Reads a question: its words as ours, a half-typed last one finished, one that nothing holds read as the nearest.
+    /// Reads a question: its words as ours. One with a mistyped word is corrected first, and from there on is the question
+    /// spelled right: its period, its date and the kind of number it asks for too.
     pub(super) fn read(&self, query: &str) -> Question {
-        let (mut asked, period, dated) = asked(query);
+        let mut said = asked(query);
+        let (searched_for, sure) = self.corrected(query, &said.0).unzip();
+        if let Some(corrected) = &searched_for {
+            said = asked(corrected);
+        }
+        let (asked, period, dated) = said;
         let mut question = Question {
             words: Vec::new(),
             together: Vec::new(),
             need: Vec::new(),
-            exact: !query.contains(is_foreign) && !asked.iter().any(|word| TURNS.contains(&word.said.as_str())),
+            exact: sure != Some(false) && !query.contains(is_foreign) && !asked.iter().any(|word| TURNS.contains(&word.said.as_str())),
             dated,
             period,
             length: period.and_then(|period| self.places.get(length(period).as_str()).copied()),
@@ -74,8 +81,8 @@ impl Search<'_> {
             id_run: None,
             all: 0.0,
             whole: 0.0,
-            kind: Kind::asked(query),
-            searched_for: None,
+            kind: Kind::asked(searched_for.as_deref().unwrap_or(query)),
+            searched_for,
         };
         let hold = |question: &mut Question, place: u32, itself: bool| {
             let held = &self.held[place as usize];
@@ -103,29 +110,6 @@ impl Search<'_> {
                 question.exact = false;
                 continue;
             }
-            if self.held_place(&asked[at].said).is_none()
-                && let Some(typed) = &asked[at].typed
-                && let Some(meant) = self.meant(typed, at == last)
-            {
-                let slipped = typed.len() > 4 || is_slip_of_finger(typed.as_bytes(), meant.as_bytes());
-                asked[at] = Word { said: stem(meant), typed: Some(meant.to_owned()) };
-                question.searched_for = Some(String::new());
-                let small = self.small.contains(&asked[at].said);
-                question.exact &= slipped && !small;
-                if small {
-                    continue;
-                }
-                if !seen.insert(asked[at].said.clone()) {
-                    // (Typed in two parts, "retarg et": the two joined are the word, which stands for itself.)
-                    let place = self.held_place(&asked[at].said);
-                    let joined = question.words.iter_mut().find(|asked| Some(asked.word) == place && !asked.itself);
-                    if let Some(joined) = joined {
-                        joined.itself = true;
-                        question.all += joined.rarity;
-                    }
-                    continue;
-                }
-            }
             match self.held_place(&asked[at].said) {
                 Some(place) => hold(&mut question, place, true),
                 None => {
@@ -144,11 +128,32 @@ impl Search<'_> {
         question.need = question.together.iter().filter(needed).copied().collect();
         question.id_run =
             question.run.as_ref().filter(|_| !question.need.is_empty()).map(|run| run.iter().filter(needed).copied().collect());
-        if question.searched_for.is_some() {
-            let words = asked.iter().map(|word| word.typed.clone().unwrap_or_else(|| word.said.clone()));
-            question.searched_for = Some(words.chain(period.map(length)).collect::<Vec<_>>().join(" "));
-        }
         question
+    }
+
+    /// `query`, of these `words`, with each one that nothing holds as the nearest of ours, and whether that is sure: a small
+    /// word, or a short one changed, is a guess. `None` when there is none to correct.
+    fn corrected(&self, query: &str, words: &[Word]) -> Option<(String, bool)> {
+        let ends_word = |c: char| !(c.is_ascii_alphanumeric() || matches!(c, '\'' | '’'));
+        let mut corrected: Option<String> = None;
+        let mut sure = true;
+        for (at, word) in words.iter().enumerate() {
+            if self.small.contains(&word.said) || self.held_place(&word.said).is_some() {
+                continue;
+            }
+            let Some(typed) = &word.typed else { continue };
+            let Some(meant) = self.meant(typed, at + 1 == words.len()) else { continue };
+            sure &= typed.len() > 4 || is_slip_of_finger(typed.as_bytes(), meant.as_bytes());
+            sure &= !self.small.contains(&stem(meant));
+            let text = corrected.get_or_insert_with(|| query.to_lowercase());
+            *text = (text.split_inclusive(ends_word))
+                .map(|part| {
+                    let word = part.trim_end_matches(ends_word);
+                    if tokens(word) == [typed.as_str()] { [meant, &part[word.len()..]].concat() } else { part.to_owned() }
+                })
+                .collect();
+        }
+        Some((corrected?, sure))
     }
 
     /// The place of a word a figure holds.
@@ -160,7 +165,7 @@ impl Search<'_> {
     /// ("addr count") or mistyped, whichever makes the more used word.
     fn meant(&self, typed: &str, last: bool) -> Option<&str> {
         let finished = self.finished(typed).filter(|_| last || typed.len() > 3);
-        let corrected = if last && finished.is_some() { None } else { self.corrected(typed) };
+        let corrected = if last && finished.is_some() { None } else { self.nearest(typed) };
         finished.into_iter().chain(corrected).max_by_key(|(uses, _)| *uses).map(|(_, word)| word)
     }
 
@@ -179,7 +184,7 @@ impl Search<'_> {
     }
 
     /// Our word one slip away from `typed`, the most used, and how much: one with the same first letter counts four times.
-    fn corrected(&self, typed: &str) -> Option<(u32, &str)> {
+    fn nearest(&self, typed: &str) -> Option<(u32, &str)> {
         if typed.len() < 4 || !typed.is_ascii() || typed.contains(|c: char| c.is_ascii_digit()) {
             return None;
         }

@@ -1,13 +1,13 @@
 use bitview_primitives::Index;
 
-/// What a released id no longer answers, and what to ask for instead: an id that is gone, or a
-/// series' own id where its periods are. Whoever still asks reads it in the error, on every way in.
-/// A plugin declares its own beside the code that named the id.
+/// A series that no longer answers over a longer period, and what to ask for instead. Whoever still
+/// asks reads it in the error, on every way in. A plugin declares its own beside the code that names
+/// the series; an id that is gone is in `website/changes/names.txt`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Retired {
-    /// The id asked for.
+    /// The series' id.
     pub name: String,
-    /// What became of it and why, the words after the id: "is gone: it added up ..".
+    /// What became of it and why, the words after the id: "is by block only: ..".
     pub what: &'static str,
     /// What to ask for, best first: what it is ("the day's different addresses"), its series and
     /// its index.

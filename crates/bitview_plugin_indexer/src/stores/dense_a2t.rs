@@ -1,6 +1,7 @@
 use std::{
     fs::{self, File, OpenOptions},
     io::{self, Write},
+    ops::Range,
     os::unix::fs::FileExt,
     path::{Path, PathBuf},
     sync::{
@@ -305,8 +306,11 @@ struct ChunkBuf {
 }
 
 impl ChunkBuf {
-    fn from_txs(txs: Vec<u32>) -> Self {
-        Self { txs, start: 0 }
+    /// Those of `txs`, sorted, that lie in `range`.
+    fn new(mut txs: Vec<u32>, range: &Range<u32>) -> Self {
+        txs.truncate(txs.partition_point(|&tx| tx < range.end));
+        let start = txs.partition_point(|&tx| tx < range.start);
+        Self { txs, start }
     }
 
     #[inline]
@@ -326,9 +330,8 @@ impl ChunkBuf {
 
 struct ActiveFrozenIter {
     frozen: Arc<DenseA2t>,
-    before: u32,
+    range: Range<u32>,
     overflow: Option<(OverflowEntry, OverflowIndex)>,
-    active_chunks: usize,
     next_front_chunk: usize,
     next_back_chunk: usize,
     front: ChunkBuf,
@@ -336,14 +339,9 @@ struct ActiveFrozenIter {
 }
 
 impl ActiveFrozenIter {
-    fn load_chunk(&self, chunk: usize) -> Result<Vec<u32>> {
+    fn load_chunk(&self, chunk: usize) -> Result<ChunkBuf> {
         let (entry, index) = self.overflow.as_ref().expect("overflow chunk source");
-        let mut txs = self.frozen.read_overflow_chunk(*entry, index, chunk)?;
-        if chunk + 1 == self.active_chunks && self.before < self.frozen.frozen_tx_end {
-            let cut = txs.partition_point(|&t| t < self.before);
-            txs.truncate(cut);
-        }
-        Ok(txs)
+        Ok(ChunkBuf::new(self.frozen.read_overflow_chunk(*entry, index, chunk)?, &self.range))
     }
 }
 
@@ -351,27 +349,28 @@ enum LazyIterState {
     Uninit {
         frozen: Arc<DenseA2t>,
         addr_index: u32,
-        before: u32,
+        range: Range<u32>,
     },
     Active(Box<ActiveFrozenIter>),
     Done,
 }
 
-/// Lazy double-ended iterator over an address's frozen txs (`< before`), covering both inline and
+/// Lazy double-ended iterator over an address's frozen txs in a range, covering both inline and
 /// whale addresses while avoiding any file I/O when a chained live iterator already satisfies
-/// `.rev().take(n)`.
+/// `.rev().take(n)`. A whale's costs its index and one chunk to begin, from either end; two from the front where the
+/// range starts after the last tx of one chunk and before the first of the next.
 pub(crate) struct LazyFrozenAddrTxIter {
     state: LazyIterState,
 }
 
 impl LazyFrozenAddrTxIter {
-    pub(crate) fn new(frozen: Option<Arc<DenseA2t>>, addr_index: u32, before: u32) -> Self {
+    pub(crate) fn new(frozen: Option<Arc<DenseA2t>>, addr_index: u32, range: Range<u32>) -> Self {
         let state = match frozen {
-            Some(f) if before > 0 && addr_index < f.frozen_addr_count => LazyIterState::Uninit {
-                frozen: f,
-                addr_index,
-                before,
-            },
+            Some(frozen)
+                if range.start < range.end.min(frozen.frozen_tx_end) && addr_index < frozen.frozen_addr_count =>
+            {
+                LazyIterState::Uninit { frozen, addr_index, range }
+            }
             _ => LazyIterState::Done,
         };
         Self { state }
@@ -382,7 +381,7 @@ impl LazyFrozenAddrTxIter {
             let LazyIterState::Uninit {
                 frozen,
                 addr_index,
-                before,
+                range,
             } = std::mem::replace(&mut self.state, LazyIterState::Done)
             else {
                 unreachable!()
@@ -390,37 +389,33 @@ impl LazyFrozenAddrTxIter {
 
             if let Some(entry) = frozen.find_overflow(addr_index) {
                 let index = frozen.load_overflow_index(entry)?;
-                let active_chunks = index.first_txs.partition_point(|&t| t < before);
-                if active_chunks == 0 {
+                let end_chunk = index.first_txs.partition_point(|&tx| tx < range.end);
+                if end_chunk == 0 {
                     return Ok(None);
                 }
+                // The last that begins at or before the range does: those before it end before it.
+                let first_chunk = index.first_txs.partition_point(|&tx| tx <= range.start).saturating_sub(1);
                 self.state = LazyIterState::Active(Box::new(ActiveFrozenIter {
                     frozen,
-                    before,
+                    range,
                     overflow: Some((entry, index)),
-                    active_chunks,
-                    next_front_chunk: 0,
-                    next_back_chunk: active_chunks,
+                    next_front_chunk: first_chunk,
+                    next_back_chunk: end_chunk,
                     front: ChunkBuf::default(),
                     back: ChunkBuf::default(),
                 }));
             } else {
-                let mut txs = frozen.get_inline_txs(addr_index)?;
-                if before < frozen.frozen_tx_end {
-                    let cut = txs.partition_point(|&t| t < before);
-                    txs.truncate(cut);
-                }
+                let txs = frozen.get_inline_txs(addr_index)?;
                 if txs.is_empty() {
                     return Ok(None);
                 }
                 self.state = LazyIterState::Active(Box::new(ActiveFrozenIter {
+                    front: ChunkBuf::new(txs, &range),
                     frozen,
-                    before,
+                    range,
                     overflow: None,
-                    active_chunks: 0,
                     next_front_chunk: 0,
                     next_back_chunk: 0,
-                    front: ChunkBuf::from_txs(txs),
                     back: ChunkBuf::default(),
                 }));
             }
@@ -462,13 +457,13 @@ impl LazyFrozenAddrTxIter {
                     chunk
                 };
                 match active.load_chunk(chunk) {
-                    Ok(txs) => {
+                    Ok(loaded) => {
                         let target = if BACK {
                             &mut active.back
                         } else {
                             &mut active.front
                         };
-                        *target = ChunkBuf::from_txs(txs);
+                        *target = loaded;
                         continue;
                     }
                     Err(e) => {

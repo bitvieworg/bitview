@@ -18,6 +18,12 @@ pub struct SyncStatus {
     /// and `blocks_behind` are as it last gave them
     #[schemars(extend("format" = "date-time"))]
     pub node_silent_since: Option<String>,
+    /// Since when the Bitcoin node has had no connection to any other node (ISO 8601), so that no
+    /// block reaches it from the network: when the server first found it so. Until it has one again,
+    /// blocks may exist that `tip_height` doesn't count. Null while it has one, and if it refuses
+    /// `getconnectioncount`. A test chain run on a single node is always without one
+    #[schemars(extend("format" = "date-time"))]
+    pub node_alone_since: Option<String>,
     /// Human-readable timestamp of the last indexed block (ISO 8601)
     #[schemars(extend("format" = "date-time"))]
     pub last_indexed_at: String,

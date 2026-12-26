@@ -1,12 +1,13 @@
-use bitview_plugin_indexer::SafeLengths;
-use bitview_primitives::{Date, Day1};
-use bitview_api::{TimePeriod, UtxoChanges, UtxoOrigins, UtxoSet, UtxoSetDiff};
-use bitview_primitives::{Bitcoin, BlockHash, Height, Index, Sats};
-use bytes::Bytes;
-use statedb::{Amount, BlockDiff, Reader, View};
+use std::{ops::Deref, sync::Arc};
 
-use super::{json, mining::start_height};
-use crate::{Error, OptionData, Query, ReadPin, Result, check_bound};
+use bitview_api::{HeightOrDate, TimePeriod, UtxoChanges, UtxoOrigins, UtxoSet, UtxoSetDiff};
+use bitview_primitives::{Bitcoin, Date, Height, Index, Sats};
+use bytes::Bytes;
+use serde_json::to_writer;
+use statedb::{Amount, BlockDiff, Reader, State, View};
+
+use super::{ResolvedPoint, json, mining::start_height};
+use crate::{Error, OptionData, Query, Result};
 
 fn btc(sats: u64) -> Bitcoin {
     Bitcoin::from(Sats::new(sats))
@@ -80,60 +81,73 @@ impl ByHeight {
     }
 }
 
-/// The published blocks a point covers: one block, or a UTC day's blocks. It keeps the pin it was
-/// resolved under and the history opened under it, which its bodies read: the tag and the body
-/// come from one publication, and no file is opened twice.
+/// The blocks a request about the UTXO set names, and the set's history opened under their pin, which
+/// its bodies read: no file is opened twice.
 pub struct UtxoSetPoint {
-    pub(super) pin: SafeLengths,
+    point: ResolvedPoint,
     view: View,
-    pub(super) first: Height,
-    pub(super) last: Height,
-    hash: BlockHash,
-    date: Date,
-    settled: bool,
+    pub(super) date: Date,
+}
+
+impl Deref for UtxoSetPoint {
+    type Target = ResolvedPoint;
+
+    fn deref(&self) -> &ResolvedPoint {
+        &self.point
+    }
 }
 
 impl UtxoSetPoint {
-    /// The last covered block's hash.
-    pub fn hash(&self) -> &BlockHash {
-        &self.hash
-    }
-
-    /// Whether the URL pins the point below the reorg window: appends never change it.
-    pub fn is_settled(&self) -> bool {
-        self.settled
-    }
-
     /// A reader of the point's history through the blocks its pin publishes: the point lies
     /// within them.
     fn reader(&self) -> Result<Reader<'_>> {
         Ok(self.view.reader(usize::from(self.pin.lengths().height))?)
     }
 
-    /// The set after block `last`, as the JSON of `UtxoSet`: its origins by creation height, or
-    /// summed by the period of `index` (one `Index::is_period` holds for) that height is in.
-    pub fn set_json(&self, q: &Query, index: Option<Index>) -> Result<Bytes> {
+    /// The set after block `last`.
+    pub(super) fn state(&self) -> Result<Arc<State>> {
         // At the tip, borrows the published state rather than cloning it.
         let state = self.reader()?.state_shared_at(usize::from(self.last) + 1)?;
         if state.hash() != *self.hash {
             return Err(Error::updating());
         }
-        let (counts, sats, total) = (state.counts(), state.sats(), state.total());
-        let Some(index) = index else {
-            return self.set_body(total, counts, sats);
-        };
-        let starts = q.period_starts(index, self.last);
-        self.set_body(total, &sum_periods(counts, &starts), &sum_periods(sats, &starts))
+        Ok(state)
     }
 
-    fn set_body<C: Copy + Into<u64>>(&self, total: Amount, counts: &[C], sats: &[u64]) -> Result<Bytes> {
-        let mut body = Vec::with_capacity(256 + 16 * sats.len());
+    /// The set after block `last`, as the JSON of `UtxoSet`: its origins by creation height, or
+    /// summed by the period of `index` (one `Index::is_period` holds for) that height is in.
+    pub fn set_json(&self, q: &Query, index: Option<Index>) -> Result<Bytes> {
+        let state = self.state()?;
+        let (counts, sats, total) = (state.counts(), state.sats(), state.total());
+        let Some(index) = index else {
+            return self.set_body(total, None, counts, sats);
+        };
+        let starts = q.period_starts(index, self.last);
+        let dates = (0..starts.len()).map(|row| index.index_to_date(row)).collect::<Option<Vec<_>>>();
+        self.set_body(total, dates, &sum_periods(counts, &starts), &sum_periods(sats, &starts))
+    }
+
+    /// `dates` name the rows of `counts` and `sats`, where a row is a day or longer.
+    fn set_body<C: Copy + Into<u64>>(
+        &self,
+        total: Amount,
+        dates: Option<Vec<Date>>,
+        counts: &[C],
+        sats: &[u64],
+    ) -> Result<Bytes> {
+        let mut body = Vec::with_capacity(256 + 16 * sats.len() + 13 * dates.as_ref().map_or(0, Vec::len));
         json::open(&mut body, self.last, &self.hash, &self.date)?;
         json::key(&mut body, "count");
         json::append(&mut body, total.count, json::int);
         json::key(&mut body, "supply");
         json::append(&mut body, total.sats, json::decimal::<8>);
-        body.extend_from_slice(b",\"origins\":{\"count\":");
+        body.extend_from_slice(b",\"origins\":{");
+        if let Some(dates) = &dates {
+            body.extend_from_slice(b"\"date\":");
+            to_writer(&mut body, dates)?;
+            body.push(b',');
+        }
+        body.extend_from_slice(b"\"count\":");
         json::append_array(&mut body, counts, |out, &count| {
             json::int(out, 0, count.into())
         });
@@ -150,6 +164,7 @@ impl UtxoSetPoint {
                 count: total.count,
                 supply: btc(total.sats),
                 origins: UtxoOrigins {
+                    date: dates,
                     count: counts.iter().map(|&count| count.into()).collect(),
                     supply: sats.iter().map(|&sats| btc(sats)).collect(),
                 },
@@ -226,50 +241,20 @@ impl UtxoSetPoint {
 }
 
 impl Query {
-    pub fn utxo_set_point_latest(&self) -> Result<UtxoSetPoint> {
-        let (pin, view, last) = self.utxo_set_tip()?;
-        self.utxo_set_point(pin, view, last, last, false)
+    /// `point` among the blocks both the UTXO set's history and the chain publish.
+    pub fn utxo_set_point(&self, point: Option<HeightOrDate>) -> Result<UtxoSetPoint> {
+        let pin = self.pin_safe_lengths()?;
+        let view = self.plugins().utxo_set.view()?;
+        let end = view.len_within(usize::from(pin.lengths().height));
+        let point = self.resolve_point_below(end, point, pin)?;
+        Ok(UtxoSetPoint { date: self.block_date(point.last)?, point, view })
     }
 
     /// The blocks of the past 24 hours, as the `_24h` series have them.
-    pub(super) fn utxo_set_point_past_day(&self) -> Result<UtxoSetPoint> {
-        let (pin, view, last) = self.utxo_set_tip()?;
-        let first = start_height(self, TimePeriod::Day, last)?;
-        self.utxo_set_point(pin, view, first, last, false)
-    }
-
-    fn utxo_set_tip(&self) -> Result<(ReadPin, View, Height)> {
-        let pin = self.pin_safe_lengths()?;
-        let (view, end) = self.utxo_set_view(&pin)?;
-        if end == 0 {
-            return Err(Error::NotFound("No published UTXO set".into()));
-        }
-        Ok((pin, view, Height::from(end - 1)))
-    }
-
-    pub fn utxo_set_point_height(&self, height: Height) -> Result<UtxoSetPoint> {
-        let pin = self.pin_safe_lengths()?;
-        check_bound(&pin, height, pin.lengths().height)?;
-        let (view, end) = self.utxo_set_view(&pin)?;
-        if usize::from(height) >= end {
-            return Err(Error::NotFound(format!("Block {height} is not published")));
-        }
-        let settled = pin.lengths().is_settled(height);
-        self.utxo_set_point(pin, view, height, height, settled)
-    }
-
-    pub fn utxo_set_point_date(&self, date: Date) -> Result<UtxoSetPoint> {
-        let pin = self.pin_safe_lengths()?;
-        let (view, end) = self.utxo_set_view(&pin)?;
-        let day = Day1::try_from(date)?;
-        let (heights, settled) = self.day_heights(day, end, &pin)?;
-        self.utxo_set_point(
-            pin,
-            view,
-            Height::from(heights.start),
-            Height::from(heights.end - 1),
-            settled,
-        )
+    pub(super) fn utxo_set_past_day(&self) -> Result<UtxoSetPoint> {
+        let mut past = self.utxo_set_point(None)?;
+        past.point.first = start_height(self, TimePeriod::Day, past.last)?;
+        Ok(past)
     }
 
     /// The first block of each period of `index` through block `last`'s, as the series at `index`
@@ -278,33 +263,5 @@ impl Query {
         let mut starts = self.plugins().mappings.first_heights(index);
         starts.truncate(starts.partition_point(|&start| start <= last));
         starts
-    }
-
-    /// The UTXO set's history, opened once for a request, and the blocks both it and the chain
-    /// publish under `pin`.
-    fn utxo_set_view(&self, pin: &ReadPin) -> Result<(View, usize)> {
-        let view = self.plugins().utxo_set.view()?;
-        let end = view.len_within(usize::from(pin.lengths().height));
-        Ok((view, end))
-    }
-
-    fn utxo_set_point(
-        &self,
-        pin: ReadPin,
-        view: View,
-        first: Height,
-        last: Height,
-        settled: bool,
-    ) -> Result<UtxoSetPoint> {
-        let (hash, date) = self.block_hash_and_date(last)?;
-        Ok(UtxoSetPoint {
-            pin: pin.into_inner(),
-            view,
-            first,
-            last,
-            hash,
-            date,
-            settled,
-        })
     }
 }

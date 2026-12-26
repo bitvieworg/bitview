@@ -38,7 +38,7 @@ where
         indexes: &IndexSources,
         window_starts: &Windows<&impl ReadableCloneableVec<Height, Height>>,
     ) -> Result<Self> {
-        let cumulative = PerBlock::import(db, &format!("{name}_cumulative"), version, indexes)?;
+        let cumulative = PerBlock::import_windowed(db, &format!("{name}_cumulative"), version, indexes)?;
         let cumulative_source = cumulative.height.read_only_clone();
         let rolling = RollingComplete::import(
             db,

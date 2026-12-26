@@ -3,6 +3,7 @@ use std::fmt::Write;
 use crate::{
     Endpoint, Parameter, Ty, TypeSchemas, client_methods,
     generators::{
+        SERIES_ITEM,
         javascript::{keep::keep_expr, types::js_type},
         jsdoc_continued, normalize_return_type, write_description,
     },
@@ -146,12 +147,12 @@ fn generate_method(output: &mut String, endpoint: &Endpoint, schemas: &TypeSchem
                 Some("onValue && ((v) => onValue(_wrapSeriesData(v)))")
             )
         )
-    } else if matches!(response, Some(Ty::List(item)) if item.is_ref("SeriesData")) {
+    } else if matches!(response, Some(Ty::List(item)) if item.is_ref(SERIES_ITEM)) {
         format!(
-            "(await this._getSeriesJson(path, {})).map(_wrapSeriesData)",
+            "(await this._getSeriesJson(path, {})).map(_wrapSeriesItem)",
             request_options(
                 request_fields,
-                Some("onValue && ((v) => onValue(v.map(_wrapSeriesData)))")
+                Some("onValue && ((v) => onValue(v.map(_wrapSeriesItem)))")
             )
         )
     } else if endpoint.returns_json() {
@@ -212,7 +213,7 @@ fn build_return_type(endpoint: &Endpoint) -> String {
     // A JSON answer to a GET may be the memory cache's, shared and frozen (`_deepFreeze`); a
     // series, wrapped with its methods, types its own data so.
     let series = endpoint.response_kind.ty().is_some_and(|ty| {
-        ty.is_ref("SeriesData") || matches!(ty, Ty::List(item) if item.is_ref("SeriesData"))
+        ty.is_ref("SeriesData") || matches!(ty, Ty::List(item) if item.is_ref(SERIES_ITEM))
     });
     let base = if endpoint.method == "GET" && endpoint.returns_json() && base != "*" && !series {
         format!("Frozen<{base}>")

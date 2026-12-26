@@ -9,7 +9,7 @@ use bitview_vecs::{
     CachedSeries, CumulativeSource, DayVec, LazyFlow, LazyIndexedVec, LazyPerBlock,
     LazyPercentCumulativeRolling, LazyPercentPerBlock, LazyPreviousDeltaVec,
     LazyRollingAvgsFromHeight, LazyRollingSumsFromHeight, LazyWindowStartVec, OpenPeriods,
-    PerBlockCumulativeRolling, Resolutions, import_cached,
+    PerBlockCumulativeRolling, Resolutions, import_cached, import_windowed,
     ops::Quotient, shapes::Windows,
 };
 use bitview_error::Result;
@@ -22,44 +22,22 @@ use vecdb::{
 use super::{BlockActivityCounts, MemberState, ReuseState, YearSats};
 use crate::days::KINDS;
 
-/// The sums of the blocks' counts of different addresses, served until they were seen to count an
-/// address once for every block it was in; and the periods of the kinds without a day's own count.
+/// The periods of the kinds without a day's own count.
 pub fn retired() -> Vec<Retired> {
     let types = AddressTypeId::ALL.iter().map(|id| format!("{}_", id.key()));
-    let kinds = [
-        ("sending", true),
-        ("receiving", true),
-        ("bidirectional", true),
-        ("active", true),
-        ("reactivated", false),
-        ("active_reused", false),
-        ("active_respent", false),
-        ("active_exposed", false),
-    ];
     std::iter::once(String::new())
         .chain(types)
-        .flat_map(|prefix| kinds.map(|(kind, by_day)| (format!("{prefix}{kind}_address_count"), by_day)))
-        .flat_map(|(count, by_day)| {
-            let average = |window| ("the average per block", format!("{count}_avg_{window}"), Index::Day1);
-            let day = by_day.then(|| ("the day's different addresses", count.clone(), Index::Day1));
-            let sums = [
-                ("cumulative", "24h"),
-                ("sum_24h", "24h"),
-                ("sum_1w", "1w"),
-                ("sum_1m", "1m"),
-                ("sum_1y", "1y"),
-            ]
-            .map(|(suffix, window)| Retired {
-                name: format!("{count}_{suffix}"),
-                what: "is gone: it added up the blocks' counts, so an address used in three blocks counted three times",
-                instead: day.clone().into_iter().chain([average(window)]).collect(),
-            });
-            let periods = (!by_day).then(|| Retired {
-                name: count.clone(),
-                what: "is by block only: added up over a longer period, an address used in three blocks would count three times",
-                instead: vec![average("24h"), ("each block's own", count.clone(), Index::Height)],
-            });
-            sums.into_iter().chain(periods).collect::<Vec<_>>()
+        .flat_map(|prefix| {
+            ["reactivated", "active_reused", "active_respent", "active_exposed"]
+                .map(|kind| format!("{prefix}{kind}_address_count"))
+        })
+        .map(|count| Retired {
+            what: "is by block only: added up over a longer period, an address used in three blocks would count three times",
+            instead: vec![
+                ("the average per block", format!("{count}_avg_24h"), Index::Day1),
+                ("each block's own", count.clone(), Index::Height),
+            ],
+            name: count,
         })
         .collect()
 }
@@ -87,12 +65,13 @@ pub struct AddressVecs<M: StorageMode = Rw> {
     #[traversable(group = First)]
     #[traversable(lead = "Empty addresses: used before, holding nothing now.", unit = "Addresses.")]
     pub empty: StoredCount<State, M>,
-    /// All previously seen addresses, funded or empty.
+    /// All previously seen addresses, funded or empty. One key's P2PK, 1… and bc1q… forms are an
+    /// address each.
     #[traversable(group = First)]
     #[traversable(lead = "Addresses ever used: all there have been, funded or empty.", unit = "Addresses.")]
     pub total: LazyPerBlock<Count, RunningTotal>,
     /// Addresses first observed in each block: the increase in the total address
-    /// count.
+    /// count. One key's P2PK, 1… and bc1q… forms are an address each.
     #[traversable(group = First)]
     #[traversable(lead = "New addresses: seen for the first time.", unit = "Addresses.")]
     pub new: NewAddressCount,
@@ -318,7 +297,7 @@ impl AddressVecs {
     pub fn import(ctx: &ImportContext<'_>, prefix: &str) -> Result<Self> {
         let name = |metric: &str| format!("{prefix}{metric}");
         let count_version = ctx.version + Version::ONE;
-        let supply = import_cached(
+        let supply = import_windowed(
             ctx.db,
             &name("address_supply_sats"),
             count_version,
@@ -343,7 +322,10 @@ impl AddressVecs {
             ctx.mappings,
             ctx.windows,
         )?;
-        let empty = StoredCount::import(ctx, &name("empty_address_count"), count_version)?;
+        // The total, whose windows are the new addresses, is this count and the funded one.
+        let empty_name = name("empty_address_count");
+        let empty = import_windowed(ctx.db, &empty_name, count_version, ctx.mappings)?;
+        let empty = StoredCount::from_stored(ctx, &empty_name, count_version, empty);
         let total_name = name("total_address_count");
         let total_source = LazyIndexedVec::new(
             &format!("{total_name}_source"),
@@ -470,8 +452,17 @@ impl AddressVecs {
 impl<W: AtLastBlock> StoredCount<W> {
     pub(crate) fn import(ctx: &ImportContext<'_>, name: &str, version: Version) -> Result<Self> {
         let stored = import_cached(ctx.db, name, version, ctx.mappings)?;
+        Ok(Self::from_stored(ctx, name, version, stored))
+    }
+
+    fn from_stored(
+        ctx: &ImportContext<'_>,
+        name: &str,
+        version: Version,
+        stored: CachedSeries<Count>,
+    ) -> Self {
         let value = LazyPerBlock::from_height_source::<Ident>(name, version, &stored, ctx.mappings);
-        Ok(Self { value, stored })
+        Self { value, stored }
     }
 
     #[inline(always)]

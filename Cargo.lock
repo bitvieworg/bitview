@@ -955,6 +955,7 @@ dependencies = [
  "rayon",
  "rustc-hash",
  "vecdb",
+ "zerocopy",
 ]
 
 [[package]]
@@ -1260,6 +1261,7 @@ dependencies = [
  "hyper-util",
  "indexmap",
  "jiff",
+ "memmap2",
  "percent-encoding",
  "schemars",
  "serde",
@@ -1336,6 +1338,7 @@ dependencies = [
  "rangeindex",
  "rayon",
  "schemars",
+ "tracing",
  "vecdb",
 ]
 
@@ -1410,6 +1413,7 @@ dependencies = [
  "bitview_error",
  "bitview_exit",
  "bitview_logger",
+ "bitview_plugin_indexer",
  "bitview_primitives",
  "libc",
  "parking_lot",

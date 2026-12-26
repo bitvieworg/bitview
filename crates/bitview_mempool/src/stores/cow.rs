@@ -330,6 +330,10 @@ impl<T: Clone> CowQueue<T> {
         self.chunks.front()?.get(self.head)
     }
 
+    pub fn back(&self) -> Option<&T> {
+        self.chunks.back()?.last()
+    }
+
     pub fn push_back(&mut self, value: T) {
         if self.chunks.back().is_none_or(|chunk| chunk.len() == CHUNK) {
             self.chunks.push_back(Arc::new(Vec::with_capacity(CHUNK)));

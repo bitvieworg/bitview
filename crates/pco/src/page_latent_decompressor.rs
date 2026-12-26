@@ -114,14 +114,11 @@ impl<L: Latent> PageLatentDecompressor<L> {
           0,
         )
       }
-      LatentVarDeltaEncoding::Lookback(config) => {
+      LatentVarDeltaEncoding::Lookback => {
         // The whole page, whatever window the header names: a lookback never leaves its page.
-        let state_n = config.state_n();
-        let mut buf = vec![L::ZERO; page_n.max(state_n)];
-        for x in &mut buf[..state_n] {
-          *x = reader.read_uint::<L>(L::BITS);
-        }
-        (WorkingDeltaState::Heap(buf), state_n)
+        let mut buf = vec![L::ZERO; page_n.max(1)];
+        buf[0] = reader.read_uint::<L>(L::BITS);
+        (WorkingDeltaState::Heap(buf), 1)
       }
     };
 

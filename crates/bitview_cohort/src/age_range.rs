@@ -14,12 +14,12 @@ cohort_table! {
     #[derive(Debug, Default, Clone, Serialize, Deserialize, JsonSchema)]
     #[cfg_attr(feature = "storage", derive(Traversable))]
     pub struct AgeRange<T> as AgeRangeId;
-    choice "Time since they moved" opens _1y_to_18m;
-    names AGE_RANGE_NAMES;
+    choice "Time since they moved", opens _1y_to_18m;
     /// Age boundaries in hours. Defines the cohort ranges:
     /// [0, 1h), [1h, 1d), [1d, 1w), [1w, 1m), ..., [15y, ∞)
     /// Years are 365 days, months 30.
     edges AGE_BOUNDARIES: usize;
+    names AGE_RANGE_NAMES;
 
     /// Uses UTXOs less than 1 hour old.
     Under1H => pub under_1h("<1h", "Under 1 Hour Old", "Coins that moved within the last hour.") ..1,

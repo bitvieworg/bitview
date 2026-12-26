@@ -302,17 +302,6 @@ impl<I: VecIndex, T: PcoVecValue, W: PeriodWord> ReadableVec<I, T> for PeriodVec
         }
     }
 
-    fn for_each_range_dyn_at(&self, from: usize, to: usize, f: &mut dyn FnMut(T)) {
-        let (closed, open) = self.view();
-        self.closed.for_each_range_dyn_at(from, to.min(closed), f);
-        if let Some(open) = open
-            && from <= closed
-            && to > closed
-        {
-            f(open);
-        }
-    }
-
     #[inline]
     fn try_fold_range_at<B, E, F: FnMut(B, T) -> std::result::Result<B, E>>(
         &self,

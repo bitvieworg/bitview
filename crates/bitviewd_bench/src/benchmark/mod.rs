@@ -16,12 +16,13 @@ use bitview::{ImportContext, UpdateContext, bootstrap};
 use bitview_default::{Aside, DefaultPlugins};
 use bitview_error::{Error, Result};
 use bitview_logger::register_hook;
+use bitview_plugin_indexer::HasIndexer;
 use bitview_primitives::{Height, Timestamp};
 use disk::DiskMonitor;
 use parking_lot::Mutex;
 use process::{ProcessMonitor, counts};
 use trace::TraceMonitor;
-use tracing::Level;
+use tracing::{Level, warn};
 
 mod disk;
 pub mod metadata;
@@ -60,6 +61,8 @@ struct Inner {
     trace: Arc<TraceMonitor>,
     /// The data directory already held plugin data: not a full sync, and no recompute.
     resumed: bool,
+    /// The chain's tip as the run began.
+    chain_height: Height,
     stop: Arc<AtomicBool>,
     state: Mutex<State>,
     /// The recompute, while it runs: what `close` ends, once.
@@ -147,6 +150,7 @@ impl Benchmark {
             trace,
             path,
             resumed,
+            chain_height,
             stop: Arc::new(AtomicBool::new(false)),
             state: Mutex::new(State::Ready),
             recompute: Mutex::new(None),
@@ -176,6 +180,13 @@ impl Benchmark {
         let elapsed = started_at.elapsed();
         let outcome = if result.is_ok() { Outcome::Complete } else { Outcome::Failed };
         let finished = self.finish(outcome, Some(elapsed));
+        if let Ok(plugins) = &result {
+            // A start serves whole data as it is, and leaves the blocks since to an update.
+            let behind = (*self.0.chain_height + 1).saturating_sub(*plugins.indexer().pin().lengths().height);
+            if behind > 0 {
+                warn!("The data is {behind} blocks behind the chain, and they aren't timed");
+            }
+        }
         let measured = match (result, finished) {
             (Ok(plugins), Ok(())) if serial_recompute && !self.0.resumed => {
                 drop(plugins);

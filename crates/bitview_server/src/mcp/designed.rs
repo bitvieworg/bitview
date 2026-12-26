@@ -28,7 +28,7 @@ use super::{
     AppState, Got, MAX_ANSWER_BYTES, MAX_CITED_VALUE_BYTES,
     catalog::ManifestOperation,
     cite::{self, chart_url, scalar},
-    invalid_json, too_large,
+    invalid_json,
     size::{MAX_CHARACTERS, Page},
     tools::{self, encode_component},
 };
@@ -56,6 +56,7 @@ pub(super) enum Kind {
     Mempool,
     Mining,
     Distribution,
+    Coins,
     Compute,
     Api,
 }
@@ -69,12 +70,12 @@ struct Argument {
     description: &'static str,
     /// What an absent text argument reads as.
     default: Option<&'static str>,
-    /// The API parameter the tool passes it on as, to those of its reads that take it.
-    parameter: Option<&'static str>,
+    /// The API parameters the tool passes it on as, to those of its reads that take them.
+    parameters: &'static [&'static str],
 }
 
 const fn optional(name: &'static str, shape: Shape, description: &'static str) -> Argument {
-    Argument { name, shape, required: false, description, default: None, parameter: None }
+    Argument { name, shape, required: false, description, default: None, parameters: &[] }
 }
 
 impl Argument {
@@ -86,8 +87,8 @@ impl Argument {
         Self { default: Some(value), ..self }
     }
 
-    const fn passed_as(self, parameter: &'static str) -> Self {
-        Self { parameter: Some(parameter), ..self }
+    const fn passed_as(self, parameters: &'static [&'static str]) -> Self {
+        Self { parameters, ..self }
     }
 }
 
@@ -178,7 +179,7 @@ const BLOCK: [Part; 5] = [
     Part { name: "audit", operation: "get_block_audit", read: Read::Asked },
 ];
 
-const TX: [Part; 8] = [
+const TX: [Part; 9] = [
     Part { name: "tx", operation: "get_tx", read: Read::Always },
     Part { name: "status", operation: "get_tx_status", read: Read::Asked },
     Part { name: "outspends", operation: "get_tx_outspends", read: Read::Asked },
@@ -187,6 +188,7 @@ const TX: [Part; 8] = [
     Part { name: "hex", operation: "get_tx_hex", read: Read::Asked },
     Part { name: "proof", operation: "get_tx_merkle_proof", read: Read::Asked },
     Part { name: "first_seen", operation: "get_transaction_times", read: Read::Asked },
+    Part { name: "progress", operation: "get_transaction_progress", read: Read::Asked },
 ];
 
 const ADDRESS: [Part; 6] = [
@@ -198,12 +200,14 @@ const ADDRESS: [Part; 6] = [
     Part { name: "exposed", operation: "get_address_exposed", read: Read::Asked },
 ];
 
-const MEMPOOL: [Part; 5] = [
+const MEMPOOL: [Part; 7] = [
     Part { name: "fees", operation: "get_precise_fees", read: Read::ByDefault },
     Part { name: "blocks", operation: "get_mempool_blocks", read: Read::Asked },
     Part { name: "backlog", operation: "get_mempool", read: Read::ByDefault },
     Part { name: "recent", operation: "get_mempool_recent", read: Read::Asked },
     Part { name: "replacements", operation: "get_replacements", read: Read::Asked },
+    Part { name: "fees_now", operation: "get_fees_now", read: Read::Asked },
+    Part { name: "usual_fees", operation: "get_usual_fees", read: Read::Asked },
 ];
 
 const MINING: [Part; 11] = [
@@ -228,7 +232,7 @@ const POOL: [Part; 3] = [
 ];
 
 /// As `tools/list` sends them.
-pub static TOOLS: [Tool; 11] = [
+pub static TOOLS: [Tool; 12] = [
     Tool {
         name: "search",
         title: "Search Bitview",
@@ -299,8 +303,9 @@ pub static TOOLS: [Tool; 11] = [
     Tool {
         name: "get_block",
         title: "Get a block",
-        description: "Bitcoin: One block by height, hash, `tip`, or a date or time (the last block at or before it): \
-                      its summary with size, weight, transaction count, fees, fee rates, reward and miner. `include` \
+        description: "Bitcoin: One block by height, hash, `tip`, or a date or time (the last block at or before it; a \
+                      date is its midnight UTC, so 1 May's last block is at `2024-05-02`): its summary with size, \
+                      weight, transaction count, fees, fee rates, reward and miner. `include` \
                       adds its transactions (25 from `txs_start`), header, status in the best chain, or audit against \
                       the expected template (the transactions it left out, added or saw conflict; null for a block \
                       not audited).",
@@ -308,7 +313,7 @@ pub static TOOLS: [Tool; 11] = [
             optional(
                 "block",
                 Shape::Point,
-                "A height (`840000`), a block hash, `tip`, or a date `YYYY-MM-DD` or UTC time.",
+                "A height (`840000`), a block hash, `tip`, or a date `YYYY-MM-DD` (as the day begins, UTC) or UTC time.",
             )
             .required(),
             optional("include", Shape::Include(&[&BLOCK]), ""),
@@ -317,7 +322,7 @@ pub static TOOLS: [Tool; 11] = [
                 Shape::Count(0, None),
                 "With `txs`: the first transaction's index in the block, a multiple of 25.",
             )
-            .passed_as("start_index"),
+            .passed_as(&["start_index"]),
         ], &SKIP],
         example: r#"{"block": 840000, "include": ["txs"]}"#,
         kind: Kind::Block,
@@ -327,16 +332,17 @@ pub static TOOLS: [Tool; 11] = [
         title: "Get a transaction",
         description: "Bitcoin: One transaction by txid, with its inputs, outputs, fee and confirmation; `include` \
                       adds which outputs are spent and by what, RBF replacements, CPFP links, raw hex, a merkle \
-                      proof, or when this node first saw it unconfirmed (`first_seen`, a UNIX time; 0 unless it is \
-                      in the mempool or left it recently). Or, by `kind` (`p2pk`, `inscription`, `coinjoin`, ...), the confirmed transactions of \
+                      proof, when this node first saw it unconfirmed (`first_seen`, a UNIX time; 0 unless it is \
+                      in the mempool or left it recently), or where a waiting one stands (`progress`: its place in \
+                      line, the minutes it may take, what a new version would have to pay). Or, by `kind` (`p2pk`, `inscription`, `coinjoin`, ...), the confirmed transactions of \
                       that kind, 25 at most, numbered from the oldest.",
         arguments: &[&[
             optional("txid", Shape::Txid, ""),
             optional("include", Shape::Include(&[&TX]), "With `txid`: what to add."),
             optional("kind", Shape::Text, "Instead of `txid`: a kind of transaction."),
             optional("start", Shape::Integer, "With `kind`: first, from 0 (negative counts from the newest).")
-                .passed_as("start"),
-            optional("end", Shape::Integer, "With `kind`: exclusive end.").passed_as("end"),
+                .passed_as(&["start"]),
+            optional("end", Shape::Integer, "With `kind`: exclusive end.").passed_as(&["end"]),
         ], &SKIP],
         example: r#"{"txid": "f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16"}"#,
         kind: Kind::Transaction,
@@ -346,20 +352,34 @@ pub static TOOLS: [Tool; 11] = [
         title: "Get an address",
         description: "Bitcoin: One address (or a P2PK output's hex public key): its funded and spent totals and \
                       counts, confirmed and in the mempool. `include` adds its `history` (a row per payment, newest \
-                      first: when, the change, the balance after it, dollars by Bitview's own estimate), its whole \
-                      transactions newest first (50, then from `after_txid`), its unspent outputs, its mempool transactions, or whether and why its \
-                      public key is exposed (when it isn't, `unchecked` names where it could still be on show).",
+                      first: when, the change, the balance after it, dollars by Bitview's own estimate), which says what \
+                      each payment did and is small (when it was first paid: `order` `oldest`, `limit` 1); `txs`, its \
+                      whole transactions newest first (50, then from \
+                      `after_txid`), long, for their other inputs and outputs only; its unspent outputs (`utxos`); \
+                      its `mempool` transactions; or whether and why its public key is `exposed` (when it isn't, \
+                      `unchecked` names where it could still be on show).",
         arguments: &[&[
             optional("address", Shape::Text, "").required(),
             optional("include", Shape::Include(&[&ADDRESS]), ""),
+            optional(
+                "order",
+                Shape::Choice(&["newest", "oldest"]),
+                "With `history`: `newest` first (default), or `oldest`, from its first payment ever on. `txs` are always \
+                 newest first: with `oldest`, page the two in calls of their own.",
+            )
+            .passed_as(&["order"]),
             optional("after_txid", Shape::Txid, "With `history` or `txs`: continue after this transaction.")
-                .passed_as("after_txid"),
+                .passed_as(&["after_txid"]),
             optional("start", Shape::Point, "With `history`: from this block on, a height or a date `YYYY-MM-DD`.")
-                .passed_as("start"),
-            optional("end", Shape::Point, "With `history`: up to this block or date, not included.").passed_as("end"),
-            optional("limit", Shape::Count(1, Some(ADDRESS_HISTORY_ROWS as i64)), "With `history`: how many rows, beside payments not in a block yet.")
-                .with_default("100")
-                .passed_as("limit"),
+                .passed_as(&["start"]),
+            optional("end", Shape::Point, "With `history`: up to this block or date, not included.").passed_as(&["end"]),
+            optional(
+                "limit",
+                Shape::Count(1, Some(ADDRESS_HISTORY_ROWS as i64)),
+                "How many: rows of `history` (100 unless given, beside payments not in a block yet), or transactions of \
+                 `txs` or `mempool` (50 unless given, and at most).",
+            )
+            .passed_as(&["limit", "max_txs"]),
         ], &SKIP],
         example: r#"{"address": "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh"}"#,
         kind: Kind::Address,
@@ -369,7 +389,9 @@ pub static TOOLS: [Tool; 11] = [
         title: "Get the mempool",
         description: "Bitcoin: The mempool now: recommended fee rates by confirmation target (sat/vB) and the backlog \
                       (count, virtual size, total fee, fee histogram) by default; `include` picks among those, the \
-                      projected next blocks, the latest transactions, or recent RBF replacements.",
+                      projected next blocks, the latest transactions, recent RBF replacements, what to pay to be in a \
+                      block within the hour or a day and how soon each fee rate would get into one (`fees_now`), or \
+                      the hours and days when fees are usually lower (`usual_fees`).",
         arguments: &[&[optional("include", Shape::Include(&[&MEMPOOL]), "")], &SKIP],
         example: r#"{"include": ["fees"]}"#,
         kind: Kind::Mempool,
@@ -391,7 +413,7 @@ pub static TOOLS: [Tool; 11] = [
                 "Without `pool`: how far back the ranking and the network's figures look.",
             )
             .with_default("1w")
-            .passed_as("time_period"),
+            .passed_as(&["time_period"]),
             optional("include", Shape::Include(&[&MINING, &POOL]), ""),
         ], &SKIP],
         example: r#"{"include": ["ranking", "hashrate"], "period": "1m"}"#,
@@ -415,22 +437,55 @@ pub static TOOLS: [Tool; 11] = [
                 Shape::Point,
                 "With `urpd`, `utxo_diff` or `balances`: a block height or a date `YYYY-MM-DD` (the day's last block).",
             )
-            .passed_as("point"),
+            .passed_as(&["point"]),
             optional("cohort", Shape::Like("get_urpd", "cohort"), "With `urpd`: the age cohort.")
                 .with_default("all")
-                .passed_as("cohort"),
+                .passed_as(&["cohort"]),
             optional(
                 "agg",
                 Shape::Like("get_urpd", "agg"),
                 "With `urpd`: price buckets, `log100` 100 per decade; `raw` is every price, about 40 answers long.",
             )
             .with_default("log100")
-            .passed_as("agg"),
+            .passed_as(&["agg"]),
             optional("weight", Shape::Like("get_urpd", "weight"), "With `urpd`: how each coin's supply is weighted.")
-                .passed_as("weight"),
+                .passed_as(&["weight"]),
         ], &SKIP],
         example: r#"{"kind": "urpd", "cohort": "lth", "agg": "log100"}"#,
         kind: Kind::Distribution,
+    },
+    Tool {
+        name: "coins",
+        title: "Add up the coins that match a rule",
+        description: "Bitcoin: Add up all bitcoin unspent `at` a block or at the end of a UTC day that match a rule you \
+                      write, over when each coin last moved and the market price then. The rule's fields: `age` (days \
+                      since the coin last moved; Bitview's own series count ten years as 3,650, six months as \
+                      180), `paid` (dollar price when it last moved), `price` (dollar price `at` the moment asked \
+                      about) and `block` (the height it last moved at). Join comparisons with `and`, \
+                      `or` and parentheses; + - * / work on fields. In profit is `paid < price`, in loss `paid > \
+                      price`, every coin `age >= 0`. `paid` is 0 for coins that last moved before the first price, \
+                      16 August 2010. Returns the matching bitcoin, its share of all bitcoin, the \
+                      average price paid, and its cost, worth and profit in dollars. Any age or price bound works, so \
+                      use it whenever a question's group isn't a ready-made series. For a share of a group, ask twice \
+                      and divide. For how much of a group has moved since a date, ask for the same `block` bound at \
+                      both dates: what is missing at the later one has moved. That is neither the most nor the least \
+                      that was sold: owners move coins between their own wallets, and a sale inside an exchange moves \
+                      none. \
+                      Bitcoin that hasn't moved isn't proven lost; the coins thought to be Satoshi's are the series \
+                      `patoshi_supply`.",
+        arguments: &[&[
+            optional("where", Shape::Text, "The rule, e.g. `age >= 210 and paid > 2 * price`.")
+                .required()
+                .passed_as(&["where"]),
+            optional(
+                "at",
+                Shape::Point,
+                "A block height, or a date `YYYY-MM-DD` (the day's last block). The latest block when absent.",
+            )
+            .passed_as(&["at"]),
+        ]],
+        example: r#"{"where": "age >= 210 and paid > 2 * price", "at": "2022-06-18"}"#,
+        kind: Kind::Coins,
     },
     Tool {
         name: "compute",
@@ -438,19 +493,23 @@ pub static TOOLS: [Tool; 11] = [
         description: "Bitcoin: Evaluate a formula over series ids from `search`, on the server, on one index and \
                       range (as `get_series` selects rows; with no range, a row-by-row formula answers the latest row \
                       and a reduction reads the whole series). Row by row: numbers, + - * / ^, comparisons < > <= >= == \
-                      != (true or false; arithmetic reads true as 1), abs, log, log10, sqrt, exp, min(a, b), max(a, \
-                      b), sma(x, n), lag(x, n), change(x, n) (n rows back; earlier rows are read for them), cumsum(x) \
+                      != (true or false; arithmetic reads true as 1) joined by `and` and `or`, abs, log, log10, sqrt, exp, \
+                      min(a, b), max(a, b), mod(a, b) (what is left of a divided by b, never negative), sma(x, n), lag(x, n), change(x, n) (n rows back; earlier rows are read for them), cumsum(x) \
                       (from the range's start), cummax(x) and cummin(x) (the highest or lowest since the series \
                       began). Or reduce the range to one value: sum, mean, median, max, min, first, last, count (rows \
                       present and not false, so `count(x > 3)` counts the rows where it holds), argmax or argmin (the \
-                      highest or lowest value, its row, and on a calendar index its date). The last row where a \
+                      highest or lowest value, its `row`, a block's height on `height`, and on a calendar index its \
+                      `date` or `time`, which is what `at` takes there, never the `row`; over every block ever, ask \
+                      `read_api`'s `get_series_ranking`, one call where a formula needs several). The last row where a \
                       condition held: `argmax(cumsum(x > 3))`; its value is how many rows did, 0 for none. Reductions read the whole \
                       range: a year of `height` is fine; past a bound the error names it and, where the latest rows fit, \
-                      the `start` to send. Examples: \
+                      the `start` and `end` to send. Examples: \
                       `market_cap / realized_cap` at a date; `argmax(fees)` over a year of `height`; \
                       `count(price_close < realized_price)` over 2024 on `day1`; `argmax(sma(tx_count, 7))`; \
                       `sum(tx_count * (price_close > lag(cummax(price_close), 1))) / count(price_close > \
-                      lag(cummax(price_close), 1))` (the mean on days at a new high); `(5896.5 - 7037.9) / 7037.9 * \
+                      lag(cummax(price_close), 1))` (the mean on days at a new high); \
+                      `mean(tx_count / (mod(timestamp - 172800, 604800) < 172800))` on `day1` (Saturdays and Sundays \
+                      alone: a division by false is null); `(5896.5 - 7037.9) / 7037.9 * \
                       100` (numbers only, no index). Nulls stay null and are skipped by reductions.",
         arguments: &[
             &[
@@ -476,7 +535,12 @@ pub static TOOLS: [Tool; 11] = [
         name: "read_api",
         title: "Read any Bitview API operation",
         description: "Bitcoin: Any read of Bitview's API, by its operation id and the operation's own arguments, for \
-                      what the other tools don't cover: chain tips, soft-fork deployments, stale blocks below a \
+                      what the other tools don't cover: a series' highest or lowest rows ever, a record fee or size \
+                      with its transaction, and the rank of any row (`get_series_ranking`); when a series was last \
+                      this high or this low (`get_series_last_time`); from which types of address to which the coins \
+                      of a block or a day went (`get_utxo_set_flows`); all bitcoin by the year, month or day it last \
+                      moved (`get_utxo_set_latest` with an `index`); the old coins that moved lately \
+                      (`get_old_coins_latest`); a day's largest transactions (`get_day_txs`); chain tips, soft-fork deployments, stale blocks below a \
                       height, a series' version or length, the series count or a plain-text list of ids, BIP37 \
                       merkleblock proofs, address hash-prefix matches, sync status, a transaction's audit, a block's \
                       txids, transactions as hex, the on-chain price oracle (which can trail the \
@@ -491,6 +555,11 @@ pub static TOOLS: [Tool; 11] = [
         kind: Kind::Api,
     },
 ];
+
+/// What the numbers of a block, a transaction, an address, the mempool or a pool are in: their fields' names, the API's
+/// own, rarely say it.
+const UNITS: &str = "Amounts are in satoshis (100,000,000 to 1 BTC), times in UNIX seconds and fee rates in sat/vB, \
+                     unless said otherwise.";
 
 /// The most rows `get_series` and a row-by-row `compute` answer with.
 const MAX_ROWS: usize = 2000;
@@ -593,7 +662,10 @@ impl Tool {
                 self.description,
                 Formula::bounds()
             ),
-            _ => self.description.to_owned(),
+            Kind::Block | Kind::Transaction | Kind::Address | Kind::Mempool | Kind::Mining => {
+                format!("{} {UNITS}", self.description)
+            }
+            Kind::Fetch | Kind::Distribution | Kind::Coins | Kind::Api => self.description.to_owned(),
         }
     }
 
@@ -659,6 +731,29 @@ impl Tool {
         Ok(Args { tool: self, values })
     }
 
+    /// What to ask in place of a call whose reads are over [`MAX_ANSWER_BYTES`]: something that answers whatever the
+    /// block, transaction or address.
+    fn instead(&self) -> &'static str {
+        match self.kind {
+            Kind::Search | Kind::Fetch | Kind::Transaction => {
+                "`read_api`'s `get_transaction_progress` says whether a transaction of any size is in a block, which and \
+                 when, and `get_transaction`'s `start` and `end` narrow a `kind` down to one"
+            }
+            Kind::Block => {
+                "without `txs` the block's summary answers, `read_api`'s `get_block_txids` lists its transactions, and \
+                 `get_transaction` reads one"
+            }
+            Kind::Address => {
+                "`history` says what each payment did, in a row each, and `limit` takes fewer `txs`, down to 1"
+            }
+            Kind::Series | Kind::Compute => "ask for fewer series, or fewer rows with `last`",
+            Kind::Mempool => "`include` one part at a time",
+            Kind::Mining => "`include` one part at a time, or take a shorter `period`",
+            Kind::Distribution => "take `agg` `log100`, or `at` one block in place of a day",
+            Kind::Coins | Kind::Api => "narrow its arguments, where it has any that do",
+        }
+    }
+
     fn missing(&'static self, name: &str) -> Failure {
         let about = self.argument(name).map_or_else(String::new, |argument| {
             if argument.description.is_empty() {
@@ -684,6 +779,7 @@ impl Tool {
             Kind::Mempool => get_mempool(state, args).await,
             Kind::Mining => get_mining(state, args).await,
             Kind::Distribution => get_distribution(state, args).await,
+            Kind::Coins => coins(state, args).await,
             Kind::Compute => compute(state, args).await,
             Kind::Api => read_api(state, args).await,
         }
@@ -864,8 +960,9 @@ impl Args {
             .arguments()
             .filter_map(|argument| {
                 let value = self.get(argument.name).cloned().or_else(|| argument.default.map(Value::from))?;
-                Some((argument.parameter?.to_owned(), value))
+                Some(argument.parameters.iter().map(move |parameter| ((*parameter).to_owned(), value.clone())))
             })
+            .flatten()
             .collect()
     }
 
@@ -876,10 +973,12 @@ impl Args {
             .tool
             .arguments()
             .filter(|argument| self.get(argument.name).is_some())
-            .find(|argument| match (argument.parameter, argument.shape) {
-                (Some(parameter), _) => !operations.iter().any(|operation| state.takes(operation, parameter)),
-                (None, Shape::Include(_)) => !parts,
-                (None, _) => false,
+            .find(|argument| match (argument.parameters, argument.shape) {
+                ([], Shape::Include(_)) => !parts,
+                ([], _) => false,
+                (parameters, _) => !operations
+                    .iter()
+                    .any(|operation| parameters.iter().any(|parameter| state.takes(operation, parameter))),
             });
         let Some(argument) = unread else {
             return Ok(());
@@ -925,6 +1024,8 @@ struct Answer<A = Box<RawValue>> {
     unit: Option<Map<String, Value>>,
     /// The rows `compute` read, in words.
     range: Option<String>,
+    /// What a reader would get wrong from the answer alone.
+    note: Option<String>,
     /// The block the answer is as of; the tip when `None`.
     height: Option<u32>,
     /// The reads it was made from.
@@ -947,6 +1048,7 @@ impl<A: Serialize> Answer<A> {
             answer,
             unit: None,
             range: None,
+            note: None,
             height: None,
             source: Vec::new(),
             page: None,
@@ -957,7 +1059,7 @@ impl<A: Serialize> Answer<A> {
         }
     }
 
-    /// `{more?, answer, unit?, range?, as_of: {height}, source, cite}`, `more` on an answer [`Page`] cuts.
+    /// `{more?, answer, unit?, range?, note?, as_of: {height}, source, cite}`, `more` on an answer [`Page`] cuts.
     async fn render(self, state: &Call<'_>) -> Result<String, Failure> {
         let height = match self.height {
             Some(height) => height,
@@ -977,6 +1079,7 @@ impl<A: Serialize> Answer<A> {
             answer: to_raw_value(&self.answer).expect("an answer serializes"),
             unit: self.unit,
             range: self.range,
+            note: self.note,
             as_of: json!({ "height": height }),
             source: self.source,
             cite,
@@ -1017,6 +1120,8 @@ struct Envelope {
     unit: Option<Map<String, Value>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     range: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    note: Option<String>,
     as_of: Value,
     source: Vec<String>,
     cite: String,
@@ -1102,14 +1207,23 @@ async fn search(state: &Call<'_>, query: &str, limit: usize) -> Result<String, F
         })
         .collect();
     let searched_for = found.searched_for.as_deref();
-    let answer = FoundSeries { results, searched_for, height: found.height, time: &found.time };
+    let note = found.series.is_empty().then_some(NOTHING_FOUND);
+    let answer = FoundSeries { results, note, searched_for, height: found.height, time: &found.time };
     Ok(serde_json::to_string(&answer).expect("JSON serializes"))
 }
+
+/// How to ask again, on a search without a result.
+const NOTHING_FOUND: &str = "Nothing here goes by these words. Name one thing measured, in two or three plain words and \
+                             without the question around it (`block interval`, `transaction size`, `realized \
+                             profit`): records, averages and counts over a range are worked out by `compute` \
+                             from what is found. A transaction, block or address by its id is one the node doesn't see.";
 
 /// The series `search` finds, every value as of the block at `height`.
 #[derive(Serialize)]
 struct FoundSeries<'a> {
     results: Vec<Found<'a>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    note: Option<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     searched_for: Option<&'a str>,
     height: Height,
@@ -1158,8 +1272,9 @@ async fn on_chain(state: &Call<'_>, query: &str) -> Result<Option<Value>, Failur
         {
             return Ok(Some(block(&hash, height)));
         }
-        let tx = state.found("get_tx", &object([("txid", hash.as_str().into())])).await?;
-        return Ok(tx.map(|_| {
+        // (A few fields for any size, where the transaction itself can be over what a call reads.)
+        let (_, tx) = state.read("get_transaction_progress", &object([("txid", hash.as_str().into())])).await?;
+        return Ok(["waiting", "mined"].contains(&tx["state"].as_str().unwrap_or_default()).then(|| {
             json!({
                 "id": format!("tx:{hash}"),
                 "title": format!("Transaction {hash}"),
@@ -1346,6 +1461,7 @@ async fn get_series(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
         answer: table,
         unit: Some(unit),
         range: None,
+        note: None,
         height,
         source: ids.iter().map(|id| format!("series:{id}")).collect(),
         page: None,
@@ -1385,7 +1501,7 @@ async fn compute(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
             let column = serde_json::from_slice::<Column>(&got.body).map_err(invalid_json)?;
             capped(args.tool, index, column.data.len())?;
             let rows = (column.start..).map(|row| row_key(index, row)).zip(column.data).collect();
-            (Computed::Column { columns: [row_key_name(index), "value"], rows }, None)
+            (Computed::Column { columns: [row_key_name(index), "value"], rows, note: column.note }, None)
         }
         None => {
             let answer = got.json()?;
@@ -1446,12 +1562,14 @@ fn first_cell(row: &RawValue) -> Option<RangeIndex> {
     serde_json::from_value(name.into()).ok()
 }
 
-/// A row-by-row formula's answer, `{index, start, end, data}`.
+/// A row-by-row formula's answer, `{index, start, end, data, note?}`.
 #[derive(Deserialize)]
 struct Column<'a> {
     start: usize,
     #[serde(borrow)]
     data: Vec<&'a RawValue>,
+    #[serde(default)]
+    note: Option<String>,
 }
 
 /// `{value}`, a reduction's answer.
@@ -1465,7 +1583,12 @@ struct Single<'a> {
 #[derive(Serialize)]
 #[serde(untagged)]
 enum Computed<'a> {
-    Column { columns: [&'static str; 2], rows: Vec<(Value, &'a RawValue)> },
+    Column {
+        columns: [&'static str; 2],
+        rows: Vec<(Value, &'a RawValue)>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        note: Option<String>,
+    },
     Whole(Box<RawValue>),
 }
 
@@ -1518,7 +1641,7 @@ async fn selection(
 }
 
 async fn get_block(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
-    let hash = block_hash(state, args).await?;
+    let (hash, note) = block_hash(state, args).await?;
     let mut arguments = args.parameters();
     arguments.insert("hash".to_owned(), hash.as_str().into());
     // Without `txs_start`, the block's first transactions.
@@ -1526,6 +1649,7 @@ async fn get_block(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
     let answer = bundle(state, args, &BLOCK, &arguments).await?;
     let height = answer.answer.get("block").and_then(AsOf::read);
     Answer {
+        note,
         height,
         subject: object([("hash", hash.into())]),
         ..answer
@@ -1534,22 +1658,22 @@ async fn get_block(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
     .await
 }
 
-/// The hash of the block `block` names: a height, a hash, `tip`, or a date or time (the last block at or before it).
-async fn block_hash(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
+/// The hash of the block `block` names: a height, a hash, `tip`, or a date or time (the last block at or before it);
+/// and what to say of a time to come.
+async fn block_hash(state: &Call<'_>, args: &Args) -> Result<(String, Option<String>), Failure> {
     let block = args.point("block").ok_or_else(|| args.tool.missing("block"))?;
     if let Some(height) = block.height() {
-        return state
-            .text("get_block_hash_by_height", &object([("height", height.into())]))
-            .await;
+        let hash = state.text("get_block_hash_by_height", &object([("height", height.into())])).await?;
+        return Ok((hash, None));
     }
     let text = match block {
-        Point::Text("tip") => return state.text("get_block_tip_hash", &Map::new()).await,
+        Point::Text("tip") => return Ok((state.text("get_block_tip_hash", &Map::new()).await?, None)),
         Point::Text(text) => text,
         Point::Number(_) => "",
     };
     let hash = text.to_ascii_lowercase();
     if is_hash(&hash) {
-        return Ok(hash);
+        return Ok((hash, None));
     }
     let time = text
         .parse::<Date>()
@@ -1565,10 +1689,11 @@ async fn block_hash(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
     let (_, found) = state
         .read("get_block_by_timestamp", &object([("timestamp", (*time).into())]))
         .await?;
-    found["hash"]
+    let hash = found["hash"]
         .as_str()
-        .map(str::to_owned)
-        .ok_or_else(|| Failure::from("Bitview API's block by timestamp has no `hash`".to_owned()))
+        .ok_or_else(|| Failure::from("Bitview API's block by timestamp has no `hash`".to_owned()))?;
+    let note = (time > Timestamp::now()).then(|| format!("{text} is still to come: this is the latest block."));
+    Ok((hash.to_owned(), note))
 }
 
 async fn get_transaction(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
@@ -1621,6 +1746,8 @@ async fn get_address(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
     let address = args.need("address")?;
     let mut arguments = args.parameters();
     arguments.insert("address".to_owned(), address.into());
+    // Without `limit`, the most rows of a history: its route refuses a longer one that names none.
+    arguments.entry("limit").or_insert(ADDRESS_HISTORY_ROWS.into());
     let answer = bundle(state, args, &ADDRESS, &arguments).await?;
     Answer { subject: object([("address", address.into())]), ..answer }
         .render(state)
@@ -1634,6 +1761,10 @@ async fn get_mempool(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
         .await
 }
 
+/// What a list of forks is not.
+const FORKS_SEEN: &str = "`forks` are the latest 25 or so that this server's own node saw since it was set up: no record of \
+                          all there have been, and earlier ones have been longer.";
+
 async fn get_mining(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
     let pool = args.text("pool");
     let mut arguments = args.parameters();
@@ -1643,10 +1774,11 @@ async fn get_mining(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
             subject: object([("slug", slug.into())]),
             ..bundle(state, args, &POOL, &arguments).await?
         },
-        None => Answer {
-            page: Some("/miners/"),
-            ..bundle(state, args, &MINING, &arguments).await?
-        },
+        None => {
+            let answer = bundle(state, args, &MINING, &arguments).await?;
+            let note = answer.answer.get("forks").map(|_| FORKS_SEEN.to_owned());
+            Answer { note, page: Some("/miners/"), ..answer }
+        }
     };
     answer.render(state).await
 }
@@ -1680,6 +1812,18 @@ async fn get_distribution(state: &Call<'_>, args: &Args) -> Result<String, Failu
         page: Some(page),
         source: vec![path.clone()],
         data: path,
+        ..Answer::new(answer)
+    }
+    .render(state)
+    .await
+}
+
+async fn coins(state: &Call<'_>, args: &Args) -> Result<String, Failure> {
+    let (data, answer) = state.read_raw("get_coins", &args.parameters()).await?;
+    Answer {
+        height: AsOf::read(&answer),
+        source: vec![data.clone()],
+        data,
         ..Answer::new(answer)
     }
     .render(state)
@@ -1839,14 +1983,23 @@ fn refused(got: Got) -> Failure {
         Some(message) => format!("Bitview API returned HTTP {}: {}", got.status.as_u16(), without_example(message)),
         None => got.success().err().unwrap_or_default(),
     };
-    // Nothing in the call is wrong, so no example would mend it.
-    if problem.is_some_and(|problem| problem["error"]["code"] == "too_many_utxos") {
-        return Failure::from(format!(
-            "{message}. `get_address` without `utxos` still answers with the address's totals, and with `txs` its \
-             transactions"
-        ));
-    }
-    Failure { message, fix, example: None }
+    let code = problem.as_ref().and_then(|problem| problem["error"]["code"].as_str());
+    // The API sends to its own routes, or nowhere: here, the tool that leads on. Nothing in the call is wrong, or no
+    // example would mend it.
+    let next = match code {
+        Some("too_many_utxos") => {
+            "`get_address` still answers with the address's totals, and with `history` a row per payment"
+        }
+        Some("unknown_txid") => {
+            "`read_api`'s `get_transaction_progress` says whether it was replaced or dropped, as far as this server \
+             remembers"
+        }
+        Some("unknown_pool") => "`read_api`'s `get_pools` lists every pool's name and slug",
+        Some("series_not_found") => "`search` finds series by plain words, and only the ids it returns exist",
+        _ => return Failure { message, fix, example: None },
+    };
+    let stop = if message.ends_with(['.', '?']) { "" } else { "." };
+    Failure::from(format!("{message}{stop} {next}"))
 }
 
 /// An API message without the example it may close with: a query string, where the tool closes with a call.
@@ -1944,11 +2097,20 @@ impl Call<'_> {
 
     /// `path`'s answer whatever its status, its bytes taken from the budget.
     async fn got(&self, path: &str) -> Result<Got, Failure> {
+        let fits = |got: &Got| {
+            self.budget
+                .try_update(Relaxed, Relaxed, |left| left.checked_sub(got.body.len()))
+                .is_ok()
+        };
         let got = self.answer(path, self.budget.load(Relaxed)).await?;
-        self.budget
-            .try_update(Relaxed, Relaxed, |left| left.checked_sub(got.body.len()))
-            .map_err(|_| too_large())?;
-        Ok(got)
+        got.filter(fits).ok_or_else(|| {
+            Failure::from(format!(
+                "This is over {} MiB, the most a call reads: {}. The read that went over, whole: {}{path}",
+                MAX_ANSWER_BYTES / (1024 * 1024),
+                self.tool.instead(),
+                self.site_url
+            ))
+        })
     }
 
     /// `path`'s answer, or the failure it is.

@@ -1,3 +1,5 @@
+use std::ops::Range;
+
 use bitview_vecs::{
     AggFold, AggResolutions, IndexSources, LazyIndexes, Price, read_sorted_optional,
 };
@@ -42,21 +44,13 @@ impl<const CLOSE: bool> Endpoint<CLOSE> {
 }
 
 impl<const CLOSE: bool> AggFold<Cents, Height, Cents> for Endpoint<CLOSE> {
-    fn try_fold<
-        MI: VecIndex,
-        S: ReadableVec<Height, Cents> + ?Sized,
-        B,
-        E,
-        F: FnMut(B, Cents) -> Result<B, E>,
-    >(
+    fn read_into<MI: VecIndex, S: ReadableVec<Height, Cents> + ?Sized>(
         source: &S,
         mapping: &RangeMap<Height, MI>,
-        from: usize,
-        to: usize,
-        init: B,
-        f: F,
-    ) -> Result<B, E> {
-        Self::read(source, mapping, from..to).try_fold(init, f)
+        periods: Range<usize>,
+        out: &mut Vec<Cents>,
+    ) {
+        out.extend(Self::read(source, mapping, periods));
     }
 
     fn read_sorted_into<MI: VecIndex, S: ReadableVec<Height, Cents> + ?Sized>(

@@ -86,6 +86,13 @@ impl AppState {
         )
     }
 
+    /// Rankings, which can read every block's value, more than a formula may: one at a time, so that however many are
+    /// asked they hold one core and no other answer's turn.
+    #[cfg(feature = "full-api")]
+    pub fn series_ranking(&self) -> Gate<'_> {
+        Gate::waiting(&self.series_bodies.ranking_query, &self.series_bodies.bodies)
+    }
+
     pub fn series_search(&self) -> Gate<'_> {
         Gate::waiting(&self.series_bodies.search_query, &self.series_bodies.bodies)
     }

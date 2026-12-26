@@ -29,6 +29,7 @@
  * @property {number} start - Start index (inclusive)
  * @property {number} end - End index (exclusive)
  * @property {readonly Frozen<T>[]} data - The series data (`null` where a value is missing or undefined), frozen when the memory cache shares it
+ * @property {ItemError} [error] - Of a series a bulk answer couldn't give, why: reading any other property here but `series` throws it
  * @property {boolean} isDateBased
  * @property {() => number[]} indexes
  * @property {() => number[]} keys - Alias for indexes

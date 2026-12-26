@@ -80,12 +80,12 @@ where
 
     /// Visits `[from, to)` in [`read_batches`], each with its window starts and its source batch
     /// ([`WindowBuffers`]). Scratch covers the batch and the span of its before-window values.
-    fn try_for_each_batch<E>(
+    fn for_each_batch(
         &self,
         from: usize,
         to: usize,
-        mut visit: impl FnMut(usize, &[I], WindowBatch<'_, S>) -> Result<(), E>,
-    ) -> Result<(), E> {
+        mut visit: impl FnMut(usize, &[I], WindowBatch<'_, S>),
+    ) {
         let to = to.min(self.len());
         let (mut starts, mut buffers) = (Vec::new(), WindowBuffers::default());
         // Batches large enough that historical pages shared by adjacent ones are rarely read twice.
@@ -94,9 +94,8 @@ where
             self.window_starts.read_into_at(at, end, &mut starts);
             debug_assert_eq!(starts.len(), end - at, "LazyDeltaVec sources are dense");
             let bounds = before_window_bounds(&starts);
-            visit(at, &starts, buffers.read(&*self.source, at, end, bounds))?;
+            visit(at, &starts, buffers.read(&*self.source, at, end, bounds));
         }
-        Ok(())
     }
 
     fn transformed_values<'a>(

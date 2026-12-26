@@ -7,7 +7,7 @@ use axum::{
 };
 use bitview_query::{Error as QueryError, Query, ResolvedBlocks, Result as QueryResult};
 use bitview_api::{
-    BlockInfo, BlockInfoV1, BlockStatus, BlockTimestamp, BlockTxIndex, BlockTxSummary, ChainTip,
+    BlockInfo, BlockInfoV1, BlockNotes, BlockSent, BlockStatus, BlockTimestamp, BlockTxIndex, BlockTxSummary, ChainTip,
 };
 use bitview_primitives::{BlockHash, Height, Hex, Timestamp, Transaction, Txid};
 use schemars::JsonSchema;
@@ -93,6 +93,8 @@ impl BlockForm {
     const TXIDS: Self = Self::new("txids", Answer::settled);
     const TXS: Self = Self::new("txs", Answer::settled);
     const SUMMARY: Self = Self::new("summary", Answer::settled);
+    const SENT: Self = Self::new("sent", Answer::settled);
+    const NOTES: Self = Self::new("notes", Answer::settled);
 
     const fn new(name: &'static str, settle: Settle) -> Self {
         Self { name, settle }
@@ -155,15 +157,8 @@ impl AppState {
         tx_selection: Option<BlockTxSelection>,
         build: impl FnOnce(&Query, ResolvedBlocks) -> QueryResult<Content> + Clone + Send + 'static,
     ) -> Response {
-        let want_tx_range = tx_selection.is_some() || form.name == BlockForm::TXIDS.name;
-        let want_timestamp = matches!(tx_selection, Some(BlockTxSelection::Page(_)))
-            && !headers.contains_key(header::IF_NONE_MATCH);
         self.respond(headers, gate, move |q| {
-            let snapshot = if want_tx_range {
-                q.resolve_block_tx_snapshot(&hash, want_timestamp)?
-            } else {
-                q.resolve_block_snapshot(&hash)?
-            };
+            let snapshot = q.resolve_block_snapshot(&hash)?;
             if let Some(selection) = tx_selection {
                 selection.validate(q, &snapshot)?;
             }
@@ -301,6 +296,37 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
         |op| op.id("get_block_tx_summary").tag(tags::BLOCKS).summary("Block summary of one transaction")
             .description("One transaction of a block, as `GET /api/v1/block/{hash}/summary` shows it. 404 when the block doesn't hold it.")
             .json_response::<BlockTxSummary>().not_modified().not_found(),
+    )).api_route("/api/block/{hash}/sent", get_with(
+        async |headers: HeaderMap, Path(path): Path<BlockHashParam>, _: Empty, RequestState(state): RequestState| {
+            state.respond_block(
+                &headers, state.chain(), path.hash, BlockForm::SENT, None,
+                |q, block| Content::json(&block.anchor_sent(q)?),
+            ).await
+        },
+        |op| op.id("get_block_sent").tag(tags::BLOCKS).summary("What a block's transactions sent")
+            .description("Every transaction of a block but the coinbase in one answer, a list for each fact about them: how much \
+                it sent, who got it (others, only itself, or nobody), its fee, its size, how many outputs it spent, whether it \
+                has an `OP_RETURN` output (one that only holds data), and which of them have the same address on their first input. No address is named.\n\n\
+                What is sent is an upper limit, as in `GET /api/txs/day/{date}`: all that didn't go back to an address the \
+                transaction spent from, `OP_RETURN` outputs left out. Change to a new address counts too, as the chain doesn't \
+                tell it from a payment.")
+            .json_response::<BlockSent>().not_modified().not_found(),
+    )).api_route("/api/block/{hash}/notes", get_with(
+        async |headers: HeaderMap, Path(path): Path<BlockHashParam>, _: Empty, RequestState(state): RequestState| {
+            state.respond_block(
+                &headers, state.chain(), path.hash, BlockForm::NOTES, None,
+                |q, block| Content::json(&block.anchor_notes(q)?),
+            ).await
+        },
+        |op| op.id("get_block_notes").tag(tags::BLOCKS).summary("A block's notes by kind")
+            .description("How many of a block's transactions carry a note, what an `OP_RETURN` output holds (an output that only \
+                carries data), and how many of each kind: minting a token (Runes, a way of putting tokens on Bitcoin), other \
+                Runes notes, words, other text, and the rest. Counts only: what a note says isn't given, nor which transaction carries it. The coinbase is left \
+                out.\n\n\
+                Each kind is told by a rule on the bytes, not by a guess of what they are for: an order to an exchange, or \
+                a note of another token protocol, is among the words, the text or the rest. The formats of single protocols \
+                are counted by block in the `op_return_*` series.")
+            .json_response::<BlockNotes>().not_modified().not_found(),
     )).api_route("/api/block/{hash}/header", get_with(
         async |headers: HeaderMap, Path(path): Path<BlockHashParam>, _: Empty, RequestState(state): RequestState| {
             state.respond_block(
@@ -334,7 +360,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             }).await
         },
         |op| op.id("get_block_by_timestamp").tag(tags::BLOCKS).summary("Block by timestamp")
-            .description("The block whose timestamp is the closest at or before the given UNIX time. Of several with that timestamp, the lowest.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-block-timestamp)*")
+            .description("The block whose timestamp is the closest at or before the given UNIX time. Of several with that timestamp, the lowest. For a time to come, that is the latest block.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-block-timestamp)*")
             .json_response::<BlockTimestamp>().not_modified().not_found(),
     )).api_route("/api/block/{hash}/raw", get_with(
         async |method: Method, headers: HeaderMap, Path(path): Path<BlockHashParam>, _: Empty, RequestState(state): RequestState| {
@@ -447,14 +473,14 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             state.respond_built_now(&headers, |q| q.stale_tips_json(None))
         },
         |op| op.id("get_stale_tips").tag(tags::BLOCKS).summary("Stale tips")
-            .description("The latest stale blocks, mined but left out of the best chain, highest first: the last block of each of the 25 highest forks. They are the forks the server's node holds as valid (`valid-fork` or `valid-headers` in `getchaintips`); every fork at the last height listed comes along, so a page ends between heights. Each fork's other blocks are listed in `extras.orphans` of the block rows at their heights. mempool.space's `stale`, `canonical`, `resolvedBy` and `txOverlap` are left out: the stale block's own details aren't indexed, and the canonical blocks at the tip's height and the next are rows of `/api/v1/blocks/{height}`. 503 until the node's first answer is read.")
+            .description("The latest stale blocks, mined but left out of the best chain, highest first: the last block of each of the 25 highest forks. This is no record of all there have been: a node only learns of a fork while it runs, so there are none here from before this server's node was set up, and earlier ones have been longer. They are the forks the server's node holds as valid (`valid-fork` or `valid-headers` in `getchaintips`); every fork at the last height listed comes along, so a page ends between heights. Each fork's other blocks are listed in `extras.orphans` of the block rows at their heights. mempool.space's `stale`, `canonical`, `resolvedBy` and `txOverlap` are left out: the stale block's own details aren't indexed, and the canonical blocks at the tip's height and the next are rows of `/api/v1/blocks/{height}`. 503 until the node's first answer is read.")
             .json_response::<Vec<ChainTip>>().not_modified(),
     )).api_route("/api/v1/stale-tips/{height}", get_with(
         async |headers: HeaderMap, Path(path): Path<HeightParam>, _: Empty, RequestState(state): RequestState| {
             state.respond_built_now(&headers, |q| q.stale_tips_json(Some(path.height)))
         },
         |op| op.id("get_stale_tips_below").tag(tags::BLOCKS).summary("Stale tips below a height")
-            .description("Stale blocks below a height, highest first: the next page of `GET /api/v1/stale-tips`. It lists the last blocks of 25 forks and of every other at the last height listed; empty past the last.")
+            .description("Stale blocks below a height, highest first: the next page of `GET /api/v1/stale-tips`. It lists the last blocks of 25 forks and of every other at the last height listed; empty past the last, about where this server's node was set up, not where forks began.")
             .json_response::<Vec<ChainTip>>().not_modified(),
     ))
 }

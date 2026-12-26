@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use crate::{MempoolBlock, MempoolBlockHash, MempoolTxSummary};
 
 /// A projected mempool block with its transactions in block order: every block, block 0 the next,
-/// packed as Core's block assembler packs, ranked by signed modified fees within Core's default
+/// packed much as Core's block assembler packs, ranked by signed modified fees within Core's default
 /// budgets, with paid-fee statistics. Returned by `GET /api/mempool-blocks/{index}`.
 // `Txs` holds the transactions: owned by default, a view of the published bodies when serving.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]

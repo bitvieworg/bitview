@@ -5,51 +5,28 @@ use bitview_primitives::Height;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{CohortId, CohortName};
+use super::CohortId;
 
-pub const HALVING_EPOCH_NAMES: ByHalvingEpoch<CohortName> = ByHalvingEpoch {
-    _0: CohortName::new("halving_epoch_0", "0", "Halving epoch 0"),
-    _1: CohortName::new("halving_epoch_1", "1", "Halving epoch 1"),
-    _2: CohortName::new("halving_epoch_2", "2", "Halving epoch 2"),
-    _3: CohortName::new("halving_epoch_3", "3", "Halving epoch 3"),
-    _4: CohortName::new("halving_epoch_4", "4", "Halving epoch 4"),
-    _5: CohortName::new("halving_epoch_5", "5", "Halving epoch 5"),
-};
+cohort_table! {
+    #[derive(Debug, Default, Clone, Serialize, Deserialize, JsonSchema)]
+    #[cfg_attr(feature = "storage", derive(Traversable))]
+    pub struct ByHalvingEpoch<T> as HalvingEpochId;
+    choice "Halvings before they last moved";
+    names HALVING_EPOCH_NAMES;
 
-#[derive(Debug, Default, Clone, Serialize, Deserialize, JsonSchema)]
-#[cfg_attr(feature = "storage", derive(Traversable))]
-#[cfg_attr(feature = "storage", traversable(choice = "Halvings before they last moved"))]
-pub struct ByHalvingEpoch<T> {
     /// Uses UTXOs created during subsidy-halving epoch 0.
-    #[cfg_attr(feature = "storage", traversable(lead = "Coins last moved before the first halving (2009 to November 2012).", choice = HALVING_EPOCH_NAMES._0.short))]
-    _0: T,
+    _0 => _0 = "halving_epoch_0" ("0", "Halving epoch 0", "Coins last moved before the first halving (2009 to November 2012)."),
     /// Uses UTXOs created during subsidy-halving epoch 1.
-    #[cfg_attr(feature = "storage", traversable(lead = "Coins last moved between the first and second halvings (November 2012 to July 2016).", choice = HALVING_EPOCH_NAMES._1.short))]
-    _1: T,
+    _1 => _1 = "halving_epoch_1" ("1", "Halving epoch 1", "Coins last moved between the first and second halvings (November 2012 to July 2016)."),
     /// Uses UTXOs created during subsidy-halving epoch 2.
-    #[cfg_attr(feature = "storage", traversable(lead = "Coins last moved between the second and third halvings (July 2016 to May 2020).", choice = HALVING_EPOCH_NAMES._2.short))]
-    _2: T,
+    _2 => _2 = "halving_epoch_2" ("2", "Halving epoch 2", "Coins last moved between the second and third halvings (July 2016 to May 2020)."),
     /// Uses UTXOs created during subsidy-halving epoch 3.
-    #[cfg_attr(feature = "storage", traversable(lead = "Coins last moved between the third and fourth halvings (May 2020 to April 2024).", choice = HALVING_EPOCH_NAMES._3.short))]
-    _3: T,
+    _3 => _3 = "halving_epoch_3" ("3", "Halving epoch 3", "Coins last moved between the third and fourth halvings (May 2020 to April 2024)."),
     /// Uses UTXOs created during subsidy-halving epoch 4.
-    #[cfg_attr(feature = "storage", traversable(lead = "Coins last moved between the fourth and fifth halvings (from April 2024).", choice = HALVING_EPOCH_NAMES._4.short))]
-    _4: T,
+    _4 => _4 = "halving_epoch_4" ("4", "Halving epoch 4", "Coins last moved between the fourth and fifth halvings (from April 2024)."),
     /// Uses UTXOs created during subsidy-halving epoch 5.
-    #[cfg_attr(feature = "storage", traversable(lead = "Coins last moved between the fifth and sixth halvings.", choice = HALVING_EPOCH_NAMES._5.short))]
-    _5: T,
+    _5 => _5 = "halving_epoch_5" ("5", "Halving epoch 5", "Coins last moved between the fifth and sixth halvings."),
 }
-
-define_cohort_id!(
-    HalvingEpochId for ByHalvingEpoch {
-        _0 => _0,
-        _1 => _1,
-        _2 => _2,
-        _3 => _3,
-        _4 => _4,
-        _5 => _5,
-    }
-);
 
 impl<T> ByHalvingEpoch<T> {
     pub fn get_mut(&mut self, height: Height) -> Option<&mut T> {

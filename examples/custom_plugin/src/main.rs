@@ -11,6 +11,7 @@ use near_full_blocks::NearFullBlocks;
 static GLOBAL: bitview_alloc::MiMalloc = bitview_alloc::MiMalloc;
 
 fn main() -> Result<()> {
+    bitview_alloc::tune();
     bitview_default::build_thread_pool();
     run(|context, reader| {
         Ok(Extended {

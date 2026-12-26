@@ -12,11 +12,14 @@ pub struct Facts {
 /// earlier `OP_RETURN OP_13` output is no Runestone.
 const FIRST_RUNE_HEIGHT: Height = Height::new(840_000);
 
+/// Whether an `OP_RETURN` output of block `height` is a note of the Runes protocol (a Runestone): `OP_13` comes next.
+pub fn is_rune(script: &Script, height: Height) -> bool {
+    height >= FIRST_RUNE_HEIGHT && script.as_bytes().get(1) == Some(&OP_PUSHNUM_13.to_u8())
+}
+
 pub fn analyze(script: &Script, height: Height) -> Facts {
     let data = &script.as_bytes()[1..];
-    let kind = if height >= FIRST_RUNE_HEIGHT
-        && data.first().copied() == Some(OP_PUSHNUM_13.to_u8())
-    {
+    let kind = if is_rune(script, height) {
         OpReturnKind::Runes
     } else {
         classify(data, first_push(script))
@@ -38,9 +41,13 @@ fn classify(data: &[u8], prefix: Option<&[u8]>) -> OpReturnKind {
         return OpReturnKind::Empty;
     };
 
-    if prefix.starts_with(b"omni") {
+    // A cross-chain swap's memo, `idk:to:BNB(BSC):0x…`: its first three letters are the order's, and collide with the
+    // short markers below (`id`, `CC`).
+    if prefix.get(3..7) == Some(b":to:".as_slice()) {
+        OpReturnKind::Text
+    } else if prefix.starts_with(b"omni") {
         OpReturnKind::Omni
-    } else if prefix.starts_with(b"X2") || prefix.starts_with(b"X1") {
+    } else if prefix.starts_with(b"X2") {
         OpReturnKind::Stacks
     } else if prefix.starts_with(b"id") {
         OpReturnKind::Blockstack
@@ -56,11 +63,9 @@ fn classify(data: &[u8], prefix: Option<&[u8]>) -> OpReturnKind {
         OpReturnKind::Docproof
     } else if prefix.len() == 40 && prefix.starts_with(b"Fa") {
         OpReturnKind::Factom
-    } else if prefix.starts_with(b"EW") {
+    } else if prefix.starts_with(b"EW ") {
         OpReturnKind::EternityWall
-    } else if is_memo(prefix) {
-        OpReturnKind::Memo
-    } else if prefix.starts_with(b"BP") {
+    } else if prefix.starts_with(b"BITPROOF") {
         OpReturnKind::Bitproof
     } else if prefix.starts_with(b"ASCRIBESPOOL") {
         OpReturnKind::Ascribe
@@ -68,14 +73,14 @@ fn classify(data: &[u8], prefix: Option<&[u8]>) -> OpReturnKind {
         OpReturnKind::Stampery
     } else if is_bip47_payment_code(data) {
         OpReturnKind::Bip47
+    } else if is_text(prefix) {
+        OpReturnKind::Text
     } else if data.len() == 82 {
         OpReturnKind::Veriblock
     } else if (36..=38).contains(&data.len()) {
         OpReturnKind::Komodo
     } else if matches!(prefix.len(), 20 | 32) {
         OpReturnKind::BareHash
-    } else if is_text(prefix) {
-        OpReturnKind::Text
     } else {
         OpReturnKind::Unknown
     }
@@ -107,12 +112,6 @@ fn is_bip47_payment_code(data: &[u8]) -> bool {
         && payload[3..35].iter().any(|&byte| byte != 0)
         && payload[35..67].iter().any(|&byte| byte != 0)
         && payload[67..].iter().all(|&byte| byte == 0)
-}
-
-fn is_memo(prefix: &[u8]) -> bool {
-    prefix.len() >= 2
-        && prefix[0] == 0x6d
-        && (matches!(prefix[1], 0x01..=0x07) || prefix[1] == 0x0c)
 }
 
 fn is_text(prefix: &[u8]) -> bool {

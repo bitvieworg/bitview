@@ -9,15 +9,19 @@ use crate::{Error, Query, Result};
 mod coinbase;
 mod header;
 pub mod info;
+mod notes;
+mod payments;
 pub mod range;
 pub mod range_v1;
 pub mod raw;
+mod sent;
 mod stale;
 mod summary;
 pub mod status;
 pub mod timestamp;
 pub mod txs;
 
+pub(crate) use payments::{Address, Coin};
 pub use range::ResolvedBlocks;
 pub(crate) use range_v1::blocks_v1_identity;
 pub use range_v1::ResolvedBlocksV1;
@@ -37,6 +41,18 @@ pub(crate) fn check_height(pin: &SafeLengths, height: Height) -> Result<()> {
         Some(last) => format!("Block height out of range: the last block is at height {}", *last).into(),
         None => "Block height out of range".into(),
     }))
+}
+
+impl Query {
+    /// A 404 for a block at or past `end`, where the published rows asked for stop; first [`check_bound`], and `StateUpdating`
+    /// as [`Self::absent`] says.
+    pub(crate) fn check_published(&self, height: Height, end: Height, pin: &SafeLengths) -> Result<()> {
+        check_bound(pin, height, end)?;
+        if height < end {
+            return Ok(());
+        }
+        Err(self.absent(Error::NotFound(format!("Block {height} is not published"))))
+    }
 }
 
 /// Sorted unique row indexes expanded with each row's successor (`row + 1 < len`) so a monotonic
@@ -94,24 +110,13 @@ impl AdjacentRows {
 
 impl Query {
     pub(crate) fn height_by_hash_at(&self, hash: &BlockHash, guard: &ReadPin) -> Result<Height> {
-        self.height_by_hash_then(hash, guard, |_| {})
-    }
-
-    /// Resolves and validates `hash` like [`Self::height_by_hash_at`], running `prefetch` once
-    /// the candidate height is bounded and before reading `blocks.blockhash` so callers can
-    /// overlap sibling column prefetches with the hash verification read.
-    fn height_by_hash_then(
-        &self,
-        hash: &BlockHash,
-        guard: &ReadPin,
-        prefetch: impl FnOnce(Height),
-    ) -> Result<Height> {
         let height = self
             .indexer()
             .stores()
             .block_height(&BlockHashPrefix::from(hash))?
-            .ok_or_else(|| Error::NotFound("Block not found".into()))?;
-        self.validate_block_at_height_with(hash, height, guard, prefetch)?;
+            .ok_or_else(|| self.absent(Error::NotFound("Block not found".into())))?;
+        self.validate_block_at_height(hash, height, guard)
+            .map_err(|error| self.absent(error))?;
         Ok(height)
     }
 
@@ -121,21 +126,10 @@ impl Query {
         height: Height,
         guard: &ReadPin,
     ) -> Result<()> {
-        self.validate_block_at_height_with(hash, height, guard, |_| {})
-    }
-
-    fn validate_block_at_height_with(
-        &self,
-        hash: &BlockHash,
-        height: Height,
-        guard: &ReadPin,
-        prefetch: impl FnOnce(Height),
-    ) -> Result<()> {
         check_bound(guard, height, guard.lengths().height)?;
         if height >= guard.lengths().height {
             return Err(Error::NotFound("Block not found".into()));
         }
-        prefetch(height);
 
         // Validate one stored row without materializing the hash-history cache.
         if self.indexer().vecs().blocks.blockhash.collect_one(height) != Some(*hash) {

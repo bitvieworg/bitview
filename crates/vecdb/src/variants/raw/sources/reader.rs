@@ -81,7 +81,7 @@ where
     }
 
     /// Starts reading the pages of a batch of point reads (see [`Reader::prefetch`]).
-    pub(crate) fn prefetch(&self, indexes: impl IntoIterator<Item = I>)
+    pub fn prefetch(&self, indexes: impl IntoIterator<Item = I>)
     where
         I: VecIndex,
     {
@@ -113,8 +113,9 @@ where
             .map(|offset| offset..offset + Self::SIZE_OF_T)
     }
 
+    /// How many rows it reads: those stored when it was made.
     #[inline(always)]
-    pub(crate) fn stored_len(&self) -> usize {
+    pub fn stored_len(&self) -> usize {
         self.stored_len
     }
 

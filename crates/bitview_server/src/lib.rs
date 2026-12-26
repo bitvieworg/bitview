@@ -10,7 +10,10 @@ use std::{
     time::{Duration, Instant},
 };
 
-use aide::{axum::ApiRouter, openapi::OpenApi};
+use aide::{
+    axum::ApiRouter,
+    openapi::{OpenApi, Server as OpenApiServer},
+};
 use axum::{
     Extension, Router,
     middleware::{from_fn, from_fn_with_state, map_response},
@@ -20,7 +23,7 @@ use bitview_query::{AsyncQuery, Result, SharedSeries};
 use jiff::Timestamp;
 use tokio::{
     net::TcpSocket,
-    sync::{Semaphore, oneshot},
+    sync::{Semaphore, SetOnce},
     time::sleep,
 };
 use tower_http::cors::CorsLayer;
@@ -106,11 +109,11 @@ const ACCEPT_QUEUE: u32 = 4096;
 
 pub struct Server {
     address: SocketAddr,
-    site: oneshot::Sender<Router>,
+    site: Arc<SetOnce<Router>>,
 }
 
 impl Server {
-    /// Opens the address before anything that can take long or fail: until [`Self::serve`] brings the site, it
+    /// Opens the address before anything that can take long or fail: until [`Site::open`] brings the site, it
     /// answers with what the server waits for or is busy with ([`starting`]). One this machine doesn't have yet, as at
     /// boot, is waited for.
     pub async fn open(bind: IpAddr, port: Port) -> Result<Self> {
@@ -139,24 +142,37 @@ impl Server {
         }
         let listener = socket.listen(ACCEPT_QUEUE)?;
         let address = listener.local_addr()?;
-        let (site, ready) = oneshot::channel();
-        tokio::spawn(connection::serve(listener, starting::app(), ready));
+        let site = Arc::default();
+        tokio::spawn(connection::serve(listener, starting::app(Arc::clone(&site)), Arc::clone(&site)));
         info!("http://localhost:{} is open: it says how the start goes, then becomes the site", address.port());
         Ok(Self { address, site })
     }
 
-    /// Serves the site of `query` at the address from here on, whatever `config` says of it by now.
-    pub async fn serve(self, query: &AsyncQuery, config: ServerConfig) -> Result<()> {
+    /// Readies the site of `query`, for [`Site::open`] to serve once what else it needs is there. The address stays the
+    /// one that was opened, whatever `config` says of it by now.
+    pub async fn prepare(self, query: &AsyncQuery, config: ServerConfig) -> Result<Site> {
         query.sync(|q| {
             log_shared_series(q.registry().shared_series(), q.registry().value_type_conflicts())
         });
 
         let (bind, port) = (self.address.ip(), self.address.port().into());
         let app = app(query, ServerConfig { bind, port, ..config }).await?;
-        info!("Server listening on http://{}", self.address);
-        // (Nobody takes it only where the runtime is shutting down.)
-        let _ = self.site.send(app);
-        Ok(())
+        Ok(Site { server: self, app })
+    }
+}
+
+/// A site that is ready, its address still answering how the start goes.
+pub struct Site {
+    server: Server,
+    app: Router,
+}
+
+impl Site {
+    /// Serves the site from here on.
+    pub fn open(self) {
+        info!("Server listening on http://{}", self.server.address);
+        // Turned into routes here, once, not on each request.
+        self.server.site.set(self.app.with_state(())).expect("a site opens once");
     }
 }
 
@@ -164,11 +180,11 @@ impl Server {
 /// response middleware.
 pub async fn app(query: &AsyncQuery, config: ServerConfig) -> Result<Router> {
     etag::initialize()?;
-    #[cfg(feature = "full-api")]
     let site_url = config.site_url();
 
+    let data_path = config.data_path.clone();
     let series_bodies = query
-        .run(|query| Ok(Arc::new(SeriesBodies::new(query))))
+        .run(move |query| SeriesBodies::new(query, &data_path).map(Arc::new))
         .await?;
     #[cfg(feature = "full-api")]
     let mining_pools_body = Arc::new(prepared_json::PreparedJson::new(
@@ -225,7 +241,6 @@ pub async fn app(query: &AsyncQuery, config: ServerConfig) -> Result<Router> {
 
     let cdn_purged = state.cdn_cache_mode == CdnCacheMode::Aggressive;
     // (Its pages' og:image name cards made on demand, at the site's public URL, only once their browser answers.)
-    let card_site = config.site_url();
     let cards = match config.card_browser {
         Some(binary) => cards::Cards::start(binary, &config.data_path, config.bind, *config.port)
             .await
@@ -245,7 +260,7 @@ pub async fn app(query: &AsyncQuery, config: ServerConfig) -> Result<Router> {
         .route_layer(from_fn(canonical_url::refuse_respelled))
         .route_layer(from_fn(former_names::answer))
         .with_state(state)
-        .merge(bitview_website::router(cdn_purged, cards.as_ref().map(|_| card_site.as_str()), say))
+        .merge(bitview_website::router(cdn_purged, cards.as_ref().map(|_| site_url.as_str()), say))
         .merge(cards.map_or_else(Router::new, |cards| cards.router(query.clone())))
         .layer(from_fn(request_deadline::apply))
         .layer(from_fn(json_error::respond))
@@ -263,7 +278,11 @@ pub async fn app(query: &AsyncQuery, config: ServerConfig) -> Result<Router> {
         None => router,
     };
 
-    let (router, openapi) = finish_openapi(router, config.max_weight, config.max_utxos);
+    let (router, mut openapi) = finish_openapi(router, config.max_weight, config.max_utxos);
+    // (Without a public URL none is named: the document's reader then takes the address it had it from.)
+    if config.site_url.is_some() {
+        openapi.servers.push(OpenApiServer { url: site_url.clone(), ..OpenApiServer::default() });
+    }
     let router = router.layer(Extension(Arc::new(OpenApiBodies::new(&openapi))));
     // Beside the API's layers, not under them: a tool call logs the API requests it makes, a line each, and none of its own.
     #[cfg(feature = "full-api")]

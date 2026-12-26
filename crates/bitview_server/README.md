@@ -16,7 +16,7 @@ This crate does not depend on the official Bitview composition.
 let config = ServerConfig { data_path, ..Default::default() };
 let server = Server::open(config.bind, config.port).await?;
 // Once the data is there, the address is the site.
-server.serve(&async_query, config).await?;
+server.prepare(&async_query, config).await?.open();
 ```
 
 ## Endpoints

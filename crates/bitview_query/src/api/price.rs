@@ -7,7 +7,7 @@ use bitview_vecs::priced_range;
 use bitview_primitives::{Cents, Dollars, Height, Timestamp};
 use vecdb::{AnyVec, ReadBounds, ReadableVec};
 
-use crate::{Error, OptionData, Query, Result, check_bound};
+use crate::{Error, OptionData, Query, Result};
 
 // A timestamp is u32 seconds. Reject corrupt lengths before reading the mapping.
 const MAX_BUCKETS: usize = ((u32::MAX - INDEX_EPOCH) / HOUR4_INTERVAL) as usize + 1;
@@ -86,7 +86,7 @@ impl ResolvedHistoricalPrice<'_> {
             let (prices, settled) = match timestamp {
                 Some(target) => {
                     let bucket = Hour4::try_from(target).map_or(0, usize::from);
-                    check_bound(&self.pin, bucket, len)?;
+                    self.query.check_clamped(&self.pin, bucket, len)?;
                     let end = bucket.min(completed);
                     // The last bucket holding a block, walking back over empty ones.
                     let mut prices = Vec::with_capacity(1);

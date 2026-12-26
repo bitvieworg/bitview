@@ -24,9 +24,11 @@ use crate::{
     paths::{default_bitview_dir, expand_home},
 };
 
-/// Default size, in bytes, of the shared vector cache (`vecdb::Budgeted::init_global`). The page cache
-/// holds the same files: on a 16 GB machine 1 GiB synced ~80 s faster than 2 GiB, 512 MiB no faster.
-pub const DEFAULT_CACHE_BUDGET: usize = 1 << 30;
+/// Default size, in bytes, of the shared vector cache (`vecdb::Budgeted::init_global`). The last values
+/// and window starts each new block reads again take at most some 30 MB of it and are kept whatever else
+/// comes in; the rest holds the histories asked for last. The page cache has the same files, a page
+/// decode away.
+pub const DEFAULT_CACHE_BUDGET: usize = 128 << 20;
 
 /// One setting: `key = value` in `config.toml`, `--key <VALUE>` as a flag.
 struct Setting {
@@ -110,7 +112,7 @@ settings! {
             DEFAULT_MAX_UTXOS;
         publicurl: PublicUrl, "<URL>",
             "The URL reaching this server alone, sent to clients so they stay on it; only for several servers behind one URL without affinity";
-        siteurl: SiteUrl, "<URL>", "The site's public URL, which the MCP server at <URL>/mcp names itself by",
+        siteurl: SiteUrl, "<URL>", "The site's public URL: the MCP server at <URL>/mcp names itself by it, and /openapi.json, when it is given, its server",
             "http://localhost:<serverport>";
         cachebudget: usize, "<BYTES>", "Shared vector cache size in bytes", DEFAULT_CACHE_BUDGET;
         cardbrowser: String, "<PATH>",

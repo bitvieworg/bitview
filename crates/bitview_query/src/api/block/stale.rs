@@ -81,9 +81,11 @@ impl Query {
                 status: chain_tip_status(&tip.status),
             })
             .collect();
+        // Past the active tip are the blocks to come, `valid-headers` once the node has them all and has yet to connect them.
+        let active = tips.iter().find(|tip| tip.status == ChainTipStatus::Active).map(|tip| tip.height);
         let mut stale_tips: Vec<_> = tips
             .iter()
-            .filter(|tip| orphan_status(tip.status).is_some())
+            .filter(|tip| Some(tip.height) <= active && orphan_status(tip.status).is_some())
             .cloned()
             .collect();
         stale_tips.sort_by_key(|tip| Reverse(tip.height));

@@ -10,6 +10,8 @@ use bitview_error::Result;
 use bitview_primitives::{Height, Version};
 use vecdb::{Database, ImportableVec, PcoVec, Rw, StorageMode, WritableVec};
 
+use crate::recount;
+
 macro_rules! define_block_counters {
     ($($counter:ident,)+) => {
         /// One block's counts while it is analyzed. 32 bits each: opcode and key occurrences can
@@ -35,7 +37,7 @@ macro_rules! define_block_counters {
         impl BlockCounterVecs {
             pub(crate) fn import(db: &Database, version: Version) -> Result<Self> {
                 Ok(Self {
-                    $($counter: PcoVec::import(db, stringify!($counter), version)?,)+
+                    $($counter: PcoVec::import(db, stringify!($counter), recount::version(stringify!($counter), version))?,)+
                 })
             }
 

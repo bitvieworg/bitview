@@ -14,8 +14,8 @@ pub use cohort_accounting::{CohortAccounting, collect_age_range};
 pub use cohort_weight::{cohort_weight, collect_cohort_weights};
 pub use days::{day_closes, prepare_days};
 pub use prepare::{
-    Inputs, WRITE_INTERVAL, par_waves, prepare_computed, run_tail, try_join, undo_chunks,
-    undo_tail_start, write_chunks, write_locked,
+    Inputs, WRITE_INTERVAL, par_waves, prepare_computed, reserve_blocks, run_tail, try_join,
+    undo_chunks, undo_tail_start, write_chunks, write_locked,
 };
 pub use statistics::{
     ComputeRollingStats, DistributionStats, ExactOrderStats, ExtremaWindow, FenwickTree, Retained,

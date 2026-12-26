@@ -112,30 +112,6 @@ where
         });
     }
 
-    fn for_each_range_dyn_at(&self, from: usize, to: usize, each: &mut dyn FnMut(Count)) {
-        self.fold_range_at(from, to, (), |(), value| each(value));
-    }
-
-    fn try_fold_range_at<B, E, F: FnMut(B, Count) -> Result<B, E>>(
-        &self,
-        from: usize,
-        to: usize,
-        init: B,
-        mut fold: F,
-    ) -> Result<B, E> {
-        let mut accumulator = Some(Ok(init));
-        self.for_each_input(from, to, |values| {
-            accumulator = Some(accumulator.take().unwrap().and_then(|accumulator| {
-                values
-                    .iter()
-                    .copied()
-                    .map(Count::from)
-                    .try_fold(accumulator, &mut fold)
-            }));
-        });
-        accumulator.unwrap()
-    }
-
     fn collect_one_at(&self, index: usize) -> Option<Count> {
         let len = self.visible_len();
         if index >= len {

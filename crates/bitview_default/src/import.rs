@@ -40,9 +40,8 @@ use crate::{DefaultPlugins, STACK_SIZE, timing::timed_import};
 impl DefaultPlugins {
     pub fn import(context: ImportContext<'_>, reader: &Reader) -> Result<Self> {
         let import_start = Instant::now();
+        check_room(context)?;
         let indexer = timed_import(INDEXER_ID, || Indexer::import(context, reader))?;
-        // Before any other plugin replaces its own data.
-        check_room(context, &indexer)?;
         let open_periods = OpenPeriods::default();
 
         let large_stack_thread = || thread::Builder::new().stack_size(STACK_SIZE);

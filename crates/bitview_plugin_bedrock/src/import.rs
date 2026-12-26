@@ -8,8 +8,8 @@ use bitview_primitives::{Cents, Height, Version};
 use vecdb::{Database, Ident, ReadableBoxedVec};
 
 use crate::{
-    Earlier, EntryVecs, MeasureId, MeasureVecs, Measures, ModeId, ModeVecs, Modes, Percentiles,
-    PriceBands, ProfitPercentiles, STORAGE, Vecs,
+    Bottoms, Earlier, EntryVecs, MeasureId, MeasureVecs, Measures, ModeId, ModeVecs, Modes,
+    Percentiles, Plan, PriceBands, ProfitPercentiles, STORAGE, Vecs,
 };
 
 impl ModeVecs {
@@ -159,9 +159,13 @@ impl Vecs {
                 open_days,
             )
         })?;
+        let plan = Plan::import(&db, version, open_days)?;
+        let bottoms = Bottoms::import(&db, version, open_days)?;
         let this = Self {
             db,
             modes,
+            plan,
+            bottoms,
             calibration: None,
             walk: Default::default(),
             walk_scratch: Default::default(),

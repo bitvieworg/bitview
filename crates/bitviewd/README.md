@@ -106,9 +106,9 @@ set they aren't read: that Bitcoin Core may be on another machine). What it was 
 line, set here too. (`blocksdir` here is the folder that holds the `blk*.dat` files: the `blocks`
 folder inside Bitcoin Core's `-blocksdir`.)
 
-Until Bitcoin Core is found and synced, with its login and its files, both files are read again every
-five seconds: a correction needs no restart, except of `serverbind` and `serverport`. From then on it
-does.
+Until Bitcoin Core is found, with its login and its files, and is synced or knows the blocks that follow
+Bitview's last one, both files are read again every five seconds: a correction needs no restart, except
+of `serverbind` and `serverport`. From then on it does.
 
 ## Several servers behind one URL
 
@@ -170,8 +170,9 @@ format) are refused and logged, the rest taken, and the file is kept as `.<name>
 bitviewd can't check who wrote a file, and an audit once taken stays: use only files from
 servers you trust.
 
-With `--cdn`, purge the CDN's cache after an import or a change of `publicurl`: what it already
-keeps doesn't show the new audits or the new name.
+With `--cdn`, purge the CDN's cache after an upgrade, an import, or a change of `publicurl`,
+`siteurl`, `maxweight` or `maxutxos`: what it already keeps doesn't show corrected numbers, new
+audits or names, and its copy of `/openapi.json` goes on giving the old address and limits.
 
 ## Environment variables
 

@@ -3,14 +3,13 @@ use bitview_primitives::Count;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
 use bitview_vecs::{
     LazyIndexedVec, LazyPercentCumulativeRolling, LazyWindowStartVec, OpenPeriods,
-    ValuePerBlockCumulativeRolling, import_cached, ops::Quotient, shapes::Windows,
+    ValuePerBlockCumulativeRolling, import_windowed, ops::Quotient, shapes::Windows,
 };
 use bitview_error::Result;
 use bitview_primitives::{FeeRate, Height, PartsPerMillion32, Sats, VSize, Version};
 use vecdb::{Database, ImportableVec, PcoVec, ReadableCloneableVec};
 
 use super::{
-    EFFECTIVE_FEE_RATE,
     Vecs,
     ranges::Ranges,
     vecs::{EffectiveFeeRate, Fee},
@@ -19,6 +18,8 @@ use crate::{
     distribution::{CountedDistribution, RateDistribution},
     flagged::{Classified, Totals},
 };
+
+const EFFECTIVE_FEE_RATE: &str = "tx_effective_fee_rate";
 
 /// Bump this when fee/feerate aggregation logic changes (e.g., skip coinbase, skip zero-fee).
 const VERSION: Version = Version::new(5);
@@ -84,7 +85,7 @@ impl Vecs {
             (|_, fee, weight| FeeRate::from((fee, VSize::from(weight)))) as fn(_, _, _) -> _,
         );
 
-        let total_cumulative = import_cached(db, "fee_total_cumulative", fee_version, mappings)?;
+        let total_cumulative = import_windowed(db, "fee_total_cumulative", fee_version, mappings)?;
         let above_cheapest_rate = ValuePerBlockCumulativeRolling::import(
             db,
             "fees_above_cheapest_rate",

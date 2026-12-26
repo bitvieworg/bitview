@@ -74,7 +74,7 @@ impl ReadOnlyState {
         };
         let (fee, vsize) = pool.graph.fee_and_vsize(seed);
         let position = pool.graph.position(seed);
-        let timed = position.block < NEAR && self.followed();
+        let timed = position.block < NEAR && self.timed(pool);
         Ok(Some(Outlook {
             position,
             minutes: timed.then(|| landing(pool, seed, lows)).flatten(),
@@ -83,11 +83,17 @@ impl ReadOnlyState {
             bump: pool.graph.bump(seed),
         }))
     }
+
+    /// Whether the pool has been followed for an hour, up to now: without what came and was mined in
+    /// it the pace is too low, and so is any time told.
+    pub(super) fn timed(&self, pool: &Pool) -> bool {
+        self.followed() && pool.followed_since <= an_hour_ago()
+    }
 }
 
 /// A time is given for the next three blocks alone: from the fourth on, fewer than eight in ten
 /// landed within it (4 to 17 December 2026).
-const NEAR: u32 = 3;
+pub(super) const NEAR: u32 = 3;
 /// Room a block has for the line as it is seen (vB): full blocks took 93% of theirs from it, the
 /// rest being payments that came later or were never seen.
 const ROOM: f64 = 0.93 * 998_000.0;
@@ -99,6 +105,12 @@ const RUSH: f64 = 0.95;
 const CHANCES: [f64; 3] = [0.05, 0.5, 0.94];
 /// The widest answer given, in minutes: past it, blocks as they come say more than we can.
 const WIDEST: f64 = 360.0;
+/// So many blocks have passed a payment over, and it is told no time: of those passed over that often
+/// or more, under four in ten were in a block within the time they would get (20 November to 16
+/// December 2026). From 4 to 20 the rule gains about the same on ordinary days. In a jam most of the
+/// line is passed over for hours, then taken: over eight jams, 2023 to 2025, by fee level, 5 takes
+/// 17% of the right times away and 29% in the worst, 10 takes 8% and 19%.
+const LEFT_OUT: usize = 10;
 /// Minutes looked ahead.
 const DAY: usize = 1_440;
 
@@ -107,69 +119,85 @@ const DAY: usize = 1_440;
 /// 2024). A payment a later block passed over, taking cheaper ones, is ahead of nobody: miners
 /// don't take it.
 ///
-/// Of 21,000 payments first seen from 4 to 17 December 2026, 78% were given a time ([`NEAR`] and
-/// [`WIDEST`] leave out the rest), and 88% of those were in a block within it. Those days held no
-/// jam. In three that were (May and December 2023, April and May 2024), checked against the queue
-/// by fee level, 90 to 93% of the next three blocks' were given one, 91 to 93% of them right.
+/// One that [`LEFT_OUT`] blocks passed over is left out itself, for a reason the line doesn't show:
+/// no time can be told. Its own age isn't asked, as a child can have lifted it since: the blocks
+/// count from when the last of its chunk came.
 ///
-/// None until the pool has been followed for an hour, up to now: without what came and was mined in
-/// it the pace is too low, and so is the time.
+/// Of 21,000 payments first seen from 4 to 17 December 2026, 78% were given a time ([`NEAR`] and
+/// [`WIDEST`] leave out the rest), and 88% of those were in a block within it. Of all that waited in
+/// the next three blocks, whatever their age, at any hour from 4 to 16 December, 61% were given one,
+/// and 79% of those were in a block within it (65% and 76% before [`LEFT_OUT`]; of those that had
+/// waited over a day, 71% were given one, and 18% of those were). Those days held no jam. In three
+/// that were (May and December 2023, April and May 2024), checked against the queue by fee level, 90
+/// to 93% of the next three blocks' were given one when they came, 91 to 93% of them right.
 fn landing(pool: &Pool, seed: TxIndex, lows: &[(Timestamp, FeeRate)]) -> Option<LandingMinutes> {
-    let an_hour_ago = Timestamp::from(Timestamp::now().saturating_sub(ONE_HOUR_IN_SEC));
-    if pool.followed_since > an_hour_ago {
-        return None;
-    }
     let (_, own_size) = pool.graph.fee_and_vsize(seed);
     let own_rate = pool.graph.chunk_rate(seed);
-    // Half of what pays the same.
-    let ahead_of_it = |rate: FeeRate, vsize: VSize| match rate.cmp(&own_rate) {
-        std::cmp::Ordering::Greater => f64::from(vsize),
-        std::cmp::Ordering::Equal => f64::from(vsize) / 2.0,
-        std::cmp::Ordering::Less => 0.0,
-    };
+    if passed_over(own_rate, pool.graph.chunk_came(seed), lows) >= LEFT_OUT {
+        return None;
+    }
+    let (mut ahead, mut arrived) = (f64::from(own_size) / 2.0, 0.0);
+    for (rate, waits, came) in crowd(pool, own_rate, lows) {
+        // Half of what pays the same.
+        let part = if rate == own_rate { 0.5 } else { 1.0 };
+        ahead += waits * part;
+        arrived += came * part;
+    }
+    minutes(ahead, arrived)
+}
 
+/// How many blocks passed over what has paid `rate` since `came`: found later, they took payments as
+/// cheap.
+fn passed_over(rate: FeeRate, came: Timestamp, lows: &[(Timestamp, FeeRate)]) -> usize {
+    let since = lows.iter().skip_while(|&&(time, _)| time <= came);
+    since.filter(|&&(_, low)| low > FeeRate::ZERO && low <= rate).count()
+}
+
+/// What a time is told from, each payment at `least` or more: its rate, the room it takes in the
+/// line (none if a block passed it over) and the room it took of what came in the last hour (vB).
+pub(super) fn crowd(
+    pool: &Pool,
+    least: FeeRate,
+    lows: &[(Timestamp, FeeRate)],
+) -> impl Iterator<Item = (FeeRate, f64, f64)> {
     // Each block's time, never before an earlier block's, and the least any from it on took.
     let mut latest = Timestamp::ZERO;
-    let mut least = Vec::with_capacity(lows.len());
+    let mut took = Vec::with_capacity(lows.len());
     for &(time, low) in lows {
         latest = latest.max(time);
         if low > FeeRate::ZERO {
-            least.push((latest, low));
+            took.push((latest, low));
         }
     }
-    for i in (1..least.len()).rev() {
-        least[i - 1].1 = least[i - 1].1.min(least[i].1);
+    for i in (1..took.len()).rev() {
+        took[i - 1].1 = took[i - 1].1.min(took[i].1);
     }
-    let passed_over = |rate: FeeRate, came: Timestamp| {
-        let after = least.partition_point(|&(time, _)| time <= came);
-        least.get(after).is_some_and(|&(_, low)| low <= rate)
+    let passed_over = move |rate: FeeRate, came: Timestamp| {
+        let after = took.partition_point(|&(time, _)| time <= came);
+        took.get(after).is_some_and(|&(_, low)| low <= rate)
     };
 
-    let (mut ahead, mut arrived) = (f64::from(own_size) / 2.0, 0.0);
-    for (rate, vsize, came) in pool.graph.waiting() {
-        let size = ahead_of_it(rate, vsize);
-        if size == 0.0 {
-            continue;
-        }
-        if !passed_over(rate, came) {
-            ahead += size;
-        }
-        if came >= an_hour_ago {
-            arrived += size;
-        }
-    }
-    for tombstone in pool.graveyard.mined() {
-        let entry = &tombstone.record.entry;
-        if entry.first_seen >= an_hour_ago {
-            arrived += ahead_of_it(tombstone.chunk_rate, entry.vsize);
-        }
-    }
-    minutes(ahead / ROOM, (arrived / ROOM / 60.0).min(RUSH / INTERVAL))
+    let an_hour_ago = an_hour_ago();
+    let lately = move |vsize: VSize, came: Timestamp| if came >= an_hour_ago { f64::from(vsize) } else { 0.0 };
+    let waiting = pool.graph.waiting().filter(move |&(rate, ..)| rate >= least).map(move |(rate, vsize, came)| {
+        let waits = if passed_over(rate, came) { 0.0 } else { f64::from(vsize) };
+        (rate, waits, lately(vsize, came))
+    });
+    let mined = pool.mined_lately(an_hour_ago).iter().filter(move |&&(rate, ..)| rate >= least);
+    let mined = mined.map(move |&(rate, vsize, came)| (rate, 0.0, lately(vsize, came)));
+    waiting.chain(mined)
 }
 
-/// `ahead`: blocks' worth of room in front of it now. `growth`: what comes in front of it a minute.
-/// Stepped minute by minute, exactly.
-fn minutes(ahead: f64, growth: f64) -> Option<LandingMinutes> {
+fn an_hour_ago() -> Timestamp {
+    Timestamp::from(Timestamp::now().saturating_sub(ONE_HOUR_IN_SEC))
+}
+
+/// `ahead`: the room taken in front of it now, its own included. `arrived`: what came in front of
+/// it in the last hour (vB). Stepped minute by minute, exactly.
+pub(super) fn minutes(ahead: f64, arrived: f64) -> Option<LandingMinutes> {
+    // In blocks, and in blocks a minute.
+    let ahead = ahead / ROOM;
+    let growth = (arrived / ROOM / 60.0).min(RUSH / INTERVAL);
     let found = 1.0 / INTERVAL;
     // The chance that `k` blocks came and it still waits.
     let mut waiting = vec![1.0];

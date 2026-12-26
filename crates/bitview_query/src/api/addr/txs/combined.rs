@@ -3,7 +3,7 @@ use bitview_mempool::PublishedTx;
 use bitview_primitives::{Address, Txid, tx_json_capacity};
 use vecdb::ReadMode;
 
-use super::ResolvedAddrChainTxs;
+use super::{NextAddrTxs, ResolvedAddrChainTxs};
 use crate::{
     Error, Query, RepresentationId, Result,
     api::{
@@ -107,9 +107,9 @@ impl PreparedAddrTxs {
 
 /// One address page with frozen mempool bodies and a guarded confirmed selection.
 pub struct ResolvedAddrTxs {
-    guard: SafeLengths,
-    mempool: Vec<PublishedTx>,
-    chain: Option<ResolvedAddrChainTxs>,
+    pub(super) guard: SafeLengths,
+    pub(super) mempool: Vec<PublishedTx>,
+    pub(super) chain: Option<ResolvedAddrChainTxs>,
 }
 
 impl ResolvedAddrTxs {
@@ -121,6 +121,11 @@ impl ResolvedAddrTxs {
             .as_ref()
             .and_then(ResolvedAddrChainTxs::activity_anchor);
         page_identity(anchor, &self.mempool)
+    }
+
+    /// [`ResolvedAddrChainTxs::next`] of the chain's part.
+    pub fn next(&self) -> Option<NextAddrTxs> {
+        self.chain.as_ref()?.next()
     }
 
     /// Whether the page is all confirmed and [`ResolvedAddrChainTxs::is_settled`]: one continued
@@ -146,7 +151,6 @@ impl Query {
         addr: &Address,
         after_txid: Option<Txid>,
         limit: usize,
-        want_body: bool,
     ) -> Result<ResolvedAddrTxs> {
         let addr = parse_addr(addr)?;
         let (mempool, guard) = self.mempool_then_pin()?;
@@ -194,7 +198,6 @@ impl Query {
                     addr,
                     confirmed_cursor,
                     chain_limit,
-                    want_body,
                     &guard,
                 )
             })

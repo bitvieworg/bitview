@@ -12,13 +12,17 @@ use std::{
 use arc_swap::ArcSwap;
 use arc_swap::ArcSwapOption;
 use bitview_plugin_indexer::Indexer;
+#[cfg(feature = "full-api")]
+use bitview_plugin_indexer::SafeLengths;
 use bitview_api::SyncStatus;
 use bitview_mempool::ReadOnlyMempool;
 #[cfg(feature = "full-api")]
 use bitview_mempool::ReadOnlyState;
 use bitview_reader::Reader;
 use bitview_rpc::Client;
-use bitview_primitives::{BlockHash, Height, TxOut, Txid, Vout};
+use bitview_primitives::{BlockHash, Height, Timestamp, TxOut, Txid, Vout};
+#[cfg(feature = "full-api")]
+use bitview_primitives::FeeRate;
 use vecdb::{ReadOnlyClone, Ro};
 
 use crate::{
@@ -29,6 +33,7 @@ use crate::{
 use crate::{
     PublicationCache, ReadPin,
     api::{P2pkKeys, StaleBlocks},
+    check_bound,
 };
 
 /// Read-only queries whose resolved chain views pin the published prefix.
@@ -42,12 +47,19 @@ pub(crate) struct QueryInner<'a> {
     node_height: AtomicU32,
     /// The bytes of the node's block files, recorded with the height.
     node_blocks_bytes: AtomicU64,
+    /// When the daemon first found the node without a connection, in Unix seconds; 0 while it has one.
+    node_alone_since: AtomicU32,
     /// The bytes Bitview's own data takes on disk as the daemon last measured them; 0 until then.
     data_bytes: AtomicU64,
     #[cfg(feature = "full-api")]
     mempool: Option<ReadOnlyMempool>,
     #[cfg(feature = "full-api")]
     pub(crate) live_oracle: PublicationCache<bitview_oracle::Oracle>,
+    /// What `IndexerRead::week_of_lows` lists.
+    #[cfg(feature = "full-api")]
+    pub(crate) week_of_lows: PublicationCache<Arc<[(Timestamp, FeeRate)]>>,
+    #[cfg(feature = "full-api")]
+    pub(crate) chain_prices: PublicationCache<crate::api::ChainPrices>,
     #[cfg(feature = "full-api")]
     pub(crate) p2pk_keys: PublicationCache<Arc<P2pkKeys>>,
     #[cfg(feature = "full-api")]
@@ -100,11 +112,16 @@ impl Query {
                 plugins,
                 node_height: AtomicU32::new(0),
                 node_blocks_bytes: AtomicU64::new(0),
+                node_alone_since: AtomicU32::new(0),
                 data_bytes: AtomicU64::new(0),
                 #[cfg(feature = "full-api")]
                 mempool: _mempool,
                 #[cfg(feature = "full-api")]
                 live_oracle: Default::default(),
+                #[cfg(feature = "full-api")]
+                week_of_lows: Default::default(),
+                #[cfg(feature = "full-api")]
+                chain_prices: Default::default(),
                 #[cfg(feature = "full-api")]
                 p2pk_keys: Default::default(),
                 #[cfg(feature = "full-api")]
@@ -149,6 +166,18 @@ impl Query {
     pub fn set_node_tip(&self, height: Height, blocks_bytes: u64) {
         self.0.node_height.store(*height, Ordering::Relaxed);
         self.0.node_blocks_bytes.store(blocks_bytes, Ordering::Relaxed);
+    }
+
+    /// Records whether the node is without any connection to another node, for
+    /// [`Query::sync_status`]: the time is kept from the first call that says so.
+    pub fn set_node_alone(&self, alone: bool) {
+        let since = &self.0.node_alone_since;
+        if !alone {
+            since.store(0, Ordering::Relaxed);
+        } else if since.load(Ordering::Relaxed) == 0 {
+            // (One writer, the daemon.)
+            since.store(*Timestamp::now(), Ordering::Relaxed);
+        }
     }
 
     /// Whether the node has blocks past the first `blocks`, as last recorded ([`Query::set_node_tip`]).
@@ -204,6 +233,7 @@ impl Query {
         let blocks_behind = Height::from(tip_height.saturating_sub(*indexed_height));
         let last_indexed_at_unix = guard.tip_timestamp();
         drop(guard);
+        let alone_since = self.0.node_alone_since.load(Ordering::Relaxed);
 
         Ok(SyncStatus {
             indexed_height,
@@ -211,6 +241,7 @@ impl Query {
             tip_height,
             blocks_behind,
             node_silent_since: self.client().silent_since().map(|since| since.to_iso8601()),
+            node_alone_since: (alone_since != 0).then(|| Timestamp::new(alone_since).to_iso8601()),
             last_indexed_at: last_indexed_at_unix.to_iso8601(),
             last_indexed_at_unix,
         })
@@ -240,6 +271,44 @@ impl Query {
     #[inline]
     pub(crate) fn mempool(&self) -> Option<Arc<ReadOnlyState>> {
         self.0.mempool.as_ref().map(ReadOnlyMempool::load)
+    }
+
+    /// `StateUpdating` until the mempool is first published, which waits for the first moment nothing is left to catch up:
+    /// a start serves the chain on disk before it, however old. What needs the present asks this.
+    #[cfg(feature = "full-api")]
+    pub fn check_present(&self) -> Result<()> {
+        match self.mempool() {
+            Some(mempool) if mempool.tip().is_none() => Err(Error::updating()),
+            _ => Ok(()),
+        }
+    }
+
+    /// [`Self::check_present`] while the node has blocks past `pin`: what the last block answers rightly at the tip, with
+    /// or without a mempool.
+    #[cfg(feature = "full-api")]
+    pub(crate) fn check_caught_up(&self, pin: &SafeLengths) -> Result<()> {
+        if self.is_behind(pin.lengths().height) { self.check_present() } else { Ok(()) }
+    }
+
+    /// [`check_bound`] for a list or a value that ends at the last published one when `index` lies past `bound`: right at
+    /// the tip, but short while blocks up to `index` may be missing, so there [`Self::check_caught_up`] too.
+    #[cfg(feature = "full-api")]
+    pub(crate) fn check_clamped<T: PartialOrd>(&self, pin: &SafeLengths, index: T, bound: T) -> Result<()> {
+        if index < bound {
+            return Ok(());
+        }
+        check_bound(pin, index, bound)?;
+        self.check_caught_up(pin)
+    }
+
+    /// The error for a day, block or transaction the published chain doesn't hold: until [`Self::check_present`] passes, the
+    /// blocks to come may hold it.
+    #[cfg(feature = "full-api")]
+    pub(crate) fn absent(&self, error: Error) -> Error {
+        match error {
+            Error::UnknownTxid | Error::NotFound(_) | Error::OutOfRange(_) => self.check_present().err().unwrap_or(error),
+            error => error,
+        }
     }
 
     #[cfg(feature = "full-api")]

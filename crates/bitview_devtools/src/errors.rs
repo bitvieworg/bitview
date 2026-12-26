@@ -312,6 +312,7 @@ fn errors() -> Vec<(&'static str, ServerError)> {
                 requested: 10,
                 max: 5,
                 max_rows: 1,
+                next: 1,
             },
         ),
         query(

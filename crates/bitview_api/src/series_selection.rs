@@ -44,8 +44,9 @@ with_range! {
     #[derive(Clone, Debug, Deserialize, JsonSchema)]
     #[serde(deny_unknown_fields)]
     pub struct ComputeSelection {
-        /// The formula, over series ids: numbers, `+ - * / ^`, comparisons and functions. The first
-        /// example names no series, so it answers alone; the others need `index`.
+        /// The formula, over series ids: numbers, `+ - * / ^`, comparisons, `and`, `or` and
+        /// functions. The first example names no series, so it answers alone; the others need
+        /// `index`.
         #[schemars(
             example = &"(5896.5 - 7037.9) / 7037.9 * 100",
             example = &"count(price_close < realized_price)",

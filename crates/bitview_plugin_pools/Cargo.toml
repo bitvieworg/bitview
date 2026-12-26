@@ -24,4 +24,5 @@ bitview_traversable = { workspace = true }
 rangeindex = { workspace = true }
 rayon = { workspace = true }
 rustc-hash = { workspace = true }
-vecdb = { workspace = true }
+vecdb = { workspace = true, features = ["zerocopy"] }
+zerocopy = { workspace = true, features = ["derive"] }

@@ -17,7 +17,9 @@ pub struct CostBasisVecs<M: StorageMode = Rw> {
     /// weighted by the cohort's weighted satoshis.
     pub by_coin: CostBasisByCoin,
     /// Creation prices (spot when each output was created) of the cohort's unspent outputs,
-    /// weighted by each output's weighted USD value at creation.
+    /// weighted by each output's weighted USD value at creation. For the percentiles and the median,
+    /// each coin is weighted by its price rounded to the grid, so a value can be one step (at most
+    /// 0.1%) off.
     pub by_dollar: CostBasisByDollar,
     /// Share of the cohort's weighted supply with a creation price near spot; undefined (null)
     /// without weighted supply or a positive spot price.

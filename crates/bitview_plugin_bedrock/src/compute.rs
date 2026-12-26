@@ -14,15 +14,15 @@ use bitview_primitives::{BoundedRatio, Day1, Percent, Ratio};
 use bitview_urpd::{
     COMPUTE_VERSION as URPD_COMPUTE_VERSION, UrpdCells, UrpdConsumer, UrpdTiles, UrpdWalkConsumer,
 };
-use bitview_error::{OptionData, Result};
+use bitview_error::{Error, OptionData, Result};
 use bitview_exit::Exit;
 use bitview_primitives::{Cents, Height, Version};
 use log::info;
 use vecdb::{AnyStoredVec, AnyVec, Cursor, ReadableBoxedVec, ReadableVec, VecIndex};
 
 use crate::{
-    BlockResult, CALIBRATION_VERSION, Calibration, Calibrations, CumulativeBucket, DayRank,
-    Dependencies, LossShares, Measures, ModeVecs, Modes, Vecs, WalkDependencies,
+    BlockResult, Blocks, CALIBRATION_VERSION, Calibration, Calibrations, CumulativeBucket, DayRank,
+    Dependencies, LossShares, Measures, ModeVecs, Modes, Vecs, WalkDependencies, plan,
 };
 
 /// Transient inputs held on [`Vecs`] while a shared URPD walk runs so Bedrock releases its borrows
@@ -204,10 +204,50 @@ impl Vecs {
         Ok(UrpdWalkConsumer::new(consumer, walk_scratch))
     }
 
+    /// What reads the walk's rows, Bedrock's and Coinflow's: the entry layers, the smart
+    /// plan and the bear lines.
+    pub fn compute_entry_supply(
+        &mut self,
+        max_from: usize,
+        dependencies: Dependencies<'_>,
+        context: UpdateContext<'_>,
+    ) -> Result<()> {
+        self.compute_entry_layers(max_from, dependencies, context)?;
+        let from = Height::from(max_from);
+        let Dependencies { price, mappings, .. } = dependencies;
+        let day_of_height = &mappings.height.day1;
+        let mut candles = None;
+        for (bottoms, floors) in [
+            (&mut self.bottoms.mobile, &self.modes.mobile),
+            (&mut self.bottoms.awake, &self.modes.awake),
+        ] {
+            for (bottoms, floors) in bottoms.iter_mut().zip(floors.measures.iter()) {
+                bottoms.compute(
+                    from,
+                    day_of_height,
+                    price,
+                    floors,
+                    &mut candles,
+                    context.exit(),
+                )?;
+            }
+        }
+        let floors = &self.modes.mobile.measures.supply.prices.floor;
+        let young = &dependencies.coinflow.aggregate.cohorts.under_6m.mobile.cost_basis.by_dollar;
+        self.plan.compute(
+            from,
+            day_of_height,
+            &price.spot.usd.day1,
+            plan::FLOORS.map(|(id, _)| &floors.select(id).usd.day1),
+            [&young.avg.usd.day1, &young.percentiles.median.usd.day1],
+            context.exit(),
+        )
+    }
+
     /// Computes Bedrock's entry layers after its URPD walk has written depths and marks at spot,
     /// each age range under its mode's weight (`supplies`, `wakefulness`, `mobility`): their own
     /// group, so each resumes from where it was written.
-    pub fn compute_entry_supply(
+    fn compute_entry_layers(
         &mut self,
         max_from: usize,
         dependencies: Dependencies<'_>,
@@ -218,6 +258,10 @@ impl Vecs {
         let history = dependencies.history;
         let prices = &dependencies.price.spot.cents.height;
         let timestamps = &dependencies.mappings.timestamp.monotonic;
+        let blocks = Blocks {
+            prices: dependencies.price.by_height(),
+            timestamps: dependencies.timestamps,
+        };
         // Counted in the stored rows' version, as in the walk; no block reads them.
         let supplies = dependencies.age.age_supplies();
         let wakefulness = dependencies.cointime.age_ranges.urpd_weight_sources();
@@ -246,8 +290,11 @@ impl Vecs {
             max_from,
             context.exit(),
         )?;
+        if blocks.timestamps.len() < range.end {
+            return Err(Error::Internal("Bedrock ahead of the walk's times"));
+        }
         let mut entry_supply = mem::take(&mut self.entry_supply);
-        entry_supply.resume(&range, &self.modes, history, prices, timestamps)?;
+        entry_supply.resume(&range, &self.modes, history, blocks)?;
         let (from, to) = (range.start, range.end);
         let mut wakefulness =
             AgeRange::from_fn(|age| (*age.select(&wakefulness)).bounded_cursor_at(from, to));
@@ -261,7 +308,7 @@ impl Vecs {
                 unweighted: None,
             }
         };
-        entry_supply.compute(range, history, &mut self.modes, weights_at, context.exit())?;
+        entry_supply.compute(range, history, blocks, &mut self.modes, weights_at, context.exit())?;
         self.entry_supply = entry_supply;
         Ok(())
     }

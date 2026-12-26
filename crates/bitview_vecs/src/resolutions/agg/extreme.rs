@@ -1,10 +1,10 @@
-use std::marker::PhantomData;
+use std::{marker::PhantomData, ops::Range};
 
 use bitview_traversable::{Highest, Lowest, PeriodWord};
 use rangeindex::RangeMap;
 use vecdb::{ReadableVec, VecIndex, VecValue};
 
-use super::{AggFold, fold_blocks};
+use super::{AggFold, read_periods};
 
 /// A word whose value for a period is the one it picks among its blocks'.
 pub trait OfBlocks: PeriodWord {
@@ -32,24 +32,15 @@ where
     SI: VecIndex,
     W: OfBlocks,
 {
-    fn try_fold<
-        MI: VecIndex,
-        S: ReadableVec<SI, Option<T>> + ?Sized,
-        B,
-        E,
-        F: FnMut(B, Option<T>) -> Result<B, E>,
-    >(
+    fn read_into<MI: VecIndex, S: ReadableVec<SI, Option<T>> + ?Sized>(
         source: &S,
         mapping: &RangeMap<SI, MI>,
-        from: usize,
-        to: usize,
-        init: B,
-        f: F,
-    ) -> Result<B, E> {
+        periods: Range<usize>,
+        out: &mut Vec<Option<T>>,
+    ) {
         let len = source.visible_len();
         let blocks = |period| mapping.range(period, len);
-        fold_blocks(source, from..to, blocks, init, f, |values, blocks| {
-            values[blocks].iter().flatten().cloned().reduce(W::of)
-        })
+        let of = |values: &[Option<T>], blocks: Range<usize>| values[blocks].iter().flatten().cloned().reduce(W::of);
+        read_periods(source, periods, blocks, of, out);
     }
 }

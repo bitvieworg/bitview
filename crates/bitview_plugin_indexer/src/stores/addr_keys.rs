@@ -49,10 +49,6 @@ impl AddrIndexTxIndex {
     pub fn tx_index(&self) -> TxIndex {
         TxIndex::from(self.0 as u32)
     }
-
-    pub fn min_for_addr(addr_index: TypeIndex) -> Self {
-        Self(u64::from(addr_index) << 32)
-    }
 }
 
 impl From<(TypeIndex, TxIndex)> for AddrIndexTxIndex {

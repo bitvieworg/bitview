@@ -59,12 +59,12 @@ where
 
     /// Visits `[from, to)` one bounded batch at a time with its window starts and both inputs'
     /// batches ([`WindowBuffers`]).
-    fn try_for_each_batch<E>(
+    fn for_each_batch(
         &self,
         from: usize,
         to: usize,
-        mut visit: impl FnMut(&[Height], WindowBatch<'_, S>, WindowBatch<'_, C>) -> Result<(), E>,
-    ) -> Result<(), E> {
+        mut visit: impl FnMut(&[Height], WindowBatch<'_, S>, WindowBatch<'_, C>),
+    ) {
         let mut starts = Vec::new();
         let (mut source, mut operand) = (WindowBuffers::default(), WindowBuffers::default());
         for (at, end) in read_batches(from, to.min(self.len()), self.source.cursor_chunk_size()) {
@@ -75,9 +75,8 @@ where
                 &starts,
                 source.read(&*self.source, at, end, bounds),
                 operand.read(&*self.operand, at, end, bounds),
-            )?;
+            );
         }
-        Ok(())
     }
 
     fn values<'a>(
@@ -169,9 +168,8 @@ where
 {
     fn read_into_at(&self, from: usize, to: usize, buf: &mut Vec<T>) {
         buf.reserve(to.min(self.len()).saturating_sub(from));
-        let Ok(()) = self.try_for_each_batch(from, to, |starts, source, operand| {
+        self.for_each_batch(from, to, |starts, source, operand| {
             buf.extend(Self::values(starts, source, operand));
-            Ok::<_, !>(())
         });
     }
 
@@ -182,38 +180,12 @@ where
     fn for_each_chunk_at(&self, from: usize, to: usize, each: &mut dyn FnMut(usize, &[T])) {
         let mut output = Vec::new();
         let mut at = from;
-        let Ok(()) = self.try_for_each_batch(from, to, |starts, source, operand| {
+        self.for_each_batch(from, to, |starts, source, operand| {
             output.clear();
             output.extend(Self::values(starts, source, operand));
             each(at, &output);
             at += output.len();
-            Ok::<_, !>(())
         });
-    }
-
-    fn for_each_range_dyn_at(&self, from: usize, to: usize, each: &mut dyn FnMut(T)) {
-        let Ok(()) = self.try_for_each_batch(from, to, |starts, source, operand| {
-            Self::values(starts, source, operand).for_each(&mut *each);
-            Ok::<_, !>(())
-        });
-    }
-
-    fn try_fold_range_at<B, E, G: FnMut(B, T) -> Result<B, E>>(
-        &self,
-        from: usize,
-        to: usize,
-        init: B,
-        mut fold: G,
-    ) -> Result<B, E> {
-        let mut accumulator = Some(init);
-        self.try_for_each_batch(from, to, |starts, source, operand| {
-            accumulator = Some(
-                Self::values(starts, source, operand)
-                    .try_fold(accumulator.take().unwrap(), &mut fold)?,
-            );
-            Ok(())
-        })?;
-        Ok(accumulator.unwrap())
     }
 
     fn collect_one_at(&self, index: usize) -> Option<T> {

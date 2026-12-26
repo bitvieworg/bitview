@@ -42,7 +42,11 @@ To answer with a metric:\n\n\
 1. `search` with plain words; each result's title gives the series id, its value type and what it measures.\n\
 2. `fetch` a result when its meaning, unit or indexes need reading.\n\
 3. `get_series` for its values (at a block: index `height`, `at` the block), or `compute` to combine several or reduce \
-a range.\n\n\
+a range.\n\
+4. For how much bitcoin was held by age, by price paid, or in profit or loss, with bounds of your own: `coins`, one \
+rule over every unspent coin at any block or date.\n\
+5. For what made the number of coins rise or fall between two dates: `read_api`, operation `get_utxo_set`, with \
+`index` `year1` at each date, and subtract year by year (`origins.date` names the years).\n\n\
 An answer that opens with `more` was cut to fit: `more` says which rows it holds and the call that reads the next.\n\n\
 Anything else the API reads (chain tips, soft-fork deployments, a series' version, merkleblock proofs) is `read_api`, by \
 operation id; the other tools answer first.\n\n\

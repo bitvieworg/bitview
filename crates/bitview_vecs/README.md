@@ -50,7 +50,7 @@ initializes vecdb's process-wide budget once before importing sources; construct
 not forward budget arguments. Transaction-index vectors stay uncached.
 
 Views keep read-only clones of their inputs and create no cache of their own. Read
-retention is always evictable; computation working data belongs to the plugin. Range
+retention is evictable; computation working data belongs to the plugin. Range
 reads use bounded scratch and finish each batch's secondary reads before borrowing source
 chunks, since a source may hold a non-reentrant publication lock while lending them.
 

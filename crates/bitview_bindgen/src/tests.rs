@@ -77,13 +77,13 @@ fn javascript_methods_forward_their_keep_rules() {
             "/api/series/bulk": {"get": {
                 "operationId": "get_series_bulk",
                 "tags": ["Series"],
-                "responses": ok(json!({"type": "array", "items": series})),
+                "responses": ok(json!({"type": "array", "items": {"$ref": "#/components/schemas/SeriesDataItem"}})),
             }},
         },
         "components": {"schemas": {"SeriesData": {"type": "object", "properties": {
             "start": {"type": "integer"},
             "data": {"type": "array", "items": true},
-        }}}},
+        }}, "SeriesDataItem": {"anyOf": [series]}}},
     });
     let (spec, schemas) = parse_openapi_json(&spec.to_string()).unwrap();
     let endpoints = extract_endpoints(&spec, &schemas).unwrap();

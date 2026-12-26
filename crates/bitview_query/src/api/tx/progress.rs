@@ -1,24 +1,26 @@
+use std::sync::Arc;
+
 use bitview_api::{TxBlock, TxProgress, TxReplacement, TxState};
 use bitview_mempool::{ReadOnlyState, Standing};
-use bitview_primitives::{FeeRate, Height, Timestamp, Txid};
-use vecdb::{ReadableVec, VecIndex};
+use bitview_primitives::{FeeRate, Height, Timestamp, TxIndex, Txid};
+use vecdb::{ReadableVec, VecIndex, VecValue};
 
 use super::confirmed::IndexerRead;
 use crate::{Error, OptionData, Query, Result};
 
-/// A week of blocks: which waiting payments a block passed over is told from their low ends.
+/// A week of blocks.
 const WEEK: usize = 1_008;
 
 /// Where a transaction stands, the chain asked first.
-enum Stands {
-    Mined(Height),
+pub(crate) enum Stands {
+    Mined(TxIndex, Height),
     Pool(Standing),
 }
 
 impl Stands {
     fn state(&self) -> TxState {
         match self {
-            Self::Mined(_) => TxState::Mined,
+            Self::Mined(..) => TxState::Mined,
             Self::Pool(Standing::Waiting) => TxState::Waiting,
             Self::Pool(Standing::Replaced { .. }) => TxState::Replaced,
             Self::Pool(Standing::Dropped) => TxState::Dropped,
@@ -48,7 +50,7 @@ impl Query {
         };
         let mut settled = false;
         match stands {
-            Stands::Mined(height) => {
+            Stands::Mined(_, height) => {
                 let lengths = read.pin().lengths();
                 let status = self.confirmed_status_at_bounded(height, lengths)?;
                 progress.block = Some(TxBlock {
@@ -83,9 +85,9 @@ impl Query {
 impl IndexerRead<'_> {
     /// `StateUpdating` while the pool can't tell: before its first publication, stalled, or
     /// about to follow a block or a reorg that touches the transaction.
-    fn stands(&self, txid: &Txid, mempool: Option<&ReadOnlyState>) -> Result<Stands> {
+    pub(crate) fn stands(&self, txid: &Txid, mempool: Option<&ReadOnlyState>) -> Result<Stands> {
         let error = match self.resolve_confirmed_position(txid) {
-            Ok((_, height)) => return Ok(Stands::Mined(height)),
+            Ok((index, height)) => return Ok(Stands::Mined(index, height)),
             Err(error) if Query::pool_answers(&error, self.pin()) => error,
             Err(error) => return Err(error),
         };
@@ -103,17 +105,45 @@ impl IndexerRead<'_> {
         Ok(Stands::Pool(standing))
     }
 
-    /// The last week's blocks: when each was found, and the low end of what it took.
-    fn week_of_lows(&self) -> Result<Vec<(Timestamp, FeeRate)>> {
+    /// The last week's blocks, listed once a publication: when each was found, and the low end of
+    /// what it took. A low under half of what the block's cheapest tenth paid is a few payments its
+    /// miner put first at any rate (paid for elsewhere, or its own), not where the queue was cut:
+    /// that tenth's rate stands in for it. After the top of eight jams from 2023 to 2025 one such
+    /// block passed over up to 110 blocks' worth of dearer payments, and the price told for an hour
+    /// was in within it 87% of the time, 92% so. Ordinary weeks answer the same (19 November to 17
+    /// December 2026: 92.9% both ways).
+    pub(crate) fn week_of_lows(&self) -> Result<Arc<[(Timestamp, FeeRate)]>> {
+        self.query().0.week_of_lows.get_or_try_init(self.pin().revision(), || self.lows())
+    }
+
+    fn lows(&self) -> Result<Arc<[(Timestamp, FeeRate)]>> {
+        let rates = &self.query().plugins().transactions.fees.effective_fee_rate.distribution;
+        let lows = self.last_blocks(WEEK, &rates.min)?.into_iter();
+        let tenths = self.last_blocks(WEEK, &rates.p10.height)?;
+        let lows = lows.zip(tenths).map(|(low, tenth)| {
+            let (low, tenth) = (low.or_zero(), tenth.or_zero());
+            if low.milli() * 2 < tenth.milli() { tenth } else { low }
+        });
+        Ok(self.last_times(WEEK)?.into_iter().zip(lows).collect())
+    }
+
+    /// When each of the last `count` blocks was found.
+    pub(crate) fn last_times(&self, count: usize) -> Result<Vec<Timestamp>> {
+        self.last_blocks(count, &self.query().indexer().vecs().blocks.timestamp)
+    }
+
+    /// What `series` says of the last `count` blocks, or of all there are.
+    pub(crate) fn last_blocks<T: VecValue>(
+        &self,
+        count: usize,
+        series: &impl ReadableVec<Height, T>,
+    ) -> Result<Vec<T>> {
         let end = self.pin().lengths().height.to_usize();
-        let start = end.saturating_sub(WEEK);
-        let query = self.query();
-        let times = query.indexer().vecs().blocks.timestamp.collect_range_at(start, end);
-        let fees = &query.plugins().transactions.fees;
-        let lows = fees.effective_fee_rate.distribution.min.collect_range_at(start, end);
-        if times.len() != end - start || lows.len() != end - start {
-            return Err(Error::Internal("Incomplete week of fee rates"));
+        let start = end.saturating_sub(count);
+        let rows = series.collect_range_at(start, end);
+        if rows.len() != end - start {
+            return Err(Error::Internal("Incomplete rows of the last blocks"));
         }
-        Ok(times.into_iter().zip(lows.into_iter().map(FeeRate::or_zero)).collect())
+        Ok(rows)
     }
 }

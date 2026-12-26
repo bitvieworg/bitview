@@ -1,4 +1,4 @@
-use std::{cmp::Ordering, fmt::Write, ops::Range};
+use std::{cmp::Ordering, fmt::Write, mem, ops::Range};
 
 use bitview_catalog::TreeNode;
 use bitview_primitives::{
@@ -6,7 +6,7 @@ use bitview_primitives::{
     TxOutIndex,
 };
 use bitview_api::{
-    DetailedSeriesCount, Format, PaginatedSeries, RangeIndex, SearchQuery, SeriesInfo, SeriesList,
+    DetailedSeriesCount, Format, PaginatedSeries, RangeIndex, SearchQuery, SeriesList,
     SeriesListQuery, SeriesSelection,
 };
 use bitview_primitives::{Height, Timestamp, TxIndex, Version};
@@ -27,14 +27,16 @@ mod registry;
 #[cfg(feature = "full-api")]
 mod last_time;
 #[cfg(feature = "full-api")]
+mod ranking;
+#[cfg(feature = "full-api")]
 mod sentence;
 mod table;
 
 pub use compute::Formula;
 pub use read::SeriesRead;
-pub use registry::{Answer, FormerSeries, ResolvedSeriesInfo, SeriesEntry, SeriesRegistry, SharedSeries};
+pub use registry::{Answer, FormerIs, FormerSeries, Series, SeriesEntry, SeriesRegistry, SharedSeries};
 #[cfg(feature = "full-api")]
-pub use sentence::{Figure, grouped, is_plain};
+pub use sentence::{Figure, day, grouped, is_plain, minute};
 #[cfg(feature = "full-api")]
 pub(crate) use sentence::price_words;
 pub(crate) use registry::SeriesEntryLookup;
@@ -47,9 +49,10 @@ const CSV_HEADER_BYTES_PER_COL: usize = 10;
 const CSV_CELL_BYTES: usize = 15;
 const JSON_CELL_BYTES: usize = 20;
 
-enum JsonShape {
+/// `Bulk` with the JSON of the items that aren't columns, each by its place in the array, in order.
+enum JsonShape<'a> {
     Single,
-    Bulk,
+    Bulk(&'a [(usize, Vec<u8>)]),
     Raw,
 }
 
@@ -107,6 +110,11 @@ impl Query {
     /// The error for a name no series has: what became of it, else today's id of a former one, or
     /// else the three its words find. Read from the registry alone, so it needs no pin and waits behind no read.
     pub fn missing_series_error(&self, series: &SeriesName) -> Error {
+        self.missing_series(series, &mut true)
+    }
+
+    /// `may_search` is taken by the one search for nearest names.
+    fn missing_series(&self, series: &SeriesName, may_search: &mut bool) -> Error {
         let registry = self.registry();
         let series = series.to_string();
         if let Some(answer) = registry.retired(&series) {
@@ -114,10 +122,11 @@ impl Query {
         }
         let instead = match registry.changed(&series) {
             Some((now, change)) => Instead::Changed { now, change: change.clone() },
-            None => {
+            None if mem::take(may_search) => {
                 let found = registry.search(&series.replace('_', " "), 3).series;
                 Instead::Nearest(found.into_iter().map(|answer| answer.id).collect())
             }
+            None => Instead::Nearest(Vec::new()),
         };
         Error::SeriesNotFound(SeriesNotFound::new(series, instead))
     }
@@ -175,10 +184,18 @@ impl Query {
         Ok(csv)
     }
 
-    /// Refuses a name no series has (with its nearest names) and an index the series isn't served
-    /// at. Read from the registry alone, with no pin: a route calls it before it waits at a gate.
-    pub fn check_series(&self, series: &SeriesName, index: Index) -> Result<()> {
-        self.get_entry(series, index).map(drop)
+    /// Those of `series` that can't be read by `index`, each by its place and why: a name no series has, or an index it
+    /// isn't served at. Nearest names are searched for the first unknown one alone, as a request can name dozens. Read from
+    /// the registry alone, with no pin: a route calls it before it waits at a gate.
+    pub fn refused_series(&self, series: &[SeriesName], index: Index) -> Vec<(usize, Error)> {
+        let mut may_search = true;
+        (series.iter().enumerate())
+            .filter_map(|(place, series)| match self.find_entry(series, index) {
+                Ok(Some(_)) => None,
+                Ok(None) => Some((place, self.missing_series(series, &mut may_search))),
+                Err(error) => Some((place, error)),
+            })
+            .collect()
     }
 
     fn get_entry(&self, series: &SeriesName, index: Index) -> Result<SeriesEntry<'static>> {
@@ -324,10 +341,12 @@ impl Query {
             .saturating_add((end - start) * limit.beside_values);
         if weight > limit.max {
             // A row weighs the same wherever it is, so the rows that fit are a share of those asked.
+            let max_rows = limit.max / (weight / (end - start));
             return Err(Error::WeightExceeded {
                 requested: weight,
                 max: limit.max,
-                max_rows: limit.max / (weight / (end - start)),
+                max_rows,
+                next: start + max_rows,
             });
         }
 
@@ -487,10 +506,11 @@ impl Query {
         Self::format_as(resolved, JsonShape::Single)
     }
 
-    /// Like `format`, but JSON is an array even for one series. CSV is unchanged.
+    /// Like `format`, but JSON is an array even for one series, with each of `others`, JSON too, at its place in it (in
+    /// order). CSV is unchanged.
     #[inline]
-    pub fn format_bulk(&self, resolved: ResolvedQuery) -> Result<Vec<u8>> {
-        Self::format_as(resolved, JsonShape::Bulk)
+    pub fn format_bulk(&self, resolved: ResolvedQuery, others: &[(usize, Vec<u8>)]) -> Result<Vec<u8>> {
+        Self::format_as(resolved, JsonShape::Bulk(others))
     }
 
     /// Raw JSON values without the SeriesData wrapper. CSV is unchanged.
@@ -498,7 +518,7 @@ impl Query {
         Self::format_as(resolved, JsonShape::Raw)
     }
 
-    fn format_as(resolved: ResolvedQuery, shape: JsonShape) -> Result<Vec<u8>> {
+    fn format_as(resolved: ResolvedQuery, shape: JsonShape<'_>) -> Result<Vec<u8>> {
         let ResolvedQuery {
             read,
             series,
@@ -514,21 +534,27 @@ impl Query {
         }
 
         let raw = matches!(shape, JsonShape::Raw);
-        let array = vecs.len() > 1 || matches!(shape, JsonShape::Bulk);
+        let array = vecs.len() > 1 || matches!(shape, JsonShape::Bulk(_));
         let wrappers = if raw { 2 } else { 256 };
         let cells = (end - start) * vecs.len();
         let mut json = Vec::with_capacity(cells * JSON_CELL_BYTES + wrappers);
+        let mut items = vecs.iter().map(Ok).collect::<Vec<_>>();
+        if let JsonShape::Bulk(others) = shape {
+            for (place, other) in others {
+                items.insert(*place, Err(other));
+            }
+        }
         if array {
             json.push(b'[');
         }
-        for (i, vec) in vecs.iter().enumerate() {
+        for (i, item) in items.into_iter().enumerate() {
             if i > 0 {
                 json.push(b',');
             }
-            if raw {
-                vec.write_json(Some(start), Some(end), &mut json)?;
-            } else {
-                Self::write_series_data(vec, index, start, end, &mut json)?;
+            match item {
+                Err(other) => json.extend_from_slice(other),
+                Ok(vec) if raw => vec.write_json(Some(start), Some(end), &mut json)?,
+                Ok(vec) => Self::write_series_data(vec, index, start, end, &mut json)?,
             }
         }
         if array {
@@ -560,12 +586,14 @@ impl Query {
         self.registry().canonical(alias)
     }
 
-    pub fn series_info(&self, series: &SeriesName) -> Option<SeriesInfo> {
-        self.registry().series_info(series)
+    /// The series a former id is today, with other numbers, where it is served at `index`; `None` for any other name.
+    pub fn changed_series(&self, former: &str, index: Index) -> Option<&'static str> {
+        let &(now, _) = self.registry().changed(former)?;
+        matches!(self.find_entry(&now.into(), index), Ok(Some(_))).then_some(now)
     }
 
-    pub fn resolve_series_info(&self, series: &SeriesName) -> Option<ResolvedSeriesInfo<'static>> {
-        self.registry().resolve_series_info(series)
+    pub fn series(&self, series: &SeriesName) -> Option<&'static Series<'static>> {
+        self.registry().series(series.as_str())
     }
 
     /// The blocks from `start` up to, not including, `end`, by the rules of a series at `height`, each with whether no

@@ -66,9 +66,9 @@ pub(crate) struct Timelocks<M: StorageMode = Rw> {
     #[traversable(choice = "not enforced")]
     unenforced: PerBlockCumulativeRolling<Count, M>,
     /// Version-2 or later transactions with an input locked by a BIP-68 block count. A lock of 0
-    /// blocks, which holds nothing, is counted too: about 78% of these transactions have no other,
-    /// in 480 blocks sampled from 2017 to 2026.
-    #[traversable(lead = "Transactions with a relative block-count lock. Reads about four times too high: locks of zero blocks, which hold nothing, are counted too.")]
+    /// blocks holds nothing and isn't one. Before block 419,328, where BIP 68 began, no lock was
+    /// enforced, and the few there are counted all the same.
+    #[traversable(lead = "Transactions with a relative block-count lock.")]
     #[traversable(choice = "some blocks after")]
     relative_height: PerBlockCumulativeRolling<Count, M>,
     /// Version-2 or later transactions with an input locked by a BIP-68 time.

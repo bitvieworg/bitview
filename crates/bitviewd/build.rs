@@ -6,13 +6,14 @@ fn main() {
     let manifest = env::var("CARGO_MANIFEST_DIR").unwrap();
     let package = Path::new(&manifest);
     let (root, sources) = if package.ends_with("crates/bitviewd") {
-        (package.ancestors().nth(2).unwrap(), "crates")
+        // (Of the website, the API's errors read the record of former names.)
+        (package.ancestors().nth(2).unwrap(), &["crates", "website/changes/names.txt"][..])
     } else {
         // The published daemon's lockfile pins its separately packaged dependencies.
-        (package, "src")
+        (package, &["src"][..])
     };
     let mut hash = Sha256::new();
-    for input in ["Cargo.toml", "Cargo.lock", sources] {
+    for input in ["Cargo.toml", "Cargo.lock"].iter().chain(sources) {
         let path = root.join(input);
         println!("cargo::rerun-if-changed={}", path.display());
         hash_input(&path, &mut hash).unwrap_or_else(|error| {

@@ -1,5 +1,5 @@
 use bitview_traversable::Traversable;
-use bitview_vecs::{LazyWindowStartVec, WindowStarts, shapes::Windows};
+use bitview_vecs::{BlockTimes, LazyWindowStartVec, WindowStarts, shapes::Windows};
 use bitview_primitives::{Height, Timestamp, Version};
 use vecdb::ReadableBoxedVec;
 
@@ -19,6 +19,7 @@ macro_rules! lookbacks {
             pub(crate) fn new(
                 version: Version,
                 timestamps: &ReadableBoxedVec<Height, Timestamp>,
+                times: &BlockTimes,
             ) -> Self {
                 Self {
                     $($field: LazyWindowStartVec::days(
@@ -26,14 +27,9 @@ macro_rules! lookbacks {
                         version,
                         $days,
                         timestamps,
+                        times,
                     ),)*
                 }
-            }
-
-            /// Carries every duration's latest window starts past the timestamps
-            /// written from `starting_height`.
-            pub(crate) fn update(&self, starting_height: Height) {
-                $(self.$field.update(starting_height);)*
             }
 
             /// The window start of a trailing duration in days.

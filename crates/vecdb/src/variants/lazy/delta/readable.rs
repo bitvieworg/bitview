@@ -16,48 +16,19 @@ where
     #[inline]
     fn read_into_at(&self, from: usize, to: usize, buf: &mut Vec<T>) {
         buf.reserve(to.min(self.len()).saturating_sub(from));
-        let Ok(()) = self.try_for_each_batch(from, to, |at, starts, batch| {
+        self.for_each_batch(from, to, |at, starts, batch| {
             buf.extend(Self::transformed_values(at, starts, batch));
-            Ok::<_, !>(())
         });
     }
 
     /// Lends each batch's values through one reused buffer.
     fn for_each_chunk_at(&self, from: usize, to: usize, f: &mut dyn FnMut(usize, &[T])) {
         let mut output = Vec::new();
-        let Ok(()) = self.try_for_each_batch(from, to, |at, starts, batch| {
+        self.for_each_batch(from, to, |at, starts, batch| {
             output.clear();
             output.extend(Self::transformed_values(at, starts, batch));
             f(at, &output);
-            Ok::<_, !>(())
         });
-    }
-
-    #[inline]
-    fn for_each_range_dyn_at(&self, from: usize, to: usize, f: &mut dyn FnMut(T)) {
-        self.fold_range_at(from, to, (), |(), value| f(value));
-    }
-
-    #[inline]
-    fn try_fold_range_at<B, E, F: FnMut(B, T) -> Result<B, E>>(
-        &self,
-        from: usize,
-        to: usize,
-        init: B,
-        mut f: F,
-    ) -> Result<B, E>
-    where
-        Self: Sized,
-    {
-        let mut acc = Some(init);
-        self.try_for_each_batch(from, to, |at, starts, batch| {
-            acc = Some(
-                Self::transformed_values(at, starts, batch)
-                    .try_fold(acc.take().unwrap(), &mut f)?,
-            );
-            Ok(())
-        })?;
-        Ok(acc.unwrap())
     }
 
     #[inline]

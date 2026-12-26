@@ -9,7 +9,7 @@ use bitview_vecs::{
 };
 use bitview_error::Result;
 use bitview_primitives::Height;
-use vecdb::{BytesVec, ImportableVec, ReadableCloneableVec, Version};
+use vecdb::{BytesVec, ImportableVec, ReadableCloneableVec, Version, ZeroCopyVec};
 
 use crate::{Concentration, STORAGE, Vecs, pool::PoolVecs, pool_heights::PoolHeights, pools};
 
@@ -30,7 +30,8 @@ impl Vecs {
             STORAGE.schema_version() + POOL_ATTRIBUTION_VERSION + Version::new(pools.len() as u32);
 
         let block_pool = BytesVec::import(&db, "block_pool", version)?;
-        let heights = PoolHeights::default();
+        let totals = ZeroCopyVec::import(&db, "pool_totals", version)?;
+        let heights = PoolHeights::new(&totals);
         let by_slug = pools
             .iter()
             .map(|pool| {
@@ -49,6 +50,7 @@ impl Vecs {
 
         let this = Self {
             block_pool,
+            totals,
             heights,
             by_slug,
             pools,

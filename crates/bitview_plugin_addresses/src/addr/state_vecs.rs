@@ -448,17 +448,6 @@ impl<M: StorageMode> AddrStateRead<'_, M> {
         {
             return Ok(*changed);
         }
-        self.stored_addr_data(addr_type, type_index, mode)
-    }
-
-    /// An address's data and whether it is funded, as stored: without the publication's
-    /// changes, which [`Self::addr_data`] adds.
-    pub(crate) fn stored_addr_data(
-        &self,
-        addr_type: OutputType,
-        type_index: TypeIndex,
-        mode: ReadMode,
-    ) -> Result<(FundedAddressData, bool)> {
         let vecs = self.vecs;
         Ok(match vecs.primary(addr_type, type_index, mode)?.decode() {
             DecodedAddrState::Funded(index) => {

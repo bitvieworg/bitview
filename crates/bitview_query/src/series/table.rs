@@ -1,11 +1,11 @@
 //! Rows that can be read alone: each with its day, and beside them what they hold.
 
 use bitview_api::{Format, UnfinishedRow};
-use bitview_primitives::{Calendar, Height, Index, Timestamp};
+use bitview_primitives::{Calendar, Height, Index, PERIOD_CLOCK, Timestamp};
 use serde_json::{Map, Value, to_writer};
 use vecdb::{ReadableVec, ValueWriter};
 
-use super::{CSV_CELL_BYTES, JSON_CELL_BYTES, ResolvedQuery};
+use super::{CSV_CELL_BYTES, JSON_CELL_BYTES, ResolvedQuery, SeriesRead};
 use crate::{Query, Result};
 
 /// The name of [`row_key`]'s column.
@@ -52,12 +52,13 @@ pub(super) fn hours_or_minutes(seconds: u32) -> String {
     }
 }
 
-/// What [`row_key`] says of a row, with how long the row is.
+/// What [`row_key`] says of a row, with how long the row is, and the clock it goes by where a block dated ahead, by two
+/// hours at most, moves much: in rows shorter than a day. (The reading rules say it for all.)
 fn row_key_unit(index: Index) -> String {
     let span = match index.calendar() {
         Some(Calendar::Seconds(seconds)) => {
             let span = if seconds == 3600 { "an hour".to_owned() } else { hours_or_minutes(seconds) };
-            return format!("Each row is {span}, starting at this time, UTC.");
+            return format!("Each row is {span}, starting at this time, UTC. {PERIOD_CLOCK}");
         }
         Some(Calendar::Days { size: 1, .. }) => return "Each row is a day, UTC.".to_owned(),
         Some(Calendar::Days { size: 7, .. }) => "a week".to_owned(),
@@ -180,10 +181,8 @@ impl Query {
             );
         }
         for name in names {
-            let info = self
-                .resolve_series_info(name)
-                .ok_or_else(|| self.missing_series_error(name))?;
-            unit.insert(name.to_string(), info.row_unit(index).into());
+            let series = self.series(name).ok_or_else(|| self.missing_series_error(name))?;
+            unit.insert(name.to_string(), series.row_unit(index).into());
         }
         out.extend_from_slice(b"],\"unit\":");
         to_writer(&mut out, &unit)?;
@@ -193,8 +192,10 @@ impl Query {
             .filter(|_| start < end)
             .and_then(|tip| self.unfinished_row(index, end - 1, tip));
         to_writer(&mut out, &unfinished)?;
+        let note = self.no_rows_note(&read, start)?;
         #[cfg(feature = "full-api")]
-        if let Some(note) = as_of.and_then(|height| self.price_note(&series, index, start, height)) {
+        let note = note.or_else(|| self.price_note(&series, index, start, as_of?));
+        if let Some(note) = note {
             out.extend_from_slice(b",\"note\":");
             to_writer(&mut out, &note)?;
         }
@@ -202,9 +203,22 @@ impl Query {
         Ok(out)
     }
 
+    /// Why a range that starts at row `start` holds none, where it starts after the latest block.
+    pub(super) fn no_rows_note(&self, read: &SeriesRead, start: usize) -> Result<Option<String>> {
+        // (A start past the rows there are was cut to their number, which is 0 for a series without any.)
+        if start == 0 || start < read.rows()? {
+            return Ok(None);
+        }
+        Ok(read.tip_height().and_then(|tip| {
+            // The clock that gives a block its period.
+            let time = self.plugins().series_mappings?.timestamp.monotonic.collect_one(tip)?.to_iso8601();
+            Some(format!("Nothing there yet: what was asked starts after the latest block here, {}, of {time}.", *tip))
+        }))
+    }
+
     /// The time of each block `start..end`, or of each epoch's first block; `None` for an index whose rows name their
     /// day, or have none.
-    fn row_times(&self, index: Index, start: usize, end: usize) -> Option<Vec<Option<Timestamp>>> {
+    pub(super) fn row_times(&self, index: Index, start: usize, end: usize) -> Option<Vec<Option<Timestamp>>> {
         let times = &self.indexer().vecs().blocks.timestamp;
         match index {
             Index::Height => Some(

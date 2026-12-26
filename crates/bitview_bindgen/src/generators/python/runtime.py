@@ -338,6 +338,8 @@ class SeriesData(Generic[T]):
     start: int
     end: int
     data: List[T]
+    #: Of a series a bulk answer couldn't give, why: reading anything else here raises it.
+    error: Optional[ItemError] = None
 
     @property
     def is_date_based(self) -> bool:
@@ -405,6 +407,25 @@ def _series_data(raw: Dict[str, Any]) -> AnySeriesData:
     one the server adds is left out, one it drops is None."""
     cls = DateSeriesData if raw['index'] in _CALENDARS else SeriesData
     return cls(**{field.name: raw.get(field.name) for field in fields(cls)})
+
+
+class _RefusedSeries(SeriesData[Any]):
+    """An item of a bulk answer the server couldn't give: it has none of the fields but `error`, and raises it when one is read."""
+
+    def __init__(self, error: ItemError):
+        self.error = error
+
+    def __getattr__(self, name: str) -> Any:
+        if name.startswith("__") or self.error is None:
+            raise AttributeError(name)
+        raise BitviewError(self.error["message"], code=self.error["code"])
+
+    def __repr__(self) -> str:
+        return f"SeriesData(error={self.error!r})"
+
+
+def _series_item(raw: Dict[str, Any]) -> AnySeriesData:
+    return _RefusedSeries(raw["error"]) if "error" in raw else _series_data(raw)
 
 
 _Bound = Union[int, date, datetime]

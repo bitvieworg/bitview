@@ -19,6 +19,19 @@ scalar! {
 }
 
 scalar! {
+    /// A step of Stack's smart plan: 0 waiting, 1 on the floors, 2 all in, 3 keep buying; undefined
+    /// (null) before the plan has its inputs.
+    nullable int PlanStep(i8)
+}
+
+impl PlanStep {
+    pub const WAITING: Self = Self(0);
+    pub const ON_THE_FLOORS: Self = Self(1);
+    pub const ALL_IN: Self = Self(2);
+    pub const KEEP_BUYING: Self = Self(3);
+}
+
+scalar! {
     /// Yes or no: 1 yes, 0 no; undefined (null) where the question doesn't apply yet.
     nullable int Flag(i8)
 }

@@ -52,7 +52,8 @@ hasn't published yet is withheld, and goes out the moment the chain publishes it
 
 `keep_graveyard` reads the graveyard back (each tombstone buried when it was, however long ago,
 what a body determines derived from it, a file that doesn't read set aside), and the first
-publication removes the file. `GraveyardSaver::save` writes the last publication's at shutdown,
+publication removes the file. `middles` beside it (below) stays: each row names its minute, so an
+older file is short of the last ones, never wrong. `GraveyardSaver::save` writes the last publication's at shutdown,
 the pool with it, once `exit` is closed: a clean restart finds every replacement tree, and a run
 that dies without saving leaves an empty graveyard, never an old one.
 
@@ -102,7 +103,10 @@ On a loaded `ReadOnlyState`:
 - `standing` says whether a transaction the chain doesn't hold waits, was replaced or left
   (`StateUpdating` for one the reader's newer blocks touch), and `outlook` what a waiting one can
   expect: its place in the order the projected blocks take the pool, when it should be in a block,
-  and what a new version of it would have to pay. All three are worked out per request.
+  and what a new version of it would have to pay. `rates_now` says the place and the time a payment
+  made now would get at each of up to a few dozen fee rates. All are worked out per request.
+- `middles` is the rate in the middle of the next block, once a minute for the last four weeks: what a
+  price said back then is judged from. It is saved beside the graveyard, in a file of its own.
 - `addr_stats`, `addr_pending_utxos`, `addr_txs`, `addr_has_tx` and `is_pending` read through a
   `PendingView`: `view_at(tip)` for a reader at the pool's tip, or `view_behind` for one a few
   blocks past it, or on a chain a reorg left the pool's branch for (past the newest of `ancestry()`

@@ -10,37 +10,16 @@ use vecdb::{PcoVec, ReadableVec, Ro, StorageMode, VecIndex};
 
 use crate::{Error, OptionData, Query, ReadPin, Result, pin::block_span, read_range};
 
-/// mempool.space's transaction flag bits (`TransactionFlags` in its mempool.interfaces.ts).
+/// Those of mempool.space's transaction flags (`TransactionFlags` in its mempool.interfaces.ts) told by more than a
+/// column; [`Query::flag_columns`] has the others.
 mod bit {
     pub const RBF: u64 = 1 << 0;
     pub const NO_RBF: u64 = 1 << 1;
     pub const V1: u64 = 1 << 2;
     pub const V2: u64 = 1 << 3;
     pub const V3: u64 = 1 << 4;
-    pub const NONSTANDARD: u64 = 1 << 5;
-    pub const P2PK: u64 = 1 << 8;
-    pub const P2MS: u64 = 1 << 9;
-    pub const P2PKH: u64 = 1 << 10;
-    pub const P2SH: u64 = 1 << 11;
-    pub const P2WPKH: u64 = 1 << 12;
-    pub const P2WSH: u64 = 1 << 13;
-    pub const P2TR: u64 = 1 << 14;
-    pub const POST_QUANTUM: u64 = 1 << 15;
     pub const CPFP_PARENT: u64 = 1 << 16;
     pub const CPFP_CHILD: u64 = 1 << 17;
-    pub const OP_RETURN: u64 = 1 << 24;
-    pub const FAKE_PUBKEY: u64 = 1 << 25;
-    pub const INSCRIPTION: u64 = 1 << 26;
-    pub const FAKE_SCRIPTHASH: u64 = 1 << 27;
-    pub const ANNEX: u64 = 1 << 28;
-    pub const COINJOIN: u64 = 1 << 32;
-    pub const CONSOLIDATION: u64 = 1 << 33;
-    pub const BATCH_PAYOUT: u64 = 1 << 34;
-    pub const SIGHASH_ALL: u64 = 1 << 40;
-    pub const SIGHASH_NONE: u64 = 1 << 41;
-    pub const SIGHASH_SINGLE: u64 = 1 << 42;
-    pub const SIGHASH_DEFAULT: u64 = 1 << 43;
-    pub const SIGHASH_ACP: u64 = 1 << 44;
 }
 
 type Flag = <Ro as StorageMode>::Stored<PcoVec<TxIndex, Boolean>>;
@@ -203,30 +182,30 @@ impl Query {
         let classified = &self.plugins().transactions;
         [
             (&features.rbf_signaling.flag, bit::RBF),
-            (&features.p2pk.flag, bit::P2PK),
-            (&features.p2ms.flag, bit::P2MS),
-            (&features.p2pkh.flag, bit::P2PKH),
-            (&features.p2sh.flag, bit::P2SH),
-            (&features.p2wpkh.flag, bit::P2WPKH),
-            (&features.p2wsh.flag, bit::P2WSH),
-            (&features.p2tr.flag, bit::P2TR),
-            (&features.post_quantum_script.flag, bit::POST_QUANTUM),
-            (&features.op_return.flag, bit::OP_RETURN),
-            (&features.fake_pubkey.flag, bit::FAKE_PUBKEY),
-            (&features.inscription.flag, bit::INSCRIPTION),
-            (&features.fake_scripthash.flag, bit::FAKE_SCRIPTHASH),
-            (&features.annex.flag, bit::ANNEX),
-            (&features.sighash_all.flag, bit::SIGHASH_ALL),
-            (&features.sighash_none.flag, bit::SIGHASH_NONE),
-            (&features.sighash_single.flag, bit::SIGHASH_SINGLE),
-            (&features.sighash_default.flag, bit::SIGHASH_DEFAULT),
-            (&features.sighash_anyone_can_pay.flag, bit::SIGHASH_ACP),
-            (&classified.nonstandard.flag, bit::NONSTANDARD),
+            (&features.p2pk.flag, 1 << 8),
+            (&features.p2ms.flag, 1 << 9),
+            (&features.p2pkh.flag, 1 << 10),
+            (&features.p2sh.flag, 1 << 11),
+            (&features.p2wpkh.flag, 1 << 12),
+            (&features.p2wsh.flag, 1 << 13),
+            (&features.p2tr.flag, 1 << 14),
+            (&features.post_quantum_script.flag, 1 << 15),
+            (&features.op_return.flag, 1 << 24),
+            (&features.fake_pubkey.flag, 1 << 25),
+            (&features.inscription.flag, 1 << 26),
+            (&features.fake_scripthash.flag, 1 << 27),
+            (&features.annex.flag, 1 << 28),
+            (&features.sighash_all.flag, 1 << 40),
+            (&features.sighash_none.flag, 1 << 41),
+            (&features.sighash_single.flag, 1 << 42),
+            (&features.sighash_default.flag, 1 << 43),
+            (&features.sighash_anyone_can_pay.flag, 1 << 44),
+            (&classified.nonstandard.flag, 1 << 5),
             (&classified.fees.cpfp_parent.flag, bit::CPFP_PARENT),
             (&classified.fees.cpfp_child.flag, bit::CPFP_CHILD),
-            (&classified.patterns.coinjoin.flag, bit::COINJOIN),
-            (&classified.patterns.consolidation.flag, bit::CONSOLIDATION),
-            (&classified.patterns.batch_payout.flag, bit::BATCH_PAYOUT),
+            (&classified.patterns.coinjoin.flag, 1 << 32),
+            (&classified.patterns.consolidation.flag, 1 << 33),
+            (&classified.patterns.batch_payout.flag, 1 << 34),
         ]
     }
 }

@@ -1,5 +1,3 @@
-use std::{array, cmp};
-
 use super::toggle_center_in_place;
 use crate::{
   constants::{Bitlen, DeltaLookback},
@@ -76,12 +74,12 @@ fn find_best_lookback<L: Latent>(
   let mut best_lookback: usize = 0;
   for &lookback in proposed_lookbacks {
     // SAFETY: every proposed lookback is in `1..=min(i, window_n)`: initial
-    // ones are `<= state_n <= min(i, window_n)`, brute ones
-    // `i.min(PROPOSED_LOOKBACKS)` (asserted `<= window_n`), hash ones either
-    // `i - j` for a table entry `j < i` (when `<= window_n`) or
-    // `proposal_idx.min(i)` with `proposal_idx < PROPOSED_LOOKBACKS`, and
-    // repeating ones are earlier picks among these (every proposal scores at
-    // least 1, so a pick is never the initial 0). With `i < latents.len()`,
+    // ones are 1, brute ones `i.min(PROPOSED_LOOKBACKS)` (asserted
+    // `<= window_n`), hash ones either `i - j` for a table entry `j < i` (when
+    // `<= window_n`) or `proposal_idx.min(i)` with
+    // `proposal_idx < PROPOSED_LOOKBACKS`, and repeating ones are earlier picks
+    // among these (every proposal scores at least 1, so a pick is never the
+    // initial 0). With `i < latents.len()`,
     // `lookback - 1 < min(window_n, latents.len()) = lookback_goodnesses.len()`
     // and `i - lookback` lies in `[0, i)`.
     let (lookback_goodness, other) = unsafe {
@@ -106,9 +104,7 @@ pub fn choose_lookbacks<L: Latent>(
   config: DeltaLookbackConfig,
   latents: &[L],
 ) -> Vec<DeltaLookback> {
-  let state_n = config.state_n();
-
-  if latents.len() <= state_n {
+  if latents.len() <= 1 {
     return vec![];
   }
 
@@ -127,10 +123,10 @@ pub fn choose_lookbacks<L: Latent>(
   // there keeps a `leading_zeros` out of the hot loop below.
   let mut lookback_goodnesses = vec![1 as Bitlen; n_lookbacks];
   let mut idx_hash_table = vec![0_usize; COARSENESSES.len() * hash_table_n];
-  let mut proposed_lookbacks = array::from_fn::<_, PROPOSED_LOOKBACKS, _>(|i| (i + 1).min(state_n));
+  let mut proposed_lookbacks = [1; PROPOSED_LOOKBACKS];
   let mut best_lookback = 1;
   let mut repeating_lookback_idx: usize = 0;
-  (state_n..latents.len())
+  (1..latents.len())
     .map(|i| {
       let l = latents[i];
 
@@ -168,44 +164,29 @@ pub fn choose_lookbacks<L: Latent>(
     .collect()
 }
 
-// All encode in place functions leave junk data (`state_n` latents in this
-// case) at the front of the latents.
+// All encode in place functions leave junk data (one latent in this case) at
+// the front of the latents.
 // Using the front instead of the back is preferable because it means we don't
 // need an extra copy of the latents in this case.
 #[inline(never)]
-pub fn encode_deltas_in_place<L: Latent>(
-  config: DeltaLookbackConfig,
-  lookbacks: &[DeltaLookback],
-  latents: &mut [L],
-) {
-  let state_n = config.state_n();
-  let real_state_n = cmp::min(latents.len(), state_n);
+pub fn encode_deltas_in_place<L: Latent>(lookbacks: &[DeltaLookback], latents: &mut [L]) {
   // TODO make this fast
-  for i in (real_state_n..latents.len()).rev() {
-    let lookback = lookbacks[i - state_n] as usize;
+  for i in (1..latents.len()).rev() {
+    let lookback = lookbacks[i - 1] as usize;
     latents[i] = latents[i].wrapping_sub(latents[i - lookback])
   }
 
-  toggle_center_in_place(&mut latents[real_state_n..]);
+  toggle_center_in_place(latents.get_mut(1..).unwrap_or_default());
 }
 
-pub fn encode_in_place<L: Latent>(
-  config: DeltaLookbackConfig,
-  lookbacks: &[DeltaLookback],
-  latents: &mut [L],
-) -> Vec<L> {
-  let state_n = config.state_n();
-  let real_state_n = cmp::min(latents.len(), state_n);
-  let mut state = vec![L::ZERO; state_n];
-  state[state_n - real_state_n..].copy_from_slice(&latents[..real_state_n]);
-
-  encode_deltas_in_place(config, lookbacks, latents);
+pub fn encode_in_place<L: Latent>(lookbacks: &[DeltaLookback], latents: &mut [L]) -> Vec<L> {
+  let state = vec![latents.first().copied().unwrap_or(L::ZERO)];
+  encode_deltas_in_place(lookbacks, latents);
   state
 }
 
 // returns whether it was corrupt
 pub fn decode_in_place<L: Latent>(
-  config: DeltaLookbackConfig,
   lookbacks: &[DeltaLookback],
   page_pos: &mut usize,
   page: &mut [L],
@@ -240,7 +221,8 @@ pub fn decode_in_place<L: Latent>(
     }
   }
 
-  let done = start_pos - config.state_n();
+  // (The page's first latent is stored apart, so the buffer is one ahead.)
+  let done = start_pos - 1;
   latents.copy_from_slice(&page[done..done + latents.len()]);
   *page_pos = end_pos;
 

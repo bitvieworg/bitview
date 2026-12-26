@@ -7,6 +7,7 @@ use axum::response::{IntoResponse, Response};
 use bitcoin::policy::MAX_STANDARD_TX_WEIGHT;
 use bitview_error::Error as BrkError;
 use bitview_primitives::Txid;
+use bitview_query::Query;
 use tokio::task::spawn_blocking;
 
 use crate::{AppState, Error, error::Result, params::Empty};
@@ -40,6 +41,8 @@ fn validate_hex(body: &str) -> Result<&str> {
 /// is taken here, with the body already read: a client sending it slowly holds no place.
 pub async fn submit(state: &AppState, body: &str) -> Result<Txid> {
     let hex = validate_hex(body)?.to_owned();
+    // A node still catching up refuses a good payment as the sender's fault: it doesn't have the coins it spends yet.
+    state.query.sync(Query::check_present)?;
     let deadline = state.query.read_deadline() - ANSWER_MARGIN;
     if Instant::now() >= deadline {
         return Err(Error::timeout());

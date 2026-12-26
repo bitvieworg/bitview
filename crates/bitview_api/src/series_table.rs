@@ -25,7 +25,7 @@ pub struct SeriesTable {
     /// whole period's. `null` when no row is a period still running.
     pub unfinished: Option<UnfinishedRow>,
     /// How far off exchanges' prices the columns made with Bitview's own price can be, and where they have no price yet.
-    /// Absent when neither applies.
+    /// Or, with no rows, that the range starts after the latest block. Absent when none applies.
     #[serde(default)]
     pub note: Option<String>,
 }

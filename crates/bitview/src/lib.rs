@@ -16,7 +16,7 @@ use bitview_exit::Exit;
 use bitview_logger::{NOW, init, log_to, now};
 #[cfg(feature = "full-api")]
 use bitview_mempool::{Mempool, audit::AuditStore};
-use bitview_plugin_indexer::Indexer;
+use bitview_plugin_indexer::{CATCH_UP_BLOCKS, Indexer};
 use bitview_reader::Reader;
 use bitview_rpc::Client;
 use tokio::runtime::Builder;
@@ -50,6 +50,11 @@ use update::update;
 
 /// How long an idle server waits for a new block before it does its idle work and asks again.
 const TIP_INTERVAL: Duration = Duration::from_secs(1);
+
+/// How long a synced node may go without a word from a peer before its mempool is read as it is: one without a network
+/// never gets any.
+#[cfg(feature = "full-api")]
+const PEER_WAIT: Duration = Duration::from_secs(600);
 
 /// How often an idle server reads what the next update will: an update a minute after the last
 /// still finds it in memory, one ten minutes after mostly on disk.
@@ -158,6 +163,19 @@ where
     let progress = Progress::default();
     let update_context = UpdateContext::new(&exit, &progress);
 
+    // Only the chain and price reads use the mempool: without them no driver runs.
+    // The RBF trees, removal reasons and first sightings outlive restarts: the last publication's are saved at shutdown.
+    // They are read beside the import, which they don't need.
+    #[cfg(feature = "full-api")]
+    let mempool = {
+        let (mut mempool, exit) = (Mempool::new(&client), exit.clone());
+        let path = server.data_path.join("mempool").join("graveyard");
+        thread::spawn(move || {
+            let graveyard = mempool.keep_graveyard(path, &exit);
+            (mempool, graveyard)
+        })
+    };
+
     info!(target: NOW, "Loading the data, then reading the blocks it doesn't have yet");
     let mut plugins = thread::scope(|scope| {
         // Dropped with the bootstrap's end, which ends the telling.
@@ -171,9 +189,10 @@ where
         )
     })?;
 
-    // Only the chain and price reads use the mempool: without them no driver runs.
     #[cfg(feature = "full-api")]
-    let mut mempool = Mempool::new(&client);
+    let (mut mempool, graveyard) = mempool.join().expect("the mempool's file reads or is set aside");
+    #[cfg(feature = "full-api")]
+    exit.register_cleanup(move || graveyard.save());
     #[cfg(feature = "full-api")]
     let mut audits = mempool.keep_audits(
         &server.data_path.join("mempool/audits"),
@@ -183,26 +202,20 @@ where
     )?;
     #[cfg(feature = "full-api")]
     let audit_imports = server.data_path.join(audit_imports!());
-    // The RBF trees, removal reasons and first sightings outlive restarts: the last
-    // publication's are saved at shutdown.
-    #[cfg(feature = "full-api")]
-    {
-        let path = server.data_path.join("mempool").join("graveyard");
-        let graveyard = mempool.keep_graveyard(path, &exit);
-        exit.register_cleanup(move || graveyard.save());
-    }
+    let start = Instant::now();
     #[cfg(feature = "full-api")]
     let query = AsyncQuery::build(&plugins, Some(mempool.read_only_clone()), former_series());
     #[cfg(not(feature = "full-api"))]
     let query = AsyncQuery::build(&plugins, None, former_series());
+    info!("Series listed in {:.2?}", start.elapsed());
 
+    // Beside the rest and done before the server answers: without the orphan list a block says it has none. If it fails,
+    // affected rows use live caching until a complete scan is published.
     #[cfg(feature = "full-api")]
-    query.sync(bitview_query::Query::verify_block_positions)?;
-
-    // Try to publish the orphan list before serving. If it fails, affected rows use live caching
-    // until a complete scan is published.
-    #[cfg(feature = "full-api")]
-    query.sync(refresh_stale_blocks);
+    let orphans = {
+        let query = query.sync(bitview_query::Query::clone);
+        thread::spawn(move || refresh_stale_blocks(&query))
+    };
     #[cfg(feature = "full-api")]
     query.sync(bitview_query::Query::load_audits)?;
 
@@ -210,19 +223,27 @@ where
     let (data_path, logs_path) = (server.data_path.clone(), server.logs_path());
     record_data_bytes(&query, &data_path, &logs_path)?;
 
-    // Before the server answers: the pay-to-key hashes `/exposed` reads and the live oracle
-    // `/api/oracle/price` and `/api/oracle/live` read, so startup requests hit cache immediately.
+    // Before the server answers, the live oracle `/api/oracle/price` and `/api/oracle/live` read. The pay-to-key hashes
+    // `/exposed` reads are built beside: a request that comes first waits for them.
     #[cfg(feature = "full-api")]
     {
         let start = Instant::now();
-        let hashes = query.sync(bitview_query::Query::warm_p2pk_keys)?;
-        info!("Pay-to-key hashes built: {hashes} in {:.2?}", start.elapsed());
-        let start = Instant::now();
         query.sync(bitview_query::Query::warm_live_oracle)?;
         info!("Live oracle warmed in {:.2?}", start.elapsed());
+        let query = query.sync(bitview_query::Query::clone);
+        thread::spawn(move || {
+            let start = Instant::now();
+            match query.warm_p2pk_keys() {
+                Ok(hashes) => info!("Pay-to-key hashes built: {hashes} in {:.2?}", start.elapsed()),
+                Err(error) => warn!(%error, "Pay-to-key hashes not built: the first request for them does it"),
+            }
+        });
     }
 
-    runtime.block_on(site.serve(&query, server))?;
+    let site = runtime.block_on(site.prepare(&query, server))?;
+    #[cfg(feature = "full-api")]
+    orphans.join().expect("a failed read is logged");
+    site.open();
 
     #[cfg(feature = "full-api")]
     let pool = mempool.read_only_clone();
@@ -245,7 +266,22 @@ where
         let chain = query.sync(bitview_query::Query::clone);
         let published = mempool.chain_waker();
         let templates = reader.chain().supports_block_template();
+        let node = client.clone();
         thread::spawn(move || {
+            // The payments a node saved when it stopped would pass for today's.
+            let mut since = None;
+            while matches!(node.is_current(), Ok(false)) {
+                let since = since.get_or_insert_with(|| {
+                    info!("The mempool is read once a peer has told Bitcoin Core of the newest blocks and it has them");
+                    Instant::now()
+                });
+                // (Synced and not current: no peer.)
+                if since.elapsed() >= PEER_WAIT && node.check_synced().is_ok() {
+                    warn!("No peer has told Bitcoin Core anything yet: its mempool is read as it is, and may be from before it stopped");
+                    break;
+                }
+                sleep(TIP_INTERVAL);
+            }
             let facts = chain.clone();
             let tip_facts = move |tip: &_| {
                 if !templates {
@@ -283,7 +319,33 @@ where
     let mut tells = true;
     #[cfg(feature = "full-api")]
     let mut capture = None;
+    // Whether the node has had every block it knew of: what it lacks at the start comes in one update once it has it.
+    let mut caught_up = false;
+    // Whether the node lets the server ask how many others it is connected to.
+    let mut counts = true;
     loop {
+        // Every pass, about a second apart: a node that lost its network has no new tip to tell of. On its own, as
+        // `rpcwhitelist` refuses a whole batch for one method it lacks.
+        if counts {
+            let count = client.get_connection_count();
+            counts = count.is_ok();
+            query.sync(|q| q.set_node_alone(matches!(count, Ok(0))));
+            if let Err(error) = count {
+                info!(
+                    "Bitcoin Core refused getconnectioncount, so Bitview can't say if it loses its connections: add \
+                     the call to rpcwhitelist if you set one"
+                );
+                debug!("getconnectioncount: {error}");
+            }
+        }
+        if !caught_up {
+            record_node(&client, &query)?;
+            caught_up = client.check_synced().is_ok();
+            if !caught_up {
+                sleep(TIP_INTERVAL);
+                continue;
+            }
+        }
         let asked = Instant::now();
         // Compare against published state, not a cached node observation: a
         // reorg can replace the tip without changing its height.
@@ -396,8 +458,9 @@ where
     }
 }
 
-/// The node, its login and its files, once they are all there and the node is synced. What is missing may come right by
-/// itself or by a hand elsewhere, on Bitview's own settings too: each pass begins from nothing, and says what it lacks.
+/// The node, its login and its files, once they are all there and the node is synced or goes on from the chain on disk.
+/// What is missing may come right by itself or by a hand elsewhere, on Bitview's own settings too: each pass begins from
+/// nothing, and says what it lacks.
 fn connect(exit: &Exit) -> RunConfig {
     // (Core writes a line in its own log at each login it refuses.)
     const RETRY: Duration = Duration::from_secs(5);
@@ -406,12 +469,15 @@ fn connect(exit: &Exit) -> RunConfig {
     let mut told = None::<Instant>;
     loop {
         let ready = Config::import().and_then(|config| config.connect()).and_then(|run| {
-            // (Without one there is nothing to index; an index that holds blocks can do without.)
-            if !Indexer::has_blocks(ImportContext::new(&run.server.data_path, exit)) {
-                run.reader.read_first_block()?;
+            // (Before the data is opened: without the first block, of a pruned node, every start would end there.)
+            run.reader.read_first_block()?;
+            let last = Indexer::last_block(ImportContext::new(&run.server.data_path, exit));
+            // The chain on disk is served while the node catches up; any other start measures its backlog against the
+            // synced tip.
+            let client = run.reader.client();
+            if !last.is_some_and(|last| client.goes_on_from(last, CATCH_UP_BLOCKS)) {
+                client.check_synced()?;
             }
-            // Bootstrap measures its backlog against the synced tip.
-            run.reader.client().check_synced()?;
             Ok(run)
         });
         match ready {

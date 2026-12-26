@@ -3,7 +3,10 @@
 #[macro_use]
 mod collection;
 
+mod also;
+mod bears;
 mod block_result;
+mod bottoms;
 mod calibration;
 mod compute;
 mod cumulative_bucket;
@@ -18,6 +21,7 @@ mod measures;
 mod mode_vecs;
 mod modes;
 mod percentiles;
+mod plan;
 mod price_band_id;
 mod price_bands;
 
@@ -29,19 +33,24 @@ use bitview_urpd::UrpdWalk;
 use bitview_primitives::Version;
 use vecdb::{Database, Rw, StorageMode};
 
+use bears::{BearId, Bears};
 use block_result::{BlockResult, Evaluated};
+use bottoms::Bottoms;
 use calibration::{Calibration, DayRank, LossShares, VERSION as CALIBRATION_VERSION};
 use compute::WalkCache;
 use cumulative_bucket::CumulativeBucket;
 use earlier::Earlier;
 use entry_layers::{EntryLayerId, EntryLayers};
-use entry_supply::{EntrySupply, Holding};
+use entry_supply::{Blocks, EntrySupply, Holding};
 use entry_vecs::EntryVecs;
 use levels::{LevelId, Levels};
 use measures::{MeasureId, Measures};
 use mode_vecs::{MeasureVecs, ModeVecs};
-use modes::{Calibrated, Calibrations, MODE_COUNT, ModeId, Modes};
+use modes::{
+    AWAKE_LEAD, Calibrated, Calibrations, MOBILE_LEAD, MODE_COUNT, ModeId, Modes,
+};
 use percentiles::{LossPercentileId, Percentiles, ProfitPercentileId, ProfitPercentiles};
+use plan::Plan;
 use price_band_id::PriceBandId;
 use price_bands::PriceBands;
 
@@ -61,7 +70,7 @@ fn aliases() -> Vec<SeriesAlias> {
 }
 
 #[derive(Traversable, Plugin)]
-#[plugin(storage = STORAGE, sheet = Price, group = Floors, aliases = aliases())]
+#[plugin(storage = STORAGE, sheet = Price, group = Floors, aliases = aliases(), also = also::ALSO)]
 pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(skip)]
     db: Database,
@@ -74,4 +83,8 @@ pub struct Vecs<M: StorageMode = Rw> {
     #[traversable(flatten, priced)]
     #[traversable(lead = "Bedrock: price floors where holders' losses would reach their historic extremes.")]
     modes: Modes<ModeVecs<M>>,
+    #[traversable(priced)]
+    plan: Plan<M>,
+    #[traversable(priced, unit = "A price in US dollars per bitcoin.")]
+    bottoms: Bottoms<M>,
 }

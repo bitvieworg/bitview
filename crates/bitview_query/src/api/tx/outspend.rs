@@ -230,16 +230,9 @@ impl Query {
         }
 
         // Round 2: each spender's txid, and its block's hash and time.
-        let tx_heights = self.plugins().mappings.tx_heights.load();
-        let mut tx_heights = tx_heights.cursor();
-        let heights = spenders
-            .iter()
-            .map(|&(spender, _)| tx_heights.get(spender).data())
-            .collect::<Result<Vec<Height>>>()?;
-        let rows: Vec<usize> = spenders
-            .iter()
-            .map(|(spender, _)| spender.to_usize())
-            .collect();
+        let txs: Vec<TxIndex> = spenders.iter().map(|&(spender, _)| spender).collect();
+        let heights = self.confirmed_heights(&txs)?;
+        let rows: Vec<usize> = txs.iter().map(|tx| tx.to_usize()).collect();
         let txids = read_sorted(&indexer.vecs().transactions.txid, &rows)?;
         let statuses = self.confirmed_statuses_bounded(&heights, bound)?;
         for (output, spender, vin) in spends {

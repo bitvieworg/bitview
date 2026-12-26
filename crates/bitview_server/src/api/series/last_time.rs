@@ -39,7 +39,7 @@ async fn serve_last_times(state: AppState, headers: &HeaderMap, uri: &Uri, asked
         asked.series.iter().filter(is_daily).map(|name| name.as_str()).collect::<Vec<_>>()
     });
     if daily.is_empty() {
-        check_series(&state, &asked.series, index)?;
+        check_series(&state, uri, &asked.series, index)?;
     }
     let end = asked.at.map(|at| RangeIndex::Int(index.date_to_index(at).map_or(0, |row| row as i64 + 1)));
     let days = SeriesSelection { series: daily.into(), index, start: None, end, limit: None, format: Format::JSON };

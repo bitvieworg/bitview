@@ -1,18 +1,20 @@
-/// A cohort family as one table, a row per member: its doc, id variant, field, short and long names, lead and, on
-/// every row but the last, `..edge`, its edge to the next member in the family's own unit. The row is the one place the
-/// member is written. Emits the collection (each row's doc and lead on its field), the id enum (`define_cohort_id!`),
-/// the names (ids are the field names as the series tree keys them) and the edges, one fewer than the members.
+/// A cohort family as one table, a row per member: its doc, id variant, field, short and long names and lead. The row is
+/// the one place the member is written. Emits the collection (each row's doc and lead on its field), the id enum
+/// (`define_cohort_id!`) and the names: an id is the field's name as the series tree keys it, or `= ".."` says it. A family
+/// with `edges` has on every row but the last `..edge`, its edge to the next member in the family's own unit.
 macro_rules! cohort_table {
     (
         $(#[$meta:meta])*
         $svis:vis struct $collection:ident<T> as $id:ident;
-        choice $family:literal $(opens $opens:ident)?;
+        choice $family:expr $(, opens $opens:ident)?;
+        $(
+            $(#[$edges_meta:meta])*
+            edges $edges:ident: $edge:ty;
+        )?
         names $names:ident;
-        $(#[$edges_meta:meta])*
-        edges $edges:ident: $edge:ty;
         $(
             $(#[doc = $doc:literal])*
-            $variant:ident => $vis:vis $field:ident($short:literal, $long:literal, $lead:literal) $(..$bound:expr)?
+            $variant:ident => $vis:vis $field:ident $(= $named:literal)? ($short:literal, $long:literal, $lead:expr) $(..$bound:expr)?
         ),+ $(,)?
     ) => {
         $(#[$meta])*
@@ -28,11 +30,19 @@ macro_rules! cohort_table {
         define_cohort_id!($id for $collection { $($variant => $field),+ });
 
         pub const $names: $collection<$crate::CohortName> = $collection {
-            $($field: $crate::CohortName::from_field(stringify!($field), $short, $long)),+
+            $($field: $crate::CohortName::from_field(stringify!($field), $short, $long)$(.with_id($named))?),+
         };
 
-        $(#[$edges_meta])*
-        pub const $edges: [$edge; $id::ALL.len() - 1] = [$($($bound,)?)+];
+        cohort_edges!([$($($bound,)?)+] $($(#[$edges_meta])* $edges: [$edge; $id::ALL.len() - 1])?);
+    };
+}
+
+/// The edges of a `cohort_table!`, one fewer than the members; a family that names none has none.
+macro_rules! cohort_edges {
+    ([]) => {};
+    ([$($bound:expr,)+] $(#[$meta:meta])* $edges:ident: $array:ty) => {
+        $(#[$meta])*
+        pub const $edges: $array = [$($bound),+];
     };
 }
 
@@ -57,7 +67,7 @@ macro_rules! define_cohort_id {
             }
 
             #[inline]
-            pub fn select<T>(self, values: &$collection<T>) -> &T {
+            pub const fn select<T>(self, values: &$collection<T>) -> &T {
                 match self {
                     $(Self::$variant => &values.$field),+
                 }

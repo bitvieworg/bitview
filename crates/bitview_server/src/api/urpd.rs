@@ -50,18 +50,10 @@ async fn serve_urpd(
 ) -> Response {
     state
         .respond(headers, state.urpd(), move |q| {
-            let resolved = match point {
-                Some(HeightOrDate::Date(date)) => {
-                    q.resolve_urpd_at(cohort, date, query.aggregation, query.weight)?
-                }
-                Some(HeightOrDate::Height(height)) => {
-                    q.resolve_urpd_height(cohort, height, query.aggregation, query.weight)?
-                }
-                None => q.resolve_urpd_latest(cohort, query.aggregation, query.weight)?,
-            };
+            let resolved = q.resolve_urpd(cohort, point, query.aggregation, query.weight)?;
             // The selection alone identifies the body: a match answers 304 unreconstructed.
             let tag = format!("urpd-{}", resolved.representation());
-            let settled = resolved.is_settled();
+            let settled = resolved.point.is_settled();
             let answer = Answer::new(tag, move |q| {
                 Ok(Content::new(JSON, q.urpd_resolved(resolved)?))
             });

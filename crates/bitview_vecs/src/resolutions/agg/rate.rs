@@ -1,3 +1,5 @@
+use std::ops::Range;
+
 use bitview_primitives::Timestamp;
 use rangeindex::RangeMap;
 use vecdb::{ReadableVec, VecIndex, VecValue};
@@ -13,25 +15,17 @@ where
     T: VecValue + From<f64>,
     SI: VecIndex,
 {
-    fn try_fold<
-        MI: VecIndex,
-        S: ReadableVec<SI, (f64, Timestamp)> + ?Sized,
-        B,
-        E,
-        F: FnMut(B, Option<T>) -> Result<B, E>,
-    >(
+    fn read_into<MI: VecIndex, S: ReadableVec<SI, (f64, Timestamp)> + ?Sized>(
         source: &S,
         mapping: &RangeMap<SI, MI>,
-        from: usize,
-        to: usize,
-        init: B,
-        mut f: F,
-    ) -> Result<B, E> {
+        periods: Range<usize>,
+        out: &mut Vec<Option<T>>,
+    ) {
         let len = source.visible_len();
         // One period's last block is the last before the next one. (The chain's first block has none
         // before it: its period starts with it.)
-        let ends = (from..to + 1).map(|period| {
-            let end = if period < to {
+        let ends = (periods.start..periods.end + 1).map(|period| {
+            let end = if period < periods.end {
                 mapping.range(period, len).start
             } else {
                 mapping.range(period - 1, len).end
@@ -40,15 +34,15 @@ where
         });
         let mut ends = read_sorted_optional(source, ends, true);
         let Some(mut before) = ends.next() else {
-            return Ok(init);
+            return;
         };
-        ends.try_fold(init, |acc, last| {
+        out.extend(ends.map(|last| {
             let rate = before.zip(last).and_then(|((before, since), (total, time))| {
                 let days = time.days_since(since);
                 (days >= 1.0).then(|| T::from((total - before) / days))
             });
             before = last;
-            f(acc, rate)
-        })
+            rate
+        }));
     }
 }

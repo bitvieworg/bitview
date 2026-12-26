@@ -23,7 +23,17 @@ impl<'a> JournalReader<'a> {
     }
     /// The record at `height` and its parent's (empty at genesis), from one read of the file.
     pub fn read(&mut self, height: usize) -> Result<(&[u8], &[u8])> {
-        let first = height.saturating_sub(1);
+        self.hold(height.saturating_sub(1), height)?;
+        let parent = if height == 0 { &[] } else { self.held(height - 1) };
+        Ok((parent, self.held(height)))
+    }
+    /// The record at `height` alone.
+    pub fn record(&mut self, height: usize) -> Result<&[u8]> {
+        self.hold(height, height)?;
+        Ok(self.held(height))
+    }
+    /// Holds the records `first..=height`, and those after them that one read takes.
+    fn hold(&mut self, first: usize, height: usize) -> Result<()> {
         if first < self.start || height - self.start >= self.records.len() {
             self.start = usize::MAX;
             self.journal.read_batch(
@@ -35,11 +45,11 @@ impl<'a> JournalReader<'a> {
             )?;
             self.start = first;
         }
-        let record = |i: usize| {
-            let start = if i == 0 { 0 } else { self.records[i - 1] };
-            &self.bytes[start..self.records[i]]
-        };
+        Ok(())
+    }
+    fn held(&self, height: usize) -> &[u8] {
         let i = height - self.start;
-        Ok((if height == 0 { &[] } else { record(i - 1) }, record(i)))
+        let start = if i == 0 { 0 } else { self.records[i - 1] };
+        &self.bytes[start..self.records[i]]
     }
 }

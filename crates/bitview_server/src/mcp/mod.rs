@@ -140,11 +140,12 @@ impl AppState {
 
     /// Reads `path` from this server's own API, as an HTTP client would.
     async fn get(&self, path: &str) -> Result<Got, String> {
-        self.answer(path, MAX_ANSWER_BYTES).await?.success()
+        let got = self.answer(path, MAX_ANSWER_BYTES).await?;
+        got.ok_or_else(|| format!("{path} answers over {MAX_ANSWER_BYTES} bytes"))?.success()
     }
 
-    /// `path`'s answer whatever its status, refused past `max_bytes`.
-    async fn answer(&self, path: &str, max_bytes: usize) -> Result<Got, String> {
+    /// `path`'s answer whatever its status, `None` past `max_bytes`.
+    async fn answer(&self, path: &str, max_bytes: usize) -> Result<Option<Got>, String> {
         let request = Request::get(path)
             .header(ACCEPT, "application/json, text/plain, text/csv")
             .body(Body::empty())
@@ -167,10 +168,10 @@ impl AppState {
             .and_then(|value| value.to_str().ok()?.parse().ok());
         let body = match read_capped(response.into_body(), max_bytes).await {
             Ok(body) => body,
-            Err(BodyError::TooLarge) => return Err(too_large()),
+            Err(BodyError::TooLarge) => return Ok(None),
             Err(BodyError::Failed(error)) => return Err(format!("Bitview API response read failed: {error}")),
         };
-        Ok(Got { status, content_type, canonical, as_of, body })
+        Ok(Some(Got { status, content_type, canonical, as_of, body }))
     }
 
     fn tool_text(&self, text: String) -> ToolResult {
@@ -272,15 +273,6 @@ impl Got {
         }
         self.text().map(Value::String)
     }
-}
-
-/// Past [`MAX_ANSWER_BYTES`].
-fn too_large() -> String {
-    format!(
-        "This answer is over {} MiB, the most a call reads: ask for less, with fewer parts, a shorter range, a \
-         smaller limit or a coarser resolution",
-        MAX_ANSWER_BYTES / (1024 * 1024)
-    )
 }
 
 fn invalid_json(error: serde_json::Error) -> String {

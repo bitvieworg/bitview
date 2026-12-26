@@ -1,8 +1,9 @@
 use bitview_primitives::{Index, with_resolution_fields};
 use bitview_primitives::Height;
+use rangeindex::SharedRangeMap;
 use vecdb::ReadableVec;
 
-use crate::{RangeMapVec, shapes::PerResolution};
+use crate::{Midnight, RangeMapVec, shapes::PerResolution};
 
 macro_rules! define_index_sources {
     (
@@ -17,6 +18,8 @@ macro_rules! define_index_sources {
                 $(RangeMapVec<$index, Height>,)*
                 $(RangeMapVec<$epoch_index, Height>,)*
             >,
+            /// [`crate::Midnights::starts`].
+            pub midnights: SharedRangeMap<Height, Midnight>,
         }
 
         impl IndexSources {

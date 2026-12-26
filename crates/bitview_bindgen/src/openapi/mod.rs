@@ -18,8 +18,8 @@ pub(crate) use response_kind::ResponseKind;
 pub(crate) type TypeSchemas = BTreeMap<String, Value>;
 
 /// What the generators read of the OpenAPI document: its title, version, terms of service, privacy
-/// policy and support page, the caps it lists, its stability sentence, its tags and its paths, in
-/// the document's order.
+/// policy and support page, the caps it lists, its introduction and stability sentence, its tags
+/// and its paths, in the document's order.
 pub(crate) struct Spec {
     pub(crate) info: Info,
     /// The tags' names, the order the document lists them.
@@ -37,7 +37,10 @@ pub(crate) struct Info {
     pub(crate) support: String,
     /// `info.x-limits`: each cap's key and value, in the document's order.
     pub(crate) limits: Vec<(String, u64)>,
-    /// The paragraph under the description's `### Stability` heading, in Markdown.
+    /// The description up to its `### Stability` heading, in Markdown: how to follow the chain, read
+    /// an error and cite a value, among others.
+    pub(crate) introduction: String,
+    /// The paragraph under that heading, in Markdown.
     pub(crate) stability: String,
 }
 
@@ -65,6 +68,10 @@ pub(crate) fn parse_openapi_json(json: &str) -> io::Result<(Spec, TypeSchemas)> 
             .map(str::to_owned)
             .ok_or_else(|| invalid(format!("the OpenAPI document has no {pointer}")))
     };
+    let description = text("/info/description")?;
+    let (introduction, rest) = description
+        .split_once("### Stability\n\n")
+        .ok_or_else(|| invalid("the OpenAPI description has no Stability section".to_owned()))?;
     let info = Info {
         title: text("/info/title")?,
         version: text("/info/version")?,
@@ -82,11 +89,8 @@ pub(crate) fn parse_openapi_json(json: &str) -> io::Result<(Spec, TypeSchemas)> 
                     .ok_or_else(|| invalid(format!("/info/x-limits/{key} is not a number")))
             })
             .collect::<io::Result<_>>()?,
-        stability: text("/info/description")?
-            .split_once("### Stability\n\n")
-            .and_then(|(_, rest)| rest.split("\n\n").next())
-            .map(str::to_owned)
-            .ok_or_else(|| invalid("the OpenAPI description has no Stability section".to_owned()))?,
+        introduction: introduction.trim_end().to_owned(),
+        stability: rest.split("\n\n").next().unwrap_or(rest).to_owned(),
     };
     let tags = value
         .get("tags")

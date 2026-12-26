@@ -105,10 +105,6 @@ macro_rules! pass_on {
             self.$inner.for_each_chunk_at(from, to, f);
         }
 
-        fn for_each_range_dyn_at(&self, from: usize, to: usize, f: &mut dyn FnMut(T)) {
-            self.$inner.for_each_range_dyn_at(from, to, f);
-        }
-
         #[inline]
         fn try_fold_range_at<B, E, F: FnMut(B, T) -> ::std::result::Result<B, E>>(
             &self,

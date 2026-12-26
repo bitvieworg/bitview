@@ -86,6 +86,8 @@ impl<T: VecValue> Cache<T> {
         {
             tail.try_append(values, usize::MAX, &self.account);
         }
+        drop(table);
+        self.ensure_registered();
     }
 
     pub(super) fn borrowed(&self, request: Request<'_>) -> Vec<(usize, Value<T>)> {

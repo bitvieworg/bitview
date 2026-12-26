@@ -3,18 +3,23 @@ use std::{
 };
 
 use bitview_error::{Error, Result};
-use bitview_primitives::{BlockHash, FeeRate, Timestamp, Txid};
+use bitview_primitives::{BlockHash, FeeRate, Timestamp, Txid, VSize};
 use bitview_api::MempoolInfo;
 
 use crate::{
     JsonBody, PendingView, Snapshot, api::rbf::RecentReplacements, json,
-    stores::{AddrTracker, OutpointSpends, ReadOnlyTxStore, TxGraveyard, tx_store::TxRecord},
+    stores::{
+        AddrTracker, Middles, OutpointSpends, ReadOnlyTxStore, TxGraveyard, tx_store::TxRecord,
+    },
 };
 
 use super::{Ancestry, State};
 
 /// One reader tip's view past the pool's, once built and stored.
 pub type BehindSlot = Arc<Mutex<Option<Arc<PendingView>>>>;
+
+/// A mined payment's chunk rate, its size and when it came.
+type MinedLately = (FeeRate, VSize, Timestamp);
 
 /// One complete membership observation and its matching graph.
 pub(crate) struct Pool {
@@ -26,6 +31,8 @@ pub(crate) struct Pool {
     pub addrs: Arc<AddrTracker>,
     pub outpoint_spends: Arc<OutpointSpends>,
     pub graveyard: Arc<TxGraveyard>,
+    /// [`Self::mined_lately`]'s. Only blocks mine: publications up to the same one share it.
+    mined_lately: Arc<OnceLock<Box<[MinedLately]>>>,
     pub graph: Arc<Snapshot>,
     /// Total unresolved inputs across `state.txs.unresolved()` at publication time (usually 0).
     pub unresolved_inputs: usize,
@@ -43,6 +50,7 @@ pub(crate) struct Pool {
     pub published_time: Timestamp,
     /// [`State::followed_since`].
     pub followed_since: Timestamp,
+    pub middles: Middles,
     /// The views made for readers past this pool's tip (the moment after a block), one slot per
     /// reader tip, the newest few: each is built once, its readers sharing it.
     pub behind: Mutex<Vec<(BlockHash, BehindSlot)>>,
@@ -86,6 +94,9 @@ impl Pool {
                 || (Arc::new(state.graveyard.clone()), Arc::default()),
                 |pool| (pool.graveyard.clone(), pool.recent_replacements.clone()),
             );
+        let mined_lately = previous
+            .filter(|pool| pool.graveyard.confirmed_tip() == state.graveyard.confirmed_tip())
+            .map_or_else(Arc::default, |pool| pool.mined_lately.clone());
         // The writer's ancestry when it has applied this tip's blocks, else just the tip.
         let ancestry = if state.ancestry.tip() == Some(&tip) {
             state.ancestry.clone()
@@ -114,6 +125,7 @@ impl Pool {
             addrs,
             outpoint_spends,
             graveyard,
+            mined_lately,
             graph,
             unresolved_inputs,
             info_json,
@@ -122,8 +134,23 @@ impl Pool {
             recent_replacements,
             published_time: Timestamp::now(),
             followed_since: state.followed_since,
+            middles: state.middles.clone(),
             behind: Mutex::default(),
         }
+    }
+
+    /// The payments blocks took that came at `since` or later. The first request after a block finds
+    /// them in the graveyard, tens of thousands of scattered records, for all until the next: a
+    /// later `since` only leaves some out, so the caller checks when each came.
+    pub fn mined_lately(&self, since: Timestamp) -> &[MinedLately] {
+        self.mined_lately.get_or_init(|| {
+            self.graveyard
+                .mined()
+                .map(|tombstone| (tombstone.chunk_rate, &tombstone.record.entry))
+                .filter(|(_, entry)| entry.first_seen >= since)
+                .map(|(rate, entry)| (rate, entry.vsize, entry.first_seen))
+                .collect()
+        })
     }
 
     /// A pending transaction's record and chunk rate, as a burial would keep them.

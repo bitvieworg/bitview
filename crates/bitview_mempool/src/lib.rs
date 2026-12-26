@@ -45,12 +45,13 @@ pub use template::TipFacts;
 use snapshot::Rebuilder;
 use state::State;
 use steps::TxRemoval;
-use stores::tx_graveyard::GraveyardFile;
+use stores::{Middles, tx_graveyard::GraveyardFile};
 
-/// Saves the graveyard of the last publication, from any thread (a shutdown's).
+/// Saves the graveyard of the last publication and its [`Middles`], from any thread (a shutdown's).
 #[derive(Clone)]
 pub struct GraveyardSaver {
     file: GraveyardFile,
+    middles: PathBuf,
     read_only: ReadOnlyMempool,
 }
 
@@ -67,6 +68,9 @@ impl GraveyardSaver {
                 self.file.path().display()
             ),
             Err(error) => tracing::warn!(%error, "mempool graveyard: save failed"),
+        }
+        if let Err(error) = pool.middles.save(&self.middles) {
+            tracing::warn!(%error, "mempool middles: save failed");
         }
     }
 }
@@ -137,12 +141,14 @@ impl Mempool {
     /// Keeps the graveyard (RBF trees, removal reasons, first sightings) at `path` across clean
     /// restarts: read back now, its file gone with this run's first publication. Save it at
     /// shutdown with the returned handle, once `exit` is closed, and the pool with it: a restart
-    /// then reuses the saved bodies for txids Core still lists.
+    /// then reuses the saved bodies for txids Core still lists. The [`Middles`] are kept beside it.
     pub fn keep_graveyard(&mut self, path: PathBuf, exit: &Exit) -> GraveyardSaver {
+        let middles = path.with_file_name("middles");
         let file = GraveyardFile::new(path);
         let (graveyard, pool) = file.load();
         let followed = graveyard.followed(driver::GAP);
         self.state = State::restored(graveyard, pool);
+        self.state.middles = Middles::load(&middles);
         if let Some((last, since)) = followed {
             self.observed_time = last;
             self.state.followed_since = since;
@@ -150,6 +156,7 @@ impl Mempool {
         self.last_save = Some((file.clone(), exit.clone()));
         GraveyardSaver {
             file,
+            middles,
             read_only: self.read_only.clone(),
         }
     }

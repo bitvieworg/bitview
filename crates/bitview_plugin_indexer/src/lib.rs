@@ -54,6 +54,7 @@ mod lengths;
 mod processor;
 mod read_pool;
 mod readers;
+mod recount;
 mod rollback_floor;
 mod safe_lengths;
 mod state;
@@ -68,11 +69,14 @@ pub use confirmed::{
 };
 pub use constants::{genesis_output, overwritten_output};
 pub use has::HasIndexer;
-pub use processor::{transaction::analysis::policy::FIRST_V29_POLICY_HEIGHT, txout::is_unspendable};
+pub use processor::{
+    transaction::analysis::policy::FIRST_V29_POLICY_HEIGHT,
+    txout::{is_unspendable, op_return::is_rune},
+};
 
 pub use safe_lengths::SafeLengths;
 pub use stores::UtxoKey;
-pub use vecs::{BlockCount, BlockCounterVecs, BlockHint, FeatureVecs, FlagView};
+pub use vecs::{BlockCount, BlockCounterVecs, FeatureVecs, FlagView};
 
 const STORAGE: PluginStorage = PluginStorage::new(PluginId::new("indexer"), VERSION);
 const EXPORT_HEIGHT_INTERVAL: usize = 100;
@@ -216,10 +220,16 @@ where
 }
 
 impl Indexer {
-    /// Whether the data of `context` holds a block, by its last checkpoint: a start that ended before its first one left
-    /// folders and none. Opens nothing.
-    pub fn has_blocks(context: ImportContext<'_>) -> bool {
-        Stores::has_blocks(&STORAGE.path(context))
+    /// What the data of `context` holds, by its last checkpoint: `None` where opening it would begin again from genesis,
+    /// as there is none, another version's, or only the folders of a start that ended before its first one. Opens
+    /// nothing.
+    pub fn stored(context: ImportContext<'_>) -> Option<Lengths> {
+        Stores::stored(&STORAGE.path(context), STORAGE.schema_version())
+    }
+
+    /// The last block of [`Self::stored`].
+    pub fn last_block(context: ImportContext<'_>) -> Option<Height> {
+        Self::stored(context)?.last_height()
     }
 
     /// Imports and validates an indexer for writing against `reader`, without contacting the
@@ -403,17 +413,19 @@ impl Indexer {
             return Ok(());
         }
 
-        // Below the newest blocks, which a node's crash can move and a resume reads back: a
-        // different block source still shows there.
-        let height = Height::from(blockhash.len().saturating_sub(RECHECKED_BLOCKS + 1));
-        let hash = blockhash.collect_one(height).expect("indexed height");
-        let Some(position) = self.vecs.blocks.position.collect_one(height) else {
-            return Err(Error::InvalidData("Indexer block position is missing"));
-        };
-        if read_block_hash_at(reader, position)? != hash {
-            return Err(Error::InvalidData(
-                "Indexer block positions belong to a different block source",
-            ));
+        // From the first block to the last below the newest, which a node's crash can move and a resume reads back. A
+        // node that downloaded its blocks again has most of them elsewhere, not each: one alone could still be right.
+        let last = blockhash.len().saturating_sub(RECHECKED_BLOCKS + 1);
+        for height in (0..=4).map(|quarter| Height::from(last * quarter / 4)) {
+            let hash = blockhash.collect_one(height).expect("indexed height");
+            let Some(position) = self.vecs.blocks.position.collect_one(height) else {
+                return Err(Error::InvalidData("Indexer block position is missing"));
+            };
+            if !holds_block(reader, position, &hash)? {
+                return Err(Error::InvalidData(
+                    "Indexer block positions belong to a different block source",
+                ));
+            }
         }
 
         Ok(())
@@ -434,6 +446,28 @@ impl Indexer {
     /// readers: a plugin lowering it (to rewrite its own rows) never moves the others' start.
     pub fn compute_start(&self) -> Lengths {
         self.compute_start
+    }
+
+    /// Readies the dependents to compute the chain on disk as it is, as an index run that finds no new block does, and
+    /// returns whether it did: only where the node goes on from its last block, so readers can have it before the
+    /// blocks that follow, and never the first part of a first sync.
+    pub fn resume_as_is(&mut self, context: UpdateContext<'_>) -> Result<bool> {
+        let client = self.reader.client();
+        let Some(last) = self.lengths.last_height() else {
+            return Ok(false);
+        };
+        if self.stores.is_serving_deferred()
+            || self.stores.is_h2i_deferred()
+            || self.vecs.recounted() < self.vecs.blocks.blockhash.len()
+            || !client.goes_on_from(last, CATCH_UP_BLOCKS)
+            || !client.is_in_best_chain(&self.tip_of(&self.lengths).0)?
+        {
+            return Ok(false);
+        }
+        info!("Serving the chain up to block {last}, then the blocks after it once Bitcoin Core has them all");
+        self.compute_start = self.floored(self.lengths);
+        context.progress().set(*last, *last);
+        Ok(true)
     }
 
     /// The lengths every store holds rows for, committed before any background ingestion in
@@ -610,6 +644,7 @@ impl Indexer {
         self.roll_back_to(&starting_lengths)?;
         drop(lock);
         self.compute_start = self.floored(starting_lengths);
+        self.recount(context)?;
 
         let remaining = blocks_after(&starting_lengths, end);
         if self.stores.is_h2i_deferred()

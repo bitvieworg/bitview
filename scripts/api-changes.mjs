@@ -37,7 +37,10 @@ import { releases } from "../website/changes/changelog.js";
 const BY_HAND = {
   after: "2026.12.4",
   rows: [],
-  changed: [],
+  changed: [
+    [/^op_return_((bare_hash|bitproof|blockstack|colu|eternity_wall|komodo|stacks|text|unknown|veriblock)_|protocol$)/, "told apart by stricter rules: Bitproof by its own marker, swap memos and readable text as text"],
+    [/^relative_(height|time)_locktime_tx_count/, "without locks of zero length, which hold nothing"],
+  ],
 };
 /**
  * What v0.13.0 did to the numbers of v0.12.2's series, by the names they had: the first record took it from a month's
@@ -54,7 +57,7 @@ const CHANGED = [
   { names: /^(nonstandard_count|tx_count_(sighash_\w+|inscription|fake_\w+|p2ms))(_|$)/, suspected: "scripts are read by stricter rules" },
   { names: /_delta_(24h|1w|1m|1y)(_|$)/, note: "counted from the value before the window, so its first block is in it" },
   { names: /(^|_)(pct|p)\d+(_|$)|_median(_|$)/, note: "ranked another way, or over prices rounded another way" },
-  { names: /^(block_(size|vbytes|weight)|fees|\w+_count|tx_vsize)_(median|pct\d+)(?!.*_(usd|cents)$)/, note: "ranked another way" },
+  { names: /^(block_(size|vbytes|weight)|fees?|effective_fee_rate|\w+_count|tx_vsize)_(median|pct\d+)(?!.*_(usd|cents)$)/, note: "ranked another way" },
   { names: /rarity_meter/, note: "read from other models, its percentiles at their outer edge" },
   { names: /^addrs_\w+_(transfer_volume|realized_(profit|loss)|net_realized_pnl)(_|$)/, note: "computed with an address's spends in their order, so some count in another balance band" },
   { names: /_in_(loss|profit)_(lth_)?(supply|realized_cap)(_|$)/, note: "computed with its edges placed exactly" },
@@ -73,6 +76,50 @@ const CORRECTED = [
   ["/api/vecs/query", "/api/series/bulk", "check", "", "0.13.0", "an object for each series, its values in data, where there was a list of values; one series alone is /api/series/{series}/{index}/data"],
   ["/api/vecs/{variant}", "/api/series/{series}/{index}/data", "check", "", "0.13.0", "the series first and the index after it, where it was {index}-to-{series}"],
 ];
+const HASHRATE = "each block of the last 24 hours counted at its own difficulty, no longer all at the newest one's";
+/** `HASHRATE` in a block's own figure (40,000 blocks compared), and in what is made from many. */
+const FOR_A_DAY = `${HASHRATE}: the same but for a day after each difficulty change, 7 blocks in 100, which differ by up to the size of that change (28% in July 2021)`, A_LITTLE = `${HASHRATE}: the two differ a little`;
+const MOBILITY = "each coin counted by its mobility, as it is worked out today";
+/** Today's balance bands that make up one of v0.12.2's sums. */
+const UNDER_1_BTC = ["1_to_10", "10_to_100", "100_to_1k", "1k_to_10k", "10k_to_100k", "100k_to_1m", "1m_to_10m", "10m_to_100m"].map((band) => `${band}_sats`), OVER_10K_BTC = ["10k_to_100k_btc", "over_100k_btc"];
+const sum = (/** @type {string[]} */ bands, /** @type {string} */ of) => bands.map((band) => `balance_${band}_${of}`).join("+");
+const BY_PERIOD = "for a day or longer, taken over all the period's transactions, no longer its last block's";
+/**
+ * What a series the first record says stopped is today, by its name then: a series, or what one request computes from today's.
+ * @type {[was: RegExp, now: string, todo: string, multiply: string, note: string][]}
+ */
+const FOUND = [
+  [/^hash_rate$/, "hashrate", "check", "", FOR_A_DAY],
+  [/^hash_rate(_sma_\w+|_ath|_drawdown)$/, "hashrate$1", "check", "", A_LITTLE],
+  [/^hash_(price|value)_phs$/, "hash_$1", "check", "", FOR_A_DAY],
+  [/^hash_price_ths$/, "hash_price", "convert", "1000", `dollars per TH/s to dollars per PH/s; ${FOR_A_DAY}`],
+  [/^hash_value_ths$/, "hash_value", "convert", "1000", `satoshis per TH/s to satoshis per PH/s; ${FOR_A_DAY}`],
+  [/^(fee|effective_fee_rate)_median$/, "tx_$1_median", "check", "", BY_PERIOD],
+  [/^(fee|effective_fee_rate)_pct(\d+)$/, "tx_$1_p$2", "check", "", BY_PERIOD],
+  [/^price_cagr_(\d+)y$/, "-", "stopped", "", `${computed("((1+price_return_$1y/100)^(1/$1)-1)*100")}: its return is from the last price before the period, no longer the first one in it. In the last two years the two are a few hundredths of a point apart on most days, 2 at most`],
+  [/^class_2009_sopr_24h$/, "-", "stopped", "", "it divided by what the coins had cost, and Bitcoin had no price in 2009, so there is nothing to divide by"],
+  [/^class_(\d+)_sopr_24h$/, "-", "stopped", "", computed("vintage_$1_transfer_volume_sum_24h_usd/vintage_$1_value_destroyed_sum_24h")],
+  [/^epoch_(\d+)_sopr_24h$/, "-", "stopped", "", computed("halving_epoch_$1_transfer_volume_sum_24h_usd/halving_epoch_$1_value_destroyed_sum_24h")],
+  [/^thermo_cap_multiple$/, "-", "stopped", "", computed("market_cap/thermo_cap")],
+  [/^((?:lth_|sth_)?)sopr$/, "-", "stopped", "", "one request has it, `/api/series/bulk?series=$1sopr_1w,$1sopr_1m,$1sopr_1y&index=height&start=-1000`: it was these three together, over a week, a month and a year"],
+  // (A group of all coins older than an age: its 15-year sibling kept its numbers, and these are its sums of the same bands.)
+  [/^utxos_over_((?:[1-8]|10|12)y)_old_realized_(profit|loss)((?:_cumulative|_sum_(?:24h|1w|1m|1y))?)$/, "age_over_$1_realized_$2$3", "rename", "", ""],
+  [/^utxos_over_((?:[1-8]|10|12)y)_old_realized_(profit|loss)((?:_cumulative|_sum_(?:24h|1w|1m|1y))?)_cents$/, "age_over_$1_realized_$2$3", "convert", "0.01", "cents to dollars"],
+  [/^utxos_over_((?:[1-8]|10|12)y)_old_realized_loss_neg$/, "-", "stopped", "", "it was age_over_$1_realized_loss with a minus sign, and that one is served"],
+  [/^max_days_between_price_ath$/, "days_between_price_ath_max", "check", "", "null before the first price, where it was 0"],
+  [/^bedrock_coinflow_cost_basis_per_(coin|dollar)_pct50$/, "mobile_cost_basis_by_$1_median", "check", "", MOBILITY],
+  [/^bedrock_coinflow_cost_basis_per_(coin|dollar)_pct0?(\d+)$/, "mobile_cost_basis_by_$1_p$2", "check", "", MOBILITY],
+  ...[["under_1btc", UNDER_1_BTC], ["over_100btc", OVER_10K_BTC.concat("1k_to_10k_btc", "100_to_1k_btc")], ["over_1k_btc", OVER_10K_BTC.concat("1k_to_10k_btc")], ["over_10k_btc", OVER_10K_BTC]].flatMap(([was, bands]) => /** @type {typeof FOUND} */ ([
+    [new RegExp(`^addrs_${was}_(supply|realized_cap)$`), "-", "stopped", "", computed(sum(bands, "$1"))],
+    [new RegExp(`^addrs_${was}_(realized_(?:profit|loss)_sum_(?:24h|1w|1m|1y))$`), "-", "stopped", "", `${computed(sum(bands, "$1"))}: today's are worked out with an address's spends in their order, so some count in another balance band`],
+    [new RegExp(`^addrs_${was}_(supply_delta_(?:24h|1w|1m|1y))$`), "-", "stopped", "", `${computed(sum(bands, "$1"))}, which can differ a little from the old number`],
+  ])),
+  [/^addrs_under_1btc_addr_count$/, "-", "stopped", "", `${computed(sum(UNDER_1_BTC, "address_count"))}, and \`balance_0_sats_address_count\` has the few hundred whose coins are of 0 sats`],
+];
+/** @param {string} formula */
+function computed(formula) {
+  return `one request computes it, \`/api/series/compute?formula=${formula.replaceAll("+", "%2B")}&index=day1\``;
+}
 /** The page lists the names of the releases after this one: this one's and those before say theirs in their notes. */
 const LISTED_AFTER = "2026.12.2";
 const REPO = join(dirname(fileURLToPath(import.meta.url)), ".."), NAMES = "website/changes/names.txt", PAGE = "website/changes/index.html";
@@ -163,6 +210,30 @@ for (const [was, now, todo, multiply, note] of BY_HAND.rows) {
   else if (!rows.has(was)) stop(`${was}: BY_HAND is of the release after ${BY_HAND.after}, and the last one is ${last}`);
 }
 for (const row of CORRECTED) rows.set(row[0], row);
+for (const [was, , todo] of rows.values()) {
+  const found = todo === "stopped" && FOUND.find(([names]) => names.test(was));
+  if (found) rows.set(was, [was, was.replace(found[0], found[1]), found[2], found[3], "0.13.0", was.replace(found[0], found[4])]);
+}
+
+// The first record learned each balance band's new name from values that matched, and where none did it has the whole band
+// stopped. Every band is computed alike, between the same edges in both, so each series of such a band that today's server
+// lists is told what another band's is.
+const BAND = /^addrs_(0sats|\d+[a-z_]*?(?:sats?|btc)_to_\d+[a-z_]*?(?:sats?|btc))_(.+)$/;
+const bandRows = [...rows.values()].flatMap((row) => {
+  const [, band, measure] = row[0].match(BAND) ?? [];
+  return band ? [{ row, band, measure }] : [];
+});
+const told = new Set(bandRows.filter(({ row }) => row[1] !== "-").map(({ band }) => band));
+/** Today's band by its former name: `0sats` is `0_sats`, `100sats_to_1k_sats` is `100_to_1k_sats`. */
+const bandNow = (/** @type {string} */ band) => band.replace(/^0sats$/, "0_sats").replace(/sats?(?=_to_\w+_sats$)/, "");
+/** What a told band's series of each measure is now, its name without the band. */
+const measures = new Map(bandRows.filter(({ row }) => row[1] !== "-").map(({ row, measure }) => [measure, /** @type {const} */ ([row, row[1].replace(/^balance_\d+[kmb]?_to_\d+[kmb]?_(?:sats|btc)_/, "")])]));
+for (const { row, band, measure } of bandRows) {
+  const like = !told.has(band) && measures.get(measure);
+  if (!like) continue;
+  const [[, , todo, multiply, release, note], measureNow] = like, now = `balance_${bandNow(band)}_${measureNow}`;
+  if (today.has(now)) rows.set(row[0], [row[0], now, todo === "nothing" ? "rename" : todo, multiply, release, note]);
+}
 
 const KINDS = ["nothing", "rename", "convert", "check", "stopped"], ANOTHER = "computed another way";
 for (const row of rows.values()) {
@@ -248,7 +319,7 @@ for (const row of [...rows.values()]) {
     const by = rows.get(row[1]), now = by?.[1] ?? answers.get(row[1]);
     if (hops > 9) stop(`${was} leads to ${row[1]}, round and round`);
     if (!now) stop(`${was} is now ${row[1]}, which no release had and ${server} doesn't serve`);
-    if (now === "-") { drop(was, `renamed to ${row[1]} before, which is gone`, row[4]); break; }
+    if (now === "-") { drop(was, `renamed to ${row[1]} before, which is gone`, row[4], by?.[5]); break; }
     // (What the later one asks of code, the earlier one does too; both at once is a person's to word.)
     if (by && by[2] !== "rename" && by[2] !== "nothing") {
       if (row[2] === "rename") [, , row[2], row[3], row[4], row[5]] = by;

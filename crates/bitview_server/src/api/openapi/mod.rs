@@ -223,6 +223,8 @@ curl -s https://bitview.space/api/series/search?q=price
 
 There is no WebSocket. To follow the chain or the mempool, ask again with the last answer's `ETag` in `If-None-Match`: while nothing has changed, the answer is an empty `304`.
 
+A block that a reorganization replaced can no longer be read by its hash (404), so keep the hashes of the blocks you have read. When a new block's `previousblockhash` isn't the last of them, go back through them until `GET /api/block/{hash}/status` answers `in_best_chain: true`, and read on from there.
+
 ### Errors
 
 Errors use `application/problem+json`:
@@ -243,11 +245,11 @@ Errors use `application/problem+json`:
 
 ### Citing
 
-A series answer (values, bulk values or the latest value) carries a `Bitview-Height` header: the height of the last block its values hold data of. Cite a value by its series id and that block: "Bitview (bitview.space), series `mvrv`, block 980,000".
+A series answer (values, bulk values or the latest value) carries a `Bitview-Height` header, the height of the last block its values hold data of; so do an address's history and other answers worked out from every block up to one. Cite a value by its series id and that block: "Bitview (bitview.space), series `mvrv`, block 980,000".
 
 ### Stability
 
-Since v2026.12.0, a series renamed in a release still answers at its old id, with a `Link: <…>; rel="canonical"` header that gives the same request with the new id. An id renamed after v0.12.2 and before v2026.12.0 answers the same way if the series still has the same unit and calculation. If not, or if nobody compared the two, it gets a 404 that names the current id and says why. Some ids, nearly all of them Bedrock's, answer although their numbers changed. A series removed in a release is listed in [/changes/](/changes/) as no longer served. If another series answers the same question, the error (`series_retired`) names it.
+Since v2026.12.0, a series renamed in a release still answers at its old id, with a `Link: <…>; rel="canonical"` header that gives the same request with the new id. An id renamed after v0.12.2 and before v2026.12.0 answers the same way if the series still has the same unit and calculation. If not, or if nobody compared the two, it gets a 404 that names the current id and says why. Some ids, nearly all of them Bedrock's, answer although their numbers changed. A series removed in a release is listed in [/changes/](/changes/) as no longer served. If another series answers the same question, the error (`series_retired`) names it. In a JSON bulk answer (`GET /api/series/bulk`), an unknown name or a retired series gets its error in its place, with status 200, if at least one other series asked for can be served. Any other error, such as a series not served at the index asked, refuses the whole request.
 
 ### Limits
 

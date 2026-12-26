@@ -55,7 +55,7 @@ const plain = (/** @type {string} */ text, max = 300) => text.replace(/[\p{Cc}\p
 const BLOCKS = 500;
 /** What bitviewd logs when a sync takes it. */
 const BULK_PATH = "Indexer deferring serving stores + h2i for from-zero catch-up";
-const BLOCK_SPACING = 600;
+const BLOCK_SPACING = 599;
 /** Regtest's subsidy: 50 BTC, halved every 150 blocks (Bitcoin Core's chainparams). */
 const FIRST_SUBSIDY = 50e8;
 const HALVING = 150;
@@ -92,7 +92,7 @@ function freePorts(/** @type {number} */ count) {
  */
 function unlistedYear() {
   const source = readFileSync(join(repo, "crates/bitview_cohort/src/vintage.rs"), "utf8");
-  const years = [...source.matchAll(/CohortName::new\("vintage_(\d{4})"/g)].map((m) => Number(m[1]));
+  const years = [...source.matchAll(/"vintage_(\d{4})"/g)].map((m) => Number(m[1]));
   if (!years.length) throw new Error("no vintage years found in crates/bitview_cohort/src/vintage.rs");
   return Math.max(...years) + 1;
 }
@@ -380,6 +380,41 @@ async function complete(when) {
   log(`${when}: ${leaves.length} series at height checked to end at the tip`);
 }
 
+/** Days {@link windowed} reads: the chain's all but the genesis block's. */
+const WINDOWED_DAYS = 5;
+
+/** A trailing window's series: its length ends the name, a unit apart; `_to_1w` ends an age band's or an amount's. */
+const WINDOW_NAME = /(?<!_to)_(24h|1w|1m|1y)(_(usd|cents|sats|percent))?$/;
+
+/**
+ * Every trailing window by day against the same window by block, at each day's last block: a day view reads where windows
+ * start from rows kept around midnights, a block view from the blocks themselves.
+ * @param {string} when
+ */
+async function windowed(when) {
+  /** @type {number[]} */
+  const firsts = (await json(`/api/series/first_height/day1?start=-${WINDOWED_DAYS}`))?.data ?? [];
+  const tip = await rpc("getblockcount");
+  const closes = firsts.map((_, day) => (firsts[day + 1] ?? tip + 1) - 1);
+  const leaves = (await seriesLeaves()).filter(
+    ({ name, indexes }) => WINDOW_NAME.test(name) && indexes.includes("height") && indexes.includes("day1"),
+  );
+  let compared = 0;
+  await pooled(leaves, async ({ name }) => {
+    const byDay = (await json(`/api/series/${name}/day1?start=-${WINDOWED_DAYS}`))?.data;
+    const byBlock = (await json(`/api/series/${name}/height?start=0&limit=${tip + 1}`))?.data;
+    if (!byDay?.length || !byBlock?.length) {
+      if (!NO_ROW_OFF_MAINNET.test(name)) failures.add(`${when}: ${name} answers ${byDay?.length} days and ${byBlock?.length} blocks`);
+      return;
+    }
+    compared++;
+    const wrong = closes.findIndex((block, day) => JSON.stringify(byDay[day]) !== JSON.stringify(byBlock[block]));
+    if (wrong >= 0) failures.add(`${when}: ${name} on the day of block ${closes[wrong]} is ${byDay[wrong]}, at that block ${byBlock[closes[wrong]]}`);
+  });
+  if (!compared) failures.add(`${when}: no window by day to check`);
+  log(`${when}: ${compared} of ${leaves.length} windows by day checked against their blocks, at ${closes.join(", ")}`);
+}
+
 /**
  * bitviewd's values against bitcoind's at the tip, each mismatch a failure: the UTXO set's output count and supply,
  * each wallet address's confirmed balance, and the tip block's transaction count. Balances come from scantxoutset,
@@ -412,6 +447,7 @@ async function agreed(when, addresses) {
   if (block && block.tx_count !== txs) failures.add(`${when}: /api/block/${tip} counts ${block.tx_count} transactions, bitcoind ${txs}`);
   await known(when, set.height);
   await complete(when);
+  await windowed(when);
 }
 
 /**
@@ -644,8 +680,12 @@ async function ask(round, urls, still) {
   const found = new Set();
   /** Each deterministic answer's status and body, hashed, by URL. @type {Map<string, bigint | number>} */
   const hashes = new Map();
+  // One ranking in flight: the server answers them one at a time, and counts the wait in each one's five seconds.
+  let ranked = Promise.resolve();
   const asked = await pooled(urls, async ([path, url, sure]) => {
-    const res = await get(url);
+    const asking = path.endsWith("/ranking") ? ranked.then(() => get(url)) : get(url);
+    if (path.endsWith("/ranking")) ranked = asking.then(() => {});
+    const res = await asking;
     if (!LIVE.test(path)) hashes.set(url, Bun.hash(`${res.status}\n${res.body}`));
     if (res.status >= 200 && res.status < 300) {
       const must = MUST_FIND[path];
@@ -691,7 +731,8 @@ async function run() {
   const addresses = await Promise.all(["bech32", "bech32m", "legacy", "p2sh-segwit"].map((type) => walletRpc("getnewaddress", ["", type])));
   const miner = addresses[0];
   const year = unlistedYear();
-  let clock = Date.UTC(year, 0, 1) / 1000 - Math.round(BLOCKS * 0.6) * BLOCK_SPACING;
+  // The last block comes 20 minutes into 2 January: the reorg takes back a midnight, and that day ends at another block.
+  let clock = Date.UTC(year, 0, 2, 0, 20) / 1000 - BLOCKS * BLOCK_SPACING;
   log(`bitcoind regtest up; blocks from ${new Date(clock * 1000).toISOString().slice(0, 10)}, ${BLOCK_SPACING} s apart`);
 
   /** Mines one block a call, its time set by setmocktime; returns its hash. */
@@ -899,6 +940,8 @@ async function run() {
       // Its example's series rest on the price, which a test chain hasn't. A figure of the reader's own: one a series can
       // have, and one none here ever reached.
       "/api/series/last-time": { series: ["supply,tx_count"], value: [1, 1e15] },
+      // The latest row, and one no chain has.
+      "/api/series/{series}/{index}/ranking": { at: [-1, 1e15] },
       // Asked without a limit, a history has to fit in one answer, and it goes on from the address's own payments alone.
       "/api/address/{address}/history": {
         address: reuseAddresses,

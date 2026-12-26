@@ -5,9 +5,8 @@
 use std::time::{Duration, Instant};
 
 use bitview_primitives::{Address, Height, Sats, Timestamp, VSize};
-use bitview_query::{AddressFacts, BlockFacts, BlockName, Error, Query, Result, TxFacts, grouped};
+use bitview_query::{AddressFacts, BlockFacts, BlockName, Error, Query, Result, TxFacts, day, grouped, minute};
 use bitview_website::Said;
-use jiff::Timestamp as JiffTimestamp;
 use tracing::error;
 
 use crate::AppState;
@@ -28,8 +27,8 @@ impl AppState {
             Error::NotFound(_) | Error::OutOfRange(_) | Error::InvalidAddress(_) | Error::InvalidNetwork => Said::Nothing,
             // (An address of a type to come: the page says so.)
             Error::UnsupportedType(_) => Said::PLAIN,
-            // (Behind the node, in a reorg or busy: soon over, and no fault to log.)
-            Error::StateUpdating(_) | Error::ReadTimeout => Said::Unknown,
+            // (Behind the node, in a reorg, without a mempool or busy: no fault to log.)
+            Error::StateUpdating(_) | Error::MempoolNotAvailable | Error::ReadTimeout => Said::Unknown,
             error => {
                 error!("The page of a place ({kind}) went without its sentences: {error}");
                 Said::Unknown
@@ -110,10 +109,10 @@ fn address_sentences(AddressFacts { stats, height, time, waiting }: &AddressFact
     let used = [
         format!("This address held {} BTC at block {block}.", btc(stats.balance)),
         format!(
-            "It had received {} BTC and sent {} BTC, in {}.",
+            "In {}, {} BTC had come in and {} BTC had gone out, change back to itself counted in both.",
+            counted(stats.tx_count, "transaction"),
             btc(stats.funded_txo_sum),
             btc(stats.spent_txo_sum),
-            counted(stats.tx_count, "transaction")
         ),
     ];
     used.into_iter().chain(waiting).collect()
@@ -144,14 +143,4 @@ fn btc(sats: Sats) -> String {
     let whole = u64::from(Sats::ONE_BTC);
     let written = format!("{}.{:08}", sats / whole, sats % whole);
     grouped(written.trim_end_matches('0').trim_end_matches('.'))
-}
-
-/// `20 April 2024`.
-fn day(time: Timestamp) -> String {
-    JiffTimestamp::from(time).strftime("%-d %B %Y").to_string()
-}
-
-/// `20 April 2024, 00:09 UTC`.
-fn minute(time: Timestamp) -> String {
-    JiffTimestamp::from(time).strftime("%-d %B %Y, %H:%M UTC").to_string()
 }

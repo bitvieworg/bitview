@@ -28,7 +28,7 @@ const LICENSES: &str = "Data and charts: CC BY 4.0; republishing charts or subst
 /// The series flow, written once: each step and the operations it calls.
 const SERIES_FLOW: [(&str, &[&str]); 4] = [
     (
-        "search by meaning with plain words; the first returns series ids, the second each one's meaning, latest value and unit too",
+        "search by words; the first returns series ids, the second each one's meaning, latest value and unit too",
         &["search_series", "search_series_latest"],
     ),
     (
@@ -36,7 +36,7 @@ const SERIES_FLOW: [(&str, &[&str]); 4] = [
         &["get_series_info"],
     ),
     (
-        "pick one of those indexes and fetch its rows (`start` inclusive, `end` exclusive), of one or several comma-separated series: as a table, each row with its date, what the values measure and which row isn't over yet beside them; or the values alone, the latest alone, or several series' values",
+        "pick one of those indexes and fetch its rows (`start` inclusive, `end` exclusive): `/table` gives rows with their dates and what the values measure, for one or several comma-separated series, and marks the row that isn't over yet; the plain route gives values only; `/latest` the last one; `/bulk` several series' values. By day, week or month the last value is the current period's and changes until it is over: `end=-1` leaves it out",
         &["get_series_table", "get_series", "get_series_latest", "get_series_bulk"],
     ),
     (
@@ -256,9 +256,13 @@ A request over one of these caps is refused. These are the defaults; each server
     for (key, cap) in limits {
         writeln!(output, "- `{key}`: {cap}").unwrap();
     }
-    // (The paragraph's links are the site's own paths.)
-    write!(output, "\n{}\n\n", stability.replace("](/", &format!("]({BASE_URL}/"))).unwrap();
+    write!(output, "\n{}\n\n", absolute_links(stability)).unwrap();
     output
+}
+
+/// The spec's Markdown links to the site's own paths, which only work on the site.
+fn absolute_links(markdown: &str) -> String {
+    markdown.replace("](/", &format!("]({BASE_URL}/"))
 }
 
 fn render_llms(
@@ -270,6 +274,7 @@ fn render_llms(
         support,
         limits,
         stability,
+        ..
     }: &Info,
     metric_count: usize,
     endpoints: &[&Endpoint],
@@ -324,6 +329,7 @@ fn render_llms_full(
         privacy,
         support,
         limits,
+        introduction,
         stability,
     }: &Info,
     metric_count: usize,
@@ -354,6 +360,7 @@ For machine-readable tool construction, use [{BASE_URL}/openapi.json]({BASE_URL}
         endpoints.len()
     );
 
+    writeln!(output, "## Introduction\n\n{}\n", absolute_links(introduction)).unwrap();
     output.push_str(&render_limits(limits, stability));
     writeln!(output, "## Operations\n").unwrap();
     for tag in tags {

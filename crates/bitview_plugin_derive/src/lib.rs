@@ -64,7 +64,7 @@ fn boxed_inner(ty: &Type) -> Option<&Type> {
 /// Implements `bitview_plugin::Plugin` with the storage named by `#[plugin(storage = ..)]`, its series'
 /// place in the Catalog by `#[plugin(sheet = Mining, group = Pools)]` (the group only on a sheet), what
 /// people call its series by `#[plugin(also = ALSO)]`, the series aliases by `#[plugin(aliases = ..)]`
-/// and what no longer answers by `#[plugin(retired = ..)]`, both expressions that may read `self`.
+/// and what no longer answers over a period by `#[plugin(retired = ..)]`, both expressions that may read `self`.
 #[proc_macro_derive(Plugin, attributes(plugin))]
 pub fn derive_plugin(input: TokenStream) -> TokenStream {
     derive_plugin_inner(parse_macro_input!(input as DeriveInput))

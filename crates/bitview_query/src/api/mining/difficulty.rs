@@ -107,16 +107,17 @@ impl Query {
         let remaining_time_ms = span_ms * u64::from(remaining_blocks) / span_blocks;
         let estimated_retarget_date_ms = u64::from(*current_timestamp) * 1000 + remaining_time_ms;
 
-        // The retarget at the projected pace, as Bitcoin's rule counts it: one block more than
-        // the intervals its span covers (exact at an epoch's last block). A retarget changes
-        // difficulty by at most a factor of four either way.
+        // The retarget at the projected pace, as Bitcoin's rule counts it: the time from an epoch's
+        // first block to its last, one interval fewer than its blocks, against the target for them
+        // all. A retarget changes difficulty by at most a factor of four either way.
         let difficulty_change = projection
             .filter(|_| {
                 !bitcoin::params::Params::new(bitview_primitives::chain().network).no_pow_retargeting
             })
             .map_or(0.0, |(span_ms, span_blocks)| {
-                let target_ms = TARGET_BLOCK_SECONDS * 1000 * (span_blocks + 1);
-                ((target_ms as f64 / span_ms as f64 - 1.0) * 100.0).clamp(-75.0, 300.0)
+                let target_ms = TARGET_BLOCK_SECONDS * 1000 * span_blocks * u64::from(interval);
+                let projected_ms = span_ms * u64::from(interval - 1);
+                ((target_ms as f64 / projected_ms as f64 - 1.0) * 100.0).clamp(-75.0, 300.0)
             });
 
         let expected_blocks = elapsed_time as f64 / TARGET_BLOCK_SECONDS as f64;

@@ -99,25 +99,30 @@ impl<T> Pages<T> {
     }
 
     /// [`Self::partition_point`] within `range`, which must lie within the length: the
-    /// absolute index, `range.end` when every element in it holds.
+    /// absolute index, `range.end` when every element in it holds. The nearer to the range's
+    /// start, the fewer elements it looks at.
     pub fn partition_point_in(
         &self,
         range: Range<usize>,
         mut pred: impl FnMut(&T) -> bool,
     ) -> usize {
         debug_assert!(range.start <= range.end && range.end <= self.len);
-        let Range { mut start, end } = range;
-        while start < end {
-            let page = start >> PAGE_BITS;
-            let page_start = page << PAGE_BITS;
-            let chunk_end = (page_start + PAGE_LEN).min(end);
-            let chunk = &self.pages[page][start - page_start..chunk_end - page_start];
-            if !pred(chunk.last().unwrap()) {
-                return start + chunk.partition_point(pred);
-            }
-            start = chunk_end;
+        let Range { mut start, mut end } = range;
+        let mut step = 1;
+        while start + step <= end && pred(&self[start + step - 1]) {
+            start += step;
+            step *= 2;
         }
-        end
+        end = end.min(start + step - 1);
+        while start < end {
+            let middle = start.midpoint(end);
+            if pred(&self[middle]) {
+                start = middle + 1;
+            } else {
+                end = middle;
+            }
+        }
+        start
     }
 }
 
@@ -128,6 +133,19 @@ impl<T: Clone> Pages<T> {
         }
         unshare(self.pages.last_mut().unwrap()).push(value);
         self.len += 1;
+    }
+
+    pub fn extend_from_slice(&mut self, mut values: &[T]) {
+        while !values.is_empty() {
+            let room = PAGE_LEN - (self.len & PAGE_MASK);
+            let (now, rest) = values.split_at(room.min(values.len()));
+            if room == PAGE_LEN {
+                self.pages.push(Arc::default());
+            }
+            unshare(self.pages.last_mut().unwrap()).extend_from_slice(now);
+            self.len += now.len();
+            values = rest;
+        }
     }
 
     pub fn truncate(&mut self, len: usize) {

@@ -191,20 +191,18 @@ where
             };
         }
 
-        let mut hint = BlockHint::default();
+        let mut outpoints = Vec::with_capacity(txouts.len());
+        self.resolver.map_batch(txouts, &mut outpoints);
         let mut refs: Vec<(usize, usize)> = Vec::with_capacity(txouts.len());
         let mut uniq_txs: Vec<usize> = Vec::with_capacity(txouts.len());
-        let mut truncated = false;
-        for &txout in txouts {
-            let Some(outpoint) = self.resolver.resolve_with_hint(txout, &mut hint) else {
+        for (txout, outpoint) in txouts.iter().zip(outpoints) {
+            let Some(outpoint) = outpoint else {
                 error!(?txout, "first_txout could not be resolved to an outpoint");
                 debug_assert!(false, "unresolvable first_txout {txout:?}");
-                truncated = true;
                 break;
             };
             let tx_index = outpoint.tx_index().to_usize();
-            let vout = usize::from(outpoint.vout());
-            refs.push((tx_index, vout));
+            refs.push((tx_index, usize::from(outpoint.vout())));
             if uniq_txs.last().copied() != Some(tx_index) {
                 uniq_txs.push(tx_index);
             }
@@ -218,6 +216,8 @@ where
             uniq_txs.sort_unstable();
             uniq_txs.dedup();
         }
+        self.blk.tx_row.prefetch_all_at(&uniq_txs);
+        self.blk.tx_txid.prefetch_all_at(&uniq_txs);
         let rows = self.blk.tx_row.read_sorted_at(&uniq_txs);
         let txids = self.blk.tx_txid.read_sorted_at(&uniq_txs);
         if rows.len() != uniq_txs.len() || txids.len() != uniq_txs.len() {
@@ -288,7 +288,7 @@ where
             };
             out.push(bytes);
         }
-        !truncated
+        refs.len() == txouts.len()
     }
 }
 

@@ -9,7 +9,8 @@ pub struct RecommendedFees {
     pub fastest_fee: u64,
     /// Fee rate for confirmation within ~30 minutes (second projected block)
     pub half_hour_fee: u64,
-    /// Fee rate for confirmation within ~1 hour (third projected block)
+    /// Worked out from the middle rates of the next three projected blocks, lower when they aren't full: often enough for
+    /// a block within the hour, no promise of it
     pub hour_fee: u64,
     /// Smoothed, fullness-adjusted third-block fee estimate, bounded by `minimumFee` and twice
     /// it; `minimumFee` when no third projected block exists

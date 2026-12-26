@@ -5,101 +5,36 @@ use bitview_primitives::Timestamp;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{CohortId, CohortName};
+use super::CohortId;
 
-pub const VINTAGE_NAMES: Vintage<CohortName> = Vintage {
-    _2009: CohortName::new("vintage_2009", "2009", "Vintage 2009"),
-    _2010: CohortName::new("vintage_2010", "2010", "Vintage 2010"),
-    _2011: CohortName::new("vintage_2011", "2011", "Vintage 2011"),
-    _2012: CohortName::new("vintage_2012", "2012", "Vintage 2012"),
-    _2013: CohortName::new("vintage_2013", "2013", "Vintage 2013"),
-    _2014: CohortName::new("vintage_2014", "2014", "Vintage 2014"),
-    _2015: CohortName::new("vintage_2015", "2015", "Vintage 2015"),
-    _2016: CohortName::new("vintage_2016", "2016", "Vintage 2016"),
-    _2017: CohortName::new("vintage_2017", "2017", "Vintage 2017"),
-    _2018: CohortName::new("vintage_2018", "2018", "Vintage 2018"),
-    _2019: CohortName::new("vintage_2019", "2019", "Vintage 2019"),
-    _2020: CohortName::new("vintage_2020", "2020", "Vintage 2020"),
-    _2021: CohortName::new("vintage_2021", "2021", "Vintage 2021"),
-    _2022: CohortName::new("vintage_2022", "2022", "Vintage 2022"),
-    _2023: CohortName::new("vintage_2023", "2023", "Vintage 2023"),
-    _2024: CohortName::new("vintage_2024", "2024", "Vintage 2024"),
-    _2025: CohortName::new("vintage_2025", "2025", "Vintage 2025"),
-    _2026: CohortName::new("vintage_2026", "2026", "Vintage 2026"),
-    _2027: CohortName::new("vintage_2027", "2027", "Vintage 2027"),
-    _2028: CohortName::new("vintage_2028", "2028", "Vintage 2028"),
-};
+cohort_table! {
+    #[derive(Debug, Default, Clone, Serialize, Deserialize, JsonSchema)]
+    #[cfg_attr(feature = "storage", derive(Traversable))]
+    pub struct Vintage<T> as VintageId;
+    choice bitview_primitives::choices::YEAR, opens _2009;
+    names VINTAGE_NAMES;
 
-#[derive(Debug, Default, Clone, Serialize, Deserialize, JsonSchema)]
-#[cfg_attr(feature = "storage", derive(Traversable))]
-#[cfg_attr(feature = "storage", traversable(choice = bitview_primitives::choices::YEAR, opens = _2009))]
-pub struct Vintage<T> {
-    #[cfg_attr(feature = "storage", traversable(lead = "2009.", choice = VINTAGE_NAMES._2009.short))]
-    _2009: T,
-    #[cfg_attr(feature = "storage", traversable(lead = "2010.", choice = VINTAGE_NAMES._2010.short))]
-    _2010: T,
-    #[cfg_attr(feature = "storage", traversable(lead = "2011.", choice = VINTAGE_NAMES._2011.short))]
-    _2011: T,
-    #[cfg_attr(feature = "storage", traversable(lead = "2012.", choice = VINTAGE_NAMES._2012.short))]
-    _2012: T,
-    #[cfg_attr(feature = "storage", traversable(lead = "2013.", choice = VINTAGE_NAMES._2013.short))]
-    _2013: T,
-    #[cfg_attr(feature = "storage", traversable(lead = "2014.", choice = VINTAGE_NAMES._2014.short))]
-    _2014: T,
-    #[cfg_attr(feature = "storage", traversable(lead = "2015.", choice = VINTAGE_NAMES._2015.short))]
-    _2015: T,
-    #[cfg_attr(feature = "storage", traversable(lead = "2016.", choice = VINTAGE_NAMES._2016.short))]
-    _2016: T,
-    #[cfg_attr(feature = "storage", traversable(lead = "2017.", choice = VINTAGE_NAMES._2017.short))]
-    _2017: T,
-    #[cfg_attr(feature = "storage", traversable(lead = "2018.", choice = VINTAGE_NAMES._2018.short))]
-    _2018: T,
-    #[cfg_attr(feature = "storage", traversable(lead = "2019.", choice = VINTAGE_NAMES._2019.short))]
-    _2019: T,
-    #[cfg_attr(feature = "storage", traversable(lead = "2020.", choice = VINTAGE_NAMES._2020.short))]
-    _2020: T,
-    #[cfg_attr(feature = "storage", traversable(lead = "2021.", choice = VINTAGE_NAMES._2021.short))]
-    _2021: T,
-    #[cfg_attr(feature = "storage", traversable(lead = "2022.", choice = VINTAGE_NAMES._2022.short))]
-    _2022: T,
-    #[cfg_attr(feature = "storage", traversable(lead = "2023.", choice = VINTAGE_NAMES._2023.short))]
-    _2023: T,
-    #[cfg_attr(feature = "storage", traversable(lead = "2024.", choice = VINTAGE_NAMES._2024.short))]
-    _2024: T,
-    #[cfg_attr(feature = "storage", traversable(lead = "2025.", choice = VINTAGE_NAMES._2025.short))]
-    _2025: T,
-    #[cfg_attr(feature = "storage", traversable(lead = "2026.", choice = VINTAGE_NAMES._2026.short))]
-    _2026: T,
-    #[cfg_attr(feature = "storage", traversable(lead = "2027.", choice = VINTAGE_NAMES._2027.short))]
-    _2027: T,
-    #[cfg_attr(feature = "storage", traversable(lead = "2028.", choice = VINTAGE_NAMES._2028.short))]
-    _2028: T,
+    _2009 => _2009 = "vintage_2009" ("2009", "Vintage 2009", "2009."),
+    _2010 => _2010 = "vintage_2010" ("2010", "Vintage 2010", "2010."),
+    _2011 => _2011 = "vintage_2011" ("2011", "Vintage 2011", "2011."),
+    _2012 => _2012 = "vintage_2012" ("2012", "Vintage 2012", "2012."),
+    _2013 => _2013 = "vintage_2013" ("2013", "Vintage 2013", "2013."),
+    _2014 => _2014 = "vintage_2014" ("2014", "Vintage 2014", "2014."),
+    _2015 => _2015 = "vintage_2015" ("2015", "Vintage 2015", "2015."),
+    _2016 => _2016 = "vintage_2016" ("2016", "Vintage 2016", "2016."),
+    _2017 => _2017 = "vintage_2017" ("2017", "Vintage 2017", "2017."),
+    _2018 => _2018 = "vintage_2018" ("2018", "Vintage 2018", "2018."),
+    _2019 => _2019 = "vintage_2019" ("2019", "Vintage 2019", "2019."),
+    _2020 => _2020 = "vintage_2020" ("2020", "Vintage 2020", "2020."),
+    _2021 => _2021 = "vintage_2021" ("2021", "Vintage 2021", "2021."),
+    _2022 => _2022 = "vintage_2022" ("2022", "Vintage 2022", "2022."),
+    _2023 => _2023 = "vintage_2023" ("2023", "Vintage 2023", "2023."),
+    _2024 => _2024 = "vintage_2024" ("2024", "Vintage 2024", "2024."),
+    _2025 => _2025 = "vintage_2025" ("2025", "Vintage 2025", "2025."),
+    _2026 => _2026 = "vintage_2026" ("2026", "Vintage 2026", "2026."),
+    _2027 => _2027 = "vintage_2027" ("2027", "Vintage 2027", "2027."),
+    _2028 => _2028 = "vintage_2028" ("2028", "Vintage 2028", "2028."),
 }
-
-define_cohort_id!(
-    VintageId for Vintage {
-        _2009 => _2009,
-        _2010 => _2010,
-        _2011 => _2011,
-        _2012 => _2012,
-        _2013 => _2013,
-        _2014 => _2014,
-        _2015 => _2015,
-        _2016 => _2016,
-        _2017 => _2017,
-        _2018 => _2018,
-        _2019 => _2019,
-        _2020 => _2020,
-        _2021 => _2021,
-        _2022 => _2022,
-        _2023 => _2023,
-        _2024 => _2024,
-        _2025 => _2025,
-        _2026 => _2026,
-        _2027 => _2027,
-        _2028 => _2028,
-    }
-);
 
 impl<T> Vintage<T> {
     /// The cohort of coins created at `timestamp`; none past the last listed year (see

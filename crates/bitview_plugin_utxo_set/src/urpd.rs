@@ -27,7 +27,7 @@ impl<'a> UrpdConsumer<'a> {
         let _lock = exit.lock();
         let start = urpd.begin(
             usize::from(from).min(end),
-            sources.prices.version(),
+            sources.price_version,
             sources.timestamps.version(),
             sources.history.versions(),
         )?;

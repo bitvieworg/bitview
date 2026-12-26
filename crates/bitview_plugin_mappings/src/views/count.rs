@@ -74,31 +74,6 @@ where
             each(Some(Self::count(previous, terminal)), &[]);
         }
     }
-
-    fn try_fold_values<B, E>(
-        &self,
-        from: usize,
-        to: usize,
-        init: B,
-        mut fold: impl FnMut(B, Count) -> Result<B, E>,
-    ) -> Result<B, E> {
-        let mut accumulator = Some(Ok(init));
-        self.for_each_input(from, to, |first, boundaries| {
-            accumulator = Some(accumulator.take().unwrap().and_then(|accumulator| {
-                let accumulator = if let Some(first) = first {
-                    fold(accumulator, first)?
-                } else {
-                    accumulator
-                };
-                boundaries
-                    .windows(2)
-                    .try_fold(accumulator, |accumulator, pair| {
-                        fold(accumulator, Self::count(pair[0], pair[1]))
-                    })
-            }));
-        });
-        accumulator.unwrap()
-    }
 }
 
 impl<I, S> AnyVec for LazyIndexCountVec<I, S>
@@ -174,22 +149,11 @@ where
         }
     }
 
-    fn for_each_range_dyn_at(&self, from: usize, to: usize, each: &mut dyn FnMut(Count)) {
-        self.fold_range_at(from, to, (), |(), value| each(value));
-    }
-
-    fn try_fold_range_at<B, E, F: FnMut(B, Count) -> Result<B, E>>(
-        &self,
-        from: usize,
-        to: usize,
-        init: B,
-        fold: F,
-    ) -> Result<B, E> {
-        self.try_fold_values(from, to, init, fold)
-    }
-
     fn collect_one_at(&self, index: usize) -> Option<Count> {
-        self.fold_range_at(index, index.saturating_add(1), None, |_, value| Some(value))
+        // Both boundaries in one read: they nearly always share a page.
+        let mut count = Vec::with_capacity(1);
+        self.read_into_at(index, index.saturating_add(1), &mut count);
+        count.pop()
     }
 
     fn read_sorted_into_at(&self, indices: &[usize], out: &mut Vec<Count>) {

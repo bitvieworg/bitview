@@ -16,7 +16,7 @@ use bitview_http::{BITVIEW_HEIGHT, IMMUTABLE, REVALIDATE};
 use bitview_primitives::BlockHashPrefix;
 use bitview_primitives::{Height, tag_hash};
 #[cfg(feature = "full-api")]
-use bitview_query::{RepresentationId, ResolvedDay};
+use bitview_query::{RepresentationId, ResolvedPoint};
 use bitview_query::{Error as QueryError, Query, Result};
 use serde::Serialize;
 use serde_json::to_vec;
@@ -114,17 +114,17 @@ impl Answer {
         Self::new(tag, move |q| Content::json(&value(q)?))
     }
 
-    /// An answer about a day's blocks, named by the last of them; `name` tells apart those about the
-    /// same day.
+    /// An answer about a point's blocks, named by the last of them; `name` tells apart those about the
+    /// same point.
     #[cfg(feature = "full-api")]
-    pub fn of_day<T: Serialize>(
+    pub fn of_point<T: Serialize>(
         name: &str,
-        day: ResolvedDay,
-        value: impl FnOnce(&Query, &ResolvedDay) -> Result<T> + 'static,
+        point: ResolvedPoint,
+        value: impl FnOnce(&Query, &ResolvedPoint) -> Result<T> + 'static,
     ) -> Self {
-        let (last, settled) = (day.last(), day.is_settled());
-        let tag = format!("{name}-{:x}", *BlockHashPrefix::from(&day.hash()));
-        Self::json(tag, move |q| value(q, &day)).settled(settled).at_height(Some(last))
+        let (last, settled) = (point.last(), point.is_settled());
+        let tag = format!("{name}-{:x}", *BlockHashPrefix::from(point.hash()));
+        Self::json(tag, move |q| value(q, &point)).settled(settled).at_height(Some(last))
     }
 
     /// An answer whose content came with its name: `tag` saves a request holding it the

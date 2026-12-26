@@ -2,10 +2,10 @@ use bitview_plugin_indexer::SafeLengths;
 use bitview_primitives::{TxOutIndex, TypeIndex};
 use bitview_api::Utxo;
 use bitview_mempool::PendingUtxos;
-use bitview_primitives::{Address, BlockHash, Height, OutputType, TxIndex, TxStatus, Txid, Vout};
+use bitview_primitives::{Address, BlockHash, OutputType, TxIndex, TxStatus, Txid, Vout};
 use vecdb::{ReadMode, VecIndex};
 
-use crate::{Error, OptionData, Query, Result, api::addr::parse_addr, read_sorted};
+use crate::{Error, Query, Result, api::addr::parse_addr, read_sorted};
 
 enum ConfirmedUtxos {
     /// Confirmed count verified from address state with no pending confirmed spends;
@@ -77,7 +77,7 @@ impl Query {
         let (confirmed, anchor, token) = match found {
             Some((output_type, type_index)) => {
                 let last_tx = self
-                    .addr_tx_history(output_type, type_index, None, &pin)?
+                    .addr_tx_history(output_type, type_index, TxIndex::ZERO..lengths.tx_index, &pin)?
                     .next_back()
                     .transpose()?
                     .ok_or(Error::UnknownAddress)?;
@@ -234,28 +234,24 @@ impl Query {
 
         let lengths = pin.lengths();
         let indexer_vecs = self.indexer().vecs();
-        let tx_heights = self.plugins().mappings.tx_heights.load();
-        let mut tx_heights = tx_heights.cursor();
-        let heights = outpoints
-            .iter()
-            .map(|&(tx, _)| tx_heights.get(tx).data())
-            .collect::<Result<Vec<Height>>>()?;
+        let txs: Vec<TxIndex> = outpoints.iter().map(|&(tx, _)| tx).collect();
+        let heights = self.confirmed_heights(&txs)?;
         let ranges = self.indexer().output_ranges(lengths);
-        ranges.prefetch_all(outpoints.iter().map(|&(tx, _)| tx));
+        ranges.prefetch_all(&txs);
         self.prefetch_confirmed_statuses(&heights);
 
         let txids = match txids {
             Some(txids) => txids,
             None => {
-                let rows: Vec<usize> = outpoints.iter().map(|&(tx, _)| tx.to_usize()).collect();
+                let rows: Vec<usize> = txs.iter().map(|tx| tx.to_usize()).collect();
                 read_sorted(&indexer_vecs.transactions.txid, &rows)?
             }
         };
         let value_rows = outpoints
             .iter()
-            .map(|&(tx, vout)| {
-                ranges
-                    .get(tx)
+            .zip(ranges.get_all(&txs))
+            .map(|(&(_, vout), outputs)| {
+                outputs
                     .and_then(|outputs| outputs.get(vout))
                     .map(TxOutIndex::to_usize)
                     .ok_or(Error::Internal(

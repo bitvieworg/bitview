@@ -99,8 +99,6 @@ pub fn analyze_transaction(
             tx.tx,
             resolved_output_facts(&tx_inputs[0], txouts).0,
         );
-        // BIP-68 applies from version 2, read as an unsigned number.
-        let counts_relative_locks = tx.tx.version.0 as u32 >= 2;
         for (input, source) in tx.tx.input.iter().zip(tx_inputs) {
             scan.sequence(input.sequence);
             let (output_type, legacy_sigop_cost, is_post_quantum) =
@@ -110,7 +108,7 @@ pub fn analyze_transaction(
             let facts = input::analyze(input, output_type, &mut scan);
             sigops.scan_input(output_type, legacy_sigop_cost, &facts);
             policy.scan_input(input, output_type, &facts);
-            scan.scan_input(input, output_type, &facts, counts_relative_locks);
+            scan.scan_input(input, output_type, &facts);
         }
     }
 

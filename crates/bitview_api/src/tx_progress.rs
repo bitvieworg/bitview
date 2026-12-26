@@ -15,13 +15,15 @@ pub struct TxProgress {
     /// When it should be in a block, counted from now, while it waits in the next three blocks'
     /// worth of the line (`position.block` 0 to 2). Null further back, where a time is wrong too
     /// often, and when `early` and `late` would be over 6 hours apart: it may take hours or days.
-    /// Null too until this server has followed the mempool for an hour without a gap of 5 minutes,
-    /// and once its node hasn't answered for that long.
+    /// Null once ten blocks have passed it over, taking payments as cheap or cheaper since it came
+    /// (or since the last one it is mined with did): a time told then was wrong more often than
+    /// right. Null too until this server has followed the mempool for an hour without a gap of 5
+    /// minutes, and once its node hasn't answered for that long.
     pub minutes: Option<LandingMinutes>,
     /// What it pays now, in all, while it waits (sats, not a rate)
     #[schemars(example = 282)]
     pub fee: Option<Sats>,
-    /// Its size, while it waits (vbytes): an amount in sats over it is a rate in sat/vB
+    /// Its size as fee rates count it, while it waits (vbytes): an amount in sats over it is a rate in sat/vB. Larger than its weight / 4 where it holds many signature operations
     #[schemars(example = 141)]
     pub vsize: Option<VSize>,
     /// What a new version of it would have to pay in place of `fee`, while it waits. Only whoever

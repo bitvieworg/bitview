@@ -55,6 +55,10 @@ impl Query {
         if decided.is_none() && pin.is_lowered() {
             return Err(Error::updating());
         }
+        // So may one this start hasn't caught up with yet.
+        if decided.is_none() {
+            self.check_caught_up(&pin)?;
+        }
         debug_assert_eq!(
             timestamps.collect_one_at(height),
             Some(timestamp),

@@ -31,42 +31,11 @@ where
     }
 
     #[inline]
-    fn for_each_range_dyn_at(&self, from: usize, to: usize, f: &mut dyn FnMut(T)) {
-        self.for_each_chunk_at(from, to, &mut |_, values| {
-            values.iter().cloned().for_each(&mut *f);
-        });
-    }
-
-    #[inline]
     fn fold_range_at<B, F: FnMut(B, T) -> B>(&self, from: usize, to: usize, init: B, f: F) -> B
     where
         Self: Sized,
     {
         chunk_folds::fold(self, from, to, init, f)
-    }
-
-    #[inline]
-    fn try_fold_range_at<B, E, F: FnMut(B, T) -> Result<B, E>>(
-        &self,
-        from: usize,
-        to: usize,
-        init: B,
-        mut f: F,
-    ) -> Result<B, E>
-    where
-        Self: Sized,
-    {
-        // Preserve early-exit semantics: do not evaluate this transform for values after the
-        // first error, nor read past its chunk. Infallible reads use the bulk path.
-        let compute = self.compute;
-        chunk_folds::try_fold(
-            &*self.source,
-            from,
-            to,
-            (init, from),
-            |(acc, index), value| Ok((f(acc, compute(I::from(index), value))?, index + 1)),
-        )
-        .map(|(acc, _)| acc)
     }
 
     #[inline]

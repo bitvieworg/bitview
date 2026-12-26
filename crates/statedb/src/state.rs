@@ -72,6 +72,9 @@ impl State {
         grown.counts.extend_from_slice(&self.counts);
         grown
     }
+    pub(crate) fn into_columns(self) -> (Vec<u64>, Vec<u32>) {
+        (self.sats, self.counts)
+    }
     /// Applies one block of the validated producer chain: its rows were checked when produced.
     pub(crate) fn apply(&mut self, diff: &BlockDiff) {
         debug_assert_eq!(

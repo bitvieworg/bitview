@@ -33,9 +33,15 @@ impl<I: VecIndex, T: VecValue> RangeMapVec<I, T> {
         }
     }
 
+    /// The map itself, for a reader of its ranges alone.
+    #[inline]
+    pub(crate) fn shared(&self) -> SharedRangeMap<T, I> {
+        self.mapping.clone()
+    }
+
     /// The latest published map; load it once per read.
     #[inline]
-    pub(crate) fn load(&self) -> Guard<Arc<RangeMap<T, I>>> {
+    pub fn load(&self) -> Guard<Arc<RangeMap<T, I>>> {
         self.mapping.load()
     }
 }
@@ -79,21 +85,6 @@ impl<I: VecIndex, T: VecValue + Copy> ReadableVec<I, T> for RangeMapVec<I, T> {
         for (start, values) in index.starts().chunks(from..to) {
             each(start, values);
         }
-    }
-
-    fn for_each_range_dyn_at(&self, from: usize, to: usize, each: &mut dyn FnMut(T)) {
-        self.fold_range_at(from, to, (), |(), value| each(value));
-    }
-
-    fn try_fold_range_at<B, E, F: FnMut(B, T) -> Result<B, E>>(
-        &self,
-        from: usize,
-        to: usize,
-        init: B,
-        fold: F,
-    ) -> Result<B, E> {
-        let index = self.load();
-        index.starts().iter(from..to).copied().try_fold(init, fold)
     }
 
     fn collect_one_at(&self, index: usize) -> Option<T> {

@@ -18,6 +18,7 @@ const VERSION: &str = if cfg!(debug_assertions) {
 };
 
 fn main() -> ExitCode {
+    bitview_alloc::tune();
     bitview_default::build_thread_pool();
     bitview::set_build(VERSION, env!("BITVIEW_SOURCE_TAG"));
     match run(DefaultPlugins::import) {

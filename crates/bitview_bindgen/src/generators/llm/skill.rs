@@ -90,7 +90,7 @@ description: \"{description}\"\n\
 Bitcoin data API at {BASE_URL}, read from a full node. {ACCESS} Plain HTTPS GETs returning JSON. {terms_and_help}\n\n\
 ## Series\n\n\
 {series_count} time series, each read at an index: `{data_name}` returns the values in `data` and their unit in `type`. {range}\n\n\
-Ids are snake_case metric names: request a likely one directly, as an unknown id returns 404 with the nearest ids and a wrong index 400 with the valid ones. Otherwise:\n\n\
+Ids are snake_case metric names: request a likely one directly, as an unknown id returns 404 with the nearest ids and a wrong index 400 with the valid ones. (In a JSON bulk answer the unknown id's error stands in its place, with status 200.) Otherwise:\n\n\
 {flow}\n\
 {SERIES_RULE} `{SERIES}` maps the series by topic, for browsing.\n\n\
 The day of 2024 with the most fees, in one request:\n\n\

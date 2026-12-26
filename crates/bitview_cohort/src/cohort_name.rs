@@ -22,4 +22,8 @@ impl CohortName {
         };
         Self::new(id, short, long)
     }
+
+    pub(crate) const fn with_id(self, id: &'static str) -> Self {
+        Self { id, ..self }
+    }
 }

@@ -16,6 +16,7 @@
       content="Free Bitcoin on-chain analytics API: thousands of time series, blocks, transactions, addresses, the mempool and mining. No key, no account."
     />
     <link rel="canonical" href="https://bitview.space/api/" />
+    <link rel="alternate" type="text/markdown" href="/llms.txt" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://bitview.space/api/" />
     <meta property="og:site_name" content="Bitview" />
@@ -1559,6 +1560,17 @@
       <main id="main" tabindex="-1">
         <h1>API</h1>
         <p class="about" role="status">Reading the endpoints from <a href="/openapi.json">/openapi.json</a>…</p>
+        <!-- (For those who read the page without running it.) -->
+        <noscript>
+          <p>Free, with no key and no account. Each line below is a whole request.</p>
+          <ul>
+            <li>The price of one bitcoin now, in dollars: <code>curl https://bitview.space/api/oracle/price</code></li>
+            <li>One figure now, MVRV: <code>curl https://bitview.space/api/series/mvrv/day1/latest</code></li>
+            <li>Several figures with their days: <code>curl "https://bitview.space/api/series/price_close,mvrv/day1/table?start=-7"</code></li>
+            <li>Which figure answers a question: <code>curl "https://bitview.space/api/series/search?q=how+many+addresses+hold+bitcoin"</code></li>
+          </ul>
+          <p>Every address, in plain text: <a href="/llms.txt">/llms.txt</a></p>
+        </noscript>
       </main>
     </div>
 
