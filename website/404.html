@@ -171,7 +171,7 @@
          that the address takes less of it, and the way on stays on the first screen.) */
       main {
         container-type: inline-size;
-        padding: 12svh 0 40px;
+        padding: 9svh 0 40px;
 
         @media (max-height: 480px) {
           padding: 4svh 0 8px;
@@ -416,6 +416,14 @@
         b {
           display: block;
           font-weight: 600;
+        }
+
+        /* (Two lines at most; all of it stays in the page, for the search.) */
+        span {
+          display: -webkit-box;
+          -webkit-box-orient: vertical;
+          -webkit-line-clamp: 2;
+          overflow: hidden;
         }
       }
     </style>
