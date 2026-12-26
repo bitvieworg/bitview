@@ -38,6 +38,8 @@ const MOVED: &[(&str, To)] = &[
     ("studio/chart", To::Under("studio/presets")),
     // Calendar's part on the pools (until 23 December 2026) is Miners' subject now.
     ("calendar/pools", To::Page("miners")),
+    // The page about the Rust crates, under the project's first name (until 27 December 2026).
+    ("brk", To::Replaced("dev")),
     ("stats", To::Site("https://stats.bitview.space/")),
 ];
 
