@@ -607,6 +607,23 @@
         .miss:empty {
           display: none;
         }
+        .miss button {
+          position: relative;
+          margin-left: 4px;
+          padding: 0;
+          border: 0;
+          background: none;
+          font-weight: 550;
+          text-decoration: underline;
+          text-underline-offset: 0.2em;
+          outline-color: currentColor;
+          /* Reach: 44px high for a finger. */
+          &::after {
+            content: "";
+            position: absolute;
+            inset: -13px -10px;
+          }
+        }
       }
       .price {
         justify-self: end;
@@ -2064,8 +2081,8 @@
       const client = new BitviewClientBase({ baseUrl: location.origin, memCache: false, browserCache: false });
       // Shot as its share card (data-card, set before any script): each place draws its picture for it, bare of words.
       const CARD = document.documentElement.hasAttribute("data-card");
-      const get = async (path) => {
-        const r = await client.get(`/api${path}`);
+      const get = async (path, options) => {
+        const r = await client.get(`/api${path}`, options);
         return r.headers.get("content-type")?.includes("json") ? r.json() : r.text();
       };
       // Reads asked with the tip, counted from each series' end: the first read of a series takes its one, if it holds the range.
@@ -2934,6 +2951,7 @@
       async function viewQueued(n, again = false) {
         await ready;
         const b = state.projected[n];
+        if (!b && !state.mempool) throw new Error("The blocks to come weren't read");
         if (!b) return go(BASE, true);
         const v = state.view;
         const chain = await chainAround({ kind: "ahead", i: n });
@@ -3117,7 +3135,7 @@
           get(`/tx/${txid}/outspends`),
           confirmed ? priceAt(height) : ready.then(() => state.price ?? get("/oracle/price").then(Number)),
           coinbase ? null : get(`/v1/cpfp/${txid}`).catch(() => null),
-          versionsOf(txid),
+          versionsOf(txid).catch(() => null),
           confirmed ? 0 : get(`/v1/transaction-times?txId[]=${txid}`).then(([s]) => s, () => 0),
           tipRead,
           confirmed ? tipRead.then((tip) => get(`/v1/blocks/${Math.min(tip, height + SETTLE - 1)}`)) : readNext().then(() => null, () => null),
@@ -3205,7 +3223,7 @@
       const minerOf = (b) => (b.extras.pool && b.extras.pool.name !== "Unknown" ? b.extras.pool.name : null);
 
       async function versionsOf(txid) {
-        const root = (await get(`/v1/tx/${txid}/rbf`).catch(() => null))?.replacements;
+        const root = (await get(`/v1/tx/${txid}/rbf`)).replacements;
         if (!root) return null;
         const all = [];
         const walk = (n, by, depth) => {
@@ -3869,11 +3887,13 @@
         return { kind: "missing" };
       }
       const isHeight = (r) => /^\d{1,7}$/.test(r);
+      // The server's word that there is no such thing. Any other failure says nothing about it.
+      const isMiss = (e) => e?.status === 404 || e?.status === 400;
       // (An address no one has used answers too: a 404 there is a server without the route, while versions switch.)
-      const isMiss = (e) => (e?.status === 404 && state.view.kind !== "address") || e?.status === 400;
+      const isNowhere = (e) => isMiss(e) && !(e.status === 404 && state.view.kind === "address");
       const fail = (e) =>
         ($("view").innerHTML =
-          isMiss(e)
+          isNowhere(e)
             ? `<div class="wait"><p>${e.code === "unsupported_type" ? "This address is valid, but Bitcoin has no use for its type yet, so Bitview keeps no history for it." : "No block, transaction or address by that."}</p><a href="${BASE}">Back to the block forming now</a></div>`
             : `<div class="wait"><p>The server didn't answer. This page keeps asking until it does.</p></div>`);
       // A `refresh` draws the open view again, unasked: it isn't faded, and one the server doesn't answer leaves it as it is.
@@ -3905,7 +3925,7 @@
         } catch (e) {
           if (state.view !== v) return;
           v.failed = true;
-          state.again = !isMiss(e);
+          state.again = !isNowhere(e);
           if (!refresh || !state.again) fail(e);
           else if ($("view").firstElementChild === drawn) state.view = was;
         } finally {
@@ -3923,6 +3943,7 @@
       let navigations = 0;
       function go(href, replace = false) {
         navigations++;
+        stopSearch();
         // (The entry starts at the top, where the view is scrolled to next: a reload before that scroll ends holds no place from the view before.)
         entryPlace.start(href, 0, { replace, state: replace ? {} : { pushed: true } });
         scrollTo({ top: 0 });
@@ -3930,6 +3951,7 @@
       }
       addEventListener("popstate", async () => {
         navigations++;
+        stopSearch();
         const shown = render();
         entryPlace.back();
         await shown;
@@ -3967,40 +3989,53 @@
         if (!e.target.closest?.("#map")) $("card").hidden = true;
       });
 
-      // Only the latest search, while nothing else was opened since, goes to its link.
-      let searches = 0;
-      async function resolve(q) {
+      // Where a search goes, or what it missed. It throws when the server doesn't answer: that isn't a miss.
+      async function resolve(q, signal) {
+        const ask = (path) => get(path, { signal });
+        const find = (path) => ask(path).catch((e) => (isMiss(e) ? null : Promise.reject(e)));
         if (/^\d{1,7}$/.test(q)) {
-          await ready;
-          return Number(q) <= state.tip ? url.block(Number(q)) : { miss: `No block ${int(+q)} yet.` };
+          const h = Number(q);
+          return h <= state.tip || h <= (await ask("/blocks/tip/height")) ? url.block(h) : { miss: `No block ${int(h)} yet.` };
         }
         if (/^[0-9a-f]{64}$/i.test(q)) {
           const id = q.toLowerCase();
           // (A block's status answers for any id: the block itself is asked for.)
-          if (id.startsWith("00000000") && (await get(`/v1/block/${id}`).then(() => true, () => false))) return url.block(id);
+          if (id.startsWith("00000000") && (await find(`/v1/block/${id}`))) return url.block(id);
           // (A transaction's status answers for any id: the transaction itself is asked for.)
-          if (await get(`/tx/${id}`).then(() => true, () => false)) return url.tx(id);
-          return (await get(`/v1/tx/${id}/rbf`).catch(() => null))?.replacements ? url.tx(id) : { miss: "No block or transaction with that id." };
+          return (await find(`/tx/${id}`)) || (await find(`/v1/tx/${id}/rbf`))?.replacements ? url.tx(id) : { miss: "No block or transaction with that id." };
         }
-        const v = await get(`/v1/validate-address/${encodeURIComponent(q)}`).catch(() => null);
+        const v = await find(`/v1/validate-address/${encodeURIComponent(q)}`);
         return v?.isvalid ? url.address(v.address) : { miss: "Not a block, transaction or address." };
       }
+      // Only the latest search, while nothing else was typed or opened since, goes to its link. One not answered within 5 s
+      // says so, and still goes there if the answer comes.
+      let search = new AbortController();
+      const stopSearch = () => {
+        search.abort();
+        $("miss").textContent = "";
+      };
       $("find").addEventListener("submit", async (e) => {
         e.preventDefault();
-        const q = e.target.q.value.trim();
-        $("miss").textContent = "";
+        const field = e.target.q;
+        // (Try again goes as it's pressed: a keyboard's focus stays in the search.)
+        if (e.submitter?.matches(":focus-visible")) field.focus();
+        stopSearch();
+        const q = field.value.trim();
         if (!q) return;
-        const ask = ++searches;
-        const from = navigations;
-        const to = await resolve(q);
-        if (ask !== searches || navigations !== from) return;
-        if (typeof to === "string") {
-          e.target.q.value = "";
-          e.target.q.blur();
-          go(to);
-        } else $("miss").textContent = to.miss;
+        const { signal } = (search = new AbortController());
+        const unanswered = () => ($("miss").innerHTML = `The server didn't answer. <button>Try again</button>`);
+        const late = setTimeout(() => signal.aborted || unanswered(), 5000);
+        const to = await resolve(q, signal).catch(() => null);
+        clearTimeout(late);
+        if (signal.aborted) return;
+        if (!to) return unanswered();
+        $("miss").textContent = to.miss ?? "";
+        if (to.miss) return;
+        field.value = "";
+        field.blur();
+        go(to);
       });
-      $("find").q.addEventListener("input", () => ($("miss").textContent = ""));
+      $("find").q.addEventListener("input", stopSearch);
 
       addEventListener("keydown", (e) => {
         if (e.metaKey || e.ctrlKey || e.altKey) return;

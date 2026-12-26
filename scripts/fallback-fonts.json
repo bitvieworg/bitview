@@ -5,21 +5,22 @@
    "weights": [
     400,
     400
-   ]
+   ],
+   "advances": {
+    "of": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ ·×–—‘’“”…→−",
+    "thousandths": "209 273 374 582 510 950 692 209 355 355 407 625 277 333 277 294 573 521 567 573 555 571 573 553 574 573 296 296 625 625 625 578 1005 682 698 728 734 677 612 796 736 267 559 662 536 847 736 788 665 788 727 673 606 731 648 924 680 655 635 296 294 296 625 485 187 545 567 519 567 548 280 556 563 225 223 514 225 860 563 570 567 567 332 510 297 562 504 723 513 504 498 353 245 353 625 209 333 625 500 1000 239 239 394 394 844 1000 625"
+   }
   },
   "assets/home/fonts/strong.woff2": {
    "sha256": "cd9dbc46352c824f6b981e5f36af8e51cd2a567ee94295d15422ab1da3d4cd50",
    "weights": [
     650,
     650
-   ]
-  },
-  "assets/home/fonts/figure.woff2": {
-   "sha256": "a7f03ac789e749d9694f4ec8ee6cf84472f009b1ec42be3fb4912921f9b7010d",
-   "weights": [
-    600,
-    600
-   ]
+   ],
+   "advances": {
+    "of": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ ·×–—‘’“”…→−",
+    "thousandths": "198 296 450 591 549 970 746 249 360 360 407 639 304 333 304 299 585 586 586 586 587 585 586 586 586 585 336 336 639 639 639 613 999 717 714 727 733 677 615 798 743 291 594 710 581 858 743 788 676 788 724 673 630 736 683 959 696 688 644 344 299 344 639 512 219 568 600 560 600 573 316 599 593 259 257 556 259 876 593 606 600 600 371 549 328 592 538 778 559 538 514 393 249 393 639 198 333 639 500 1000 280 280 485 485 969 1000 639"
+   }
   },
   "assets/fonts/Jost-600.any-second-now.woff2": {
    "sha256": "1dd9013a0a4fd867198066d6d9394e6f572ac8f8e74b9f9275d5468e5018e9bd",
@@ -401,29 +402,6 @@
      "size": 0.96519,
      "glyphs": {
       "U+30-39": 1.05906
-     }
-    }
-   ]
-  },
-  "assets/home/fonts/figure.woff2 600 600 100 100 normal": {
-   "vertical": [
-    0.878,
-    0.21,
-    0.0
-   ],
-   "bands": [
-    {
-     "weight": [
-      600.0,
-      600.0
-     ],
-     "local": [
-      "Arial-BoldMT",
-      "Arial Bold"
-     ],
-     "size": 0.83371,
-     "glyphs": {
-      "U+30-39": 0.9332
      }
     }
    ]
@@ -2601,7 +2579,6 @@
  "cover": {
   "assets/home/fonts/strong.woff2 in assets/home/fonts/strong.woff2 assets/home/fonts/text.woff2": "U+20-A0, U+B7, U+D7, U+2013-2014, U+2018-2019, U+201C-201D, U+2026, U+2192, U+2212",
   "assets/home/fonts/text.woff2 in assets/home/fonts/strong.woff2 assets/home/fonts/text.woff2": "U+20-A0, U+B7, U+D7, U+2013-2014, U+2018-2019, U+201C-201D, U+2026, U+2192, U+2212",
-  "assets/home/fonts/figure.woff2 in assets/home/fonts/figure.woff2": "U+20, U+24-25, U+2B-2C, U+2E, U+30-39, U+41, U+61-62, U+65, U+67, U+69, U+6C-70, U+72-77, U+2212",
   "assets/fonts/Jost-600.any-second-now.woff2 in assets/fonts/Jost-600.any-second-now.woff2": "U+20-A0, U+B7, U+2013, U+2018-2019, U+201C-201D, U+2026, U+2039-203A, U+2212",
   "assets/fonts/Lilex.core.woff2 in assets/fonts/Lilex.core.woff2 assets/fonts/Lilex.rest.woff2": "U+20-AC, U+AE-17F, U+18F, U+192, U+1A0-1A1, U+1AF-1B0, U+1CD-1DC, U+1EA-1EB, U+1FC-1FF, U+218-21B, U+237, U+259, U+2BB-2BC, U+2C6-2C7, U+2D8-2DD, U+300-304, U+306-30C, U+312, U+315, U+31B, U+323, U+326-328, U+37E-3CE, U+400-4C2, U+4CF-4D9, U+4DC-4E9, U+4EE-4F9, U+1E28-1E29, U+1E80-1E85, U+1EA0-1EF9, U+2000-2015, U+2018-201A, U+201C-201E, U+2020-2022, U+2026-2030, U+2032-2033, U+2039-203A, U+205F-2070, U+2074-2079, U+2080-2089, U+20A1, U+20A4, U+20A6, U+20A8-20AE, U+20B1-20B2, U+20B4-20B5, U+2116, U+2122, U+2126, U+212E-215E, U+2190-2199, U+21A9-21AA, U+21B0-21B3, U+21B6-21B7, U+21BA-21BB, U+21C4, U+21C6, U+2202, U+2206, U+220F-2212, U+2215, U+2219-221A, U+221E, U+222B, U+2248, U+2260, U+2264-2265, U+2500-259F, U+25CA-25CB, U+25CF-25D4, U+25D6-25D7, U+25DC-25DF, U+25EF, U+2713, U+FFFD",
   "assets/fonts/InstrumentSerif-Regular.woff2 in assets/fonts/InstrumentSerif-Regular.woff2": "U+20-7E, U+A0-A3, U+A5, U+A7-AB, U+AE-B0, U+B4, U+B6-B8, U+BA-BB, U+BF-107, U+10A-113, U+116-11B, U+11E-123, U+126-127, U+12A-12B, U+12E-133, U+136-137, U+139-13E, U+141-148, U+14A-14D, U+150-15B, U+15E-161, U+164-165, U+16A-17E, U+1CD-1CE, U+218-21B, U+237, U+2C6-2C7, U+2D8-2DD, U+300-308, U+30A-30C, U+326-328, U+1E80-1E85, U+1EF2-1EF3, U+2013-2014, U+2018-201A, U+201C-201E, U+2022-2030, U+2039-203A, U+20AC, U+2122, U+2212",

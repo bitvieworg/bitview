@@ -25,8 +25,13 @@ All notable changes to Bitview will be documented in this file.
 
 ### Website
 
+- Bitview has a new home page. Every app has its own picture, with its figure of the moment, and a tapped picture grows
+  until it is the page it opens. On a slow phone line the first picture is there in under a second, where it took three.
 - Any second now and Explorer say so 5 seconds after the server stops answering. Any second now took a minute, and
   Explorer up to 20 seconds.
+- Explorer's search no longer says a real transaction or address doesn't exist when the server fails or you are offline.
+  It says the server didn't answer, and offers to try again. The link of a replaced transaction or of a block to come is
+  put right the same way.
 - Satoshi shows how anybody can tell which early blocks are one computer's: the count each of blocks 1 to 14 carries. Its
   pictures no longer fade in as you scroll.
 - Oops? shows how a huge fee happens: the same payment twice, once with the change written down and once without.
