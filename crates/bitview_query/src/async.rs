@@ -19,11 +19,11 @@ impl AsyncQuery {
             .1
             .unwrap_or_else(|| Instant::now() + Query::READ_TIMEOUT)
     }
-    /// Read on a blocking worker within the read deadline, waiting first for one of `admission`'s
-    /// permits when given. Actions use `run`.
+    /// Read on a blocking worker within the read deadline, once it holds a permit of each of `admission`, waited for in
+    /// that order. Actions use `run`.
     pub async fn read<F, T>(
         &self,
-        admission: Option<&Arc<Semaphore>>,
+        admission: [Option<&Arc<Semaphore>>; 2],
         f: F,
     ) -> Result<T>
     where
@@ -32,19 +32,16 @@ impl AsyncQuery {
     {
         let deadline = self.read_deadline();
         let read = async {
-            let permit = match admission {
-                Some(admission) => Some(
-                    admission
-                        .clone()
-                        .acquire_owned()
-                        .await
-                        .map_err(|_| Error::Internal("query admission closed"))?,
-                ),
-                None => None,
-            };
+            let mut permits = [None, None];
+            for (permit, line) in permits.iter_mut().zip(admission) {
+                if let Some(line) = line {
+                    let taken = Arc::clone(line).acquire_owned().await;
+                    *permit = Some(taken.map_err(|_| Error::Internal("query admission closed"))?);
+                }
+            }
             let query = self.0.with_deadline(deadline);
             spawn_blocking(move || {
-                let _permit = permit;
+                let _permits = permits;
                 query.check_deadline()?;
                 f(&query)
             })

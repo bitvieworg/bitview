@@ -108,14 +108,14 @@ async fn serve_pool_blocks(
 }
 
 impl AppState {
-    /// A whole-history aggregate (the mining statistics), under its own admission: they take
-    /// tens of milliseconds each.
+    /// A whole-history aggregate (the mining statistics), as a long read: they take tens of
+    /// milliseconds each.
     pub(super) async fn respond_history<T: Serialize>(
         &self,
         headers: &HeaderMap,
         value: impl FnOnce(&Query, &TipPin) -> QueryResult<T> + Clone + Send + 'static,
     ) -> Response {
-        self.respond_tip(headers, self.history(), value).await
+        self.respond_tip(headers, self.long_read(|lines| &lines.mining), value).await
     }
 
     /// [`Self::respond_history`] for an aggregate of the audits too, which land after the block
@@ -128,7 +128,7 @@ impl AppState {
     ) -> Response {
         self.respond_pinned(
             headers,
-            self.history(),
+            self.long_read(|lines| &lines.mining),
             |q, hash| format!("h{hash}-a{}", q.audit_revision()),
             move |q, at| Content::json(&value(q, at)?),
         )
@@ -148,7 +148,7 @@ impl AppState {
             return self.respond_history(headers, move |q, at| value(q, at, time_period)).await;
         }
         let bodies = Arc::clone(&self.all_history_bodies);
-        self.respond_pinned(headers, self.history(), tip_tag, move |q, at| {
+        self.respond_pinned(headers, self.long_read(|lines| &lines.mining), tip_tag, move |q, at| {
             let bytes = bodies[stat as usize].get_or_try_init(at.revision(), || {
                 Ok(Bytes::from(to_vec(&value(q, at, TimePeriod::All)?)?))
             })?;

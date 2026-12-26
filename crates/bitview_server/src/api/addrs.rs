@@ -346,7 +346,7 @@ impl AppState {
         let limit = page_size(max_txs, SUMMARY_PAGE);
         self.respond_addr_history(
             headers,
-            self.history(),
+            self.long_read(|lines| &lines.address_summary),
             move |q| q.resolve_addr_summary(&addr, last_seen, limit),
             |q, page| Ok(Content::json(&q.addr_txs_summary(page)?)?.into()),
         )

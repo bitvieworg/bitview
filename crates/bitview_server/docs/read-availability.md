@@ -29,16 +29,18 @@ the state published when it started, or fails fast with a status the client can 
   publishes its changed addresses from memory and writes them afterward, so address reads stay
   available through it.
 - **Admission.** A read waits for a permit of its family before it runs on a blocking worker
-  (`gates.rs` is the one place that hands them out): chain reads (the tip, blocks,
-  transactions, addresses), the whole-history mining statistics, oracle replays, series
-  search, series data, the mempool's larger answers (replacements, the block template, its
-  txids and projected blocks), the UTXO set and URPD. A request queues for its permit within the
-  deadline; series data is further bounded by its weight limit. Answers from memory wait for
-  none, on the request's own thread: the mempool's small ones (fees, statistics, recent
-  transactions) and those made as the server starts or of values it holds (the series catalog,
-  list and versions, the API specifications, the pool list).
+  (`gates.rs` is the one place that hands them out): chain reads (the tip, blocks, transactions,
+  addresses), long reads (a line for each kind: an address's summary, a day's transactions, old
+  coins, the UTXO set's flows, the mining statistics, the audit files, then a permit all kinds
+  share, so that a new block stays quick when several are busy), oracle replays, series
+  search, series data, the mempool's larger answers (replacements, the block template, its txids
+  and projected blocks), the UTXO set and URPD. A request queues for its permit within the
+  deadline; series data is further bounded by its weight limit. Answers from memory wait for none,
+  on the request's own thread: the mempool's small ones (fees, statistics, recent transactions)
+  and those made as the server starts or of values it holds (the series catalog, list and
+  versions, the API specifications, the pool list).
 - **Response bodies.** A body of at least 256 KiB holds a body permit to the last frame sent,
-  so slow clients bound memory. Chain, oracle and mempool answers share one budget, series,
+  so slow clients bound memory. Chain, long, oracle and mempool answers share one budget, series,
   formulas and searches another, and take the permit once the body is built and found that
   large; smaller ones need none, nor does the series catalog (about 20 MB), one copy kept for as
   long as the server runs, to which no reader adds. Routes whose bodies are large by nature have

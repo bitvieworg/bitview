@@ -198,7 +198,7 @@ pub async fn app(query: &AsyncQuery, config: ServerConfig) -> Result<Router> {
         #[cfg(feature = "full-api")]
         mempool_query: Arc::new(Semaphore::new(cores)),
         #[cfg(feature = "full-api")]
-        history_query: Arc::new(Semaphore::new(2)),
+        long_reads: gates::LongReads::default(),
         #[cfg(feature = "full-api")]
         oracle_replays: Arc::new(Semaphore::new(1)),
         #[cfg(feature = "full-api")]

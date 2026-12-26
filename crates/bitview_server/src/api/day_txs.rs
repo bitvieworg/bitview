@@ -21,8 +21,8 @@ struct DayTxsParam {
 pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
     router.api_route("/api/txs/day/{date}", get_with(
         async |headers: HeaderMap, Path(DayTxsParam { date }): Path<DayTxsParam>, _: Empty, RequestState(state): RequestState| {
-            // At the gate of long reads, as old coins are: a day has up to a million transactions.
-            state.respond(&headers, state.history(), move |q| {
+            // A long read: a day has up to a million transactions.
+            state.respond(&headers, state.long_read(|lines| &lines.day_txs), move |q| {
                 Ok(Answer::of_point("day-txs", q.resolve_point(Some(HeightOrDate::Date(date)))?, Query::day_txs))
             }).await
         },

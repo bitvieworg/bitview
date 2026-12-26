@@ -9,8 +9,8 @@ use crate::AppState;
 
 /// What a read passes before it runs, and before its body is kept in memory.
 pub struct Gate<'a> {
-    /// Bounds how many resolve and build at once.
-    pub admission: &'a Arc<Semaphore>,
+    /// Bounds how many resolve and build at once: those of its kind, then, for a long read, those of every kind.
+    pub admission: [Option<&'a Arc<Semaphore>>; 2],
     pub bodies: Bodies,
 }
 
@@ -31,10 +31,36 @@ pub enum Bodies {
     Reserved(Arc<Semaphore>),
 }
 
+/// The long reads, of many blocks or transactions. Each kind has a line of its own, so whoever loops on one waits behind
+/// itself, not ahead of the others. Together they are four at most: more than one kind can take, so none holds up the
+/// rest alone, and few enough for a new block to stay quick (all kinds busy, on an M6: 30% sooner than unbounded).
+#[cfg(feature = "full-api")]
+#[derive(Default)]
+pub struct LongReads {
+    pub address_summary: Line,
+    pub audit_file: Line,
+    pub day_txs: Line,
+    pub mining: Line,
+    pub old_coins: Line,
+    pub utxo_flows: Line,
+    every_kind: Line<4>,
+}
+
+/// So many reads at once.
+#[cfg(feature = "full-api")]
+pub struct Line<const PLACES: usize = 2>(Arc<Semaphore>);
+
+#[cfg(feature = "full-api")]
+impl<const PLACES: usize> Default for Line<PLACES> {
+    fn default() -> Self {
+        Self(Arc::new(Semaphore::new(PLACES)))
+    }
+}
+
 impl<'a> Gate<'a> {
     fn waiting(admission: &'a Arc<Semaphore>, bodies: &Arc<Semaphore>) -> Self {
         Self {
-            admission,
+            admission: [Some(admission), None],
             bodies: Bodies::WhenLarge(Arc::clone(bodies)),
         }
     }
@@ -42,7 +68,7 @@ impl<'a> Gate<'a> {
     #[cfg(feature = "full-api")]
     fn reserving(admission: &'a Arc<Semaphore>, bodies: &'a Arc<Semaphore>) -> Self {
         Self {
-            admission,
+            admission: [Some(admission), None],
             bodies: Bodies::Reserved(Arc::clone(bodies)),
         }
     }
@@ -63,10 +89,13 @@ impl AppState {
         Gate::waiting(&self.chain_query, &self.chain_bodies)
     }
 
-    /// Reads across the whole history: the mining statistics, an address's summary.
+    /// A long read, in its kind's line, then in the one of every kind.
     #[cfg(feature = "full-api")]
-    pub fn history(&self) -> Gate<'_> {
-        Gate::waiting(&self.history_query, &self.chain_bodies)
+    pub fn long_read(&self, line: impl FnOnce(&LongReads) -> &Line) -> Gate<'_> {
+        Gate {
+            admission: [&line(&self.long_reads).0, &self.long_reads.every_kind.0].map(Some),
+            bodies: Bodies::WhenLarge(Arc::clone(&self.chain_bodies)),
+        }
     }
 
     /// Oracle reads (histograms and payments at a height).

@@ -65,7 +65,7 @@ async fn serve(state: AppState, headers: HeaderMap, read: Read) -> Response {
 pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
     router.api_route("/api/server/audits/{start}", get_with(
         async |headers: HeaderMap, Path(path): Path<AuditFileParam>, _: Empty, RequestState(state): RequestState| {
-            state.respond(&headers, state.history(), move |query| {
+            state.respond(&headers, state.long_read(|lines| &lines.audit_file), move |query| {
                 let file = query.resolve_audit_file(path.start)?;
                 let settled = file.is_complete();
                 Ok(Answer::new(format!("audits-{:x}", file.identity()), move |q| {

@@ -8,7 +8,7 @@ use jiff::Timestamp;
 use tokio::sync::Semaphore;
 
 #[cfg(feature = "full-api")]
-use crate::prepared_json::PreparedJson;
+use crate::{gates::LongReads, prepared_json::PreparedJson};
 use crate::{CdnCacheMode, series_bodies::SeriesBodies, served::Answers};
 
 /// One request's state: its query (carrying the request deadline) over the server's shared state.
@@ -26,11 +26,9 @@ pub struct SharedState {
     /// Mempool reads that take a worker: as many, apart, so neither kind waits behind the other.
     #[cfg(feature = "full-api")]
     pub mempool_query: Arc<Semaphore>,
-    /// Reads across the whole history (the mining statistics, an address's summary): a few at once,
-    /// apart from chain reads, so a client looping on them waits behind itself, not ahead of every
-    /// point read.
+    /// Long reads: a few of each kind at once, and a few of all kinds together, apart from chain reads.
     #[cfg(feature = "full-api")]
-    pub history_query: Arc<Semaphore>,
+    pub long_reads: LongReads,
     /// Oracle reads (searches, histograms at a height or a day), which read every output of their
     /// blocks: one at a time, waiting apart from other reads.
     #[cfg(feature = "full-api")]
