@@ -471,7 +471,7 @@ ${parts ? `    <meta name="routes" content="listed" />
     <meta name="description" content="${escape(description)}" />
     <link rel="canonical" href="${url}" />
     <meta property="og:url" content="${url}" />
-    <meta property="og:title" content="${escape(title)}" />
+    <meta property="og:title" content="${escape(title)}${post ? "" : " · Bitview"}" />
     <meta property="og:description" content="${escape(description)}" />
 ${post ? `    <script type="application/ld+json">${posting(post, url)}</script>
 ` : ""}${parts ? `    <!-- /page-info-head -->
