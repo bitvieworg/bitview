@@ -5,21 +5,34 @@
 /**
  * Looks at once, then `every` ms after each look ends, never two at once: only while the page can be seen, unless
  * `whileHidden` says otherwise, and at once when it's shown again.
+ *
+ * `silent` is called once `patience` ms have passed since a look began and none has called `heard`: well before a look on
+ * a dead connection is given up, as when a phone wakes, and not for one that fails between two good ones. The time
+ * nobody looks doesn't count.
  * @param {number} every
- * @param {(stopped: AbortSignal) => Promise<number | void>} look one look; a number is the wait after it in place of `every`
+ * @param {(stopped: AbortSignal, heard: () => void) => Promise<number | void>} look one look, which calls `heard` once the page has the newest; a number is the wait after it in place of `every`
+ * @param {number} patience
+ * @param {() => void} silent
  * @param {() => boolean} [whileHidden]
  * @returns {() => void} stops
  */
-function follow(every, look, whileHidden = () => false) {
+function follow(every, look, patience, silent, whileHidden = () => false) {
   const stop = new AbortController(), stopped = stop.signal;
-  let timer = 0, looking = false;
+  let timer = 0, quiet = 0, looking = false;
+  const heard = () => {
+    clearTimeout(quiet);
+    quiet = 0;
+  };
   const next = async () => {
-    if (looking || stopped.aborted || (document.hidden && !whileHidden())) return;
+    if (stopped.aborted) return;
+    if (document.hidden && !whileHidden()) return heard();
+    quiet ||= setTimeout(silent, patience);
+    if (looking) return;
     clearTimeout(timer);
     looking = true;
     let wait;
     try {
-      wait = await look(stopped);
+      wait = await look(stopped, heard);
     } finally {
       looking = false;
       timer = setTimeout(next, wait ?? every);
@@ -27,7 +40,10 @@ function follow(every, look, whileHidden = () => false) {
   };
   document.addEventListener("visibilitychange", next, { signal: stopped });
   next();
-  return () => stop.abort();
+  return () => {
+    stop.abort();
+    heard();
+  };
 }
 
 /** Ends a question that's stopped, or not answered within 10 s: a stalled connection never answers or fails by itself. */
@@ -44,18 +60,18 @@ const inTime = (/** @type {AbortSignal} */ stopped) => {
  *
  * `told` reads what the page shows of it, by reads of the page's own, which end by themselves: nothing is asked
  * meanwhile. A block it's done with isn't told again. `false` says that what it read is from before the block (a CDN
- * keeps each answer a second): told again in a second. One that throws is told again in 10 s, so a page whose reads fail
- * doesn't ask for them each second.
+ * keeps each answer a second): told again in a second. One that throws is told again in 3 s, so a page whose reads fail
+ * doesn't ask for them each second, and one failure alone is mended before `looked` tells of it.
  * @param {(hash: string) => unknown} told
  * @param {object} [options]
  * @param {() => boolean} [options.whileHidden] whether to go on in a tab nobody sees, asked at each look
- * @param {(ok: boolean) => void} [options.looked] hears of each look: true, the page has the newest block; false, the
- *   question or `told` failed. For a page that says when it lost the server
+ * @param {(ok: boolean) => void} [options.looked] true, after each look: the page has the newest block; false, once: it
+ *   hasn't for 5 s, whatever fails or never answers, so what it shows may be old. For a page to say so
  * @returns {() => void} stops watching
  */
 export function watchTip(told, { whileHidden, looked = () => {} } = {}) {
   let last = "";
-  return follow(1000, async (stopped) => {
+  return follow(1000, async (stopped, heard) => {
     let hash = last;
     try {
       const answer = await fetch("/api/blocks/tip/hash", { signal: inTime(stopped) });
@@ -65,12 +81,13 @@ export function watchTip(told, { whileHidden, looked = () => {} } = {}) {
     } catch (error) {
       if (stopped.aborted) return;
       console.warn(error);
-      looked(false);
-      return hash === last ? undefined : 10_000;
+      return hash === last ? undefined : 3000;
     }
     last = hash;
-    if (!stopped.aborted) looked(true);
-  }, whileHidden);
+    if (stopped.aborted) return;
+    heard();
+    looked(true);
+  }, 5000, () => looked(false), whileHidden);
 }
 
 /**
@@ -98,13 +115,11 @@ export function watchLivePrice(client, every, told) {
     reading.missedSince = Date.now();
     told({ ...reading });
   };
-  return follow(every, async (stopped) => {
-    // (Said before the ask is given up, 10 s on, where the page asks often: a phone that wakes on a dead connection would
-    // show an old price as live all that time.)
-    const late = setTimeout(() => reading.price !== null && missed(), 2.5 * every);
+  return follow(every, async (stopped, heard) => {
     try {
       const price = await client.getLivePrice({ signal: inTime(stopped), memCache: false });
       if (typeof price !== "number" || !Number.isFinite(price)) throw new Error(`live price: not a number (${price})`);
+      heard();
       reading.readAt = Date.now();
       if (price !== reading.price || reading.missedSince) {
         reading.price = price;
@@ -115,8 +130,6 @@ export function watchLivePrice(client, every, told) {
       if (stopped.aborted) return;
       missed();
       console.warn(error);
-    } finally {
-      clearTimeout(late);
     }
-  });
+  }, 2.5 * every, () => reading.price !== null && missed());
 }
