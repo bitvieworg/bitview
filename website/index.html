@@ -170,6 +170,8 @@ addEventListener("pageshow", (e) => { if (e.persisted) askAgain(); });
 <script>
 // Back from an app, or loaded again: the page as it was left, before anything is painted. (After the foot: a page still growing can't be scrolled to its place.)
 history.scrollRestoration = "manual";
+// (The browser's again as it is left: only then does Safari show its picture of Home under a page swiped back, else the bare ground, ViewGestureControllerIOS.mm. Not from `load` on: WebKit then moves a page that already stands.)
+addEventListener("pageswap", () => { history.scrollRestoration = "auto"; });
 const kept = (key, where = "localStorage") => { try { return globalThis[where].getItem(key); } catch { return null; } }; // (Told to remember nothing, a browser throws.)
 const lines = [...document.querySelectorAll("main [data-line]")], was = performance.getEntriesByType("navigation")[0]?.type !== "navigate" && JSON.parse(kept("home-place", "sessionStorage"));
 const left = was && was.lines === lines.map((it) => it.dataset.line).join() ? was : null; // (Another release since, with other apps or another order: what was said would stand under the wrong ones.)
@@ -181,7 +183,7 @@ if (left) {
   scrollTo({ top: left.top, behavior: "instant" });
 }
 globalThis.left = left;
-let stood = null; // (Kept whole by the browser, the page comes back at its top, since its place is ours to restore.)
+let stood = null; // (Kept whole by the browser, the page comes back at its top wherever its place was still ours to restore.)
 addEventListener("pagehide", () => (stood = scrollY));
 addEventListener("pagereveal", () => { if (stood !== null) scrollTo({ top: stood, behavior: "instant" }); });
 </script>
