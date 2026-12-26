@@ -10,6 +10,7 @@ All notable changes to Bitview will be documented in this file.
 
 ### Website
 
+- A shared link to Any second now no longer shows how long it had been since the last block when its picture was made.
 - Bitview has a new home page. Every app has its own picture, with its figure of the moment, and a tapped picture grows
   until it is the page it opens. On a slow phone line the first picture is there in under a second, where it took three.
 - Any second now and Explorer say so 5 seconds after the server stops answering. Any second now took a minute, and

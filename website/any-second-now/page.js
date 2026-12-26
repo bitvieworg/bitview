@@ -11,7 +11,7 @@ import * as sounds from "./sound.js";
 
 const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
 const clock = dial($("dial"), { now: waits.now });
-const POSED = 19.5; // the minutes on its share card and on Home's pictures (scripts/home.mjs marks both)
+const POSED = 19.5; // the wait its share card and Home's pictures show, in rays (scripts/home.mjs marks both)
 const posed = ["card", "picture"].some((mark) => mark in document.documentElement.dataset);
 const LOOK = 10_000, AWAY = 60_000, SAID = 9_000, CHECK = 10; // how often it asks for what changes without a block, after how long away it no longer goes by the last block it knew; how long it speaks of a block that came; minutes of waiting after which it asks whether the server itself is behind
 const at = (/** @type {number} */ ms) => hours(local(ms));
@@ -132,7 +132,7 @@ async function check() {
   if (checking || Math.abs(Date.now() - checked) < LOOK) return; checking = true; checked = Date.now();
   try {
     if (!waits.count()) recall();
-    renew(); unsure = clock.waited() < CHECK ? undefined : await waits.behind().catch(() => ({})); say();
+    renew(); unsure = posed || clock.waited() < CHECK ? undefined : await waits.behind().catch(() => ({})); say(); // (a picture never says that Bitview lags: it outlives that)
     if (bell && payment && !due) await land(payment).catch(console.warn);
   } finally { checking = false; }
 }
