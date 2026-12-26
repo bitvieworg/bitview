@@ -3,6 +3,16 @@
 <html lang="en" data-drawing data-modules-first>
   <head>
     <meta charset="utf-8" />
+    <script>
+      // What the first screen stands on, asked for with the scripts, not after them: history()'s and year()'s questions, as data.js words them (it takes each answer).
+      window.asked = {};
+      for (const url of [
+        "/api/series/bulk?series=date,circulating_supply,unknown_script_supply,exposed_supply,exposed_supply_share,p2pk_supply,p2tr_supply,p2ms_supply,p2pkh_supply,p2wpkh_supply,p2sh_supply,p2wsh_supply,p2pkh_exposed_address_supply,p2wpkh_exposed_address_supply,p2sh_exposed_address_supply,p2wsh_exposed_address_supply&index=week1&start=0",
+        "/api/series/bulk?series=date&index=day1&start=-1",
+        "/api/series/bulk?series=date,exposed_supply,exposed_supply_share,p2pk_supply,p2tr_supply,p2ms_supply,p2pkh_exposed_address_supply,p2wpkh_exposed_address_supply,p2sh_exposed_address_supply,p2wsh_exposed_address_supply,p2pk_funded_exposed_address_count,p2tr_funded_exposed_address_count,p2pkh_funded_exposed_address_count,p2wpkh_funded_exposed_address_count,p2sh_funded_exposed_address_count,p2wsh_funded_exposed_address_count&index=day1&start=-396",
+        "/api/series/bulk?series=exposed_supply_usd,price,timestamp&index=height&start=-1",
+      ]) (window.asked[url] = fetch(url)).catch(() => {});
+    </script>
     <script src="/assets/launch/launch.js" data-app="Exposed" data-wait></script>
     <!-- launch -->
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -70,6 +80,7 @@
     <link rel="modulepreload" href="/modules/bitview-charts/scale.js" />
     <link rel="modulepreload" href="/modules/bitview-charts/format.js" />
     <link rel="modulepreload" href="/modules/bitview-client/core.js" />
+    <link rel="modulepreload" href="/assets/read.js" />
     <link rel="modulepreload" href="/modules/bitview-charts/ends.js" />
     <link rel="modulepreload" href="/modules/bitview-charts/broken.js" />
     <link rel="modulepreload" href="/modules/bitview-charts/layer.js" />

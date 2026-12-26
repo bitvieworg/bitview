@@ -3,6 +3,8 @@
 
 /** What the page's head asked for already, by address, each taken once. (A preload link's answer isn't used by Safari 27: it asks again.) @type {Record<string, Promise<Response>>} */
 const asked = /** @type {any} */ (globalThis).asked ?? {};
+/** Whether the page's head asked for it, and nobody has taken the answer. @param {string} url */
+export const isAsked = (url) => url in asked;
 
 /**
  * fetch, given up once nothing has arrived for `limit`: the wait starts again at each piece of the body, so a slow link's
