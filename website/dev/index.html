@@ -997,6 +997,7 @@
           <button type="button" class="cmd" data-copy="pip install bitview-client"><code>pip install bitview-client</code><span data-ack>Python</span></button>
           <button type="button" class="cmd" data-copy="npm install bitview-client"><code>npm install bitview-client</code><span data-ack>JS</span></button>
           <button type="button" class="cmd" data-copy="cargo install --locked bitview_cli"><code>cargo install --locked bitview_cli</code><span data-ack>CLI</span></button>
+          <p class="note">In Rust, the parts Bitview is built from work on their own too: <a href="https://github.com/bitvieworg/bitview/tree/main/crates/bitview_rpc">bitview_rpc</a> calls Bitcoin Core, <a href="https://github.com/bitvieworg/bitview/tree/main/crates/bitview_reader">bitview_reader</a> reads its block files in the chain's order, and <a href="https://github.com/bitvieworg/bitview/tree/main/crates/bitview_mempool">bitview_mempool</a> follows the mempool. Their APIs can still change from one release to the next. <a href="https://github.com/bitvieworg/bitview/tree/main/crates">All the crates →</a></p>
         </div>
       </section>
 
