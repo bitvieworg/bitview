@@ -211,7 +211,8 @@ function tunnelBand(/** @type {Frame} */ f, /** @type {(d: number) => [number, n
 export function lawChart(box, g, o) {
   const [base, over] = box.querySelectorAll("canvas"), tip = /** @type {HTMLElement} */ (box.querySelector(".tip"));
   const { close, floor, latest, field } = g, { x0, x1 } = o, from = Math.max(x0, FREEZE_FROM);
-  const band = (/** @type {number} */ d) => edges(g.inForce(d), d), low = (/** @type {number} */ d) => band(d)[0], high = (/** @type {number} */ d) => band(d)[1];
+  // (It begins at `from`: a name whose left end is before that, in a low and narrow window, keeps clear of its beginning.)
+  const band = (/** @type {number} */ d, day = Math.max(d, from)) => edges(g.inForce(day), day), low = (/** @type {number} */ d) => band(d)[0], high = (/** @type {number} */ d) => band(d)[1];
   /** @type {Frame} */ let layer;
   /** The height the headline takes from the plot's top, under which a held read-out stays. */
   let headroom = 0;
