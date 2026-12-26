@@ -2,7 +2,7 @@
 /** What there is to show: every number with its place, its name and its values. Nothing here draws. Names, order and words are subjects/'s, until the server serves them. */
 import { json } from "/assets/read.js";
 import { BitviewClientBase } from "/modules/bitview-client/core.js";
-import { watchLivePrice } from "/modules/live-price/index.js";
+import { watchLivePrice } from "/modules/live/index.js";
 import { weeksOf } from "./line.js";
 import { begins, brief as written, dayOf, shortDate, single, write } from "./values.js";
 
