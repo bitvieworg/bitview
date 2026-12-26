@@ -68,7 +68,9 @@ What was wrong, in every version until now:
 
 In short, since v2026.12.4:
 
-- **If you only visit the site:** the pages look the same. Studio can chart the new series, and the Changes page
+- **If you only visit the site:** Tide, a new page, shows the payments waiting for a block as stones on a beach. The Catalog
+  is new: Bitcoin today in seven subjects. Explorer shows a new block about a second after the server has it, and no longer
+  calls change sent or received ("Website" below). Studio can chart the new series, and the Changes page
   ([/changes/](https://bitview.space/changes/)) says what to ask instead of more former series names.
 - **New, in the API (no page shows the new routes yet):** how much bitcoin matches a rule of your own, by when it last
   moved and the price then; what each payment in a block sent, and what kinds of notes the block carried; what to pay
@@ -148,6 +150,49 @@ In short, since v2026.12.4:
 - `bitview_server`: `Server::serve` is gone: `server.prepare(&query, config).await?.open()` does the same, and lets a
   start get other things ready between the two.
 - `bitview_urpd`: `UrpdHistory::cohort_at` has no `merged`: a cohort's total is `UrpdHistory::total_at`, an `UrpdTotal`.
+- `bitview_query`: `Output` is gone: `Query::format`, `format_bulk` and `format_raw` return the answer's bytes.
+- `bitview_vecs`: three shapes that did what a neighbour does are gone: `ValuePerBlockCumulative` (use
+  `ValuePerBlockCumulativeRolling`), `RollingTotals` and `SatsCents`. `LazyPerBlockWithDeltas` has no type parameters,
+  and `compute_cumulative_transformed` is `compute_from`.
+- `bitview_compute`: `compute_rolling_median_from_starts` is a function (was the trait `ComputeRollingMedianFromStarts`).
+- `bitview_plugin_mappings`: `height.tx_index_count` is `height.tx_count`.
+- `bitview_rpc`: `MempoolObservation` holds the fields of `MempoolState`, which is gone, and `get_block_hashes_range`
+  takes `Height`s.
+
+### Website
+
+- Catalog is new: Bitcoin today in seven subjects, from Price to Holders, each with its figure, how it changed ("up 1% in a
+  day") and its whole history as one solid shape in a color of its own. A subject opens on its main numbers, a picture true
+  to scale, a few sentences whose figures lead on, and everything else it holds. A number says in plain words what it is, with
+  today's value, its record and any day under the finger; Share, Open in Studio and Download stand on its first screen, and
+  Studio opens in the same color. Names are plain, with the usual term in brackets, and the search takes either ("NUPL",
+  "payment cost"). An old link to a series (`?series=`) leads to its number, one to a folder (`?folder=`) to where most of
+  what it held stands now.
+- Tide, a new page (`/tide/`): the payments waiting for a block, live, as stones on a beach. The more bitcoin passes
+  through a payment, change included, the larger its stone. A block is a wave, and the wet stones stand to go with the next
+  one. The orange stone is yours: drag it to see what each place costs, or tap it for how often that is enough. Tap any
+  stone, or find a payment by its transaction ID. On a phone at 1.6 Mbit/s the fee stands there after
+  2.4 seconds and the first stones after 3.1.
+- Explorer and Any second now: an open page shows a new block, or rings for it, about a second after the server has it.
+  They asked every ten seconds, now every second, and only while the page can be seen or its bell is set. When the server
+  stops answering, Explorer's home says "No answer since 02:09" instead of counting on.
+- An amount with change in it is no longer said to be sent or received. Explorer's address page says what came in and went
+  out, "change back to itself counted in both", and names the payments by which an address only paid itself. Gain and loss
+  says "moved, change included".
+- Oops: what was sent no longer counts what came back to an address it came from, and the list is chosen by it: 211 fees
+  instead of 205. It says "at most", as change can also go to a new address, and "to itself" where all of it came back.
+- Thirteen pages are ready to use sooner on a phone at 1.6 Mbit/s. In seconds, before and now: Globe 6.8 to 2.2, Exposed
+  4.5 to 3.0, Bedrock 5.0 to 3.7, Blog 3.3 to 2.2 (a post 3.2 to 2.6), Miners 3.0 to 2.1, Studio's Home 5.1 to 4.3 (its
+  price line 5.0 to 1.5), Midlines 3.8 to 3.1, Growth 2.8 to 2.3, Never 2.7 to 2.2, Stack 2.5 to 2.1, Pendulum 3.2 to
+  2.9, Changes 2.3 to 2.0 and Trail 4.4 to 4.2. Globe opens on a smaller picture of the Earth and swaps in the sharp one
+  once it has loaded. The file of the typeface most pages share is 39 KB instead of 72; the full one loads only for a rare
+  character.
+- Bedrock scrolls without freezing on a phone.
+- Bottoms scrolls smoothly on a slower phone, and its page no longer grows and shrinks on the way down.
+- Rate stops calling a price live once 2.5 seconds pass without an answer, where it took ten, and says when the price was
+  last read.
+- Several pages, Patina and Miners among them, ask twice more, over about four seconds, before they say that the server
+  can't be reached.
 
 ### API
 
@@ -328,6 +373,12 @@ The tools an AI assistant uses to read Bitview.
   weighting coins by their age) or `supply` in place of `capital` (another measure of what is in loss): 12 series in all.
   The Bedrock page draws a line knowing the days that came after, and the series never do: a low on a day that closed
   above the highest floor counts on the page from that day, in the series from the next day that closes below it.
+- `bitview`: `Extended { base, plugin }` is a composition and one more plugin, and `Extends` the one function that plugin
+  writes: what it computes from. A program with a plugin of its own no longer forwards the whole composition by hand.
+  `examples/custom_plugin` uses it, and says what a package outside the repository needs.
+- `bitview_catalog`: `TreeNode::for_each_leaf_at` visits every series with its place in the tree. `bitview_rpc`:
+  `ConnectArgs::read_flag` reads one command-line flag that says where the node is. `bitview_primitives`:
+  `UrpdAggregation` and `COST_BASIS_PRICE_DIGITS` are defined here, and `bitview_api` still exports both.
 
 ### Performance
 
@@ -389,65 +440,6 @@ The tools an AI assistant uses to read Bitview.
     still change those blocks. This needed more than 100 newer payments in those blocks.
   - On a page that new blocks don't change, `Bitview-Height` gives the last block it covers, not the tip at the time a
     cache first asked.
-
-## Unreleased
-
-### Breaking Changes
-
-#### Crates
-
-- `bitview_query`: `Output` is gone: `Query::format`, `format_bulk` and `format_raw` return the answer's bytes.
-- `bitview_vecs`: three shapes that did what a neighbour does are gone: `ValuePerBlockCumulative` (use
-  `ValuePerBlockCumulativeRolling`), `RollingTotals` and `SatsCents`. `LazyPerBlockWithDeltas` has no type parameters,
-  and `compute_cumulative_transformed` is `compute_from`.
-- `bitview_compute`: `compute_rolling_median_from_starts` is a function (was the trait `ComputeRollingMedianFromStarts`).
-- `bitview_plugin_mappings`: `height.tx_index_count` is `height.tx_count`.
-- `bitview_rpc`: `MempoolObservation` holds the fields of `MempoolState`, which is gone, and `get_block_hashes_range`
-  takes `Height`s.
-
-### Website
-
-- Catalog is new: Bitcoin today in seven subjects, from Price to Holders, each with its figure, how it changed ("up 1% in a
-  day") and its whole history as one solid shape in a color of its own. A subject opens on its main numbers, a picture true
-  to scale, a few sentences whose figures lead on, and everything else it holds. A number says in plain words what it is, with
-  today's value, its record and any day under the finger; Share, Open in Studio and Download stand on its first screen, and
-  Studio opens in the same color. Names are plain, with the usual term in brackets, and the search takes either ("NUPL",
-  "payment cost"). An old link to a series (`?series=`) leads to its number, one to a folder (`?folder=`) to where most of
-  what it held stands now.
-- Tide, a new page (`/tide/`): the payments waiting for a block, live, as stones on a beach. The more bitcoin passes
-  through a payment, change included, the larger its stone. A block is a wave, and the wet stones stand to go with the next
-  one. The orange stone is yours: drag it to see what each place costs, or tap it for how often that is enough. Tap any
-  stone, or find a payment by its transaction ID. On a phone at 1.6 Mbit/s the fee stands there after
-  2.4 seconds and the first stones after 3.1.
-- Explorer and Any second now: an open page shows a new block, or rings for it, about a second after the server has it.
-  They asked every ten seconds, now every second, and only while the page can be seen or its bell is set. When the server
-  stops answering, Explorer's home says "No answer since 02:09" instead of counting on.
-- An amount with change in it is no longer said to be sent or received. Explorer's address page says what came in and went
-  out, "change back to itself counted in both", and names the payments by which an address only paid itself. Gain and loss
-  says "moved, change included".
-- Oops: what was sent no longer counts what came back to an address it came from, and the list is chosen by it: 211 fees
-  instead of 205. It says "at most", as change can also go to a new address, and "to itself" where all of it came back.
-- Thirteen pages are ready to use sooner on a phone at 1.6 Mbit/s. In seconds, before and now: Globe 6.8 to 2.2, Exposed
-  4.5 to 3.0, Bedrock 5.0 to 3.7, Blog 3.3 to 2.2 (a post 3.2 to 2.6), Miners 3.0 to 2.1, Studio's Home 5.1 to 4.3 (its
-  price line 5.0 to 1.5), Midlines 3.8 to 3.1, Growth 2.8 to 2.3, Never 2.7 to 2.2, Stack 2.5 to 2.1, Pendulum 3.2 to
-  2.9, Changes 2.3 to 2.0 and Trail 4.4 to 4.2. Globe opens on a smaller picture of the Earth and swaps in the sharp one
-  once it has loaded. The file of the typeface most pages share is 39 KB instead of 72; the full one loads only for a rare
-  character.
-- Bedrock scrolls without freezing on a phone.
-- Bottoms scrolls smoothly on a slower phone, and its page no longer grows and shrinks on the way down.
-- Rate stops calling a price live once 2.5 seconds pass without an answer, where it took ten, and says when the price was
-  last read.
-- Several pages, Patina and Miners among them, ask twice more, over about four seconds, before they say that the server
-  can't be reached.
-
-### New Features
-
-- `bitview`: `Extended { base, plugin }` is a composition and one more plugin, and `Extends` the one function that plugin
-  writes: what it computes from. A program with a plugin of its own no longer forwards the whole composition by hand.
-  `examples/custom_plugin` uses it, and says what a package outside the repository needs.
-- `bitview_catalog`: `TreeNode::for_each_leaf_at` visits every series with its place in the tree. `bitview_rpc`:
-  `ConnectArgs::read_flag` reads one command-line flag that says where the node is. `bitview_primitives`:
-  `UrpdAggregation` and `COST_BASIS_PRICE_DIGITS` are defined here, and `bitview_api` still exports both.
 
 ## [v2026.12.4](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.4) - 2026-12-25
 
