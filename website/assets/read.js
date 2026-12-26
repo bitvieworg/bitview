@@ -6,7 +6,8 @@ const asked = /** @type {any} */ (globalThis).asked ?? {};
 
 /**
  * fetch, given up once nothing has arrived for `limit`: the wait starts again at each piece of the body, so a slow link's
- * answer is never cut off and a stalled one still ends. A caller's signal ends either part.
+ * answer is never cut off and a stalled one still ends. A caller's signal ends either part. `pieces()` gives the body as it
+ * comes, for a page that can show its beginning.
  * @param {string} url @param {RequestInit & { limit?: number }} [init]
  */
 export async function answered(url, { signal, limit = 30_000, ...init } = {}) {
@@ -33,14 +34,14 @@ export async function answered(url, { signal, limit = 30_000, ...init } = {}) {
   const early = asked[url];
   delete asked[url];
   const response = await within(early ?? fetch(url, { ...init, signal: joined }));
+  const pieces = async function* () {
+    const body = response.body?.getReader();
+    for (let piece; body && !(piece = await within(body.read())).done; ) yield /** @type {Uint8Array<ArrayBuffer>} */ (piece.value);
+  };
   // (The browser's own Response, its readers waiting piece by piece: wrapped in a new one, Chromium would put "Failed to
   // fetch" in place of these words.)
-  for (const kind of /** @type {const} */ (["json", "text", "arrayBuffer", "blob"])) response[kind] = async () => {
-    const body = response.body?.getReader(), all = [];
-    for (let piece; body && !(piece = await within(body.read())).done; ) all.push(piece.value);
-    return new Response(new Blob(all), { headers: response.headers })[kind]();
-  };
-  return response;
+  for (const kind of /** @type {const} */ (["json", "text", "arrayBuffer", "blob"])) response[kind] = async () => new Response(new Blob(await Array.fromAsync(pieces())), { headers: response.headers })[kind]();
+  return Object.assign(response, { pieces });
 }
 
 /**
