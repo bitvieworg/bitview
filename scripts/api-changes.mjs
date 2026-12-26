@@ -37,7 +37,10 @@ import { releases } from "../website/changes/changelog.js";
 const BY_HAND = {
   after: "2026.12.4",
   rows: [],
-  changed: [],
+  changed: [
+    [/^op_return_((bare_hash|bitproof|blockstack|colu|eternity_wall|komodo|stacks|text|unknown|veriblock)_|protocol$)/, "told apart by stricter rules: Bitproof by its own marker, swap memos and readable text as text"],
+    [/^relative_(height|time)_locktime_tx_count/, "without locks of zero length, which hold nothing"],
+  ],
 };
 /**
  * What v0.13.0 did to the numbers of v0.12.2's series, by the names they had: the first record took it from a month's
