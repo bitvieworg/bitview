@@ -11,20 +11,21 @@ const asked = /** @type {any} */ (globalThis).asked ?? {};
  */
 export async function answered(url, { signal, limit = 30_000, ...init } = {}) {
   const late = new AbortController(), joined = signal ? AbortSignal.any([signal, late.signal]) : late.signal;
-  // https://bugs.webkit.org/show_bug.cgi?id=329251: remove once Safari ships 325360@main.
-  joined.addEventListener("abort", () => {});
+  // (The signal ends a fetch of its own; what the head asked for has none, and would wait for good.)
+  const ended = /** @type {Promise<never>} */ (new Promise((_, no) => joined.addEventListener("abort", () => no(joined.reason), { once: true })));
+  ended.catch(() => {});
   // (Named without its query: a list of series is one long word, wider than a phone.)
   const [path] = url.split("?");
   /** @template T @param {Promise<T>} next */
   const within = async (next) => {
     const timer = setTimeout(() => late.abort(), limit);
     try {
-      return await next;
+      return await Promise.race([next, ended]);
     } catch (error) {
       // Told by the signal: browsers name an aborted fetch differently. A fetch that never reached a server, or lost it, fails
       // as its own TypeError, in the browser's words ("Failed to fetch", "Load failed").
-      if (late.signal.aborted) throw new Error(`This server didn't answer in time: ${path}`);
-      throw error instanceof TypeError ? new Error(`This server couldn't be reached: ${path}`) : error;
+      if (late.signal.aborted) throw Object.assign(new Error(`This server didn't answer in time: ${path}`), { silent: true });
+      throw error instanceof TypeError ? Object.assign(new Error(`This server couldn't be reached: ${path}`), { again: true }) : error;
     } finally {
       clearTimeout(timer);
     }
@@ -42,11 +43,22 @@ export async function answered(url, { signal, limit = 30_000, ...init } = {}) {
   return response;
 }
 
-/** The answer's JSON; one not ok fails in the server's own words where it gave some. @param {string} url @param {RequestInit & { limit?: number }} [init] */
+/**
+ * The answer's JSON; one not ok fails in the server's own words where it gave some. A server that couldn't be reached, or
+ * answered from 502 up (it's starting, or the way to it is broken), is asked twice more first, after 1 s and 2 s or a little over.
+ * @param {string} url @param {RequestInit & { limit?: number }} [init]
+ */
 export async function json(url, init) {
-  const response = await answered(url, init);
-  if (!response.ok) throw new Error((await response.json().catch(() => null))?.error?.message ?? `The server answered ${response.status}.`);
-  return response.json();
+  for (const wait of [1000, 2000, 0]) try {
+    const response = await answered(url, init);
+    if (response.ok) return await response.json();
+    const words = (await response.json().catch(() => null))?.error?.message ?? `The server answered ${response.status}.`;
+    throw Object.assign(new Error(words), { again: response.status >= 502 });
+  } catch (error) {
+    if (!wait || !(/** @type {any} */ (error).again)) throw error;
+    // (Not on the second: pages that met one outage come back apart.)
+    await new Promise((done) => setTimeout(done, wait * (1 + Math.random() / 2)));
+  }
 }
 
 /**

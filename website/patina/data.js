@@ -20,7 +20,7 @@ export const DAYS = AGES.map(([, , end], i) => Math.sqrt((i ? AGES[i - 1][2] : 0
 /** @typedef {{ days: string[], came: number[], went: number[] }} Turned what reached 15 years on each day, and what older than that moved */
 
 /** One question to the server. One that hangs (seen on December 24, 2026: numbers that never came) is given up after three silent seconds and asked once more, past the browser's own store. @param {string} url */
-const ask = (url) => json(url, { limit: 3000 }).catch(() => json(url, { cache: "no-store" }));
+const ask = (url) => json(url, { limit: 3000 }).catch((error) => { if (!error.silent) throw error; return json(url, { cache: "no-store" }); });
 /** The values of some series, 32 at most, a list for each. @param {readonly string[]} series @param {string} days which, as the server counts them @returns {Promise<any[][]>} */
 const values = async (series, days) => (await ask(`/api/series/bulk?index=day1&${days}&series=${series}`)).map((/** @type {{ data: any[] }} */ s) => s.data);
 /** The newest value of each. @param {readonly string[]} series @returns {Promise<number[]>} */
