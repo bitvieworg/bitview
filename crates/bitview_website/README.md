@@ -70,20 +70,16 @@ let website_router = router(false, None, async |_, _| Said::PLAIN);
 let app = your_api_router.merge(website_router);
 ```
 
-## The crates the site is packed in
+## On crates.io
 
-crates.io takes no crate over 10 MB, so the site's pictures and films (`.bin`, `.jpg`, `.png`, `.webp`) are packed in
-crates of their own, `bitview_website_media_1` and on, and everything else in this one. How a file's name starts says
-which: each crate's `include` names its range (`[a-e]`, or `s[a-p]` where one letter is too much for a crate), and the
-last one's takes all that is left. A new page's files find their crate by themselves. All these crates have the same
-`website` link to the one folder, so nothing is there twice, and `build.rs` embeds what is in all of them: the same
-files from the repository and from crates.io.
+crates.io takes no crate over 10 MB, so there the site's pictures and films (`.bin`, `.jpg`, `.png`, `.webp`) are in
+crates of their own: `bitview_website_media`, one major version for each part (`1.202612.5`, `2.202612.5` and on, for
+2026.12.5). This crate asks for all of them, each at exactly its own release's version, and `build.rs` embeds what is in
+them beside its own files: the same site as from the repository.
 
-The build fails, naming the file or the crate, when a file is in no crate or in two, and when a crate carries over
-9,700,000 bytes. A full crate hands over part of its range: change it in its `include` and in the one that has room, or
-add a crate, a copy of the last (its `Cargo.toml`, `src/lib.rs` and link), named in the root `Cargo.toml`, in this
-crate's and in `build.rs`. No file moves. This crate asks for exactly its own version of them, so a release never meets
-the ranges of another. A single file over that size fits no crate: it has to be cut.
+`scripts/pack-website.mjs` makes them when a release is published, the largest files first, each into the first part with
+room. In the repository there is nothing to keep: a new file needs no crate, and no name. Only a single file over
+9,700,000 bytes fits no part, and has to be cut.
 
 ## Standalone Server
 
