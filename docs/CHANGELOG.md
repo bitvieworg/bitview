@@ -16,10 +16,12 @@ All notable changes to Bitview will be documented in this file.
   writes the rows that any plugin's vectors held back in memory until then (`AnyStoredVec::hold`, which `ComputeVec`'s methods
   use). A stop before that drops them and the next start computes them again, so a plugin that saves state of its own beside
   its vectors must be able to resume from the vectors' lengths, or call `write`.
-- `bitview_plugin_exposed` is no longer published: its plugin is in `bitview_plugin_addresses`, as `Exposed`, with
-  `ExposedDependencies` and `EXPOSED_ID`. Its id and stored data stay.
-- `bitview_byteview` is no longer published: its `ByteView` is `lsm_tree::Slice`, which `bitview_fjall` now exports too,
+- `bitview_plugin_exposed` is now part of `bitview_plugin_addresses`, as `Exposed`, with `ExposedDependencies` and
+  `EXPOSED_ID`. Its id and stored data stay.
+- `brk_byteview` is now part of `bitview_lsm_tree`: its `ByteView` is `lsm_tree::Slice`, which `bitview_fjall` exports too,
   as `fjall::Slice`.
+- `bitviewd_bench` and `bitview_bindgen` are no longer published on crates.io, where 0.14.0 is their last version. Both are
+  tools for work on Bitview itself, and run from its repository.
 
 ### Website
 
@@ -29,9 +31,6 @@ All notable changes to Bitview will be documented in this file.
   pictures no longer fade in as you scroll.
 - Oops? shows how a huge fee happens: the same payment twice, once with the change written down and once without.
 - An address where nothing is has a search over all pages, which also opens a block, a transaction or an address.
-- Tide's beach looks like real shingle now, and nothing covers the large stones or your own. A stone you touch says how
-  much bitcoin it moves at least, with what may be change left out.
-- A link to Bitview's home shows a new picture: its name in tall letters, with its logo and things from its pages on top.
 
 ### API
 
