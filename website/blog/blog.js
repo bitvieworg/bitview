@@ -4,18 +4,16 @@
 // every chart, as a lead's figure and summary over its chart: the first) is a served value as written (checked by
 // blog.mjs), tied to that chart when it draws its series: its dot and its value there only while it is pointed at or held
 // (a chart at rest shows no dot).
-import { BitviewClientBase, indexToDate } from "/modules/bitview-client/core.js";
 import { createChart, Marks } from "/modules/bitview-charts/index.js";
 import { Annotations } from "/modules/bitview-charts/annotations.js";
 import { monthDay } from "/modules/bitview-charts/dates.js";
+import { json } from "/assets/read.js";
 import { LINES, format, minus, parseValueOf, sinceNow, written } from "/blog/format.js";
 
 // (Chart text in the body face, Literata at its text size.)
 const FONT = `500 12px Literata, Georgia, serif`;
-// (Canvas words and a note's room are measured as they're drawn, so their faces come first: the italic only where a chart
-// has a note. One that fails is reported, and Georgia stands in.)
-const faces = Promise.all((document.querySelector("figure[data-note]") ? [FONT, `italic ${FONT}`] : [FONT]).map((face) => document.fonts.load(face).catch(reportError)));
-const client = new BitviewClientBase({ baseUrl: location.origin, memCache: false, browserCache: false });
+/** A face a chart draws with: one that fails is reported, and Georgia stands in. @param {string} face */
+const face = (face) => document.fonts.load(face).catch(reportError);
 const cache = new Map();
 /**
  * A served series by day from a day on (a date, or 0 for the chain's start), once each.
@@ -23,7 +21,7 @@ const cache = new Map();
  */
 const served = (id, from) => {
   const path = `/api/series/${id}/day1?start=${from}`;
-  return cache.get(path) ?? cache.set(path, client.getJson(path).catch((/** @type {Error} */ error) => Promise.reject(new Error(`${path}: ${error.message}`)))).get(path);
+  return cache.get(path) ?? cache.set(path, json(path)).get(path);
 };
 
 /**
@@ -40,7 +38,7 @@ async function days(ids, from = 0) {
     const col = (cols[id] = Float64Array.from({ length: n }, (_, i) => got[k].data[i - got[k].start] ?? NaN));
     for (let i = 0; i < n && !col[i]; i++) col[i] = NaN;
   });
-  const on = Array.from({ length: n }, (_, i) => indexToDate("day1", i));
+  const on = Array.from({ length: n }, (_, i) => new Date(Date.UTC(2009, 0, 1 + i))); // (day1's first day)
   return { dates: on.map((d) => d.toISOString().slice(0, 10)), times: Float64Array.from(on, (d) => d.getTime() / 1000), cols };
 }
 
@@ -74,7 +72,6 @@ addEventListener("resize", () => innerWidth !== wide && ((wide = innerWidth), re
  * @param {Element} root @param {Look} look
  */
 async function charts(root, look) {
-  await faces;
   const figures = /** @type {HTMLElement[]} */ ([...root.querySelectorAll("figure.chart")]);
   // (A number belongs to the chart before it in the text, when that chart draws its series; a lead's figure, over its
   // chart, to the first.)
@@ -117,7 +114,8 @@ async function drawing(work) {
 /** @param {HTMLElement} figure @param {HTMLElement[]} numbers @param {Look} look */
 async function draw(figure, numbers, look) {
   const ids = (figure.dataset.series ?? "").split(" "), box = /** @type {HTMLElement} */ (figure.querySelector(".plot"));
-  const { dates, times, cols } = await days(ids, figure.dataset.from);
+  // (Canvas words and a note's room are measured as they're drawn, so their faces come first: the italic only for a note.)
+  const [{ dates, times, cols }] = await Promise.all([days(ids, figure.dataset.from), face(FONT), figure.dataset.note && face(`italic ${FONT}`)]);
   const from = Date.parse(figure.dataset.from ?? "") / 1000, first = Math.max(0, times.findIndex((t) => t >= from)), fmtName = figure.dataset.format ?? "", fmt = format(fmtName);
   const end = look.until ? dates.indexOf(look.until) + 1 : times.length, n = end - first;
   if (!end) throw new Error(`${figure.dataset.series}: no day ${look.until} to end on`);
@@ -239,8 +237,22 @@ async function live(root) {
 /** A post: its lead, then its body. */
 export const article = () => drawing(live(/** @type {Element} */ (document.getElementById("post"))));
 
-/** The index: each post's lead. */
-export const index = () => drawing(Promise.all([...document.querySelectorAll(".stream li.lead")].map(live)));
+/**
+ * The index: first the leads in view or less than a screen away, which `drawing` waits for; the others right after, so
+ * that a slow line brings the first one sooner and none is still empty when it's scrolled to.
+ */
+export async function index() {
+  const leads = [...document.querySelectorAll(".stream li.lead")];
+  const near = /** @type {Element[]} */ (await new Promise((found) => {
+    const view = new IntersectionObserver((seen) => (view.disconnect(), found(seen.filter((s) => s.isIntersecting).map((s) => s.target))), { rootMargin: "100%" });
+    leads.forEach((lead) => view.observe(lead));
+  }));
+  try {
+    await drawing(Promise.all(near.map(live)));
+  } finally {
+    await Promise.all(leads.filter((lead) => !near.includes(lead)).map(live));
+  }
+}
 
 /** An X panel: the post's lead chart as written on its day, ending there at the written values. */
 export async function panel() {

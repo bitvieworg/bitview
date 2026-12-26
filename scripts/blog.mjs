@@ -460,9 +460,10 @@ const posting = (post, url) => {
  * @param {{ title: string, description: string, url: string, type: "article" | "website", image: string, alt: string, post?: Post }} page
  */
 const head = ({ title, description, url, type, image, alt, post }) => {
-  const parts = post && listed(post);
+  const parts = post && listed(post), { series, from = 0 } = (post ?? posts[0]).lead;
   return `<head>
     <meta charset="utf-8" />
+    <script>window.asked = {}; for (const url of ${JSON.stringify(series.split(" ").map((/** @type {string} */ id) => `/api/series/${id}/day1?start=${from}`))}) (window.asked[url] = fetch(url)).catch(() => {}); // (the first chart's; read.js takes each)</script>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 ${parts ? `    <meta name="routes" content="listed" />
     <!-- page-info-head -->
@@ -491,10 +492,11 @@ ${post ? `    <meta property="article:published_time" content="${post.published}
 ` : ""}    <link rel="icon" type="image/svg+xml" href="/assets/favicon/favicon.svg" />
     <link rel="preload" href="/assets/fonts/Literata.blog.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/assets/fonts/Fraunces.blog.woff2" as="font" type="font/woff2" crossorigin />
-${post ? `    <link rel="preload" href="/assets/fonts/Literata-Italic.blog.woff2" as="font" type="font/woff2" crossorigin />
-` : ""}    <link rel="stylesheet" href="/blog/style.css" />
+    <link rel="stylesheet" href="/blog/style.css" />
     <style>
     </style>
+    <!-- (Low: the scripts, whose chart comes first, go ahead of it.) -->
+    <link rel="preload" href="/assets/fonts/Literata-Italic.blog.woff2" as="font" type="font/woff2" crossorigin fetchpriority="low" />
   </head>`;
 };
 
@@ -562,7 +564,7 @@ for (const p of posts) {
   parts.at(-1)?.words.push(...p.updates.map(updateLine));
   const meta = [`<time datetime="${p.published}">${dated(p.published)}</time>`, `${p.minutes} min`, ...(p.x ? [`<a href="${onX(p.x)}">On X</a>`] : []), ...(p.updates.length ? [`<a class="to-update" href="#update">Updated ${monthDay(p.updated)}</a>`] : [])].join(" · ");
   put(path, `<!doctype html>
-<html lang="en" data-drawing>
+<html lang="en" data-drawing data-modules-first>
   ${head({ title: p.title, description: p.short, url, type: "article", image: cardOf(p), alt: p.lead.label, post: p })}
   <body>
     <div class="page">
@@ -623,7 +625,7 @@ const stream = posts.flatMap((p, i) => {
 
 const indexPath = "website/blog/index.html";
 put(indexPath, `<!doctype html>
-<html lang="en" data-drawing data-no-sections>
+<html lang="en" data-drawing data-modules-first data-no-sections>
   ${head({ title: "Blog", description: ABOUT, url: `${ORIGIN}/blog/`, type: "website", image: `${ORIGIN}/assets/cards/blog.jpg`, alt: "Bitview's blog: what the chain did, and what it did since" })}
   <body>
     <div class="page index">
