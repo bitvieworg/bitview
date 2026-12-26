@@ -1,7 +1,7 @@
 {
   "schemaVersion": 6,
   "about": "It covers live and historical data: on-chain metrics (MVRV, realized price, SOPR, holder cohorts, supply by age), blocks, transactions, addresses, mempool and fees, mining and difficulty, and the BTC/USD price, computed from the chain since 2015. Free and read-only, with no API key. Use of Bitview is under the terms at https://bitview.space/terms/; help is at https://bitview.space/support/.",
-  "traps": "- `end` is exclusive: one block is start 900000, end 900001; one day is start 2025-01-01, end 2025-01-02.\n- A `Ratio` or `Multiple` is a plain number (0.55, not 55%); a `Percent` is already a percent (55 means 55%).\n- `null` means missing or undefined (before the data exists), never zero; a period with no block carries the block before it.\n- Index names are exact (`day1`, not `day`); a wrong one is rejected with the valid list.\n- The latest value is the newest one only, never a past one.\n- Convert values only as asked.\n- Compute derived numbers at full precision; round only the final answer, if at all.\n",
+  "traps": "- `end` is exclusive: one block is start 900000, end 900001; one day is start 2025-01-01, end 2025-01-02.\n- A `Ratio` or `Multiple` is a plain number (0.55, not 55%); a `Percent` is already a percent (55 means 55%).\n- `null` means missing or undefined (before the data exists), never zero; a period with no block carries the block before it.\n- By hour, day or longer, a block counts at the latest time that it or any block before it gives: miners' clocks differ, and after a block dated ahead, the next ones count at its time until theirs pass it.\n- Index names are exact (`day1`, not `day`); a wrong one is rejected with the valid list.\n- The latest value is the newest one only, never a past one.\n- Convert values only as asked.\n- Compute derived numbers at full precision; round only the final answer, if at all.\n",
   "skill": {
     "name": "bitview",
     "description": "Fetches live and historical Bitcoin data from Bitview, read from a full node: on-chain metrics (MVRV, realized price, SOPR, holder cohorts, supply by age), blocks, transactions, addresses, mempool and fees, mining and difficulty, and the BTC/USD price, computed from the chain since 2015. Use when a question needs Bitcoin on-chain, market, mempool, fee, mining or holder-cohort data."
@@ -14,7 +14,7 @@
           "type": "object",
           "properties": {
             "formula": {
-              "description": "The formula, over series ids: numbers, `+ - * / ^`, comparisons and functions. The first\nexample names no series, so it answers alone; the others need `index`.",
+              "description": "The formula, over series ids: numbers, `+ - * / ^`, comparisons, `and`, `or` and\nfunctions. The first example names no series, so it answers alone; the others need\n`index`.",
               "type": "string",
               "examples": [
                 "(5896.5 - 7037.9) / 7037.9 * 100"
@@ -552,8 +552,17 @@
                 "string"
               ]
             },
+            "order": {
+              "description": "`newest` (default) or `oldest` first.",
+              "default": "newest",
+              "type": "string",
+              "enum": [
+                "newest",
+                "oldest"
+              ]
+            },
             "after_txid": {
-              "description": "Only the payments older than this transaction, one of the address's in a block: the last row's `txid`, for the next\npage. Any other answers 422.",
+              "description": "Only the payments older than this transaction, or with `order=oldest` the newer ones: one of the address's in a\nblock, the last row's `txid` for the next page. Any other answers 422.",
               "type": "string",
               "examples": [
                 "4a5e1e4baab89f3a32518a88c31bc87f618f76673e2cc77ab2127b7afdeda33b"
@@ -561,7 +570,7 @@
               "pattern": "^[0-9a-f]{64}$"
             },
             "limit": {
-              "description": "Rows to return, the newest first, at most 100, beside those of payments not in a block yet. Without it, everything\nasked for has to fit in 100, or the request is refused.",
+              "description": "Rows to return, from the first in the order asked, at most 100, beside those of payments not in a block yet.\nWithout it, everything asked for has to fit in 100, or the request is refused.",
               "type": "integer",
               "minimum": 0
             },
@@ -597,6 +606,11 @@
           {
             "name": "end",
             "argument": "end",
+            "location": "query"
+          },
+          {
+            "name": "order",
+            "argument": "order",
             "location": "query"
           },
           {
@@ -710,6 +724,38 @@
             "name": "max_txs",
             "argument": "max_txs",
             "location": "query"
+          }
+        ]
+      }
+    },
+    {
+      "tool": {
+        "name": "get_address_txs_brief",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "address": {
+              "description": "Bitcoin address, or the hex public key of a P2PK output.",
+              "type": "string",
+              "examples": [
+                "04678afdb0fe5548271967f1a67130b7105cd6a828e03909a67962e0ea1f61deb649f6bc3f4cef38c4f35504e51ec112de5c384df7ba0b8d578a4c702b6bf11d5f"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "address"
+          ]
+        }
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/address/{address}/txs/brief",
+        "parameters": [
+          {
+            "name": "address",
+            "argument": "address",
+            "location": "path"
           }
         ]
       }
@@ -1621,6 +1667,39 @@
     },
     {
       "tool": {
+        "name": "get_block_notes",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "hash": {
+              "description": "Double-SHA256 block-header hash, serialized in Bitcoin's conventional\nhexadecimal byte order.",
+              "type": "string",
+              "examples": [
+                "000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f"
+              ],
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "hash"
+          ]
+        }
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/block/{hash}/notes",
+        "parameters": [
+          {
+            "name": "hash",
+            "argument": "hash",
+            "location": "path"
+          }
+        ]
+      }
+    },
+    {
+      "tool": {
         "name": "get_block_raw",
         "inputSchema": {
           "type": "object",
@@ -1692,6 +1771,39 @@
           {
             "name": "time_period",
             "argument": "time_period",
+            "location": "path"
+          }
+        ]
+      }
+    },
+    {
+      "tool": {
+        "name": "get_block_sent",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "hash": {
+              "description": "Double-SHA256 block-header hash, serialized in Bitcoin's conventional\nhexadecimal byte order.",
+              "type": "string",
+              "examples": [
+                "000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f"
+              ],
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "hash"
+          ]
+        }
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/block/{hash}/sent",
+        "parameters": [
+          {
+            "name": "hash",
+            "argument": "hash",
             "location": "path"
           }
         ]
@@ -2221,6 +2333,81 @@
     },
     {
       "tool": {
+        "name": "get_coins",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "where": {
+              "description": "The rule, true or false for each coin: comparisons over `age`, `paid`, `price` and `block`,\njoined by `and`, `or` and parentheses.",
+              "type": "string",
+              "examples": [
+                "age >= 210 and paid > 2 * price"
+              ],
+              "maxLength": 1000
+            },
+            "at": {
+              "description": "A block height (`840000`) or a UTC day (`YYYY-MM-DD`, its last block). The latest block when\nabsent.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Height"
+                },
+                {
+                  "$ref": "#/$defs/Date"
+                }
+              ],
+              "examples": [
+                840000
+              ],
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "where"
+          ],
+          "$defs": {
+            "Date": {
+              "description": "Calendar date in YYYY-MM-DD format.",
+              "type": "string",
+              "format": "date",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "examples": [
+                "2009-01-03"
+              ]
+            },
+            "Height": {
+              "description": "A block height: how many blocks came before it.",
+              "type": "integer",
+              "examples": [
+                0
+              ],
+              "minimum": 0
+            }
+          }
+        }
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/coins",
+        "parameters": [
+          {
+            "name": "where",
+            "argument": "where",
+            "location": "query"
+          },
+          {
+            "name": "at",
+            "argument": "at",
+            "location": "query"
+          }
+        ]
+      }
+    },
+    {
+      "tool": {
         "name": "get_cpfp",
         "inputSchema": {
           "type": "object",
@@ -2403,6 +2590,21 @@
       "http": {
         "method": "GET",
         "path": "/api/address/exposed-balances",
+        "parameters": []
+      }
+    },
+    {
+      "tool": {
+        "name": "get_fees_now",
+        "inputSchema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/fees/now",
         "parameters": []
       }
     },
@@ -4140,6 +4342,222 @@
     },
     {
       "tool": {
+        "name": "get_series_ranking",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "series": {
+              "description": "A series' id, such as `price_close`; `GET /api/series/search` finds them.",
+              "type": "string",
+              "examples": [
+                "price_close"
+              ],
+              "pattern": "^[a-z0-9_]+$"
+            },
+            "index": {
+              "description": "Aggregation dimension for querying series. Includes time-based (date, week, month, year), block-based (height, tx_index), and address/output type indexes.",
+              "type": "string",
+              "enum": [
+                "minute10",
+                "minute30",
+                "hour1",
+                "hour4",
+                "hour12",
+                "day1",
+                "day3",
+                "week1",
+                "month1",
+                "month3",
+                "month6",
+                "year1",
+                "year10",
+                "halving_epoch",
+                "difficulty_epoch",
+                "height",
+                "tx_index",
+                "txin_index",
+                "txout_index",
+                "empty_script_output_index",
+                "op_return_output_index",
+                "p2a_address_index",
+                "p2ms_output_index",
+                "p2pk33_address_index",
+                "p2pk65_address_index",
+                "p2pkh_address_index",
+                "p2sh_address_index",
+                "p2tr_address_index",
+                "p2wpkh_address_index",
+                "p2wsh_address_index",
+                "unknown_script_output_index"
+              ],
+              "examples": [
+                "day1"
+              ]
+            },
+            "order": {
+              "description": "`highest` (default) or `lowest` first.",
+              "default": "highest",
+              "type": "string",
+              "enum": [
+                "highest",
+                "lowest"
+              ]
+            },
+            "limit": {
+              "description": "How many rows to list, 1 to 100 (default: 10).",
+              "type": "integer",
+              "examples": [
+                10
+              ],
+              "minimum": 1,
+              "maximum": 100,
+              "default": 10
+            },
+            "start": {
+              "description": "The first row ranked. Without it, the first with a value other than 0: what didn't exist yet was counted 0.",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "examples": [
+                    0
+                  ]
+                },
+                {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                  "examples": [
+                    "2025-08-15"
+                  ]
+                },
+                {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$",
+                  "examples": [
+                    "2025-08-15T00:00:00Z"
+                  ]
+                }
+              ],
+              "type": [
+                "integer",
+                "string"
+              ]
+            },
+            "end": {
+              "description": "The row after the last one ranked. Without it, all to the latest.",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "examples": [
+                    0
+                  ]
+                },
+                {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                  "examples": [
+                    "2025-08-15"
+                  ]
+                },
+                {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$",
+                  "examples": [
+                    "2025-08-15T00:00:00Z"
+                  ]
+                }
+              ],
+              "type": [
+                "integer",
+                "string"
+              ]
+            },
+            "at": {
+              "description": "A row whose own rank is wanted, listed or not: `977698`, a day, or `-1` for the last one ranked.",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "examples": [
+                    0
+                  ]
+                },
+                {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                  "examples": [
+                    "2025-08-15"
+                  ]
+                },
+                {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$",
+                  "examples": [
+                    "2025-08-15T00:00:00Z"
+                  ]
+                }
+              ],
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "series",
+            "index"
+          ]
+        }
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/series/{series}/{index}/ranking",
+        "parameters": [
+          {
+            "name": "series",
+            "argument": "series",
+            "location": "path"
+          },
+          {
+            "name": "index",
+            "argument": "index",
+            "location": "path"
+          },
+          {
+            "name": "order",
+            "argument": "order",
+            "location": "query"
+          },
+          {
+            "name": "limit",
+            "argument": "limit",
+            "location": "query"
+          },
+          {
+            "name": "start",
+            "argument": "start",
+            "location": "query"
+          },
+          {
+            "name": "end",
+            "argument": "end",
+            "location": "query"
+          },
+          {
+            "name": "at",
+            "argument": "at",
+            "location": "query"
+          }
+        ]
+      }
+    },
+    {
+      "tool": {
         "name": "get_series_table",
         "inputSchema": {
           "type": "object",
@@ -5378,6 +5796,68 @@
       "http": {
         "method": "GET",
         "path": "/api/utxo-set/{point}/diff",
+        "parameters": [
+          {
+            "name": "point",
+            "argument": "point",
+            "location": "path"
+          }
+        ]
+      }
+    },
+    {
+      "tool": {
+        "name": "get_utxo_set_flows",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "point": {
+              "description": "Confirmed block height (`840000`) or UTC calendar day (`YYYY-MM-DD`)",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Height"
+                },
+                {
+                  "$ref": "#/$defs/Date"
+                }
+              ],
+              "examples": [
+                840000
+              ],
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "point"
+          ],
+          "$defs": {
+            "Date": {
+              "description": "Calendar date in YYYY-MM-DD format.",
+              "type": "string",
+              "format": "date",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "examples": [
+                "2009-01-03"
+              ]
+            },
+            "Height": {
+              "description": "A block height: how many blocks came before it.",
+              "type": "integer",
+              "examples": [
+                0
+              ],
+              "minimum": 0
+            }
+          }
+        }
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/utxo-set/{point}/flows",
         "parameters": [
           {
             "name": "point",

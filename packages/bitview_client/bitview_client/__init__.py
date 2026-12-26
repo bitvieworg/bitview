@@ -132,6 +132,10 @@ SeriesName = str
 # decoded input string bytes (both in `x-limits` of `/openapi.json`). Array members must all
 # be strings and share the byte budget.
 SeriesList = str
+# Who got what a transaction sent, sats burned in an `OP_RETURN` output aside. `others`: some of it went to an address it
+# didn't spend from, which can be its sender's own new one. `itself`: all went back to addresses it spent from. `nobody`:
+# there was nothing but the fee
+SentTo = Literal["others", "itself", "nobody"]
 # A mean duration in seconds.
 SecondsFract = float
 # A duration in seconds (at most about 136 years).
@@ -159,10 +163,15 @@ MempoolBlockDiffEntry = Union[RetainedRun, "MempoolTxSummary"]
 RawLockTime = int
 # A dimensionless ratio: a quotient or share, read as a plain number.
 Ratio = float
+# Which end of a series' values comes first.
+RankingOrder = Literal["highest", "lowest"]
 # A range bound: a row position (an integer; negative counts from the end), a date (YYYY-MM-DD), or a UTC timestamp (YYYY-MM-DDTHH:MM:SSZ, with an optional fraction of 1 to 9 digits before the Z, no UTC offset).
 RangeIndex = Union[int, str, str]
 # A mining pool's slug, as written in URLs: `GET /api/v1/mining/pools` lists them.
 PoolSlug = Literal["unknown", "blockfills", "ultimuspool", "terrapool", "luxor", "1thash", "cloverpool", "bitfarms", "huobipool", "wayicn", "canoepool", "btctop", "bitcoincom", "175btc", "gbminers", "axbt", "asicminer", "bitminter", "bitcoinrussia", "btcserv", "simplecoinus", "btcguild", "eligius", "ozcoin", "eclipsemc", "maxbtc", "triplemining", "coinlab", "50btc", "ghashio", "stminingcorp", "bitparking", "mmpool", "polmine", "kncminer", "bitalo", "f2pool", "hhtt", "megabigpower", "mtred", "nmcbit", "yourbtcnet", "givemecoins", "braiinspool", "antpool", "multicoinco", "bcpoolio", "cointerra", "kanopool", "solock", "ckpool", "nicehash", "bitclub", "bitcoinaffiliatenetwork", "btcc", "bwpool", "exxbw", "bitsolo", "bitfury", "21inc", "digitalbtc", "8baochi", "mybtccoinpool", "tbdice", "hashpool", "nexious", "bravomining", "hotpool", "okexpool", "bcmonster", "1hash", "bixin", "tatmaspool", "viabtc", "connectbtc", "batpool", "waterhole", "dcexploration", "dcex", "btpool", "58coin", "bitcoinindia", "shawnp0wers", "phashio", "rigpool", "haozhuzhu", "7pool", "miningkings", "hashbx", "dpool", "rawpool", "haominer", "helix", "bitcoinukraine", "poolin", "secretsuperstar", "tigerpoolnet", "sigmapoolcom", "okpooltop", "hummerpool", "tangpool", "bytepool", "spiderpool", "novablock", "miningcity", "binancepool", "minerium", "lubiancom", "okkong", "aaopool", "emcdpool", "foundryusa", "sbicrypto", "arkpool", "purebtccom", "marapool", "kucoinpool", "entrustcharitypool", "okminer", "titan", "pegapool", "btcnuggets", "cloudhashing", "digitalxmintsy", "telco214", "btcpoolparty", "multipool", "transactioncoinmining", "btcdig", "trickysbtcpool", "btcmp", "eobot", "unomp", "patels", "gogreenlight", "bitcoinindiapool", "ekanembtc", "canoe", "tiger", "1m1x", "zulupool", "secpool", "ocean", "whitepool", "wiz", "wk057", "futurebitapollosolo", "carbonnegative", "portlandhodl", "phoenix", "neopool", "maxipool", "bitfufupool", "gdpool", "miningdutch", "publicpool", "miningsquared", "innopolistech", "btclab", "parasite", "redrockpool", "est3lar", "braiinssolo", "solopoolcom", "noderunners", "dmnd", "trustpool", "2miners"]
+# A step of Stack's smart plan: 0 waiting, 1 on the floors, 2 all in, 3 keep buying; undefined
+# (null) before the plan has its inputs.
+PlanStep = int
 # A percentage: a ratio times 100.
 Percent = float
 # Events per second.
@@ -190,7 +199,7 @@ OutputTypeNormalized = Literal["p2pk", "p2pkh", "multisig", "p2sh", "op_return",
 # An output's script type (P2PKH, P2WPKH, P2SH, P2TR…).
 OutputType = Literal["p2pk65", "p2pk33", "p2pkh", "p2ms", "p2sh", "op_return", "p2wpkh", "p2wsh", "p2tr", "p2a", "empty_script", "unknown_script"]
 # Protocol or format detected in an OP_RETURN output.
-OpReturnKind = Literal["runes", "witness_commitment", "veriblock", "omni", "stacks", "blockstack", "colu", "open_assets", "komodo", "coinspark", "poet", "docproof", "factom", "eternity_wall", "memo", "bitproof", "ascribe", "stampery", "bip47", "bare_hash", "text", "empty", "unknown"]
+OpReturnKind = Literal["runes", "witness_commitment", "veriblock", "omni", "stacks", "blockstack", "colu", "open_assets", "komodo", "coinspark", "poet", "docproof", "factom", "eternity_wall", "bitproof", "ascribe", "stampery", "bip47", "bare_hash", "text", "empty", "unknown"]
 # A number of things that fits 31 bits; undefined (null) where it doesn't apply yet, such as
 # a count over a history that hasn't started.
 NullableCount = int
@@ -235,6 +244,8 @@ Hour4 = int
 Hour12 = int
 # Index of an hour.
 Hour1 = int
+# Which of an address's payments come first.
+HistoryOrder = Literal["newest", "oldest"]
 # Bytes as lowercase hexadecimal text, two characters a byte.
 Hex = str
 # A block height: how many blocks came before it.
@@ -291,6 +302,9 @@ DayValue = Union[Literal["first_block"], Literal["last_block"], Literal["high"],
 # Runes, Omni, Open Assets, Colu or CoinSpark. `inscription`: it carries an Ordinals inscription.
 # `op_return`: it has an `OP_RETURN` output of another protocol. `plain`: none of these, as
 # `plain_tx_count` counts them.
+# Planned for January 2027: `inscription` splits into `inscription_token` (an inscription that is
+# text with the keys `p` and `tick`, as BRC-20's are) and `inscription_other`, and `inscription`
+# goes away.
 DayTxKind = Literal["token", "inscription", "op_return", "plain"]
 # Index of a 3-day period.
 Day3 = int
@@ -408,6 +422,22 @@ class MempoolPosition(TypedDict):
     block: int
     vsize_ahead: VSize
     count_ahead: int
+
+class RankedRow(TypedDict):
+    """
+    A row and its place among those ranked.
+
+    Attributes:
+        rank: 1 for the first. Rows of the same value share the rank of the first of them.
+        row: Which row: a block's height, a period's first day, or its number.
+        time: A block's time, or an epoch's first block's, UTC, as its miner wrote it; `null` where `row` is a date or a time, or a transaction.
+        txid: The transaction behind the row: the row itself where rows are transactions, or, for a block's highest or lowest of something each transaction has (`tx_fee_max` of `tx_fee`), the block's first with that value, the coinbase only if no other has it. `null` for any other row, and for a fee of 0 in a block that has its coinbase alone.
+    """
+    rank: int
+    row: Any
+    time: Optional[str]
+    value: float
+    txid: Optional[Txid]
 
 class TxReplacement(TypedDict):
     """
@@ -649,7 +679,7 @@ class RecommendedFees(TypedDict):
     Attributes:
         fastestFee: Fee rate for fastest confirmation (next block)
         halfHourFee: Fee rate for confirmation within ~30 minutes (second projected block)
-        hourFee: Fee rate for confirmation within ~1 hour (third projected block)
+        hourFee: Worked out from the middle rates of the next three projected blocks, lower when they aren't full: often enough for a block within the hour, no promise of it
         economyFee: Smoothed, fullness-adjusted third-block fee estimate, bounded by `minimumFee` and twice it; `minimumFee` when no third projected block exists
         minimumFee: The node's current mempool minimum fee rate, rounded up to a whole sat/vB (at least 1)
     """
@@ -842,8 +872,30 @@ class SeriesTable(_SeriesTableRequired, total=False):
         rows: One row per period, epoch, block or entity, oldest first, its cells in the order of `columns`. `null` is no value.
         unit: What each column holds, by its name: how long a row is; what the values measure, over which blocks, and how a period's blocks make one.
         unfinished: The last row, when its period isn't over: its values can still change, and a total is not to be compared with a whole period's. `null` when no row is a period still running.
-        note: How far off exchanges' prices the columns made with Bitview's own price can be, and where they have no price yet. Absent when neither applies.
+        note: How far off exchanges' prices the columns made with Bitview's own price can be, and where they have no price yet. Or, with no rows, that the range starts after the latest block. Absent when none applies.
     """
+    note: Optional[str]
+
+class SeriesRanking(TypedDict):
+    """
+    JSON response of `GET /api/series/{series}/{index}/ranking`: a series' highest or lowest rows.
+
+    Attributes:
+        unit: What a value measures, and how a period's blocks make one.
+        ranked: How many rows were ranked: those with a value.
+        rows: The first of them, the earlier first where values are the same.
+        at: The row asked for with `at`; `null` without it.
+        unfinished: The last row ranked, when its period isn't over: its next block can change its value. `null` when none is.
+        note: How far off exchanges' prices a series made with Bitview's own price can be, and where it has no price yet; `null` when neither applies.
+    """
+    series: SeriesName
+    index: Index
+    order: RankingOrder
+    unit: str
+    ranked: int
+    rows: List[RankedRow]
+    at: Optional[RankedRow]
+    unfinished: Optional[UnfinishedRow]
     note: Optional[str]
 
 class LatestValue(TypedDict):
@@ -894,6 +946,7 @@ class SyncStatus(TypedDict):
         tip_height: Height of the Bitcoin node's chain tip, as the server last saw it
         blocks_behind: Number of blocks behind the tip
         node_silent_since: Since when the Bitcoin node answers none of the server's calls (ISO 8601): the time of the first, once it has waited 5 seconds. Null while it answers. Until it does again, `tip_height` and `blocks_behind` are as it last gave them
+        node_alone_since: Since when the Bitcoin node has had no connection to any other node (ISO 8601), so that no block reaches it from the network: when the server first found it so. Until it has one again, blocks may exist that `tip_height` doesn't count. Null while it has one, and if it refuses `getconnectioncount`. A test chain run on a single node is always without one
         last_indexed_at: Human-readable timestamp of the last indexed block (ISO 8601)
         last_indexed_at_unix: Unix timestamp of the last indexed block
     """
@@ -902,6 +955,7 @@ class SyncStatus(TypedDict):
     tip_height: Height
     blocks_behind: Height
     node_silent_since: Optional[str]
+    node_alone_since: Optional[str]
     last_indexed_at: str
     last_indexed_at_unix: Timestamp
 
@@ -1113,6 +1167,28 @@ class BlockSizesWeights(TypedDict):
     sizes: List[BlockSizeEntry]
     weights: List[BlockWeightEntry]
 
+class BlockNotes(TypedDict):
+    """
+    A block's notes by kind: how many of its transactions carry an `OP_RETURN` output, the coinbase left out, and what sort
+    of note each is, by the first where it has several. `OP_RETURN` marks an output that only carries data; one followed by
+    anything but data is no note. Every note is in one of the five kinds
+
+    Attributes:
+        notes: How many transactions carry a note
+        rune_mint: Notes that ask to mint a Runes token (Runes is a way of putting tokens on Bitcoin), whether or not the mint succeeded
+        rune: Other notes of the Runes protocol: tokens sent or created
+        words: Text with a space in it: only printable ASCII characters
+        text: Text without a space, as codes, addresses and orders to exchanges are: only printable ASCII characters
+        other: All others: bytes for a program, text in other characters, or nothing at all
+    """
+    height: Height
+    notes: int
+    rune_mint: int
+    rune: int
+    words: int
+    text: int
+    other: int
+
 class BlockFeeRatesEntry(TypedDict):
     """
     One time bucket of blocks. Each `avgFee_*` field is the bucket's mean of its blocks' own
@@ -1176,6 +1252,7 @@ class Health(TypedDict):
         tip_height: Height of the Bitcoin node's chain tip, as the server last saw it
         blocks_behind: Number of blocks behind the tip
         node_silent_since: Since when the Bitcoin node answers none of the server's calls (ISO 8601): the time of the first, once it has waited 5 seconds. Null while it answers. Until it does again, `tip_height` and `blocks_behind` are as it last gave them
+        node_alone_since: Since when the Bitcoin node has had no connection to any other node (ISO 8601), so that no block reaches it from the network: when the server first found it so. Until it has one again, blocks may exist that `tip_height` doesn't count. Null while it has one, and if it refuses `getconnectioncount`. A test chain run on a single node is always without one
         last_indexed_at: Human-readable timestamp of the last indexed block (ISO 8601)
         last_indexed_at_unix: Unix timestamp of the last indexed block
     """
@@ -1191,6 +1268,7 @@ class Health(TypedDict):
     tip_height: Height
     blocks_behind: Height
     node_silent_since: Optional[str]
+    node_alone_since: Optional[str]
     last_indexed_at: str
     last_indexed_at_unix: Timestamp
 
@@ -1259,6 +1337,25 @@ class RbfResponse(TypedDict):
     replacements: Optional[ReplacementNode]
     replaces: Optional[List[Txid]]
 
+class _RateNowRequired(TypedDict):
+    rate: FeeRate
+    block: int
+    vsize_ahead: VSize
+    count_ahead: int
+
+class RateNow(_RateNowRequired, total=False):
+    """
+    Where a fee rate stands now, behind every payment that pays as much or more.
+
+    Attributes:
+        rate: sat/vB
+        block: The projected block it would stand in, 0 the next one, counted as `position.block` of `/api/tx/{txid}/progress`
+        vsize_ahead: Room taken ahead of it, from the front of the line (vbytes)
+        count_ahead: Number of transactions ahead of it
+        minutes: When it should be in a block, counted from now, in the next three blocks (`block` 0 to 2). Null further back, and when `early` and `late` would be over 6 hours apart: every cheaper rate's is null then too. Null from the first row on while no time can be told: until this server has followed the mempool for an hour without a gap of 5 minutes.
+    """
+    minutes: Optional[LandingMinutes]
+
 class PreciseRecommendedFees(TypedDict):
     """
     Recommended fee rates in sat/vB, to the thousandth (`/api/v1/fees/precise`)
@@ -1266,7 +1363,7 @@ class PreciseRecommendedFees(TypedDict):
     Attributes:
         fastestFee: Fee rate for fastest confirmation (next block)
         halfHourFee: Fee rate for confirmation within ~30 minutes (second projected block)
-        hourFee: Fee rate for confirmation within ~1 hour (third projected block)
+        hourFee: Worked out from the middle rates of the next three projected blocks, lower when they aren't full: often enough for a block within the hour, no promise of it
         economyFee: Smoothed, fullness-adjusted third-block fee estimate, bounded by `minimumFee` and twice it; `minimumFee` when no third projected block exists
         minimumFee: The node's current mempool minimum fee rate, rounded up to 0.001 sat/vB (at least 0.001)
     """
@@ -1323,7 +1420,7 @@ class MempoolBlockDiff(TypedDict):
 class MempoolBlockContent(TypedDict):
     """
     A projected mempool block with its transactions in block order: every block, block 0 the next,
-    packed as Core's block assembler packs, ranked by signed modified fees within Core's default
+    packed much as Core's block assembler packs, ranked by signed modified fees within Core's default
     budgets, with paid-fee statistics. Returned by `GET /api/mempool-blocks/{index}`.
 
     Attributes:
@@ -1333,6 +1430,36 @@ class MempoolBlockContent(TypedDict):
     hash: MempoolBlockHash
     stats: MempoolBlock
     transactions: List[MempoolTxSummary]
+
+class _FeePriceRequired(TypedDict):
+    rate: FeeRate
+    minutes_counted: int
+
+class FeePrice(_FeePriceRequired, total=False):
+    """
+    A price for a place in a block in time, and how often it was enough lately. What a block took is
+    the rate its cheapest tenth paid at most (`tx_effective_fee_rate_p10`).
+
+    Attributes:
+        rate: sat/vB, rounded up to two digits, and never under the least the server's node takes
+        in_time: How often it was enough: of the minutes counted, the share at which a block took as little as this price said then, in time (0.937 is 93.7%, rounded down). Null while `minutes_counted` is under 1,440, a day's worth.
+        minutes_counted: Number of minutes counted: those of the last four weeks whose hour, or day, is over. For `within_hour`, only those this server followed the mempool in. Minutes close together share the same blocks: over a single day the share swings by some ten points.
+    """
+    in_time: Optional[float]
+
+class FeesNow(TypedDict):
+    """
+    What to pay now, and what a payment of 140 vbytes made now would get at each fee rate. A larger
+    one waits a little longer.
+
+    Attributes:
+        within_hour: What to pay to be in a block within the hour: just over the rate in the middle of the next block's room, and never under what half of the last 48 blocks took. While less than half a block waits, those 48 alone say it.
+        within_day: What to pay when a day is soon enough: just over what one in four of the last 48 blocks took. Never more than `within_hour`.
+        rates: A few dozen rates at most, the dearest first, closest together near the front of the queue. Between two, take the cheaper one's row: such a rate gets that or better. The last is the least the server's node takes.
+    """
+    within_hour: FeePrice
+    within_day: FeePrice
+    rates: List[RateNow]
 
 class BlockFeeRatesPreciseEntry(TypedDict):
     """
@@ -1428,6 +1555,37 @@ class HistoricalPrice(TypedDict):
     prices: List[PricePoint]
     exchangeRates: ExchangeRates
 
+class BlockSent(TypedDict):
+    """
+    What each of a block's transactions sent, in columns: each list has an entry for each transaction, in block order. The
+    coinbase, the miner's own, has none
+
+    Attributes:
+        time: The block's header time, in Unix seconds
+        price: USD price at the block, null before the first price (block 74,641, August 2010)
+        reward: Sats its miner got: new coins and fees
+        first_tx_index: The coinbase's number in the whole chain, as in the series `first_tx_index`: the first entry's is the next one, and `GET /api/tx-index/{index}` gives a number's ID
+        fee: Sats paid as fee
+        vsize: Virtual size, rounded up
+        inputs: How many outputs it spends
+        op_return: Whether it has an `OP_RETURN` output, one that only holds data
+        to: Who got what it sent
+        sent: Sats it sent to others: all its outputs but those to an address it spent from and `OP_RETURN` ones. An upper limit, as change to a new address counts
+        sender: The address of its first input, as a number that means something only inside this answer: 0 for the first seen in the block, 1 for the next. Its other inputs aren't compared, so two entries with different numbers can still have spent from the same address. An output without an address has a number of its own
+    """
+    height: Height
+    time: Timestamp
+    price: Optional[Dollars]
+    reward: Sats
+    first_tx_index: TxIndex
+    fee: List[Sats]
+    vsize: List[VSize]
+    inputs: List[int]
+    op_return: List[bool]
+    to: List[SentTo]
+    sent: List[Sats]
+    sender: List[int]
+
 class BlockRewardsEntry(TypedDict):
     """
     One time bucket of blocks.
@@ -1518,8 +1676,8 @@ class DayTxSample(TypedDict):
     Attributes:
         tx_index: Its number in the whole chain: `GET /api/tx-index/{index}` gives its ID
         time: Its block's header time, in Unix seconds: it can fall in the day before, or be earlier than the entry before it
-        sent: Sats it sent
-        addresses: How many different addresses it sent them to. An output without an address (bare multisig, an unknown script) counts in `sent` and not here, so this can be 0 beside it
+        sent: Sats it sent at most: change to a new address counts too
+        addresses: How many different addresses it sent them to, a new one for its change among them. An output without an address (bare multisig, an unknown script) counts in `sent` and not here, so this can be 0 beside it
     """
     tx_index: List[TxIndex]
     kind: List[DayTxKind]
@@ -1533,7 +1691,7 @@ class DayTxKindTotal(TypedDict):
 
     Attributes:
         count: How many
-        sent: Sats they sent
+        sent: Sats they sent at most: change to a new address counts too
     """
     kind: DayTxKind
     count: int
@@ -1546,8 +1704,8 @@ class DayTx(TypedDict):
     Attributes:
         tx_index: Its number in the whole chain: `GET /api/tx-index/{index}` gives its ID
         time: Its block's header time, in Unix seconds: it can fall in the day before
-        sent: Sats it sent
-        addresses: How many different addresses it sent them to. An output without an address (bare multisig, an unknown script) counts in `sent` and not here, so this can be 0 beside it
+        sent: Sats it sent at most: change to a new address counts too
+        addresses: How many different addresses it sent them to, a new one for its change among them. An output without an address (bare multisig, an unknown script) counts in `sent` and not here, so this can be 0 beside it
         input_value: Sats in all it spent: the sum of its inputs
         spends: The others of `largest` it spends outputs of, directly. That can be change the other sent back to itself. Empty for most
     """
@@ -1568,11 +1726,11 @@ class DayTxs(TypedDict):
         first: The day's first block
         last: Its last block: for a day not over, the latest
         count: How many transactions
-        sent: Sats they sent: all outputs but those to an address the transaction spent from and `OP_RETURN` ones. An upper limit, as change to a new address counts
+        sent: Sats they sent at most: all outputs but those to an address the transaction spent from and `OP_RETURN` ones. Change to a new address counts too, as the chain doesn't tell it from a payment
         kinds: The same by kind: all four, `token` first, adding up to the day
         every: The sample holds one transaction in this many
         sample: The `every`-th transaction of the day in the chain's order, the one `every` further on, and so on. `every` grows with a day that isn't over, so only a closed day keeps its rows
-        largest: The 150 that sent the most, largest first
+        largest: The 150 whose `sent` is largest, largest first. As that can be mostly change, they needn't be the day's largest payments
     """
     first: Height
     last: Height
@@ -1937,9 +2095,9 @@ class TxProgress(_TxProgressRequired, total=False):
     Attributes:
         first_seen: When this server's node first saw it waiting: null once that is no longer remembered.
         position: Its place in the line, while it waits. Null for the moment between a new block and the mempool following it, and so are `minutes`, `fee`, `vsize` and `bump`.
-        minutes: When it should be in a block, counted from now, while it waits in the next three blocks' worth of the line (`position.block` 0 to 2). Null further back, where a time is wrong too often, and when `early` and `late` would be over 6 hours apart: it may take hours or days. Null too until this server has followed the mempool for an hour without a gap of 5 minutes, and once its node hasn't answered for that long.
+        minutes: When it should be in a block, counted from now, while it waits in the next three blocks' worth of the line (`position.block` 0 to 2). Null further back, where a time is wrong too often, and when `early` and `late` would be over 6 hours apart: it may take hours or days. Null once ten blocks have passed it over, taking payments as cheap or cheaper since it came (or since the last one it is mined with did): a time told then was wrong more often than right. Null too until this server has followed the mempool for an hour without a gap of 5 minutes, and once its node hasn't answered for that long.
         fee: What it pays now, in all, while it waits (sats, not a rate)
-        vsize: Its size, while it waits (vbytes): an amount in sats over it is a rate in sat/vB
+        vsize: Its size as fee rates count it, while it waits (vbytes): an amount in sats over it is a rate in sat/vB. Larger than its weight / 4 where it holds many signature operations
         bump: What a new version of it would have to pay in place of `fee`, while it waits. Only whoever sent it can make one, not whoever is to receive it. Null when that can't be told: the server's operator ranks it, or one it waits with, by other than its fee.
         block: The block that holds it, once mined.
         replaced_by: What took its place, once replaced: the last version, when that one was replaced too.
@@ -2217,16 +2375,20 @@ class AuditDetail(TypedDict):
     fullrbfTxs: List[Txid]
     acceleratedTxs: List[Txid]
 
-class UtxoOrigins(TypedDict):
+class _UtxoOriginsRequired(TypedDict):
+    count: List[int]
+    supply: List[Bitcoin]
+
+class UtxoOrigins(_UtxoOriginsRequired, total=False):
     """
     Columnar unspent amounts by creation height, or by creation period.
 
     Attributes:
+        date: First day of each creation period, UTC, as the series at that index are dated. Read at an `index` of a day or longer alone: an epoch is its place in the lists, from 0, and so is a block; a shorter period starts its place times its length after 2009-01-01T00:00:00Z.
         count: Number of unspent outputs per creation height or period.
         supply: BTC held by the unspent outputs per creation height or period.
     """
-    count: List[int]
-    supply: List[Bitcoin]
+    date: Optional[List[Date]]
 
 class UtxoSet(TypedDict):
     """
@@ -2342,6 +2504,81 @@ class Urpd(TypedDict):
     in_loss: UrpdSide
     buckets: UrpdBuckets
 
+class PaidByType(TypedDict):
+    """
+    Bitcoin paid into outputs of each type.
+
+    Attributes:
+        p2pk: Uses pay-to-public-key outputs, with a 33- or 65-byte key.
+        p2pkh: Uses pay-to-public-key-hash outputs.
+        p2ms: Uses bare pay-to-multisig outputs.
+        p2sh: Uses pay-to-script-hash outputs.
+        p2wpkh: Uses version-0 pay-to-witness-public-key-hash outputs.
+        p2wsh: Uses version-0 pay-to-witness-script-hash outputs.
+        p2tr: Uses pay-to-Taproot outputs.
+        p2a: Uses pay-to-Anchor outputs.
+        empty_script: Uses outputs with an empty locking script.
+        unknown_script: Uses outputs that do not match another recognized locking-script type.
+        op_return: Paid into `OP_RETURN` outputs, which nobody can spend.
+    """
+    p2pk: Bitcoin
+    p2pkh: Bitcoin
+    p2ms: Bitcoin
+    p2sh: Bitcoin
+    p2wpkh: Bitcoin
+    p2wsh: Bitcoin
+    p2tr: Bitcoin
+    p2a: Bitcoin
+    empty_script: Bitcoin
+    unknown_script: Bitcoin
+    op_return: Bitcoin
+
+class TypeFlows(TypedDict):
+    """
+    Where the coins of one type went: `spent` is `returned`, `fees` and all of `to` together.
+
+    Attributes:
+        spent: All that was spent of the type: its `*_transfer_volume`.
+        returned: What went back to an address it was spent from, in the same payment. Change to a new address can't be told from a payment, so it is in `to`.
+        fees: What was paid to miners as fees.
+        to: The rest, by the type it was paid to, the same one included.
+    """
+    spent: Bitcoin
+    returned: Bitcoin
+    fees: Bitcoin
+    to: PaidByType
+
+class SpendableType(TypedDict):
+    """
+    Attributes:
+        p2pk: Uses pay-to-public-key outputs, with a 33- or 65-byte key.
+        p2pkh: Uses pay-to-public-key-hash outputs.
+        p2ms: Uses bare pay-to-multisig outputs.
+        p2sh: Uses pay-to-script-hash outputs.
+        p2wpkh: Uses version-0 pay-to-witness-public-key-hash outputs.
+        p2wsh: Uses version-0 pay-to-witness-script-hash outputs.
+        p2tr: Uses pay-to-Taproot outputs.
+        p2a: Uses pay-to-Anchor outputs.
+        empty_script: Uses outputs with an empty locking script.
+        unknown_script: Uses outputs that do not match another recognized locking-script type.
+    """
+    p2pk: TypeFlows
+    p2pkh: TypeFlows
+    p2ms: TypeFlows
+    p2sh: TypeFlows
+    p2wpkh: TypeFlows
+    p2wsh: TypeFlows
+    p2tr: TypeFlows
+    p2a: TypeFlows
+    empty_script: TypeFlows
+    unknown_script: TypeFlows
+
+# Where the coins spent in blocks `first` through `last` went: which types of output they were spent from and which they were paid to, the same type included, in BTC.
+#
+# A payment of several types of input doesn't say which of them paid which output: what each type gives is shared among
+# all that the payment pays, in proportion.
+UtxoSetFlows = TypedDict("UtxoSetFlows", {"first": Height, "last": Height, "hash": BlockHash, "date": Date, "from": SpendableType, "coinbase": PaidByType})
+
 class ExposedBalanceBins(TypedDict):
     """
     Columnar balance bins from 1 satoshi to the 21M BTC cap, each 1/64 of a decade wide (3.7%):
@@ -2375,6 +2612,41 @@ class ExposedBalances(TypedDict):
     count: int
     supply: Bitcoin
     bins: ExposedBalanceBins
+
+class _CoinsRequired(TypedDict):
+    where: str
+    height: Height
+    hash: BlockHash
+    date: Date
+    btc: Bitcoin
+    outputs: int
+    undecided_btc: Bitcoin
+
+class Coins(_CoinsRequired, total=False):
+    """
+    The coins unspent after a block that match a rule, added up. Dollar values are null before the
+    first price (block 74,641, August 2010) and on a chain without prices.
+
+    Attributes:
+        where: The rule, as asked.
+        height: The block the rule was asked at.
+        date: UTC date of the block's monotonic timestamp (the running maximum of block times).
+        price: Dollar price of a bitcoin at the block.
+        btc: BTC the matching coins hold.
+        share_of_all_bitcoin_pct: Their part of all unspent bitcoin, in percent.
+        average_paid: Dollar price when they last moved, averaged by the BTC they hold. Null when none match.
+        cost_usd: Their value in dollars when each last moved.
+        worth_usd: Their value in dollars at the block.
+        profit_usd: `worth_usd - cost_usd`: negative for a loss.
+        outputs: Number of matching unspent outputs.
+        undecided_btc: BTC the rule has no answer for, such as where it divides by a price of 0: in none of the sums.
+    """
+    price: Optional[Dollars]
+    share_of_all_bitcoin_pct: Optional[float]
+    average_paid: Optional[Dollars]
+    cost_usd: Optional[Dollars]
+    worth_usd: Optional[Dollars]
+    profit_usd: Optional[Dollars]
 
 class _AddressHoldingsRequired(TypedDict):
     count: int
@@ -2741,6 +3013,41 @@ class AddressStats(TypedDict):
     mempool_stats: AddressMempoolStats
     balance: Sats
 
+class _AddressLookAlikeRequired(TypedDict):
+    address: Address
+    like: Address
+
+class AddressLookAlike(_AddressLookAlikeRequired, total=False):
+    """
+    An address that starts and ends like another one: which of the two is genuine isn't known
+
+    Attributes:
+        address: The address in this transaction
+        like: The address it looks like
+        like_height: Height of the block of the oldest of these transactions that names `like`. Absent while that one waits in the mempool, and when `like` is the address asked for
+    """
+    like_height: Optional[Height]
+
+class _AddressTxBriefRequired(TypedDict):
+    txid: Txid
+    look_alikes: List[AddressLookAlike]
+
+class AddressTxBrief(_AddressTxBriefRequired, total=False):
+    """
+    One of an address's latest transactions: what it did to the address's balance, and the addresses in it that look like others
+
+    Attributes:
+        height: Height of its block. Absent while it waits in the mempool
+        time: Time of its block. Absent while it waits in the mempool
+        value: What the address received less what it spent (sats): negative when it spent more. Absent while what a waiting transaction spends is still being looked up
+        paid_itself: `true` when the address only paid itself: every coin the transaction spends and every amount it pays is the address's own, those of 0 sats aside. It has less by the fee alone, which is `-value`. Absent otherwise
+        look_alikes: Addresses in it that start and end like the one asked for, or like an address in another of these transactions. Those like the one asked for come first
+    """
+    height: Optional[Height]
+    time: Optional[Timestamp]
+    value: Optional[int]
+    paid_itself: bool
+
 class _AddressHistoryRequired(TypedDict):
     address: Address
     opening_sat: int
@@ -2754,17 +3061,18 @@ class _AddressHistoryRequired(TypedDict):
 
 class AddressHistory(_AddressHistoryRequired, total=False):
     """
-    JSON response of `GET /api/address/{address}/history`: an address's payments, newest first.
+    JSON response of `GET /api/address/{address}/history`: an address's payments, newest first, or oldest first with
+    `order=oldest`.
 
     Attributes:
         opening_sat: The address's balance before the oldest row, in satoshis. `null` when it isn't known.
         closing_sat: The address's balance after the newest row, in satoshis: `opening_sat` plus every `change_sat`. `null` when it isn't known.
-        more: Whether older rows of what was asked are left: ask again with `after_txid`, the last row's `txid`. Rows not in a block yet are all on the first page.
+        more: Whether more rows of what was asked are left, older ones, or with `order=oldest` newer ones: ask again with `after_txid`, the last row's `txid`. Rows not in a block yet are all on one page: the first, or with `order=oldest` the last.
         columns: The name of each cell of a row.
-        rows: One row per transaction that pays the address or spends from it, newest first, its cells in the order of `columns`. `null` is no value, never zero.
+        rows: One row per transaction that pays the address or spends from it, in the order asked, its cells in the order of `columns`. `null` is no value, never zero.
         unit: What each column holds, by its name.
-        unfinished: The first rows, when their transactions aren't in a block yet: they can still change or go. `null` when every row is in a block.
-        waiting_left_out: How many payments not in a block yet are left out: all of them when there are more than 100, else 0. (Those an `end` leaves out aren't counted.)
+        unfinished: The first rows, or with `order=oldest` the last, when their transactions aren't in a block yet: they can still change or go. `null` when every row is in a block.
+        waiting_left_out: How many payments not in a block yet are left out of the page they belong on: all of them when there are more than 100, else 0. (Those an `end` leaves out aren't counted.)
         note: That payments not in a block yet are left out, when some are; how far off exchanges' prices Bitview's own can be, and where there is no price yet. Absent when none applies.
     """
     note: Optional[str]
@@ -3194,6 +3502,8 @@ class SeriesData(Generic[T]):
     start: int
     end: int
     data: List[T]
+    #: Of a series a bulk answer couldn't give, why: reading anything else here raises it.
+    error: Optional[ItemError] = None
 
     @property
     def is_date_based(self) -> bool:
@@ -3261,6 +3571,25 @@ def _series_data(raw: Dict[str, Any]) -> AnySeriesData:
     one the server adds is left out, one it drops is None."""
     cls = DateSeriesData if raw['index'] in _CALENDARS else SeriesData
     return cls(**{field.name: raw.get(field.name) for field in fields(cls)})
+
+
+class _RefusedSeries(SeriesData[Any]):
+    """An item of a bulk answer the server couldn't give: it has none of the fields but `error`, and raises it when one is read."""
+
+    def __init__(self, error: ItemError):
+        self.error = error
+
+    def __getattr__(self, name: str) -> Any:
+        if name.startswith("__") or self.error is None:
+            raise AttributeError(name)
+        raise BitviewError(self.error["message"], code=self.error["code"])
+
+    def __repr__(self) -> str:
+        return f"SeriesData(error={self.error!r})"
+
+
+def _series_item(raw: Dict[str, Any]) -> AnySeriesData:
+    return _RefusedSeries(raw["error"]) if "error" in raw else _series_data(raw)
 
 
 _Bound = Union[int, date, datetime]
@@ -3472,42 +3801,43 @@ _i3 = ('minute10', 'minute30', 'hour1', 'hour4', 'hour12', 'day1', 'day3', 'week
 _i4 = ('minute10', 'minute30', 'hour1', 'hour4', 'hour12', 'day1', 'day3', 'week1', 'month1', 'month3', 'month6', 'year1', 'year10', 'halving_epoch', 'difficulty_epoch')
 _i5 = ('minute10', 'minute30', 'hour1', 'hour4', 'hour12', 'day1', 'day3', 'week1', 'month1', 'month3', 'month6', 'year1', 'year10', 'halving_epoch', 'difficulty_epoch')
 _i6 = ('minute10', 'minute30', 'hour1', 'hour4', 'hour12', 'day1', 'day3', 'week1', 'month1', 'month3', 'month6', 'year1', 'year10', 'halving_epoch', 'difficulty_epoch')
-_i7 = ('day1', 'week1', 'month1', 'year1', 'height')
-_i8 = ('day1', 'height')
-_i9 = ('minute10',)
-_i10 = ('minute30',)
-_i11 = ('hour1',)
-_i12 = ('hour4',)
-_i13 = ('hour12',)
-_i14 = ('day1',)
-_i15 = ('day3',)
-_i16 = ('week1',)
-_i17 = ('month1',)
-_i18 = ('month3',)
-_i19 = ('month6',)
-_i20 = ('year1',)
-_i21 = ('year10',)
-_i22 = ('halving_epoch',)
-_i23 = ('difficulty_epoch',)
-_i24 = ('height',)
+_i7 = ('minute10', 'minute30', 'hour1', 'hour4', 'hour12', 'day1', 'day3', 'week1', 'month1', 'month3', 'month6', 'year1', 'year10', 'halving_epoch', 'difficulty_epoch')
+_i8 = ('day1', 'week1', 'month1', 'year1', 'height')
+_i9 = ('day1', 'height')
+_i10 = ('minute10',)
+_i11 = ('minute30',)
+_i12 = ('hour1',)
+_i13 = ('hour4',)
+_i14 = ('hour12',)
+_i15 = ('day1',)
+_i16 = ('day3',)
+_i17 = ('week1',)
+_i18 = ('month1',)
+_i19 = ('month3',)
+_i20 = ('month6',)
+_i21 = ('year1',)
+_i22 = ('year10',)
+_i23 = ('halving_epoch',)
+_i24 = ('difficulty_epoch',)
 _i25 = ('height',)
-_i26 = ('tx_index',)
-_i27 = ('txin_index',)
+_i26 = ('height',)
+_i27 = ('tx_index',)
 _i28 = ('txin_index',)
-_i29 = ('txout_index',)
+_i29 = ('txin_index',)
 _i30 = ('txout_index',)
-_i31 = ('empty_script_output_index',)
-_i32 = ('op_return_output_index',)
-_i33 = ('p2a_address_index',)
-_i34 = ('p2ms_output_index',)
-_i35 = ('p2pk33_address_index',)
-_i36 = ('p2pk65_address_index',)
-_i37 = ('p2pkh_address_index',)
-_i38 = ('p2sh_address_index',)
-_i39 = ('p2tr_address_index',)
-_i40 = ('p2wpkh_address_index',)
-_i41 = ('p2wsh_address_index',)
-_i42 = ('unknown_script_output_index',)
+_i31 = ('txout_index',)
+_i32 = ('empty_script_output_index',)
+_i33 = ('op_return_output_index',)
+_i34 = ('p2a_address_index',)
+_i35 = ('p2ms_output_index',)
+_i36 = ('p2pk33_address_index',)
+_i37 = ('p2pk65_address_index',)
+_i38 = ('p2pkh_address_index',)
+_i39 = ('p2sh_address_index',)
+_i40 = ('p2tr_address_index',)
+_i41 = ('p2wpkh_address_index',)
+_i42 = ('p2wsh_address_index',)
+_i43 = ('unknown_script_output_index',)
 
 def _endpoint(c: BitviewClient, n: str, i: Index) -> Union[SeriesEndpoint[Any], DateSeriesEndpoint[Any]]:
     """The endpoint for any index: with date helpers for a date-based one."""
@@ -3674,11 +4004,21 @@ class SeriesPattern6(Generic[T]):
 
 class _SeriesPattern7By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def day1(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'day1')
-    def week1(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'week1')
-    def month1(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'month1')
-    def year1(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'year1')
-    def height(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'height')
+    def minute10(self) -> DateSeriesEndpoint[Optional[T]]: return DateSeriesEndpoint(self._c, self._n, 'minute10')
+    def minute30(self) -> DateSeriesEndpoint[Optional[T]]: return DateSeriesEndpoint(self._c, self._n, 'minute30')
+    def hour1(self) -> DateSeriesEndpoint[Optional[T]]: return DateSeriesEndpoint(self._c, self._n, 'hour1')
+    def hour4(self) -> DateSeriesEndpoint[Optional[T]]: return DateSeriesEndpoint(self._c, self._n, 'hour4')
+    def hour12(self) -> DateSeriesEndpoint[Optional[T]]: return DateSeriesEndpoint(self._c, self._n, 'hour12')
+    def day1(self) -> DateSeriesEndpoint[Optional[T]]: return DateSeriesEndpoint(self._c, self._n, 'day1')
+    def day3(self) -> DateSeriesEndpoint[Optional[T]]: return DateSeriesEndpoint(self._c, self._n, 'day3')
+    def week1(self) -> DateSeriesEndpoint[Optional[T]]: return DateSeriesEndpoint(self._c, self._n, 'week1')
+    def month1(self) -> DateSeriesEndpoint[Optional[T]]: return DateSeriesEndpoint(self._c, self._n, 'month1')
+    def month3(self) -> DateSeriesEndpoint[Optional[T]]: return DateSeriesEndpoint(self._c, self._n, 'month3')
+    def month6(self) -> DateSeriesEndpoint[Optional[T]]: return DateSeriesEndpoint(self._c, self._n, 'month6')
+    def year1(self) -> DateSeriesEndpoint[Optional[T]]: return DateSeriesEndpoint(self._c, self._n, 'year1')
+    def year10(self) -> DateSeriesEndpoint[Optional[T]]: return DateSeriesEndpoint(self._c, self._n, 'year10')
+    def halving_epoch(self) -> SeriesEndpoint[Optional[T]]: return SeriesEndpoint(self._c, self._n, 'halving_epoch')
+    def difficulty_epoch(self) -> SeriesEndpoint[Optional[T]]: return SeriesEndpoint(self._c, self._n, 'difficulty_epoch')
 
 class SeriesPattern7(Generic[T]):
     by: _SeriesPattern7By[T]
@@ -3686,11 +4026,14 @@ class SeriesPattern7(Generic[T]):
     @property
     def name(self) -> str: return self._n
     def indexes(self) -> List[str]: return list(_i7)
-    def get(self, index: Index) -> Optional[Union[SeriesEndpoint[T], DateSeriesEndpoint[T]]]: return _endpoint(self.by._c, self._n, index) if index in _i7 else None
+    def get(self, index: Index) -> Optional[Union[SeriesEndpoint[Optional[T]], DateSeriesEndpoint[Optional[T]]]]: return _endpoint(self.by._c, self._n, index) if index in _i7 else None
 
 class _SeriesPattern8By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
     def day1(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'day1')
+    def week1(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'week1')
+    def month1(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'month1')
+    def year1(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'year1')
     def height(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'height')
 
 class SeriesPattern8(Generic[T]):
@@ -3703,7 +4046,8 @@ class SeriesPattern8(Generic[T]):
 
 class _SeriesPattern9By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def minute10(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'minute10')
+    def day1(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'day1')
+    def height(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'height')
 
 class SeriesPattern9(Generic[T]):
     by: _SeriesPattern9By[T]
@@ -3715,7 +4059,7 @@ class SeriesPattern9(Generic[T]):
 
 class _SeriesPattern10By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def minute30(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'minute30')
+    def minute10(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'minute10')
 
 class SeriesPattern10(Generic[T]):
     by: _SeriesPattern10By[T]
@@ -3727,7 +4071,7 @@ class SeriesPattern10(Generic[T]):
 
 class _SeriesPattern11By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def hour1(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'hour1')
+    def minute30(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'minute30')
 
 class SeriesPattern11(Generic[T]):
     by: _SeriesPattern11By[T]
@@ -3739,7 +4083,7 @@ class SeriesPattern11(Generic[T]):
 
 class _SeriesPattern12By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def hour4(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'hour4')
+    def hour1(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'hour1')
 
 class SeriesPattern12(Generic[T]):
     by: _SeriesPattern12By[T]
@@ -3751,7 +4095,7 @@ class SeriesPattern12(Generic[T]):
 
 class _SeriesPattern13By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def hour12(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'hour12')
+    def hour4(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'hour4')
 
 class SeriesPattern13(Generic[T]):
     by: _SeriesPattern13By[T]
@@ -3763,7 +4107,7 @@ class SeriesPattern13(Generic[T]):
 
 class _SeriesPattern14By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def day1(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'day1')
+    def hour12(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'hour12')
 
 class SeriesPattern14(Generic[T]):
     by: _SeriesPattern14By[T]
@@ -3775,7 +4119,7 @@ class SeriesPattern14(Generic[T]):
 
 class _SeriesPattern15By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def day3(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'day3')
+    def day1(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'day1')
 
 class SeriesPattern15(Generic[T]):
     by: _SeriesPattern15By[T]
@@ -3787,7 +4131,7 @@ class SeriesPattern15(Generic[T]):
 
 class _SeriesPattern16By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def week1(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'week1')
+    def day3(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'day3')
 
 class SeriesPattern16(Generic[T]):
     by: _SeriesPattern16By[T]
@@ -3799,7 +4143,7 @@ class SeriesPattern16(Generic[T]):
 
 class _SeriesPattern17By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def month1(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'month1')
+    def week1(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'week1')
 
 class SeriesPattern17(Generic[T]):
     by: _SeriesPattern17By[T]
@@ -3811,7 +4155,7 @@ class SeriesPattern17(Generic[T]):
 
 class _SeriesPattern18By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def month3(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'month3')
+    def month1(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'month1')
 
 class SeriesPattern18(Generic[T]):
     by: _SeriesPattern18By[T]
@@ -3823,7 +4167,7 @@ class SeriesPattern18(Generic[T]):
 
 class _SeriesPattern19By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def month6(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'month6')
+    def month3(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'month3')
 
 class SeriesPattern19(Generic[T]):
     by: _SeriesPattern19By[T]
@@ -3835,7 +4179,7 @@ class SeriesPattern19(Generic[T]):
 
 class _SeriesPattern20By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def year1(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'year1')
+    def month6(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'month6')
 
 class SeriesPattern20(Generic[T]):
     by: _SeriesPattern20By[T]
@@ -3847,7 +4191,7 @@ class SeriesPattern20(Generic[T]):
 
 class _SeriesPattern21By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def year10(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'year10')
+    def year1(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'year1')
 
 class SeriesPattern21(Generic[T]):
     by: _SeriesPattern21By[T]
@@ -3859,7 +4203,7 @@ class SeriesPattern21(Generic[T]):
 
 class _SeriesPattern22By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def halving_epoch(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'halving_epoch')
+    def year10(self) -> DateSeriesEndpoint[T]: return DateSeriesEndpoint(self._c, self._n, 'year10')
 
 class SeriesPattern22(Generic[T]):
     by: _SeriesPattern22By[T]
@@ -3871,7 +4215,7 @@ class SeriesPattern22(Generic[T]):
 
 class _SeriesPattern23By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def difficulty_epoch(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'difficulty_epoch')
+    def halving_epoch(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'halving_epoch')
 
 class SeriesPattern23(Generic[T]):
     by: _SeriesPattern23By[T]
@@ -3883,7 +4227,7 @@ class SeriesPattern23(Generic[T]):
 
 class _SeriesPattern24By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def height(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'height')
+    def difficulty_epoch(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'difficulty_epoch')
 
 class SeriesPattern24(Generic[T]):
     by: _SeriesPattern24By[T]
@@ -3895,7 +4239,7 @@ class SeriesPattern24(Generic[T]):
 
 class _SeriesPattern25By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def height(self) -> SeriesEndpoint[Optional[T]]: return SeriesEndpoint(self._c, self._n, 'height')
+    def height(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'height')
 
 class SeriesPattern25(Generic[T]):
     by: _SeriesPattern25By[T]
@@ -3903,11 +4247,11 @@ class SeriesPattern25(Generic[T]):
     @property
     def name(self) -> str: return self._n
     def indexes(self) -> List[str]: return list(_i25)
-    def get(self, index: Index) -> Optional[Union[SeriesEndpoint[Optional[T]], DateSeriesEndpoint[Optional[T]]]]: return _endpoint(self.by._c, self._n, index) if index in _i25 else None
+    def get(self, index: Index) -> Optional[Union[SeriesEndpoint[T], DateSeriesEndpoint[T]]]: return _endpoint(self.by._c, self._n, index) if index in _i25 else None
 
 class _SeriesPattern26By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def tx_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'tx_index')
+    def height(self) -> SeriesEndpoint[Optional[T]]: return SeriesEndpoint(self._c, self._n, 'height')
 
 class SeriesPattern26(Generic[T]):
     by: _SeriesPattern26By[T]
@@ -3915,11 +4259,11 @@ class SeriesPattern26(Generic[T]):
     @property
     def name(self) -> str: return self._n
     def indexes(self) -> List[str]: return list(_i26)
-    def get(self, index: Index) -> Optional[Union[SeriesEndpoint[T], DateSeriesEndpoint[T]]]: return _endpoint(self.by._c, self._n, index) if index in _i26 else None
+    def get(self, index: Index) -> Optional[Union[SeriesEndpoint[Optional[T]], DateSeriesEndpoint[Optional[T]]]]: return _endpoint(self.by._c, self._n, index) if index in _i26 else None
 
 class _SeriesPattern27By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def txin_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'txin_index')
+    def tx_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'tx_index')
 
 class SeriesPattern27(Generic[T]):
     by: _SeriesPattern27By[T]
@@ -3931,7 +4275,7 @@ class SeriesPattern27(Generic[T]):
 
 class _SeriesPattern28By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def txin_index(self) -> SeriesEndpoint[Optional[T]]: return SeriesEndpoint(self._c, self._n, 'txin_index')
+    def txin_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'txin_index')
 
 class SeriesPattern28(Generic[T]):
     by: _SeriesPattern28By[T]
@@ -3939,11 +4283,11 @@ class SeriesPattern28(Generic[T]):
     @property
     def name(self) -> str: return self._n
     def indexes(self) -> List[str]: return list(_i28)
-    def get(self, index: Index) -> Optional[Union[SeriesEndpoint[Optional[T]], DateSeriesEndpoint[Optional[T]]]]: return _endpoint(self.by._c, self._n, index) if index in _i28 else None
+    def get(self, index: Index) -> Optional[Union[SeriesEndpoint[T], DateSeriesEndpoint[T]]]: return _endpoint(self.by._c, self._n, index) if index in _i28 else None
 
 class _SeriesPattern29By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def txout_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'txout_index')
+    def txin_index(self) -> SeriesEndpoint[Optional[T]]: return SeriesEndpoint(self._c, self._n, 'txin_index')
 
 class SeriesPattern29(Generic[T]):
     by: _SeriesPattern29By[T]
@@ -3951,11 +4295,11 @@ class SeriesPattern29(Generic[T]):
     @property
     def name(self) -> str: return self._n
     def indexes(self) -> List[str]: return list(_i29)
-    def get(self, index: Index) -> Optional[Union[SeriesEndpoint[T], DateSeriesEndpoint[T]]]: return _endpoint(self.by._c, self._n, index) if index in _i29 else None
+    def get(self, index: Index) -> Optional[Union[SeriesEndpoint[Optional[T]], DateSeriesEndpoint[Optional[T]]]]: return _endpoint(self.by._c, self._n, index) if index in _i29 else None
 
 class _SeriesPattern30By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def txout_index(self) -> SeriesEndpoint[Optional[T]]: return SeriesEndpoint(self._c, self._n, 'txout_index')
+    def txout_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'txout_index')
 
 class SeriesPattern30(Generic[T]):
     by: _SeriesPattern30By[T]
@@ -3963,11 +4307,11 @@ class SeriesPattern30(Generic[T]):
     @property
     def name(self) -> str: return self._n
     def indexes(self) -> List[str]: return list(_i30)
-    def get(self, index: Index) -> Optional[Union[SeriesEndpoint[Optional[T]], DateSeriesEndpoint[Optional[T]]]]: return _endpoint(self.by._c, self._n, index) if index in _i30 else None
+    def get(self, index: Index) -> Optional[Union[SeriesEndpoint[T], DateSeriesEndpoint[T]]]: return _endpoint(self.by._c, self._n, index) if index in _i30 else None
 
 class _SeriesPattern31By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def empty_script_output_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'empty_script_output_index')
+    def txout_index(self) -> SeriesEndpoint[Optional[T]]: return SeriesEndpoint(self._c, self._n, 'txout_index')
 
 class SeriesPattern31(Generic[T]):
     by: _SeriesPattern31By[T]
@@ -3975,11 +4319,11 @@ class SeriesPattern31(Generic[T]):
     @property
     def name(self) -> str: return self._n
     def indexes(self) -> List[str]: return list(_i31)
-    def get(self, index: Index) -> Optional[Union[SeriesEndpoint[T], DateSeriesEndpoint[T]]]: return _endpoint(self.by._c, self._n, index) if index in _i31 else None
+    def get(self, index: Index) -> Optional[Union[SeriesEndpoint[Optional[T]], DateSeriesEndpoint[Optional[T]]]]: return _endpoint(self.by._c, self._n, index) if index in _i31 else None
 
 class _SeriesPattern32By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def op_return_output_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'op_return_output_index')
+    def empty_script_output_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'empty_script_output_index')
 
 class SeriesPattern32(Generic[T]):
     by: _SeriesPattern32By[T]
@@ -3991,7 +4335,7 @@ class SeriesPattern32(Generic[T]):
 
 class _SeriesPattern33By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def p2a_address_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'p2a_address_index')
+    def op_return_output_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'op_return_output_index')
 
 class SeriesPattern33(Generic[T]):
     by: _SeriesPattern33By[T]
@@ -4003,7 +4347,7 @@ class SeriesPattern33(Generic[T]):
 
 class _SeriesPattern34By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def p2ms_output_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'p2ms_output_index')
+    def p2a_address_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'p2a_address_index')
 
 class SeriesPattern34(Generic[T]):
     by: _SeriesPattern34By[T]
@@ -4015,7 +4359,7 @@ class SeriesPattern34(Generic[T]):
 
 class _SeriesPattern35By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def p2pk33_address_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'p2pk33_address_index')
+    def p2ms_output_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'p2ms_output_index')
 
 class SeriesPattern35(Generic[T]):
     by: _SeriesPattern35By[T]
@@ -4027,7 +4371,7 @@ class SeriesPattern35(Generic[T]):
 
 class _SeriesPattern36By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def p2pk65_address_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'p2pk65_address_index')
+    def p2pk33_address_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'p2pk33_address_index')
 
 class SeriesPattern36(Generic[T]):
     by: _SeriesPattern36By[T]
@@ -4039,7 +4383,7 @@ class SeriesPattern36(Generic[T]):
 
 class _SeriesPattern37By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def p2pkh_address_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'p2pkh_address_index')
+    def p2pk65_address_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'p2pk65_address_index')
 
 class SeriesPattern37(Generic[T]):
     by: _SeriesPattern37By[T]
@@ -4051,7 +4395,7 @@ class SeriesPattern37(Generic[T]):
 
 class _SeriesPattern38By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def p2sh_address_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'p2sh_address_index')
+    def p2pkh_address_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'p2pkh_address_index')
 
 class SeriesPattern38(Generic[T]):
     by: _SeriesPattern38By[T]
@@ -4063,7 +4407,7 @@ class SeriesPattern38(Generic[T]):
 
 class _SeriesPattern39By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def p2tr_address_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'p2tr_address_index')
+    def p2sh_address_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'p2sh_address_index')
 
 class SeriesPattern39(Generic[T]):
     by: _SeriesPattern39By[T]
@@ -4075,7 +4419,7 @@ class SeriesPattern39(Generic[T]):
 
 class _SeriesPattern40By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def p2wpkh_address_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'p2wpkh_address_index')
+    def p2tr_address_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'p2tr_address_index')
 
 class SeriesPattern40(Generic[T]):
     by: _SeriesPattern40By[T]
@@ -4087,7 +4431,7 @@ class SeriesPattern40(Generic[T]):
 
 class _SeriesPattern41By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def p2wsh_address_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'p2wsh_address_index')
+    def p2wpkh_address_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'p2wpkh_address_index')
 
 class SeriesPattern41(Generic[T]):
     by: _SeriesPattern41By[T]
@@ -4099,7 +4443,7 @@ class SeriesPattern41(Generic[T]):
 
 class _SeriesPattern42By(Generic[T]):
     def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
-    def unknown_script_output_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'unknown_script_output_index')
+    def p2wsh_address_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'p2wsh_address_index')
 
 class SeriesPattern42(Generic[T]):
     by: _SeriesPattern42By[T]
@@ -4108,6 +4452,18 @@ class SeriesPattern42(Generic[T]):
     def name(self) -> str: return self._n
     def indexes(self) -> List[str]: return list(_i42)
     def get(self, index: Index) -> Optional[Union[SeriesEndpoint[T], DateSeriesEndpoint[T]]]: return _endpoint(self.by._c, self._n, index) if index in _i42 else None
+
+class _SeriesPattern43By(Generic[T]):
+    def __init__(self, c: BitviewClient, n: str): self._c, self._n = c, n
+    def unknown_script_output_index(self) -> SeriesEndpoint[T]: return SeriesEndpoint(self._c, self._n, 'unknown_script_output_index')
+
+class SeriesPattern43(Generic[T]):
+    by: _SeriesPattern43By[T]
+    def __init__(self, c: BitviewClient, n: str): self._n, self.by = n, _SeriesPattern43By(c, n)
+    @property
+    def name(self) -> str: return self._n
+    def indexes(self) -> List[str]: return list(_i43)
+    def get(self, index: Index) -> Optional[Union[SeriesEndpoint[T], DateSeriesEndpoint[T]]]: return _endpoint(self.by._c, self._n, index) if index in _i43 else None
 
 class _Child:
     """A series-tree child, materialized on first access. Its series name (a leaf) or base (a node)
@@ -4174,29 +4530,29 @@ G = TypeVar('G')
 H = TypeVar('H')
 
 class Awake(_Node):
-    index: SeriesPattern14[Optional[Float]] = _at(SeriesPattern14, '*_index')
-    short_term_cloud_position: SeriesPattern14[Optional[Float]] = _at(SeriesPattern14, '*_short_term_cloud_position')
-    long_term_cloud_position: SeriesPattern14[Optional[Float]] = _at(SeriesPattern14, '*_long_term_cloud_position')
-    mood: SeriesPattern14[Optional[Mood]] = _at(SeriesPattern14, '*_mood')
-    extreme: SeriesPattern14[Optional[Flag]] = _at(SeriesPattern14, '*_extreme')
-    mood_days: SeriesPattern14[Optional[Days]] = _at(SeriesPattern14, '*_mood_days')
+    index: SeriesPattern15[Optional[Float]] = _at(SeriesPattern15, '*_index')
+    short_term_cloud_position: SeriesPattern15[Optional[Float]] = _at(SeriesPattern15, '*_short_term_cloud_position')
+    long_term_cloud_position: SeriesPattern15[Optional[Float]] = _at(SeriesPattern15, '*_long_term_cloud_position')
+    mood: SeriesPattern15[Optional[Mood]] = _at(SeriesPattern15, '*_mood')
+    extreme: SeriesPattern15[Optional[Flag]] = _at(SeriesPattern15, '*_extreme')
+    mood_days: SeriesPattern15[Optional[Days]] = _at(SeriesPattern15, '*_mood_days')
 
 
 class PendulumSeries(_Node):
-    index: SeriesPattern14[Optional[Float]] = _at(SeriesPattern14, '*_index')
-    index_at_extreme_low: SeriesPattern14[Optional[Float]] = _at(SeriesPattern14, '*_index_at_extreme_low')
-    index_at_extreme_high: SeriesPattern14[Optional[Float]] = _at(SeriesPattern14, '*_index_at_extreme_high')
-    short_term_cloud_position: SeriesPattern14[Optional[Float]] = _at(SeriesPattern14, '*_short_term_cloud_position')
-    long_term_cloud_position: SeriesPattern14[Optional[Float]] = _at(SeriesPattern14, '*_long_term_cloud_position')
-    short_term_cloud_low_price: SeriesPattern14[Optional[Dollars]] = _at(SeriesPattern14, '*_short_term_cloud_low_price')
-    short_term_cloud_high_price: SeriesPattern14[Optional[Dollars]] = _at(SeriesPattern14, '*_short_term_cloud_high_price')
-    long_term_cloud_low_price: SeriesPattern14[Optional[Dollars]] = _at(SeriesPattern14, '*_long_term_cloud_low_price')
-    long_term_cloud_high_price: SeriesPattern14[Optional[Dollars]] = _at(SeriesPattern14, '*_long_term_cloud_high_price')
-    extreme_low_price: SeriesPattern14[Optional[Dollars]] = _at(SeriesPattern14, '*_extreme_low_price')
-    extreme_high_price: SeriesPattern14[Optional[Dollars]] = _at(SeriesPattern14, '*_extreme_high_price')
-    mood: SeriesPattern14[Optional[Mood]] = _at(SeriesPattern14, '*_mood')
-    mood_days: SeriesPattern14[Optional[Days]] = _at(SeriesPattern14, '*_mood_days')
-    extreme: SeriesPattern14[Optional[Flag]] = _at(SeriesPattern14, '*_extreme')
+    index: SeriesPattern15[Optional[Float]] = _at(SeriesPattern15, '*_index')
+    index_at_extreme_low: SeriesPattern15[Optional[Float]] = _at(SeriesPattern15, '*_index_at_extreme_low')
+    index_at_extreme_high: SeriesPattern15[Optional[Float]] = _at(SeriesPattern15, '*_index_at_extreme_high')
+    short_term_cloud_position: SeriesPattern15[Optional[Float]] = _at(SeriesPattern15, '*_short_term_cloud_position')
+    long_term_cloud_position: SeriesPattern15[Optional[Float]] = _at(SeriesPattern15, '*_long_term_cloud_position')
+    short_term_cloud_low_price: SeriesPattern15[Optional[Dollars]] = _at(SeriesPattern15, '*_short_term_cloud_low_price')
+    short_term_cloud_high_price: SeriesPattern15[Optional[Dollars]] = _at(SeriesPattern15, '*_short_term_cloud_high_price')
+    long_term_cloud_low_price: SeriesPattern15[Optional[Dollars]] = _at(SeriesPattern15, '*_long_term_cloud_low_price')
+    long_term_cloud_high_price: SeriesPattern15[Optional[Dollars]] = _at(SeriesPattern15, '*_long_term_cloud_high_price')
+    extreme_low_price: SeriesPattern15[Optional[Dollars]] = _at(SeriesPattern15, '*_extreme_low_price')
+    extreme_high_price: SeriesPattern15[Optional[Dollars]] = _at(SeriesPattern15, '*_extreme_high_price')
+    mood: SeriesPattern15[Optional[Mood]] = _at(SeriesPattern15, '*_mood')
+    mood_days: SeriesPattern15[Optional[Days]] = _at(SeriesPattern15, '*_mood_days')
+    extreme: SeriesPattern15[Optional[Flag]] = _at(SeriesPattern15, '*_extreme')
 
 
 class Pendulum(_Node, Generic[A]):
@@ -4449,10 +4805,32 @@ class RarityMeter(_Node):
     local: Meter = _at(Meter, 'local_*_meter')
     cycle: Meter = _at(Meter, 'cycle_*_meter')
     pendulum: Pendulum[PendulumSeries] = _at((Pendulum, PendulumSeries), 'pendulum')
-    trend: SeriesPattern14[Optional[Dollars]] = _at(SeriesPattern14, 'active_price_*_p5_power_law')
-    low: SeriesPattern14[Optional[Dollars]] = _at(SeriesPattern14, 'active_price_*_p5_power_law_low')
-    high: SeriesPattern14[Optional[Dollars]] = _at(SeriesPattern14, 'active_price_*_p5_power_law_high')
+    trend: SeriesPattern15[Optional[Dollars]] = _at(SeriesPattern15, 'active_price_*_p5_power_law')
+    low: SeriesPattern15[Optional[Dollars]] = _at(SeriesPattern15, 'active_price_*_p5_power_law_low')
+    high: SeriesPattern15[Optional[Dollars]] = _at(SeriesPattern15, 'active_price_*_p5_power_law_high')
     compass: Pendulum[Awake] = _at((Pendulum, Awake), 'compass', "Use `pendulum`: the same series, by their current ids.")
+
+
+class Bears(_Node):
+    _2018: SeriesPattern15[Optional[Dollars]] = _at(SeriesPattern15, '*_2018')
+    _2022: SeriesPattern15[Optional[Dollars]] = _at(SeriesPattern15, '*_2022')
+    _2026: SeriesPattern15[Optional[Dollars]] = _at(SeriesPattern15, '*_2026')
+
+
+class BedrockMode(_Node):
+    supply: Bears = _at(Bears, '*_supply_bottom')
+    capital: Bears = _at(Bears, '*_capital_bottom')
+
+
+class Bottoms(_Node):
+    mobile: BedrockMode = _at(BedrockMode, '*_mobile')
+    awake: BedrockMode = _at(BedrockMode, '*_awake')
+
+
+class Plan(_Node):
+    step: SeriesPattern15[Optional[PlanStep]] = _at(SeriesPattern15, '*_step')
+    spend_share: SeriesPattern15[Optional[Percent]] = _at(SeriesPattern15, '*_spend_share')
+    close_ath: SeriesPattern15[Optional[Dollars]] = _at(SeriesPattern15, 'price_close_ath')
 
 
 class UnweightedEntrySupplyBetweenP95AndP98Floors(_Node):
@@ -5092,12 +5470,12 @@ class NeverSpent(_Node):
 
 
 class Concentration(_Node):
-    top1: SeriesPattern14[Count32] = _at(SeriesPattern14, 'top_1_*')
-    top2: SeriesPattern14[Count32] = _at(SeriesPattern14, 'top_2_*')
-    top3: SeriesPattern14[Count32] = _at(SeriesPattern14, 'top_3_*')
-    top4: SeriesPattern14[Count32] = _at(SeriesPattern14, 'top_4_*')
-    top5: SeriesPattern14[Count32] = _at(SeriesPattern14, 'top_5_*')
-    top6: SeriesPattern14[Count32] = _at(SeriesPattern14, 'top_6_*')
+    top1: SeriesPattern15[Count32] = _at(SeriesPattern15, 'top_1_*')
+    top2: SeriesPattern15[Count32] = _at(SeriesPattern15, 'top_2_*')
+    top3: SeriesPattern15[Count32] = _at(SeriesPattern15, 'top_3_*')
+    top4: SeriesPattern15[Count32] = _at(SeriesPattern15, 'top_4_*')
+    top5: SeriesPattern15[Count32] = _at(SeriesPattern15, 'top_5_*')
+    top6: SeriesPattern15[Count32] = _at(SeriesPattern15, 'top_6_*')
 
 
 class HashPriceValue(_Node, Generic[A]):
@@ -5135,25 +5513,25 @@ class AverageFee(_Node):
 
 
 class EffectiveFeeRate(_Node):
-    tx: SeriesPattern26[Optional[FeeRate]] = _at(SeriesPattern26, '*')
-    min: SeriesPattern24[Optional[FeeRate]] = _at(SeriesPattern24, '*_low_estimate')
-    max: SeriesPattern24[Optional[FeeRate]] = _at(SeriesPattern24, '*_high_estimate')
-    p10: SeriesPattern7[Optional[FeeRate]] = _at(SeriesPattern7, '*_p10')
-    p25: SeriesPattern7[Optional[FeeRate]] = _at(SeriesPattern7, '*_p25')
-    median: SeriesPattern7[Optional[FeeRate]] = _at(SeriesPattern7, '*_median')
-    p75: SeriesPattern7[Optional[FeeRate]] = _at(SeriesPattern7, '*_p75')
-    p90: SeriesPattern7[Optional[FeeRate]] = _at(SeriesPattern7, '*_p90')
+    tx: SeriesPattern27[Optional[FeeRate]] = _at(SeriesPattern27, '*')
+    min: SeriesPattern25[Optional[FeeRate]] = _at(SeriesPattern25, '*_low_estimate')
+    max: SeriesPattern25[Optional[FeeRate]] = _at(SeriesPattern25, '*_high_estimate')
+    p10: SeriesPattern8[Optional[FeeRate]] = _at(SeriesPattern8, '*_p10')
+    p25: SeriesPattern8[Optional[FeeRate]] = _at(SeriesPattern8, '*_p25')
+    median: SeriesPattern8[Optional[FeeRate]] = _at(SeriesPattern8, '*_median')
+    p75: SeriesPattern8[Optional[FeeRate]] = _at(SeriesPattern8, '*_p75')
+    p90: SeriesPattern8[Optional[FeeRate]] = _at(SeriesPattern8, '*_p90')
 
 
 class Fee(_Node):
-    tx: SeriesPattern26[Sats] = _at(SeriesPattern26, '*')
+    tx: SeriesPattern27[Sats] = _at(SeriesPattern27, '*')
     min: SeriesPattern2[Sats] = _at(SeriesPattern2, '*_min')
     max: SeriesPattern2[Sats] = _at(SeriesPattern2, '*_max')
-    p10: SeriesPattern7[Sats] = _at(SeriesPattern7, '*_p10')
-    p25: SeriesPattern7[Sats] = _at(SeriesPattern7, '*_p25')
-    median: SeriesPattern7[Sats] = _at(SeriesPattern7, '*_median')
-    p75: SeriesPattern7[Sats] = _at(SeriesPattern7, '*_p75')
-    p90: SeriesPattern7[Sats] = _at(SeriesPattern7, '*_p90')
+    p10: SeriesPattern8[Sats] = _at(SeriesPattern8, '*_p10')
+    p25: SeriesPattern8[Sats] = _at(SeriesPattern8, '*_p25')
+    median: SeriesPattern8[Sats] = _at(SeriesPattern8, '*_median')
+    p75: SeriesPattern8[Sats] = _at(SeriesPattern8, '*_p75')
+    p90: SeriesPattern8[Sats] = _at(SeriesPattern8, '*_p90')
 
 
 class Value(_Node):
@@ -5200,9 +5578,9 @@ class BedrockCapital(_Node):
     in_loss_share_threshold: Percentiles[Optional[Percent]] = _at(Percentiles, '*_capital_in_loss_share_threshold')
     in_loss_share_threshold_block_count: BedrockPercentiles = _at(BedrockPercentiles, '*_capital_in_loss_share_threshold')
     in_loss_share_depth: SeriesPattern1[Optional[NullableCount]] = _at(SeriesPattern1, '*_capital_in_loss_share_depth')
-    in_profit_share_rank: SeriesPattern14[Optional[Ratio]] = _at(SeriesPattern14, '*_capital_in_profit_share_rank')
-    in_profit_share_low: SeriesPattern14[Optional[Percent]] = _at(SeriesPattern14, '*_capital_in_profit_share_low')
-    in_profit_share_low_rank: SeriesPattern14[Optional[Ratio]] = _at(SeriesPattern14, '*_capital_in_profit_share_low_rank')
+    in_profit_share_rank: SeriesPattern15[Optional[Ratio]] = _at(SeriesPattern15, '*_capital_in_profit_share_rank')
+    in_profit_share_low: SeriesPattern15[Optional[Percent]] = _at(SeriesPattern15, '*_capital_in_profit_share_low')
+    in_profit_share_low_rank: SeriesPattern15[Optional[Ratio]] = _at(SeriesPattern15, '*_capital_in_profit_share_low_rank')
     floor: Percentiles[Optional[Dollars]] = _at(Percentiles, '*_capital_floor')
     cost_basis_above_p95_floor: Levels = _at(Levels, '*_cost_basis_above_p95_capital_floor')
     entry_supply: CapitalEntrySupply = _at(CapitalEntrySupply, '*_entry_supply')
@@ -5235,9 +5613,9 @@ class BedrockSupply(_Node):
     in_loss_share_threshold: Percentiles[Optional[Percent]] = _at(Percentiles, '*_supply_in_loss_share_threshold')
     in_loss_share_threshold_block_count: BedrockPercentiles = _at(BedrockPercentiles, '*_supply_in_loss_share_threshold')
     in_loss_share_depth: SeriesPattern1[Optional[NullableCount]] = _at(SeriesPattern1, '*_supply_in_loss_share_depth')
-    in_profit_share_rank: SeriesPattern14[Optional[Ratio]] = _at(SeriesPattern14, '*_supply_in_profit_share_rank')
-    in_profit_share_low: SeriesPattern14[Optional[Percent]] = _at(SeriesPattern14, '*_supply_in_profit_share_low')
-    in_profit_share_low_rank: SeriesPattern14[Optional[Ratio]] = _at(SeriesPattern14, '*_supply_in_profit_share_low_rank')
+    in_profit_share_rank: SeriesPattern15[Optional[Ratio]] = _at(SeriesPattern15, '*_supply_in_profit_share_rank')
+    in_profit_share_low: SeriesPattern15[Optional[Percent]] = _at(SeriesPattern15, '*_supply_in_profit_share_low')
+    in_profit_share_low_rank: SeriesPattern15[Optional[Ratio]] = _at(SeriesPattern15, '*_supply_in_profit_share_low_rank')
     floor: Percentiles[Optional[Dollars]] = _at(Percentiles, '*_supply_floor')
     cost_basis_above_p95_floor: Levels = _at(Levels, '*_cost_basis_above_p95_supply_floor')
     entry_supply: SupplyEntrySupply = _at(SupplyEntrySupply, '*_entry_supply')
@@ -5251,7 +5629,7 @@ class Mode(_Node, Generic[A]):
     entry_capital: AwakeEntryCapital = _at(AwakeEntryCapital, '*_entry_capital')
     supply_in_profit_share_threshold: SupplyInProfitShareThreshold = _at(SupplyInProfitShareThreshold, '*_supply_in_profit_share_threshold', "Use `supply.in_profit_share_threshold`: the same series, by their current ids.")
     supply_in_loss_share_threshold: Floor[Optional[Percent]] = _at(Floor, '*_supply_in_loss_share_threshold', "Use `supply.in_loss_share_threshold`: the same series, by their current ids.")
-    supply_in_profit_share_rank: SeriesPattern14[Optional[Ratio]] = _at(SeriesPattern14, '*_supply_in_profit_share_rank', "Use `supply.in_profit_share_rank`: the same series, by their current ids.")
+    supply_in_profit_share_rank: SeriesPattern15[Optional[Ratio]] = _at(SeriesPattern15, '*_supply_in_profit_share_rank', "Use `supply.in_profit_share_rank`: the same series, by their current ids.")
     floor: Floor[Optional[Dollars]] = _at(Floor, '*_floor', "Use `supply.floor`: the same series, by their current ids.")
     cost_basis_above_p95_floor: Levels = _at(Levels, '*_cost_basis_above_p95_floor', "Use `supply.cost_basis_above_p95_floor`: the same series, by their current ids.")
 
@@ -5260,9 +5638,11 @@ class Bedrock(_Node):
     awake: Mode[AwakeEntrySupplyBetweenP95AndP98Floors] = _at((Mode, AwakeEntrySupplyBetweenP95AndP98Floors), '*_awake')
     mobile: Mode[MobileEntrySupplyBetweenP95AndP98Floors] = _at((Mode, MobileEntrySupplyBetweenP95AndP98Floors), '*_mobile')
     unweighted: Mode[UnweightedEntrySupplyBetweenP95AndP98Floors] = _at((Mode, UnweightedEntrySupplyBetweenP95AndP98Floors), '*_unweighted')
+    plan: Plan = _at(Plan, '*_plan')
+    bottoms: Bottoms = _at(Bottoms, '*')
 
 
-class AgeSupply(_Node):
+class UnmovedSupply(_Node):
     _1y: Value = _at(Value, '*_1y_supply')
     _2y: Value = _at(Value, '*_2y_supply')
     _3y: Value = _at(Value, '*_3y_supply')
@@ -5320,12 +5700,6 @@ class TransferVolume(_Node):
     _12y: ValueFlow = _at(ValueFlow, '*_12y_transfer_volume')
 
 
-class Unmoved(_Node):
-    supply: AgeSupply = _at(AgeSupply, '*')
-    supply_share: SupplyShare = _at(SupplyShare, '*')
-    transfer_volume: TransferVolume = _at(TransferVolume, '*')
-
-
 class HoldersValueFlow(_Node):
     block: Value = _at(Value, '*')
     cumulative: Value = _at(Value, '*_cumulative')
@@ -5335,7 +5709,7 @@ class HoldersValueFlow(_Node):
 
 
 class Patoshi(_Node):
-    is_patoshi: SeriesPattern24[Boolean] = _at(SeriesPattern24, 'is_*')
+    is_patoshi: SeriesPattern25[Boolean] = _at(SeriesPattern25, 'is_*')
     supply: SpotValue = _at(SpotValue, '*')
     outflow: ValueFlow = _at(ValueFlow, '*_outflow')
     last_outflow_height: SeriesPattern3[Height] = _at(SeriesPattern3, '*_last_outflow_height')
@@ -5419,12 +5793,12 @@ class Windows(_Node, Generic[A]):
 
 
 class AddressCount(_Node):
-    block: SeriesPattern8[Count] = _at(SeriesPattern8, '*')
+    block: SeriesPattern9[Count] = _at(SeriesPattern9, '*')
     avg: Windows[Optional[CountFract]] = _at(Windows, '*_avg')
 
 
 class AddressesAddressCount(_Node):
-    block: SeriesPattern24[Count] = _at(SeriesPattern24, '*')
+    block: SeriesPattern25[Count] = _at(SeriesPattern25, '*')
     avg: Windows[Optional[CountFract]] = _at(Windows, '*_avg')
 
 
@@ -5585,7 +5959,7 @@ class DataBytesSeries(_Node):
 
 
 class Inscription(_Node):
-    flag: SeriesPattern26[Boolean] = _at(SeriesPattern26, 'has_*')
+    flag: SeriesPattern27[Boolean] = _at(SeriesPattern27, 'has_*')
     block: SeriesPattern1[Count] = _at(SeriesPattern1, '*_tx_count')
     cumulative: SeriesPattern1[Count] = _at(SeriesPattern1, '*_tx_count_cumulative')
     sum: Windows[Count] = _at(Windows, '*_tx_count_sum')
@@ -5595,21 +5969,21 @@ class Inscription(_Node):
 
 
 class Vsize(_Node):
-    tx: SeriesPattern26[VSize] = _at(SeriesPattern26, '*')
+    tx: SeriesPattern27[VSize] = _at(SeriesPattern27, '*')
     min: SeriesPattern2[VSize] = _at(SeriesPattern2, '*_min')
     max: SeriesPattern2[VSize] = _at(SeriesPattern2, '*_max')
-    p10: SeriesPattern7[VSize] = _at(SeriesPattern7, '*_p10')
-    p25: SeriesPattern7[VSize] = _at(SeriesPattern7, '*_p25')
-    median: SeriesPattern7[VSize] = _at(SeriesPattern7, '*_median')
-    p75: SeriesPattern7[VSize] = _at(SeriesPattern7, '*_p75')
-    p90: SeriesPattern7[VSize] = _at(SeriesPattern7, '*_p90')
+    p10: SeriesPattern8[VSize] = _at(SeriesPattern8, '*_p10')
+    p25: SeriesPattern8[VSize] = _at(SeriesPattern8, '*_p25')
+    median: SeriesPattern8[VSize] = _at(SeriesPattern8, '*_median')
+    p75: SeriesPattern8[VSize] = _at(SeriesPattern8, '*_p75')
+    p90: SeriesPattern8[VSize] = _at(SeriesPattern8, '*_p90')
     block: SeriesPattern5[VSize] = _at(SeriesPattern5, '*')
     cumulative: SeriesPattern1[VSize] = _at(SeriesPattern1, '*_cumulative')
     sum: Windows[VSize] = _at(Windows, '*_sum')
 
 
 class TransactionsFlagged(_Node):
-    flag: SeriesPattern26[Boolean] = _at(SeriesPattern26, 'is_*')
+    flag: SeriesPattern27[Boolean] = _at(SeriesPattern27, 'is_*')
     block: SeriesPattern1[Count] = _at(SeriesPattern1, '*_tx_count')
     cumulative: SeriesPattern1[Count] = _at(SeriesPattern1, '*_tx_count_cumulative')
     sum: Windows[Count] = _at(Windows, '*_tx_count_sum')
@@ -5624,7 +5998,7 @@ class Patterns(_Node):
 
 
 class Flagged(_Node):
-    flag: SeriesPattern26[Boolean] = _at(SeriesPattern26, 'has_*')
+    flag: SeriesPattern27[Boolean] = _at(SeriesPattern27, 'has_*')
     block: SeriesPattern1[Count] = _at(SeriesPattern1, '*_tx_count')
     cumulative: SeriesPattern1[Count] = _at(SeriesPattern1, '*_tx_count_cumulative')
     sum: Windows[Count] = _at(Windows, '*_tx_count_sum')
@@ -5680,7 +6054,7 @@ class InputsFlowStats(_Node):
 
 
 class Fullness(_Node):
-    block: SeriesPattern24[Optional[Percent]] = _at(SeriesPattern24, '*')
+    block: SeriesPattern25[Optional[Percent]] = _at(SeriesPattern25, '*')
     avg: Windows[Optional[Percent]] = _at(Windows, '*_avg')
     min: Windows[Optional[Percent]] = _at(Windows, '*_min')
     max: Windows[Optional[Percent]] = _at(Windows, '*_max')
@@ -5867,6 +6241,27 @@ class CreationActivity(_Node):
     coindays_destroyed: Flow[Optional[CoinDays]] = _at(Flow, '*_coindays_destroyed')
 
 
+class OverYears(_Node):
+    _1y: Flow[Optional[Dollars]] = _at(Flow, 'age_over_1y_*')
+    _2y: Flow[Optional[Dollars]] = _at(Flow, 'age_over_2y_*')
+    _3y: Flow[Optional[Dollars]] = _at(Flow, 'age_over_3y_*')
+    _4y: Flow[Optional[Dollars]] = _at(Flow, 'age_over_4y_*')
+    _5y: Flow[Optional[Dollars]] = _at(Flow, 'age_over_5y_*')
+    _6y: Flow[Optional[Dollars]] = _at(Flow, 'age_over_6y_*')
+    _7y: Flow[Optional[Dollars]] = _at(Flow, 'age_over_7y_*')
+    _8y: Flow[Optional[Dollars]] = _at(Flow, 'age_over_8y_*')
+    _10y: Flow[Optional[Dollars]] = _at(Flow, 'age_over_10y_*')
+    _12y: Flow[Optional[Dollars]] = _at(Flow, 'age_over_12y_*')
+
+
+class Unmoved(_Node):
+    supply: UnmovedSupply = _at(UnmovedSupply, '*')
+    supply_share: SupplyShare = _at(SupplyShare, '*')
+    transfer_volume: TransferVolume = _at(TransferVolume, '*')
+    realized_profit: OverYears = _at(OverYears, 'realized_profit')
+    realized_loss: OverYears = _at(OverYears, 'realized_loss')
+
+
 class CreationRealized(_Node):
     profit: Flow[Optional[Dollars]] = _at(Flow, '*_realized_profit')
     loss: Flow[Optional[Dollars]] = _at(Flow, '*_realized_loss')
@@ -5910,7 +6305,7 @@ class Cohort(_Node):
     cost_basis: CohortCostBasis = _at(CohortCostBasis, '*')
 
 
-class UtxosSpendableType(_Node):
+class UtxosSpendableTypeSeries(_Node):
     p2pk: Cohort = _at(Cohort, 'p2pk')
     p2pkh: Cohort = _at(Cohort, 'p2pkh')
     p2ms: Cohort = _at(Cohort, 'p2ms')
@@ -5947,9 +6342,9 @@ class AmountRange(_Node, Generic[A, B]):
 
 class Utxos(_Node):
     amounts: AmountRange[Zero, Cohort] = _at((AmountRange, Zero, Cohort), '*')
-    types: UtxosSpendableType = _at(UtxosSpendableType, 'script')
+    types: UtxosSpendableTypeSeries = _at(UtxosSpendableTypeSeries, 'script')
     post_quantum_script: PostQuantum = _at(PostQuantum, 'post_quantum_script')
-    amount_gini: SeriesPattern14[Optional[Float]] = _at(SeriesPattern14, 'utxo_*_gini')
+    amount_gini: SeriesPattern15[Optional[Float]] = _at(SeriesPattern15, 'utxo_*_gini')
 
 
 class CreationCohort(_Node, Generic[A, B, C, D, E, F]):
@@ -5975,8 +6370,8 @@ class Holders(_Node):
     under_6m: CreationCohort[SharedSupply, SharedCapital, HoldersActivity, AdjustedRealized, Unrealized, HoldersCostBasis] = _at((CreationCohort, SharedSupply, SharedCapital, HoldersActivity, AdjustedRealized, Unrealized, HoldersCostBasis), '*_under_6m')
     over_4m: CreationCohort[SharedSupply, SharedCapital, HoldersActivity, HoldersRealized, Unrealized, HoldersCostBasis] = _at((CreationCohort, SharedSupply, SharedCapital, HoldersActivity, HoldersRealized, Unrealized, HoldersCostBasis), '*_over_4m')
     over_6m: CreationCohort[SharedSupply, SharedCapital, HoldersActivity, HoldersRealized, Unrealized, HoldersCostBasis] = _at((CreationCohort, SharedSupply, SharedCapital, HoldersActivity, HoldersRealized, Unrealized, HoldersCostBasis), '*_over_6m')
-    mvrv_z: SeriesPattern14[Optional[Float]] = _at(SeriesPattern14, 'mvrv_z')
-    seller_exhaustion: SeriesPattern14[Optional[Float]] = _at(SeriesPattern14, 'seller_exhaustion')
+    mvrv_z: SeriesPattern15[Optional[Float]] = _at(SeriesPattern15, 'mvrv_z')
+    seller_exhaustion: SeriesPattern15[Optional[Float]] = _at(SeriesPattern15, 'seller_exhaustion')
     realized_to_market_cap: RealizedToMarketCap = _at(RealizedToMarketCap, 'to_market_cap')
 
 
@@ -6136,7 +6531,6 @@ class ByKind(_Node):
     docproof: Bucket = _at(Bucket, '*_docproof')
     factom: Bucket = _at(Bucket, '*_factom')
     eternity_wall: Bucket = _at(Bucket, '*_eternity_wall')
-    memo: Bucket = _at(Bucket, '*_memo')
     bitproof: Bucket = _at(Bucket, '*_bitproof')
     ascribe: Bucket = _at(Bucket, '*_ascribe')
     stampery: Bucket = _at(Bucket, '*_stampery')
@@ -6148,7 +6542,7 @@ class ByKind(_Node):
 
 
 class OpReturn(_Node):
-    flag: SeriesPattern26[Boolean] = _at(SeriesPattern26, 'has_*')
+    flag: SeriesPattern27[Boolean] = _at(SeriesPattern27, 'has_*')
     output_count: Flow[Count] = _at(Flow, '*_output_count')
     data_bytes: DataBytesSeries = _at(DataBytesSeries, '*_data')
     tx_count: Flow[Count] = _at(Flow, '*_tx_count')
@@ -6221,7 +6615,7 @@ class ZeroFee(_Node):
 class Fees(_Node):
     fee: Fee = _at(Fee, '*_fee')
     above_cheapest_rate: TxValue = _at(TxValue, 'fees_above_cheapest_rate')
-    fee_rate: SeriesPattern26[Optional[FeeRate]] = _at(SeriesPattern26, '*_fee_rate')
+    fee_rate: SeriesPattern27[Optional[FeeRate]] = _at(SeriesPattern27, '*_fee_rate')
     effective_fee_rate: EffectiveFeeRate = _at(EffectiveFeeRate, '*_effective_fee_rate')
     cpfp_parent: TransactionsFlagged = _at(TransactionsFlagged, 'cpfp_parent')
     cpfp_child: TransactionsFlagged = _at(TransactionsFlagged, 'cpfp_child')
@@ -6369,8 +6763,8 @@ class Types(_Node):
 
 
 class Outputs(_Node):
-    spending_txin_index: SeriesPattern30[TxInIndex] = _at(SeriesPattern30, 'spending_txin_index')
-    spending_txin_height: SeriesPattern30[Height] = _at(SeriesPattern30, 'spending_txin_height')
+    spending_txin_index: SeriesPattern31[TxInIndex] = _at(SeriesPattern31, 'spending_txin_index')
+    spending_txin_height: SeriesPattern31[Height] = _at(SeriesPattern31, 'spending_txin_height')
     count: InputsFlowStats = _at(InputsFlowStats, '*_count')
     per_second: Windows[Optional[PerSecond]] = _at(Windows, 'outputs_per_second')
     non_op_return_count: Flow[Count] = _at(Flow, 'non_op_return_*_count')
@@ -6381,7 +6775,7 @@ class Outputs(_Node):
     spendable_count: Flow[Count] = _at(Flow, 'spendable_*_count', "Use `non_op_return_count`: the same series, by their current ids.")
 
 
-class SpendableType(_Node):
+class SpendableTypeSeries(_Node):
     p2pk: TypeSeries = _at(TypeSeries, 'p2pk_*')
     p2pkh: TypeSeries = _at(TypeSeries, 'p2pkh_*')
     p2ms: TypeSeries = _at(TypeSeries, 'p2ms_*')
@@ -6395,7 +6789,7 @@ class SpendableType(_Node):
 
 
 class FlowStats(_Node, Generic[A, B]):
-    block: SeriesPattern24[A] = _at(SeriesPattern24, '*')
+    block: SeriesPattern25[A] = _at(SeriesPattern25, '*')
     cumulative: SeriesPattern1[A] = _at(SeriesPattern1, '*_cumulative')
     sum: Windows[A] = _at(Windows, '*_sum')
     avg: Windows[B] = _at(Windows, '*_avg')
@@ -6409,10 +6803,11 @@ class FlowStats(_Node, Generic[A, B]):
 
 
 class Averaged(_Node):
-    block: SeriesPattern24[Seconds] = _at(SeriesPattern24, '*')
+    block: SeriesPattern25[Seconds] = _at(SeriesPattern25, '*')
     cumulative: SeriesPattern1[Seconds] = _at(SeriesPattern1, '*_cumulative')
     sum: Windows[Seconds] = _at(Windows, '*_sum')
     avg: Windows[Optional[SecondsFract]] = _at(Windows, '*_avg')
+    max: SeriesPattern7[Seconds] = _at(SeriesPattern7, '*_max')
 
 
 class CumulativeFlow(_Node):
@@ -6442,7 +6837,7 @@ class Pool(_Node):
 
 
 class Pools(_Node):
-    block_pool: SeriesPattern24[PoolSlug] = _at(SeriesPattern24, 'block_*')
+    block_pool: SeriesPattern25[PoolSlug] = _at(SeriesPattern25, 'block_*')
     unknown: Pool = _at(Pool, '*_unknown')
     blockfills: Pool = _at(Pool, '*_blockfills')
     ultimuspool: Pool = _at(Pool, '*_ultimuspool')
@@ -6613,7 +7008,7 @@ class Pools(_Node):
     _2miners: Pool = _at(Pool, '*_2miners')
     concentration: Concentration = _at(Concentration, 'pools_block_count')
     concentration_grouped: Concentration = _at(Concentration, 'pools_antpool_group_as_one_block_count')
-    top_pool: SeriesPattern14[PoolSlug] = _at(SeriesPattern14, 'top_*')
+    top_pool: SeriesPattern15[PoolSlug] = _at(SeriesPattern15, 'top_*')
     groups: Groups = _at(Groups, '*_antpool_group_block_count')
     stratum_v2: StratumV2 = _at(StratumV2, 'stratum_v2_tagged_block_count')
     btccom: Pool = _at(Pool, '*_btccom', "Use `cloverpool`: the same series, by their current ids.")
@@ -6622,7 +7017,7 @@ class Pools(_Node):
 class Inputs(_Node):
     count: InputsFlowStats = _at(InputsFlowStats, 'input_*')
     per_second: Windows[Optional[PerSecond]] = _at(Windows, 'inputs_per_second')
-    types: SpendableType = _at(SpendableType, 'input')
+    types: SpendableTypeSeries = _at(SpendableTypeSeries, 'input')
     signatures: InputSignatures = _at(InputSignatures, 'signature')
     pubkeys: Pubkeys = _at(Pubkeys, 'pubkey_in_input_*')
     nested_segwit: NestedSegwit = _at(NestedSegwit, 'input_*')
@@ -6632,10 +7027,10 @@ class Inputs(_Node):
     inscriptions: Flow[Count] = _at(Flow, 'inscription_input_*')
     spent_within: SpentWithin = _at(SpentWithin, 'spent_utxo_*')
     same_block: Flow[Count] = _at(Flow, 'same_block_spent_utxo_*')
-    oldest_output: SeriesPattern25[TxOutIndex] = _at(SeriesPattern25, 'oldest_spent_txout_index')
-    oldest_output_height: SeriesPattern25[Height] = _at(SeriesPattern25, 'oldest_spent_txout_height')
+    oldest_output: SeriesPattern26[TxOutIndex] = _at(SeriesPattern26, 'oldest_spent_txout_index')
+    oldest_output_height: SeriesPattern26[Height] = _at(SeriesPattern26, 'oldest_spent_txout_height')
     coinbase_witness: CumulativeFlow = _at(CumulativeFlow, 'coinbase_witness_block_*')
-    spent_txout_height: SeriesPattern28[Height] = _at(SeriesPattern28, 'spent_txout_height')
+    spent_txout_height: SeriesPattern29[Height] = _at(SeriesPattern29, 'spent_txout_height')
 
 
 class CoinbaseLocktime(_Node):
@@ -6679,7 +7074,7 @@ class Blocks(_Node):
     version_bits: VersionBits = _at(VersionBits, 'version_bit')
     version_numbers: VersionNumbers = _at(VersionNumbers, 'or_higher_*_count')
     coinbase_locktime: CoinbaseLocktime = _at(CoinbaseLocktime, 'coinbase_locktime_*_count')
-    coinbase_extra_nonce: SeriesPattern25[Count] = _at(SeriesPattern25, 'coinbase_extra_nonce')
+    coinbase_extra_nonce: SeriesPattern26[Count] = _at(SeriesPattern26, 'coinbase_extra_nonce')
 
 
 class Price(_Node):
@@ -6693,124 +7088,124 @@ class Price(_Node):
 
 
 class Timestamps(_Node):
-    monotonic: SeriesPattern24[Timestamp] = _at(SeriesPattern24, '*_monotonic')
+    monotonic: SeriesPattern25[Timestamp] = _at(SeriesPattern25, '*_monotonic')
     period_start: SeriesPattern4[Timestamp] = _at(SeriesPattern4, '*')
 
 
 class TxoutIndex(_Node):
-    identity: SeriesPattern29[TxOutIndex] = _at(SeriesPattern29, '*')
+    identity: SeriesPattern30[TxOutIndex] = _at(SeriesPattern30, '*')
 
 
 class TxinIndex(_Node):
-    identity: SeriesPattern27[TxInIndex] = _at(SeriesPattern27, '*')
+    identity: SeriesPattern28[TxInIndex] = _at(SeriesPattern28, '*')
 
 
 class MappingsTxIndex(_Node):
-    identity: SeriesPattern26[TxIndex] = _at(SeriesPattern26, '*_index')
-    input_count: SeriesPattern26[Count] = _at(SeriesPattern26, '*_input_count')
-    output_count: SeriesPattern26[Count] = _at(SeriesPattern26, '*_output_count')
+    identity: SeriesPattern27[TxIndex] = _at(SeriesPattern27, '*_index')
+    input_count: SeriesPattern27[Count] = _at(SeriesPattern27, '*_input_count')
+    output_count: SeriesPattern27[Count] = _at(SeriesPattern27, '*_output_count')
 
 
 class MappingsYear10(_Node):
+    date: SeriesPattern22[Date] = _at(SeriesPattern22, '*')
+    first_height: SeriesPattern22[Height] = _at(SeriesPattern22, 'first_height')
+
+
+class MappingsYear1(_Node):
     date: SeriesPattern21[Date] = _at(SeriesPattern21, '*')
     first_height: SeriesPattern21[Height] = _at(SeriesPattern21, 'first_height')
 
 
-class MappingsYear1(_Node):
+class MappingsMonth6(_Node):
     date: SeriesPattern20[Date] = _at(SeriesPattern20, '*')
     first_height: SeriesPattern20[Height] = _at(SeriesPattern20, 'first_height')
 
 
-class MappingsMonth6(_Node):
+class MappingsMonth3(_Node):
     date: SeriesPattern19[Date] = _at(SeriesPattern19, '*')
     first_height: SeriesPattern19[Height] = _at(SeriesPattern19, 'first_height')
 
 
-class MappingsMonth3(_Node):
+class MappingsMonth1(_Node):
     date: SeriesPattern18[Date] = _at(SeriesPattern18, '*')
     first_height: SeriesPattern18[Height] = _at(SeriesPattern18, 'first_height')
 
 
-class MappingsMonth1(_Node):
+class MappingsWeek1(_Node):
     date: SeriesPattern17[Date] = _at(SeriesPattern17, '*')
     first_height: SeriesPattern17[Height] = _at(SeriesPattern17, 'first_height')
 
 
-class MappingsWeek1(_Node):
+class MappingsDay3(_Node):
     date: SeriesPattern16[Date] = _at(SeriesPattern16, '*')
     first_height: SeriesPattern16[Height] = _at(SeriesPattern16, 'first_height')
 
 
-class MappingsDay3(_Node):
+class MappingsDay1(_Node):
     date: SeriesPattern15[Date] = _at(SeriesPattern15, '*')
     first_height: SeriesPattern15[Height] = _at(SeriesPattern15, 'first_height')
 
 
-class MappingsDay1(_Node):
-    date: SeriesPattern14[Date] = _at(SeriesPattern14, '*')
-    first_height: SeriesPattern14[Height] = _at(SeriesPattern14, 'first_height')
-
-
 class MappingsHour12(_Node):
-    first_height: SeriesPattern13[Height] = _at(SeriesPattern13, '*')
+    first_height: SeriesPattern14[Height] = _at(SeriesPattern14, '*')
 
 
 class MappingsHour4(_Node):
-    first_height: SeriesPattern12[Height] = _at(SeriesPattern12, '*')
+    first_height: SeriesPattern13[Height] = _at(SeriesPattern13, '*')
 
 
 class MappingsHour1(_Node):
-    first_height: SeriesPattern11[Height] = _at(SeriesPattern11, '*')
+    first_height: SeriesPattern12[Height] = _at(SeriesPattern12, '*')
 
 
 class MappingsMinute30(_Node):
-    first_height: SeriesPattern10[Height] = _at(SeriesPattern10, '*')
+    first_height: SeriesPattern11[Height] = _at(SeriesPattern11, '*')
 
 
 class MappingsMinute10(_Node):
-    first_height: SeriesPattern9[Height] = _at(SeriesPattern9, '*')
+    first_height: SeriesPattern10[Height] = _at(SeriesPattern10, '*')
 
 
 class MappingsHalvingEpoch(_Node):
-    first_height: SeriesPattern22[Height] = _at(SeriesPattern22, '*')
-
-
-class MappingsDifficultyEpoch(_Node):
     first_height: SeriesPattern23[Height] = _at(SeriesPattern23, '*')
 
 
+class MappingsDifficultyEpoch(_Node):
+    first_height: SeriesPattern24[Height] = _at(SeriesPattern24, '*')
+
+
 class MappingsHeight(_Node):
-    minute10: SeriesPattern24[Minute10] = _at(SeriesPattern24, '*_minute10')
-    minute30: SeriesPattern24[Minute30] = _at(SeriesPattern24, '*_minute30')
-    hour1: SeriesPattern24[Hour1] = _at(SeriesPattern24, '*_hour1')
-    hour4: SeriesPattern24[Hour4] = _at(SeriesPattern24, '*_hour4')
-    hour12: SeriesPattern24[Hour12] = _at(SeriesPattern24, '*_hour12')
-    day1: SeriesPattern24[Day1] = _at(SeriesPattern24, '*_day1')
-    day3: SeriesPattern24[Day3] = _at(SeriesPattern24, '*_day3')
-    difficulty_epoch: SeriesPattern24[DifficultyEpoch] = _at(SeriesPattern24, 'difficulty_epoch')
-    halving_epoch: SeriesPattern24[HalvingEpoch] = _at(SeriesPattern24, 'halving_epoch')
-    week1: SeriesPattern24[Week1] = _at(SeriesPattern24, '*_week1')
-    month1: SeriesPattern24[Month1] = _at(SeriesPattern24, '*_month1')
-    month3: SeriesPattern24[Month3] = _at(SeriesPattern24, '*_month3')
-    month6: SeriesPattern24[Month6] = _at(SeriesPattern24, '*_month6')
-    year1: SeriesPattern24[Year1] = _at(SeriesPattern24, '*_year1')
-    year10: SeriesPattern24[Year10] = _at(SeriesPattern24, '*_year10')
+    minute10: SeriesPattern25[Minute10] = _at(SeriesPattern25, '*_minute10')
+    minute30: SeriesPattern25[Minute30] = _at(SeriesPattern25, '*_minute30')
+    hour1: SeriesPattern25[Hour1] = _at(SeriesPattern25, '*_hour1')
+    hour4: SeriesPattern25[Hour4] = _at(SeriesPattern25, '*_hour4')
+    hour12: SeriesPattern25[Hour12] = _at(SeriesPattern25, '*_hour12')
+    day1: SeriesPattern25[Day1] = _at(SeriesPattern25, '*_day1')
+    day3: SeriesPattern25[Day3] = _at(SeriesPattern25, '*_day3')
+    difficulty_epoch: SeriesPattern25[DifficultyEpoch] = _at(SeriesPattern25, 'difficulty_epoch')
+    halving_epoch: SeriesPattern25[HalvingEpoch] = _at(SeriesPattern25, 'halving_epoch')
+    week1: SeriesPattern25[Week1] = _at(SeriesPattern25, '*_week1')
+    month1: SeriesPattern25[Month1] = _at(SeriesPattern25, '*_month1')
+    month3: SeriesPattern25[Month3] = _at(SeriesPattern25, '*_month3')
+    month6: SeriesPattern25[Month6] = _at(SeriesPattern25, '*_month6')
+    year1: SeriesPattern25[Year1] = _at(SeriesPattern25, '*_year1')
+    year10: SeriesPattern25[Year10] = _at(SeriesPattern25, '*_year10')
 
 
 class MappingsOpReturn(_Node):
-    identity: SeriesPattern32[OpReturnOutputIndex] = _at(SeriesPattern32, '*')
+    identity: SeriesPattern33[OpReturnOutputIndex] = _at(SeriesPattern33, '*')
 
 
 class MappingsUnknownScript(_Node):
-    identity: SeriesPattern42[UnknownScriptOutputIndex] = _at(SeriesPattern42, '*')
+    identity: SeriesPattern43[UnknownScriptOutputIndex] = _at(SeriesPattern43, '*')
 
 
 class EmptyScript(_Node):
-    identity: SeriesPattern31[EmptyScriptOutputIndex] = _at(SeriesPattern31, '*')
+    identity: SeriesPattern32[EmptyScriptOutputIndex] = _at(SeriesPattern32, '*')
 
 
 class MappingsP2ms(_Node):
-    identity: SeriesPattern34[P2MSOutputIndex] = _at(SeriesPattern34, '*')
+    identity: SeriesPattern35[P2MSOutputIndex] = _at(SeriesPattern35, '*')
 
 
 class Script(_Node):
@@ -6821,67 +7216,67 @@ class Script(_Node):
 
 
 class MappingsP2a(_Node):
-    identity: SeriesPattern33[P2AAddressIndex] = _at(SeriesPattern33, '*_index')
-    address: SeriesPattern33[Address] = _at(SeriesPattern33, '*')
+    identity: SeriesPattern34[P2AAddressIndex] = _at(SeriesPattern34, '*_index')
+    address: SeriesPattern34[Address] = _at(SeriesPattern34, '*')
 
 
 class MappingsP2tr(_Node):
-    identity: SeriesPattern39[P2TRAddressIndex] = _at(SeriesPattern39, '*_index')
-    address: SeriesPattern39[Address] = _at(SeriesPattern39, '*')
-
-
-class MappingsP2wsh(_Node):
-    identity: SeriesPattern41[P2WSHAddressIndex] = _at(SeriesPattern41, '*_index')
-    address: SeriesPattern41[Address] = _at(SeriesPattern41, '*')
-
-
-class MappingsP2wpkh(_Node):
-    identity: SeriesPattern40[P2WPKHAddressIndex] = _at(SeriesPattern40, '*_index')
+    identity: SeriesPattern40[P2TRAddressIndex] = _at(SeriesPattern40, '*_index')
     address: SeriesPattern40[Address] = _at(SeriesPattern40, '*')
 
 
+class MappingsP2wsh(_Node):
+    identity: SeriesPattern42[P2WSHAddressIndex] = _at(SeriesPattern42, '*_index')
+    address: SeriesPattern42[Address] = _at(SeriesPattern42, '*')
+
+
+class MappingsP2wpkh(_Node):
+    identity: SeriesPattern41[P2WPKHAddressIndex] = _at(SeriesPattern41, '*_index')
+    address: SeriesPattern41[Address] = _at(SeriesPattern41, '*')
+
+
 class MappingsP2sh(_Node):
-    identity: SeriesPattern38[P2SHAddressIndex] = _at(SeriesPattern38, '*_index')
-    address: SeriesPattern38[Address] = _at(SeriesPattern38, '*')
+    identity: SeriesPattern39[P2SHAddressIndex] = _at(SeriesPattern39, '*_index')
+    address: SeriesPattern39[Address] = _at(SeriesPattern39, '*')
 
 
 class MappingsP2pkh(_Node):
-    identity: SeriesPattern37[P2PKHAddressIndex] = _at(SeriesPattern37, '*_index')
-    address: SeriesPattern37[Address] = _at(SeriesPattern37, '*')
+    identity: SeriesPattern38[P2PKHAddressIndex] = _at(SeriesPattern38, '*_index')
+    address: SeriesPattern38[Address] = _at(SeriesPattern38, '*')
 
 
 class MappingsP2pk33(_Node):
-    identity: SeriesPattern35[P2PK33AddressIndex] = _at(SeriesPattern35, '*_index')
-    address: SeriesPattern35[Address] = _at(SeriesPattern35, '*')
-
-
-class MappingsP2pk65(_Node):
-    identity: SeriesPattern36[P2PK65AddressIndex] = _at(SeriesPattern36, '*_index')
+    identity: SeriesPattern36[P2PK33AddressIndex] = _at(SeriesPattern36, '*_index')
     address: SeriesPattern36[Address] = _at(SeriesPattern36, '*')
 
 
+class MappingsP2pk65(_Node):
+    identity: SeriesPattern37[P2PK65AddressIndex] = _at(SeriesPattern37, '*_index')
+    address: SeriesPattern37[Address] = _at(SeriesPattern37, '*')
+
+
 class IndexerOpReturn(_Node):
-    first_index: SeriesPattern24[OpReturnOutputIndex] = _at(SeriesPattern24, 'first_*_output_index')
-    tx_index: SeriesPattern32[TxIndex] = _at(SeriesPattern32, '*_output_tx_index')
-    protocol: SeriesPattern32[OpReturnKind] = _at(SeriesPattern32, '*_protocol')
-    post_op_return_bytes: SeriesPattern32[Bytes] = _at(SeriesPattern32, 'post_*_bytes')
+    first_index: SeriesPattern25[OpReturnOutputIndex] = _at(SeriesPattern25, 'first_*_output_index')
+    tx_index: SeriesPattern33[TxIndex] = _at(SeriesPattern33, '*_output_tx_index')
+    protocol: SeriesPattern33[OpReturnKind] = _at(SeriesPattern33, '*_protocol')
+    post_op_return_bytes: SeriesPattern33[Bytes] = _at(SeriesPattern33, 'post_*_bytes')
 
 
 class IndexerUnknownScript(_Node):
-    first_index: SeriesPattern24[UnknownScriptOutputIndex] = _at(SeriesPattern24, 'first_*_output_index')
-    tx_index: SeriesPattern42[TxIndex] = _at(SeriesPattern42, '*_output_tx_index')
-    legacy_sigop_cost: SeriesPattern42[SigOps] = _at(SeriesPattern42, '*_legacy_sigop_cost')
+    first_index: SeriesPattern25[UnknownScriptOutputIndex] = _at(SeriesPattern25, 'first_*_output_index')
+    tx_index: SeriesPattern43[TxIndex] = _at(SeriesPattern43, '*_output_tx_index')
+    legacy_sigop_cost: SeriesPattern43[SigOps] = _at(SeriesPattern43, '*_legacy_sigop_cost')
 
 
 class ScriptType(_Node):
-    first_index: SeriesPattern24[EmptyScriptOutputIndex] = _at(SeriesPattern24, 'first_*_index')
-    tx_index: SeriesPattern31[TxIndex] = _at(SeriesPattern31, '*_tx_index')
+    first_index: SeriesPattern25[EmptyScriptOutputIndex] = _at(SeriesPattern25, 'first_*_index')
+    tx_index: SeriesPattern32[TxIndex] = _at(SeriesPattern32, '*_tx_index')
 
 
 class IndexerP2ms(_Node):
-    first_index: SeriesPattern24[P2MSOutputIndex] = _at(SeriesPattern24, 'first_*_output_index')
-    tx_index: SeriesPattern34[TxIndex] = _at(SeriesPattern34, '*_output_tx_index')
-    legacy_sigop_cost: SeriesPattern34[SigOps] = _at(SeriesPattern34, '*_legacy_sigop_cost')
+    first_index: SeriesPattern25[P2MSOutputIndex] = _at(SeriesPattern25, 'first_*_output_index')
+    tx_index: SeriesPattern35[TxIndex] = _at(SeriesPattern35, '*_output_tx_index')
+    legacy_sigop_cost: SeriesPattern35[SigOps] = _at(SeriesPattern35, '*_legacy_sigop_cost')
 
 
 class Scripts(_Node):
@@ -6891,43 +7286,43 @@ class Scripts(_Node):
 
 
 class IndexerP2a(_Node):
-    first_index: SeriesPattern24[P2AAddressIndex] = _at(SeriesPattern24, 'first_*_address_index')
-    bytes: SeriesPattern33[P2ABytes] = _at(SeriesPattern33, '*_bytes')
+    first_index: SeriesPattern25[P2AAddressIndex] = _at(SeriesPattern25, 'first_*_address_index')
+    bytes: SeriesPattern34[P2ABytes] = _at(SeriesPattern34, '*_bytes')
 
 
 class IndexerP2tr(_Node):
-    first_index: SeriesPattern24[P2TRAddressIndex] = _at(SeriesPattern24, 'first_*_address_index')
-    bytes: SeriesPattern39[P2TRBytes] = _at(SeriesPattern39, '*_bytes')
+    first_index: SeriesPattern25[P2TRAddressIndex] = _at(SeriesPattern25, 'first_*_address_index')
+    bytes: SeriesPattern40[P2TRBytes] = _at(SeriesPattern40, '*_bytes')
 
 
 class IndexerP2wsh(_Node):
-    first_index: SeriesPattern24[P2WSHAddressIndex] = _at(SeriesPattern24, 'first_*_address_index')
-    bytes: SeriesPattern41[P2WSHBytes] = _at(SeriesPattern41, '*_bytes')
+    first_index: SeriesPattern25[P2WSHAddressIndex] = _at(SeriesPattern25, 'first_*_address_index')
+    bytes: SeriesPattern42[P2WSHBytes] = _at(SeriesPattern42, '*_bytes')
 
 
 class IndexerP2wpkh(_Node):
-    first_index: SeriesPattern24[P2WPKHAddressIndex] = _at(SeriesPattern24, 'first_*_address_index')
-    bytes: SeriesPattern40[P2WPKHBytes] = _at(SeriesPattern40, '*_bytes')
+    first_index: SeriesPattern25[P2WPKHAddressIndex] = _at(SeriesPattern25, 'first_*_address_index')
+    bytes: SeriesPattern41[P2WPKHBytes] = _at(SeriesPattern41, '*_bytes')
 
 
 class IndexerP2sh(_Node):
-    first_index: SeriesPattern24[P2SHAddressIndex] = _at(SeriesPattern24, 'first_*_address_index')
-    bytes: SeriesPattern38[P2SHBytes] = _at(SeriesPattern38, '*_bytes')
+    first_index: SeriesPattern25[P2SHAddressIndex] = _at(SeriesPattern25, 'first_*_address_index')
+    bytes: SeriesPattern39[P2SHBytes] = _at(SeriesPattern39, '*_bytes')
 
 
 class IndexerP2pkh(_Node):
-    first_index: SeriesPattern24[P2PKHAddressIndex] = _at(SeriesPattern24, 'first_*_address_index')
-    bytes: SeriesPattern37[P2PKHBytes] = _at(SeriesPattern37, '*_bytes')
+    first_index: SeriesPattern25[P2PKHAddressIndex] = _at(SeriesPattern25, 'first_*_address_index')
+    bytes: SeriesPattern38[P2PKHBytes] = _at(SeriesPattern38, '*_bytes')
 
 
 class IndexerP2pk33(_Node):
-    first_index: SeriesPattern24[P2PK33AddressIndex] = _at(SeriesPattern24, 'first_*_address_index')
-    bytes: SeriesPattern35[P2PK33Bytes] = _at(SeriesPattern35, '*_bytes')
+    first_index: SeriesPattern25[P2PK33AddressIndex] = _at(SeriesPattern25, 'first_*_address_index')
+    bytes: SeriesPattern36[P2PK33Bytes] = _at(SeriesPattern36, '*_bytes')
 
 
 class IndexerP2pk65(_Node):
-    first_index: SeriesPattern24[P2PK65AddressIndex] = _at(SeriesPattern24, 'first_*_address_index')
-    bytes: SeriesPattern36[P2PK65Bytes] = _at(SeriesPattern36, '*_bytes')
+    first_index: SeriesPattern25[P2PK65AddressIndex] = _at(SeriesPattern25, 'first_*_address_index')
+    bytes: SeriesPattern37[P2PK65Bytes] = _at(SeriesPattern37, '*_bytes')
 
 
 class Addrs(_Node, Generic[A, B, C, D, E, F, G, H]):
@@ -6967,24 +7362,24 @@ class Mappings(_Node):
 
 
 class IndexerOutputs(_Node):
-    first_txout_index: SeriesPattern24[TxOutIndex] = _at(SeriesPattern24, 'first_txout_index')
-    value: SeriesPattern29[Sats] = _at(SeriesPattern29, '*_value')
-    output_type: SeriesPattern29[OutputType] = _at(SeriesPattern29, '*_type')
-    type_index: SeriesPattern29[TypeIndex] = _at(SeriesPattern29, 'type_index')
+    first_txout_index: SeriesPattern25[TxOutIndex] = _at(SeriesPattern25, 'first_txout_index')
+    value: SeriesPattern30[Sats] = _at(SeriesPattern30, '*_value')
+    output_type: SeriesPattern30[OutputType] = _at(SeriesPattern30, '*_type')
+    type_index: SeriesPattern30[TypeIndex] = _at(SeriesPattern30, 'type_index')
 
 
 class IndexerInputs(_Node):
-    first_txin_index: SeriesPattern24[TxInIndex] = _at(SeriesPattern24, 'first_txin_*')
-    outpoint: SeriesPattern28[OutPoint] = _at(SeriesPattern28, 'outpoint')
-    txout_index: SeriesPattern28[TxOutIndex] = _at(SeriesPattern28, 'spent_txout_*')
-    tx_index: SeriesPattern27[TxIndex] = _at(SeriesPattern27, 'input_tx_*')
-    output_type: SeriesPattern27[OutputType] = _at(SeriesPattern27, 'output_type')
-    type_index: SeriesPattern28[TypeIndex] = _at(SeriesPattern28, 'type_*')
-    value: SeriesPattern27[Sats] = _at(SeriesPattern27, 'input_value')
+    first_txin_index: SeriesPattern25[TxInIndex] = _at(SeriesPattern25, 'first_txin_*')
+    outpoint: SeriesPattern29[OutPoint] = _at(SeriesPattern29, 'outpoint')
+    txout_index: SeriesPattern29[TxOutIndex] = _at(SeriesPattern29, 'spent_txout_*')
+    tx_index: SeriesPattern28[TxIndex] = _at(SeriesPattern28, 'input_tx_*')
+    output_type: SeriesPattern28[OutputType] = _at(SeriesPattern28, 'output_type')
+    type_index: SeriesPattern29[TypeIndex] = _at(SeriesPattern29, 'type_*')
+    value: SeriesPattern28[Sats] = _at(SeriesPattern28, 'input_value')
 
 
 class CountSeries(_Node):
-    block: SeriesPattern24[Count] = _at(SeriesPattern24, '*')
+    block: SeriesPattern25[Count] = _at(SeriesPattern25, '*')
 
 
 class VersionCount(_Node, Generic[A]):
@@ -7014,13 +7409,13 @@ class Transactions(_Node):
 
 
 class IndexerFeature(_Node):
-    flag: SeriesPattern26[Boolean] = _at(SeriesPattern26, 'is_*')
-    block: SeriesPattern24[Count] = _at(SeriesPattern24, '*_tx_count')
+    flag: SeriesPattern27[Boolean] = _at(SeriesPattern27, 'is_*')
+    block: SeriesPattern25[Count] = _at(SeriesPattern25, '*_tx_count')
 
 
 class Feature(_Node):
-    flag: SeriesPattern26[Boolean] = _at(SeriesPattern26, 'has_*')
-    block: SeriesPattern24[Count] = _at(SeriesPattern24, '*_tx_count')
+    flag: SeriesPattern27[Boolean] = _at(SeriesPattern27, 'has_*')
+    block: SeriesPattern25[Count] = _at(SeriesPattern25, '*_tx_count')
 
 
 class TransactionFeatures(_Node):
@@ -7053,29 +7448,29 @@ class TransactionFeatures(_Node):
 
 
 class IndexerTransactions(_Node):
-    first_tx_index: SeriesPattern24[TxIndex] = _at(SeriesPattern24, 'first_*_index')
-    txid: SeriesPattern26[Txid] = _at(SeriesPattern26, 'txid')
-    version: SeriesPattern26[TxVersion] = _at(SeriesPattern26, '*_version')
-    locktime: SeriesPattern26[RawLockTime] = _at(SeriesPattern26, '*_locktime')
-    weight: SeriesPattern26[Weight] = _at(SeriesPattern26, '*_weight')
-    size: SeriesPattern26[Bytes] = _at(SeriesPattern26, '*_size')
-    sigop_cost: SeriesPattern26[SigOps] = _at(SeriesPattern26, '*_sigop_cost')
-    first_txin_index: SeriesPattern26[TxInIndex] = _at(SeriesPattern26, 'first_txin_index')
-    first_txout_index: SeriesPattern26[TxOutIndex] = _at(SeriesPattern26, 'first_txout_index')
+    first_tx_index: SeriesPattern25[TxIndex] = _at(SeriesPattern25, 'first_*_index')
+    txid: SeriesPattern27[Txid] = _at(SeriesPattern27, 'txid')
+    version: SeriesPattern27[TxVersion] = _at(SeriesPattern27, '*_version')
+    locktime: SeriesPattern27[RawLockTime] = _at(SeriesPattern27, '*_locktime')
+    weight: SeriesPattern27[Weight] = _at(SeriesPattern27, '*_weight')
+    size: SeriesPattern27[Bytes] = _at(SeriesPattern27, '*_size')
+    sigop_cost: SeriesPattern27[SigOps] = _at(SeriesPattern27, '*_sigop_cost')
+    first_txin_index: SeriesPattern27[TxInIndex] = _at(SeriesPattern27, 'first_txin_index')
+    first_txout_index: SeriesPattern27[TxOutIndex] = _at(SeriesPattern27, 'first_txout_index')
     features: TransactionFeatures = _at(TransactionFeatures, 'sighash')
     versions: VersionCount[CountSeries] = _at((VersionCount, CountSeries), '*_count')
 
 
 class IndexerBlocks(_Node):
-    blockhash: SeriesPattern24[BlockHash] = _at(SeriesPattern24, 'blockhash')
-    coinbase_tag: SeriesPattern24[CoinbaseTag] = _at(SeriesPattern24, 'coinbase_tag')
-    timestamp: SeriesPattern24[Timestamp] = _at(SeriesPattern24, 'timestamp')
-    median_time: SeriesPattern24[Timestamp] = _at(SeriesPattern24, 'median_time')
-    size: SeriesPattern24[Bytes] = _at(SeriesPattern24, 'block_size')
-    weight: SeriesPattern24[Weight] = _at(SeriesPattern24, 'block_weight')
-    segwit_tx_count: SeriesPattern24[Count] = _at(SeriesPattern24, '*_count')
-    segwit_tx_size: SeriesPattern24[Bytes] = _at(SeriesPattern24, '*_size')
-    segwit_tx_weight: SeriesPattern24[Weight] = _at(SeriesPattern24, '*_weight')
+    blockhash: SeriesPattern25[BlockHash] = _at(SeriesPattern25, 'blockhash')
+    coinbase_tag: SeriesPattern25[CoinbaseTag] = _at(SeriesPattern25, 'coinbase_tag')
+    timestamp: SeriesPattern25[Timestamp] = _at(SeriesPattern25, 'timestamp')
+    median_time: SeriesPattern25[Timestamp] = _at(SeriesPattern25, 'median_time')
+    size: SeriesPattern25[Bytes] = _at(SeriesPattern25, 'block_size')
+    weight: SeriesPattern25[Weight] = _at(SeriesPattern25, 'block_weight')
+    segwit_tx_count: SeriesPattern25[Count] = _at(SeriesPattern25, '*_count')
+    segwit_tx_size: SeriesPattern25[Bytes] = _at(SeriesPattern25, '*_size')
+    segwit_tx_weight: SeriesPattern25[Weight] = _at(SeriesPattern25, '*_weight')
 
 
 class Indexer(_Node):
@@ -7907,7 +8302,6 @@ class BitviewClient(BitviewClientBase):
       "docproof": "DocProof",
       "factom": "Factom",
       "eternity_wall": "Eternity Wall",
-      "memo": "Memo",
       "bitproof": "Bitproof",
       "ascribe": "Ascribe",
       "stampery": "Stampery",
@@ -7955,7 +8349,7 @@ class BitviewClient(BitviewClientBase):
     def get_health(self) -> Health:
         """Health check.
 
-        Whether the server is up, with its version, its uptime, how many requests it answered since it started, and how far its data is behind the chain. That last part is the answer of `GET /api/server/sync`. No request asks the Bitcoin node. `status` says the server answers, whatever `blocks_behind` is and whether its node answers: `node_silent_since` says that. While a block is being processed it reads the last published state; an empty index answers 503 `state_updating` at once. Answers are not cached.
+        Whether the server is up, with its version, its uptime, how many requests it answered since it started, and how far its data is behind the chain. That last part is the answer of `GET /api/server/sync`. No request asks the Bitcoin node. `status` says the server answers, whatever `blocks_behind` is, whether its node answers (`node_silent_since`) and whether that node has lost its connections (`node_alone_since`). While a block is being processed it reads the last published state; an empty index answers 503 `state_updating` at once. Answers are not cached.
 
         Endpoint: `GET /health`"""
         return self.get_json('/health')
@@ -7971,7 +8365,7 @@ class BitviewClient(BitviewClientBase):
     def get_sync_status(self) -> SyncStatus:
         """Sync status.
 
-        How far the server's data is behind the Bitcoin chain: the last block it has indexed and the last one its node has seen. The server follows its node's tip by itself, and no request asks the node. The two heights differ while a new block is being indexed; the answer is one snapshot. `node_silent_since` says since when the node answers nothing, null while it answers.
+        How far the server's data is behind the Bitcoin chain: the last block it has indexed and the last one its node has seen. The server follows its node's tip by itself, and no request asks the node. The two heights differ while a new block is being indexed; the answer is one snapshot. `node_silent_since` says since when the node answers nothing, null while it answers. `node_alone_since` says since when it has been connected to no other node, so blocks may be missing from both heights.
 
         Endpoint: `GET /api/server/sync`"""
         return self.get_json('/api/server/sync')
@@ -8087,7 +8481,7 @@ class BitviewClient(BitviewClientBase):
     def get_series(self, series: SeriesName, index: Index, *, start: Optional[RangeIndex] = None, end: Optional[RangeIndex] = None, limit: Optional[Limit] = None, format: Optional[Format] = None) -> Union[AnySeriesData, str]:
         """Get series data.
 
-        The values of an on-chain metric (a series), all of them or a range, as JSON or CSV. The range is given as row numbers, dates (`2026-12-20`) or UTC times (`2026-12-20T00:00:00Z`), never as Unix seconds; `GET /api/series/search` finds the series' id. The values come with no dates beside them: `GET /api/series/{series}/{index}/table` answers the same rows, each with its date, and what the values measure.
+        The values of an on-chain metric (a series), all of them or a range, as JSON or CSV. The range is given as row numbers, dates (`2026-12-20`) or UTC times (`2026-12-20T00:00:00Z`), never as Unix seconds; `GET /api/series/search` finds the series' id. The values come with no dates beside them: `GET /api/series/{series}/{index}/table` answers the same rows, each with its date, and what the values measure. By a period of time (`day1`, `week1`, `month1`), the last value is the current period's: it stands at the latest block and changes until the period is over. `end=-1` leaves it out.
 
         Endpoint: `GET /api/series/{series}/{index}`"""
         params: List[Tuple[str, Any]] = []
@@ -8121,7 +8515,7 @@ class BitviewClient(BitviewClientBase):
     def get_series_data(self, series: SeriesName, index: Index, *, start: Optional[RangeIndex] = None, end: Optional[RangeIndex] = None, limit: Optional[Limit] = None, format: Optional[Format] = None) -> Union[List[Any], str]:
         """Get raw series data.
 
-        The values of a series with no object around them, as a plain JSON array or as CSV. `GET /api/series/{series}/{index}` answers the same values inside an object that names their index, type and range, and takes the same parameters.
+        The values of a series with no object around them, as a plain JSON array or as CSV. `GET /api/series/{series}/{index}` answers the same values inside an object that names their index, type and range, and takes the same parameters. By a period of time (`day1`, `week1`, `month1`), the last value is the current period's and changes until the period is over; `end=-1` leaves it out.
 
         Endpoint: `GET /api/series/{series}/{index}/data`"""
         params: List[Tuple[str, Any]] = []
@@ -8138,7 +8532,7 @@ class BitviewClient(BitviewClientBase):
     def get_series_latest(self, series: SeriesName, index: Index) -> Any:
         """Get latest series value.
 
-        The latest value of an on-chain metric (a series), alone rather than inside an object: a bare number has no unit, time or block beside it. The `unit` of `GET /api/series/{series}` says what it counts. `GET /api/series/search` finds the series' id.
+        The latest value of an on-chain metric (a series), alone rather than inside an object: a bare number has no unit, time or block beside it. By a period of time (`day1`, `week1`, `month1`), it is the current period's and changes until the period is over. The `unit` of `GET /api/series/{series}` says what it counts. `GET /api/series/search` finds the series' id.
 
         Endpoint: `GET /api/series/{series}/{index}/latest`"""
         return self.get_json(f'/api/series/{_segment(series)}/{_segment(index)}/latest')
@@ -8162,7 +8556,7 @@ class BitviewClient(BitviewClientBase):
     def get_series_bulk(self, *, series: SeriesList, index: Index, start: Optional[RangeIndex] = None, end: Optional[RangeIndex] = None, limit: Optional[Limit] = None, format: Optional[Format] = None) -> Union[List[AnySeriesData], str]:
         """Bulk series data.
 
-        The values of several series at once, read at one index and over one range. JSON answers an array with one `SeriesData` object per series, CSV one table. For a single series, use `GET /api/series/{series}/{index}`. For rows with their dates, use `GET /api/series/{series}/{index}/table`, which takes several series too.
+        The values of several series at once, read at one index and over one range. JSON answers an array with one `SeriesData` object per series, in the order asked, CSV one table. In JSON, a name no series has gets `{"series", "error"}` in its place, and the others keep their values; CSV with such a name, or a request with no other, is refused with a 404. For a single series, use `GET /api/series/{series}/{index}`. For rows with their dates, use `GET /api/series/{series}/{index}/table`, which takes several series too. By a period of time (`day1`, `week1`, `month1`), each series' last value is the current period's and changes until the period is over; `end=-1` leaves it out.
 
         Endpoint: `GET /api/series/bulk`"""
         params: List[Tuple[str, Any]] = []
@@ -8176,12 +8570,12 @@ class BitviewClient(BitviewClientBase):
         path = f'/api/series/bulk{"?" + query if query else ""}'
         if format == 'csv':
             return self.get_text(path)
-        return [_series_data(raw) for raw in self.get_json(path)]
+        return [_series_item(raw) for raw in self.get_json(path)]
 
     def compute_series(self, *, formula: str, index: Optional[Index] = None, start: Optional[RangeIndex] = None, end: Optional[RangeIndex] = None, limit: Optional[Limit] = None) -> Any:
         """Compute a formula over series.
 
-        The result of a formula over series, such as `market_cap / realized_cap`, computed by the server: one value, or one per row. It reads the series, by their ids from `GET /api/series/search`, at one index and over one range (rows selected as `GET /api/series/{series}/{index}` selects them). Row by row: numbers, `+ - * / ^`, comparisons `< > <= >= == !=` (true or false; arithmetic reads true as 1; they don't chain: `(a < x) * (x < b)` is true where both hold), `abs`, `log`, `log10`, `sqrt`, `exp`, `min(a, b)`, `max(a, b)`, `sma(x, n)`, `lag(x, n)`, `change(x, n)` (`n` rows back; earlier rows are read for them), `cumsum(x)` (from the range's start), `cummax(x)` and `cummin(x)` (the highest or lowest since the series began). Or one value over the range: `sum`, `mean`, `median`, `min`, `max`, `first`, `last`, `count` (rows present and not false, so `count(x > 3)` counts the rows where it holds), `argmax` or `argmin` (the highest or lowest value, its row, and on a calendar index its date). The last row where a condition held: `argmax(cumsum(x > 3))`; its value is how many rows did, 0 for none. Nulls stay null and are left out of reductions. Answers `{"value": …}`, or row by row `{"index", "start", "end", "data"}`. Examples: `count(price_close < realized_price)` on `day1` over 2024; `argmax(fees)` over a year of `height`; `market_cap / realized_cap` at a date; `(5896.5 - 7037.9) / 7037.9 * 100` (numbers alone need no index). Bounds: 1000 bytes, 64 terms, 10 levels of nesting, 8 series, and 3000000 units of work: rows read (earlier rows windows need included) × the formula's cost per row, where each number, series and operation costs 1 except ^ 16, exp 8, log 6, log10 6, sma 4, median 4, and each distinct series read adds 6 (40 for a series read through its decimals: 32-bit floats, and exact BTC sums).
+        The result of a formula over series, such as `market_cap / realized_cap`, computed by the server: one value, or one per row. It reads the series, by their ids from `GET /api/series/search`, at one index and over one range (rows selected as `GET /api/series/{series}/{index}` selects them). Row by row: numbers, `+ - * / ^`, comparisons `< > <= >= == !=` (true or false; arithmetic reads true as 1) joined by `and` and `or`, `abs`, `log`, `log10`, `sqrt`, `exp`, `min(a, b)`, `max(a, b)`, `mod(a, b)` (what is left of `a` divided by `b`), `sma(x, n)`, `lag(x, n)`, `change(x, n)` (`n` rows back; earlier rows are read for them), `cumsum(x)` (from the range's start), `cummax(x)` and `cummin(x)` (the highest or lowest since the series began). Or one value over the range: `sum`, `mean`, `median`, `min`, `max`, `first`, `last`, `count` (rows present and not false, so `count(x > 3)` counts the rows where it holds), `argmax` or `argmin` (the highest or lowest value, its row, and on a calendar index its date, or its time where a row is shorter than a day). Only the rows where a condition holds: `mean(x / (y > 3))`, as a division by false is null. The last row where a condition held: `argmax(cumsum(x > 3))`; its value is how many rows did, 0 for none. Nulls stay null and are left out of reductions. Answers `{"value": …}`, or row by row `{"index", "start", "end", "data"}`; with a `note` when the range starts after the latest block, so holds no row. Examples: `count(price_close < realized_price)` on `day1` over 2024; `argmax(fees)` over a year of `height`; `market_cap / realized_cap` at a date; `mean(tx_count / (mod(timestamp - 172800, 604800) < 172800))` on `day1`, Saturdays and Sundays alone; `(5896.5 - 7037.9) / 7037.9 * 100` (numbers alone need no index). The highest or lowest rows of one series, over every block too: `GET /api/series/{series}/{index}/ranking`. Bounds: 1000 bytes, 64 terms, 10 levels of nesting, 8 series, and 3000000 units of work: rows read (earlier rows windows need included) × the formula's cost per row, where each number, series and operation costs 1 except ^ 16, mod 5, exp 8, log 6, log10 6, sma 4, median 4, and each distinct series read adds 6 (40 for a series read through its decimals: 32-bit floats, and exact BTC sums).
 
         Endpoint: `GET /api/series/compute`"""
         params: List[Tuple[str, Any]] = []
@@ -8240,6 +8634,22 @@ class BitviewClient(BitviewClientBase):
         if value is not None: params.append(('value', value))
         query = urlencode(params)
         path = f'/api/series/last-time{"?" + query if query else ""}'
+        return self.get_json(path)
+
+    def get_series_ranking(self, series: SeriesName, index: Index, *, order: Optional[RankingOrder] = None, limit: Optional[int] = None, start: Optional[RangeIndex] = None, end: Optional[RangeIndex] = None, at: Optional[RangeIndex] = None) -> SeriesRanking:
+        """Get a series' highest or lowest rows.
+
+        The most ever, and the least: a series' highest rows, or with `order=lowest` its lowest, each with its rank and when it was. The largest fee ever paid is the first of `tx_fee_max` by `height`, with its transaction; the longest wait for a block, of `block_interval` by `height` with `start=2011-01-01`, as block times before 2011 are too rough to rank waits by; the day with the most transactions, of `tx_count` by `day1`. With `at`, also where one row stands among all: `start=2011-01-01&end=977699&at=977698` says that the wait for block 977,698 was the 68th longest from 2011 up to that block. Of equal values the earlier comes first, and they share a rank. By day or longer, a row is what `unit` says. A block with only its coinbase has 0 as its highest and its lowest fee, though nobody paid one. Three kinds of row are left out: rows without a value; without a `start`, the zeros at the beginning, before what is counted existed; and a last period that isn't over, when its value depends on all its blocks. A running total, a series whose `accumulation` is `cumulative`, has no ranking: most only grow, so their highest rows are their latest. Up to 1.5 million rows a call.
+
+        Endpoint: `GET /api/series/{series}/{index}/ranking`"""
+        params: List[Tuple[str, Any]] = []
+        if order is not None: params.append(('order', order))
+        if limit is not None: params.append(('limit', limit))
+        if start is not None: params.append(('start', start))
+        if end is not None: params.append(('end', end))
+        if at is not None: params.append(('at', at))
+        query = urlencode(params)
+        path = f'/api/series/{_segment(series)}/{_segment(index)}/ranking{"?" + query if query else ""}'
         return self.get_json(path)
 
     def get_difficulty_adjustment(self) -> DifficultyAdjustment:
@@ -8320,7 +8730,7 @@ class BitviewClient(BitviewClientBase):
     def get_address(self, address: Address) -> AddressStats:
         """Address information.
 
-        An address's balance and transaction counts, confirmed and pending. Supports P2PKH, P2SH, P2WPKH, P2WSH, P2TR and P2A addresses, and P2PK public keys in hex (33 or 65 bytes). Whether the address's public key is on show: `GET /api/address/{address}/exposed`.
+        An address's balance and transaction counts, confirmed and pending. Supports P2PKH, P2SH, P2WPKH, P2WSH, P2TR and P2A addresses, and P2PK public keys in hex (33 or 65 bytes). An output paid straight to a public key, as most block rewards of 2009 were, is listed under that key and not under the address made from it: the first block's 50 BTC are under its miner's key, not under `1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa`. Whether the address's public key is on show: `GET /api/address/{address}/exposed`.
 
         *[Mempool.space docs](https://mempool.space/docs/api/rest#get-address)*
 
@@ -8337,15 +8747,16 @@ class BitviewClient(BitviewClientBase):
         Endpoint: `GET /api/address/{address}/exposed`"""
         return self.get_json(f'/api/address/{_segment(address)}/exposed')
 
-    def get_address_history(self, address: Address, *, start: Optional[RangeIndex] = None, end: Optional[RangeIndex] = None, after_txid: Optional[Txid] = None, limit: Optional[int] = None, format: Optional[Format] = None) -> Union[AddressHistory, str]:
+    def get_address_history(self, address: Address, *, start: Optional[RangeIndex] = None, end: Optional[RangeIndex] = None, order: Optional[HistoryOrder] = None, after_txid: Optional[Txid] = None, limit: Optional[int] = None, format: Optional[Format] = None) -> Union[AddressHistory, str]:
         """Address history.
 
-        Every payment to and from an address, newest first, a row each: when, by which transaction, how much its balance changed, the balance after it, and what that change was worth in dollars by Bitview's own estimate of the price. For a year: `?start=2025-01-01&end=2026-01-01`; for a spreadsheet: `format=csv`, the columns and rows alone. `opening_sat` plus every `change_sat` is `closing_sat`. An answer holds at most 100 rows in blocks; more are read page by page with `limit=100`, then `after_txid`, the last row's `txid`, while `more` is `true`. The balance after a row is the balance after the row above it, less the change of that row above: further than about 200 payments from both ends of a long history, `balance_sat`, `opening_sat` and `closing_sat` are `null`, which is not zero, and whoever reads from the newest page goes on from the last balance they had by that sum. Payments not in a block yet come first, all on the first page, without a time, a height or dollars, and `unfinished` says how many; while what one of them spends is still being looked up, its change and the balances from it on are `null`. Asking with an `end` leaves them out, and more than 100 of them are left out too: `waiting_left_out` says how many, and beside a CSV the header `Bitview-Waiting-Left-Out`. Dates pick blocks as they do in a series, so a block's own time can lie a little outside them. An address never used answers no rows and a balance of 0. Blockchain data only: which payments belong to one person, or what tax is due, it can't say.
+        Every payment to and from an address, newest first, a row each: when, by which transaction, how much its balance changed, the balance after it, and what that change was worth in dollars by Bitview's own estimate of the price. For a year: `?start=2025-01-01&end=2026-01-01`; for a spreadsheet: `format=csv`, the columns and rows alone. `opening_sat` plus every `change_sat` is `closing_sat`. An answer holds at most 100 rows in blocks; more are read page by page with `limit=100`, then `after_txid`, the last row's `txid`, while `more` is `true`. When was an address first paid? The first row of `order=oldest&limit=1`: the oldest come first, and `after_txid` goes on to the newer ones. Newest first, the balance after a row is the balance after the row above it, less the change of that row above: further than about 200 payments from both ends of a long history, `balance_sat`, `opening_sat` and `closing_sat` are `null`, which is not zero, and whoever reads from the newest page goes on from the last balance they had by that sum; oldest first, by adding each row's own change. Payments not in a block yet come first, all on the first page, without a time, a height or dollars, and `unfinished` says how many; oldest first they come last, on the page whose `more` is `false`, and only that one counts those left out; while what one of them spends is still being looked up, its change and the balances from it on are `null`. Asking with an `end` leaves them out, and more than 100 of them are left out too: `waiting_left_out` says how many, and beside a CSV the header `Bitview-Waiting-Left-Out`. Dates pick blocks as they do in a series, so a block's own time can lie a little outside them. An address never used answers no rows and a balance of 0. Blockchain data only: which payments belong to one person, or what tax is due, it can't say.
 
         Endpoint: `GET /api/address/{address}/history`"""
         params: List[Tuple[str, Any]] = []
         if start is not None: params.append(('start', start))
         if end is not None: params.append(('end', end))
+        if order is not None: params.append(('order', order))
         if after_txid is not None: params.append(('after_txid', after_txid))
         if limit is not None: params.append(('limit', limit))
         if format is not None: params.append(('format', format))
@@ -8358,7 +8769,7 @@ class BitviewClient(BitviewClientBase):
     def get_address_txs(self, address: Address, *, after_txid: Optional[Txid] = None, max_txs: Optional[int] = None) -> List[Transaction]:
         """Address transactions.
 
-        An address's transactions, newest first: those waiting in the mempool, then the confirmed ones. Up to `max_txs` are answered (50 by default and at most). To continue, pass the last returned txid as `after_txid`, or request `GET /api/address/{address}/txs/chain/{after_txid}` for confirmed history.
+        An address's transactions, newest first: those waiting in the mempool, then the confirmed ones. Up to `max_txs` are answered (50 by default and at most). To continue, pass the last returned txid as `after_txid`, or request `GET /api/address/{address}/txs/chain/{after_txid}` for confirmed history. It gives no dollars: `GET /api/address/{address}/history` says what each payment was worth, and `GET /api/series/price_close/day1?start=2025-03-15&limit=1` a day's closing price.
 
         *[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions)*
 
@@ -8401,7 +8812,7 @@ class BitviewClient(BitviewClientBase):
     def get_address_txs_summary(self, address: Address, *, max_txs: Optional[str] = None) -> List[AddressTxSummary]:
         """Address transaction summary.
 
-        What each of an address's confirmed transactions did to its balance, newest first: the transaction's ID, its block's height and time, its place in the block, and `value`, the satoshis the address received less those it spent. Up to `max_txs` are answered (5,000 by default and at most). For the next page, request `GET /api/address/{address}/txs/summary/{last_seen_txid}` with the last returned txid.
+        What each of an address's confirmed transactions did to its balance, newest first: the transaction's ID, its block's height and time, its place in the block, and `value`, the satoshis the address received less those it spent. Up to `max_txs` are answered (5,000 by default and at most). For the next page, request `GET /api/address/{address}/txs/summary/{last_seen_txid}` with the last returned txid. It gives no dollars: `GET /api/address/{address}/history` says what each payment was worth, and `GET /api/series/price_close/day1?start=2025-03-15&limit=1` a day's closing price.
 
         *[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions-summary)*
 
@@ -8425,6 +8836,16 @@ class BitviewClient(BitviewClientBase):
         query = urlencode(params)
         path = f'/api/address/{_segment(address)}/txs/summary/{_segment(last_seen_txid)}{"?" + query if query else ""}'
         return self.get_json(path)
+
+    def get_address_txs_brief(self, address: Address) -> List[AddressTxBrief]:
+        """Address transactions in brief.
+
+        An address's latest 50 transactions, usually in a few KB: those `GET /api/address/{address}/txs` answers whole, the ones waiting in the mempool first, then the confirmed ones, newest first. Each has its ID, its block's height and time, and `value`: the satoshis the address received less those it spent. A waiting one has no height or time, and no `value` while what it spends is still being looked up. `paid_itself` is `true` where the address only paid itself: all the transaction spends and pays is its own, so the fee is `-value`. For the whole confirmed history: `GET /api/address/{address}/txs/summary`.
+
+        `look_alikes` helps against address poisoning: a small payment sent so that an address made to resemble a familiar one is copied by mistake. It lists the addresses in the transaction that look like the one asked for, or like an address in another of these transactions, and is mostly `[]`. Of two such others each is listed as like the other: which one is genuine can't be told from here, and a likeness can be chance. Two addresses look alike when their last 4 characters agree and so do the first ones, past what every address of their type begins with (`1`, `3`, `bc1q`, `bc1p`): 2 of them against the address asked for, 3 between two others. Upper and lower case count as the same. One further back in the history isn't looked for, nor are two others compared that first appear in the same transaction: whoever made it chose both.
+
+        Endpoint: `GET /api/address/{address}/txs/brief`"""
+        return self.get_json(f'/api/address/{_segment(address)}/txs/brief')
 
     def get_address_mempool_txs(self, address: Address, *, max_txs: Optional[int] = None) -> List[Transaction]:
         """Address mempool transactions.
@@ -8510,6 +8931,26 @@ class BitviewClient(BitviewClientBase):
         Endpoint: `GET /api/v1/block/{hash}/tx/{txid}/summary`"""
         return self.get_json(f'/api/v1/block/{_segment(hash)}/tx/{_segment(txid)}/summary')
 
+    def get_block_sent(self, hash: BlockHash) -> BlockSent:
+        """What a block's transactions sent.
+
+        Every transaction of a block but the coinbase in one answer, a list for each fact about them: how much it sent, who got it (others, only itself, or nobody), its fee, its size, how many outputs it spent, whether it has an `OP_RETURN` output (one that only holds data), and which of them have the same address on their first input. No address is named.
+
+        What is sent is an upper limit, as in `GET /api/txs/day/{date}`: all that didn't go back to an address the transaction spent from, `OP_RETURN` outputs left out. Change to a new address counts too, as the chain doesn't tell it from a payment.
+
+        Endpoint: `GET /api/block/{hash}/sent`"""
+        return self.get_json(f'/api/block/{_segment(hash)}/sent')
+
+    def get_block_notes(self, hash: BlockHash) -> BlockNotes:
+        """A block's notes by kind.
+
+        How many of a block's transactions carry a note, what an `OP_RETURN` output holds (an output that only carries data), and how many of each kind: minting a token (Runes, a way of putting tokens on Bitcoin), other Runes notes, words, other text, and the rest. Counts only: what a note says isn't given, nor which transaction carries it. The coinbase is left out.
+
+        Each kind is told by a rule on the bytes, not by a guess of what they are for: an order to an exchange, or a note of another token protocol, is among the words, the text or the rest. The formats of single protocols are counted by block in the `op_return_*` series.
+
+        Endpoint: `GET /api/block/{hash}/notes`"""
+        return self.get_json(f'/api/block/{_segment(hash)}/notes')
+
     def get_block_header(self, hash: BlockHash) -> Hex:
         """Block header.
 
@@ -8533,7 +8974,7 @@ class BitviewClient(BitviewClientBase):
     def get_block_by_timestamp(self, timestamp: Timestamp) -> BlockTimestamp:
         """Block by timestamp.
 
-        The block whose timestamp is the closest at or before the given UNIX time. Of several with that timestamp, the lowest.
+        The block whose timestamp is the closest at or before the given UNIX time. Of several with that timestamp, the lowest. For a time to come, that is the latest block.
 
         *[Mempool.space docs](https://mempool.space/docs/api/rest#get-block-timestamp)*
 
@@ -8671,7 +9112,7 @@ class BitviewClient(BitviewClientBase):
     def get_stale_tips(self) -> List[ChainTip]:
         """Stale tips.
 
-        The latest stale blocks, mined but left out of the best chain, highest first: the last block of each of the 25 highest forks. They are the forks the server's node holds as valid (`valid-fork` or `valid-headers` in `getchaintips`); every fork at the last height listed comes along, so a page ends between heights. Each fork's other blocks are listed in `extras.orphans` of the block rows at their heights. mempool.space's `stale`, `canonical`, `resolvedBy` and `txOverlap` are left out: the stale block's own details aren't indexed, and the canonical blocks at the tip's height and the next are rows of `/api/v1/blocks/{height}`. 503 until the node's first answer is read.
+        The latest stale blocks, mined but left out of the best chain, highest first: the last block of each of the 25 highest forks. This is no record of all there have been: a node only learns of a fork while it runs, so there are none here from before this server's node was set up, and earlier ones have been longer. They are the forks the server's node holds as valid (`valid-fork` or `valid-headers` in `getchaintips`); every fork at the last height listed comes along, so a page ends between heights. Each fork's other blocks are listed in `extras.orphans` of the block rows at their heights. mempool.space's `stale`, `canonical`, `resolvedBy` and `txOverlap` are left out: the stale block's own details aren't indexed, and the canonical blocks at the tip's height and the next are rows of `/api/v1/blocks/{height}`. 503 until the node's first answer is read.
 
         Endpoint: `GET /api/v1/stale-tips`"""
         return self.get_json('/api/v1/stale-tips')
@@ -8679,7 +9120,7 @@ class BitviewClient(BitviewClientBase):
     def get_stale_tips_below(self, height: Height) -> List[ChainTip]:
         """Stale tips below a height.
 
-        Stale blocks below a height, highest first: the next page of `GET /api/v1/stale-tips`. It lists the last blocks of 25 forks and of every other at the last height listed; empty past the last.
+        Stale blocks below a height, highest first: the next page of `GET /api/v1/stale-tips`. It lists the last blocks of 25 forks and of every other at the last height listed; empty past the last, about where this server's node was set up, not where forks began.
 
         Endpoint: `GET /api/v1/stale-tips/{height}`"""
         return self.get_json(f'/api/v1/stale-tips/{_segment(height)}')
@@ -8973,7 +9414,7 @@ class BitviewClient(BitviewClientBase):
     def get_mempool_blocks(self) -> List[MempoolBlock]:
         """Projected mempool blocks.
 
-        The next blocks as they'd be mined from the transactions waiting now, each with its size, transaction count and fees. Up to eight are projected, as mempool.space does. Every block, block 0 the next, is packed as Core's block assembler packs (whole CPFP chunks by feerate, in dependency order, within Core's default weight and sigop budgets), ranked by the node's signed modified fees (including `prioritisetransaction`), with paid fees in the statistics. The last holds whatever is left: more than a block when the mempool is busy. `GET /api/mempool-blocks/{index}` serves each with its transactions, except such a last one.
+        The next blocks as they'd be mined from the transactions waiting now, each with its size, transaction count and fees. Up to eight are projected, as mempool.space does. Every block, block 0 the next, is packed much as Bitcoin Core packs a block (whole CPFP chunks by feerate, in dependency order, within Core's default weight and sigop budgets), ranked by the node's signed modified fees (including `prioritisetransaction`), with paid fees in the statistics. One thing differs from Core: a large transaction, or group of linked ones, that just misses takes the place of the last smaller ones when it pays more than they do together. The last block holds whatever is left: more than a block when the mempool is busy. `GET /api/mempool-blocks/{index}` serves each with its transactions, except such a last one.
 
         *[Mempool.space docs](https://mempool.space/docs/api/rest#get-mempool-blocks-fees)*
 
@@ -8983,7 +9424,7 @@ class BitviewClient(BitviewClientBase):
     def get_recommended_fees(self) -> RecommendedFees:
         """Recommended fees.
 
-        The fee rate to pay for a transaction to confirm in the next block, within half an hour or within an hour, in whole sat/vB (satoshis per virtual byte). `economyFee` is for one that can wait, and `minimumFee` is the lowest rate the mempool takes, rounded up to a whole sat/vB, so at least 1.
+        The fee rate to pay for a transaction to confirm in the next block, within half an hour or within an hour, in whole sat/vB (satoshis per virtual byte). `economyFee` is for one that can wait, and `minimumFee` is the lowest rate the mempool takes, rounded up to a whole sat/vB, so at least 1. `hourFee` is no promise of an hour: it is worked out from the middle rates of the next three projected blocks, and is lower when they aren't full. When the third block's middle rate is under `minimumFee`, it is `minimumFee`, so it can be 1 here and 1.6 in `GET /api/v1/fees/precise`, whose `minimumFee` can be far under 1. From 19 November to 17 December 2026 it was enough for a block within the hour 82.8% of the time.
 
         *[Mempool.space docs](https://mempool.space/docs/api/rest#get-recommended-fees)*
 
@@ -8993,17 +9434,35 @@ class BitviewClient(BitviewClientBase):
     def get_precise_fees(self) -> PreciseRecommendedFees:
         """Recommended fee rates (precise).
 
-        The fee rate to pay for a transaction to confirm in the next block, within half an hour or within an hour, in sat/vB (satoshis per virtual byte) to three decimals. The fields are those of `GET /api/v1/fees/recommended`, but, as mempool.space does it, `fastestFee` has 0.5 sat/vB added and is at least 1, and `halfHourFee` has 0.25 added and is at least 0.5; the others can be under 1 sat/vB.
+        The fee rate to pay for a transaction to confirm in the next block, within half an hour or within an hour, in sat/vB (satoshis per virtual byte) to three decimals. The fields are those of `GET /api/v1/fees/recommended`, but, as mempool.space does it, `fastestFee` has 0.5 sat/vB added and is at least 1, and `halfHourFee` has 0.25 added and is at least 0.5; the others can be under 1 sat/vB. `hourFee` is no promise of an hour: it is worked out from the middle rates of the next three projected blocks, and is lower when they aren't full. From 19 November to 17 December 2026 it was enough for a block within the hour 70.6% of the time; the one of `GET /api/v1/fees/recommended`, never under 1 and most often the higher of the two, 82.8%.
 
         *[Mempool.space docs](https://mempool.space/docs/api/rest#get-recommended-fees-precise)*
 
         Endpoint: `GET /api/v1/fees/precise`"""
         return self.get_json('/api/v1/fees/precise')
 
+    def get_fees_now(self) -> FeesNow:
+        """What to pay now, and how soon each fee rate would get into a block.
+
+        What to pay for a place in a block now: `within_hour` for the next hour, `within_day` when a day is soon enough, each in sat/vB with how often it was enough lately. `rates` then says what any other fee rate gets.
+
+        `within_hour` is just over the rate in the middle of the next block's room, and never under what half of the last 48 blocks took; while less than half a block waits, those 48 alone say it. `within_day` is just over what one in four of those blocks took, so never more. What a block took is the rate its cheapest tenth paid at most. The `Bitview-Height` header is the last of those blocks. Neither is a promise: `in_time` is the share of past minutes, over the last four weeks, at which a block took as little as the price said then, in time, and `minutes_counted` is how many minutes that rests on. Minutes close together share the same blocks: over a single day the share swings by some ten points. When fees climb fast, both miss more often than `in_time` says. `in_time` is null until 1,440 minutes are counted. For the hour these are minutes the server followed the mempool in, so a new server says null for its first day.
+
+        `rates` is what a payment of 140 vbytes made now would get, at each of up to a few dozen fee rates, the dearest first: the projected block it would stand in, what is ahead of it, and in how many minutes it should be in a block. A larger payment waits a little longer. `GET /api/tx/{txid}/progress` says the same of a payment that already waits; one made now stands behind all who pay the same, one that waits behind half of them.
+
+        The rates are chosen from the mempool. They lie closest together near the front of the queue, where little is ahead, and where the payments at one rate by themselves fill a large stretch of the queue, that rate and the one 0.001 sat/vB above it each have a row. For a rate between two, take the cheaper one's row: it gets that or better. The last is the least the server's node takes.
+
+        `minutes` is a range, `early` to `late`, then the `likely` time. It is given for the next three blocks only (`block` 0 to 2), and null there too when the range would be over 6 hours wide. If it is null on the first row, no time can be told for now: the server hasn't followed the mempool for the whole of the last hour, because it has just started or its node stopped answering for a while. `late` is a stricter mark than `within_hour`: a row at that price can say over 60 minutes. `GET /api/tx/{txid}/progress` says how often such times were right and where they are weakest.
+
+        For the moment between a new block and the mempool following it, the answer is a 503 with the code `state_updating`: ask again a second later. It is the same while a node just started loads its mempool, and once the server's node hasn't answered for 5 minutes, which can last: `node_silent_since` of `GET /api/server/sync` says whether the node is silent, and since when.
+
+        Endpoint: `GET /api/fees/now`"""
+        return self.get_json('/api/fees/now')
+
     def get_usual_fees(self) -> UsualFees:
         """Usual fees by hour and day.
 
-        When it has usually been cheaper to pay for a place in a block, by hour of the day and for Sunday against the other days, in UTC. Each figure is the median, over the blocks found then in the last 8 weeks of whole days, of the low end of what a block took (`tx_effective_fee_rate_low_estimate`, in sat/vB); it changes once a day. The figures rank the hours and aren't rates to pay: of the payments waiting at a block's low end or up to 10% over it, only about 60% were in that block. `GET /api/v1/fees/precise` says what to pay now. Usually cheaper, never a promise: on the blocks since 2017, waiting from the afternoon (15:00 to 19:00) for the usually cheapest hour cost 37% less in all, though about one in four who waited paid more, and waiting from the night saved little. The other days are one figure because no order among them has held.
+        When it has usually been cheaper to pay for a place in a block, by hour of the day and for Sunday against the other days, in UTC. Each figure is the median, over the blocks found then in the last 8 weeks of whole days, of the low end of what a block took (`tx_effective_fee_rate_low_estimate`, in sat/vB); it changes once a day. The figures rank the hours and aren't rates to pay: of the payments waiting at a block's low end or up to 10% over it, only about 60% were in that block. `GET /api/fees/now` says what to pay now. Usually cheaper, never a promise: on the blocks since 2017, waiting from the afternoon (15:00 to 19:00) for the usually cheapest hour cost 37% less in all, though about one in four who waited paid more, and waiting from the night saved little. The other days are one figure because no order among them has held.
 
         Endpoint: `GET /api/fees/usual`"""
         return self.get_json('/api/fees/usual')
@@ -9190,7 +9649,7 @@ class BitviewClient(BitviewClientBase):
 
         Whether a payment waits, is in a block, was replaced or was dropped, and what that means for it: its place in the line, when it should be in a block, what a new version of it would have to pay, the block it is in, or what replaced it.
 
-        `minutes` is a range first, `early` to `late`, then the `likely` time. It is given for the next three blocks only (`position.block` 0 to 2): further back there is just the place. Of 21,000 payments first seen from 4 to 17 December 2026, 78% were given a time, and 88% of those were in a block within it; most of the rest came later or never. The other 22% stood further back, or their range was over 6 hours wide. The times are weakest for payments under 0.21 sat/vB that stand in the second or third block: 76% of those were in a block within theirs. Those days held no jam. None is given either until the server has followed the mempool for an hour.
+        `minutes` is a range first, `early` to `late`, then the `likely` time. It is given for the next three blocks only (`position.block` 0 to 2): further back there is just the place. Of 21,000 payments first seen from 4 to 17 December 2026, 78% were given a time, and 88% of those were in a block within it; most of the rest came later or never. The other 22% stood further back, or their range was over 6 hours wide. Asked while they wait, the times hold less often: of all that waited in the next three blocks at any hour from 4 to 16 December 2026, however long already, 61% were given a time, and 79% of those were in a block within it. A payment that ten blocks have passed over, taking others as cheap or cheaper, is given none: a time told then was wrong more often than right. It can still be mined. The times are weakest for payments under 0.21 sat/vB that stand in the second or third block: 76% of those were in a block within theirs. Those days held no jam. None is given either until the server has followed the mempool for an hour.
 
         `fee` and the amounts in `bump` are whole fees in sats, not rates: over `vsize` they are sat/vB. Only whoever sent the payment can make a new version.
 
@@ -9288,9 +9747,9 @@ class BitviewClient(BitviewClientBase):
     def get_day_txs(self, date: Date) -> DayTxs:
         """A day's transactions.
 
-        What a UTC day's transactions were for and what they sent: totals of four kinds (tokens, inscriptions, other `OP_RETURN` data, plain ones), an even sample of up to 4,000, and the 150 that sent the most, each with the others of them it spends from. What is sent is an upper limit: all that didn't go back to an address the transaction spent from, so change to a new address counts too, as the chain doesn't tell it from a payment.
+        What a UTC day's transactions were for and what they sent at most: totals of four kinds (tokens, inscriptions, other `OP_RETURN` data, plain ones), an even sample of up to 4,000, and the 150 whose `sent` is largest, each with the others of them it spends from. `sent` is an upper limit: all that didn't go back to an address the transaction spent from, so change to a new address counts too, as the chain doesn't tell it from a payment. It can be most of the figure, so the 150 needn't be the day's largest payments. Only where several people spend in one transaction can it be too low: what comes back to any address spent from is left out, also when another of them paid it.
 
-        Days are on the running maximum of block times, as in the series by day, so a block's own `time` can fall in the day before, or be earlier than the block before it. A closed day always gives the same rows; while a day isn't over, `last` is the latest block and the sample changes with each one. Coinbases are left out. Each kind is counted after the ones before it, so `inscription` and `op_return` can be below `inscription_tx_count` and `op_return_tx_count`, which counts coinbases too, while `plain` equals `plain_tx_count` over the day. 404 for a day without a block yet.
+        Days are on the running maximum of block times, as in the series by day, so a block's own `time` can fall in the day before, or be earlier than the block before it. A closed day always gives the same rows; while a day isn't over, `last` is the latest block and the sample changes with each one. Coinbases are left out. Each kind is counted after the ones before it, so `inscription` and `op_return` can be below `inscription_tx_count` and `op_return_tx_count`, which counts coinbases too, while `plain` equals `plain_tx_count` over the day. Planned for January 2027: the kind `inscription` splits into `inscription_token` (an inscription that is text with the keys `p` and `tick`, as BRC-20's are) and `inscription_other`, and `inscription` goes away. 404 for a day without a block yet.
 
         Endpoint: `GET /api/txs/day/{date}`"""
         return self.get_json(f'/api/txs/day/{_segment(date)}')
@@ -9298,7 +9757,7 @@ class BitviewClient(BitviewClientBase):
     def get_utxo_set_latest(self, *, index: Optional[Index] = None) -> UtxoSet:
         """Latest UTXO set.
 
-        What is still unspent of each block's outputs (the UTXO set), how many and how much bitcoin, as of the latest block. The layout is that of `GET /api/utxo-set/{point}`. `?index=day1` gives it by the UTC day the coins last moved, about 120 KB instead of 12.6 MB.
+        What is still unspent of each block's outputs (the UTXO set), how many and how much bitcoin, as of the latest block. The layout is that of `GET /api/utxo-set/{point}`. `?index=day1` gives it by the UTC day the coins last moved, each day named in `origins.date`, about 200 KB instead of 12.6 MB.
 
         Endpoint: `GET /api/utxo-set`"""
         params: List[Tuple[str, Any]] = []
@@ -9310,7 +9769,7 @@ class BitviewClient(BitviewClientBase):
     def get_utxo_set(self, point: HeightOrDate, *, index: Optional[Index] = None) -> UtxoSet:
         """UTXO set at block height or date.
 
-        What was still unspent of each block's outputs (the UTXO set), how many and how much bitcoin, after a given block or day. The point is a block (`840000`) or a UTC day (`YYYY-MM-DD`), read after its last published block. Returns `{ height, hash, date, count, supply, origins }`; entry `i` of `origins.count` and `origins.supply` (BTC) is what remains unspent of block `i`'s outputs: about 12.6 MB. With `index`, entry `i` is what remains of the outputs created in period `i` instead, 0 for a period without any: at `day1` (about 120 KB), period 0 is 1 January 2009, two days before the first block, and the last one the point's own day so far.
+        What was still unspent of each block's outputs (the UTXO set), how many and how much bitcoin, after a given block or day. The point is a block (`840000`) or a UTC day (`YYYY-MM-DD`), read after its last published block. Returns `{ height, hash, date, count, supply, origins }`; entry `i` of `origins.count` and `origins.supply` (BTC) is what remains unspent of block `i`'s outputs: about 12.6 MB. With `index`, entry `i` is what remains of the outputs created in period `i` instead, 0 for a period without any, and entry `i` of `origins.date` is that period's first day (UTC): at `day1` (about 200 KB), 1 January 2009 first, two days before the first block, and last the point's own day so far. Epochs are numbered from 0 and have no `date`, nor do periods shorter than a day, counted from 1 January 2009, 00:00 UTC. Two dates at the same `index` show what a rise or fall is made of: between 22 December 2024 and 23 December 2026 the set fell from 188.0 to 161.0 million outputs. At `year1`, those made in 2023 and 2024 fell by 63.2 million, those of earlier years by 8.1 million, and 44.3 million made in 2025 and 2026 are still there.
 
         Endpoint: `GET /api/utxo-set/{point}`"""
         params: List[Tuple[str, Any]] = []
@@ -9326,6 +9785,29 @@ class BitviewClient(BitviewClientBase):
 
         Endpoint: `GET /api/utxo-set/{point}/diff`"""
         return self.get_json(f'/api/utxo-set/{_segment(point)}/diff')
+
+    def get_utxo_set_flows(self, point: HeightOrDate) -> UtxoSetFlows:
+        """Where the coins of a block or date went, by type.
+
+        Which types of output (such as Taproot) the spent coins came from and which they went to, the same type included, for a block (`840000`) or a UTC day (`YYYY-MM-DD`), in BTC. Do coins leave Taproot, and for what? What went back to an address it was spent from is apart, in `returned`, and is often most of the money. Change sent to a new address can't be told from a payment, so it counts in `to`. Fees have a line of their own, and `coinbase` is what miners were paid.
+
+        A payment of several types of input doesn't say which of them paid which output: what each gives is shared among all it pays, in proportion. A type's `spent` is its `*_transfer_volume`. Its `*_output_value` is its own `returned`, plus every type's `to` for it, plus `coinbase` for it (`op_return_value` for `op_return`). A closed day always gives the same answer; the last day is its blocks so far.
+
+        Endpoint: `GET /api/utxo-set/{point}/flows`"""
+        return self.get_json(f'/api/utxo-set/{_segment(point)}/flows')
+
+    def get_coins(self, *, where: str, at: Optional[HeightOrDate] = None) -> Coins:
+        """Coins that match a rule.
+
+        How much bitcoin matches a rule of your own, by when it last moved and the price then, at any block or day. A rule compares, for each coin still unspent, `age` (days since the coin last moved), `paid` (the dollar price of a bitcoin when it last moved), `price` (the dollar price at the block asked about), `block` (the height it last moved at). `age >= 210 and paid > 2 * price` is the coins that haven't moved for 210 days and are worth less than half of what was paid. In profit is `paid < price`, in loss `paid > price`, every coin `age >= 0`. `paid` is 0 for coins that last moved before the first price, 16 August 2010. It is a formula as `GET /api/series/compute` takes: numbers, `+ - * / ^`, comparisons `< > <= >= == !=`, `and`, `or`, parentheses, `abs`, `log`, `log10`, `sqrt`, `exp`, `min(a, b)`, `max(a, b)` and `mod(a, b)`. Returns the rule and the block with the matching BTC, its share of all bitcoin, the average price paid, its cost, worth and profit in dollars, the number of outputs, and `undecided_btc`: the BTC the rule has no answer for, such as where it divides by a price of 0, in none of the sums. For a share of a group, ask twice and divide. To see how much of an old group has moved since, ask for the same blocks at two dates: `block <= 209581` is the bitcoin that had lain still for five years on 25 November 2017, 2,807,015 BTC `at=2017-11-25` and 2,373,382 `at=2026-12-23`, so 433,634 (15.4%) moved in between. Moving proves a coin wasn't lost; lying still proves nothing. A rule takes 1000 bytes, 10 levels of nesting and a cost of 32 a coin, where each number, field and operation costs 1 except ^ 16, mod 5, exp 8, log 6, log10 6, sma 4, median 4.
+
+        Endpoint: `GET /api/coins`"""
+        params: List[Tuple[str, Any]] = []
+        params.append(('where', where))
+        if at is not None: params.append(('at', at))
+        query = urlencode(params)
+        path = f'/api/coins{"?" + query if query else ""}'
+        return self.get_json(path)
 
     def get_blindbit_info(self) -> BlindbitInfo:
         """Server info.

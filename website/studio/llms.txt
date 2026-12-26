@@ -143,12 +143,12 @@ Each section's page lists its charts; each chart's own address is in https://bit
 - Fees (43): https://bitview.space/studio/presets/fees/index.html.md
   - By fee rate (20): https://bitview.space/studio/presets/fees/by-fee-rate/index.html.md
   - Block space by effective fee rate (16): https://bitview.space/studio/presets/fees/block-space-by-effective-fee-rate/index.html.md
-- Network (567): https://bitview.space/studio/presets/network/index.html.md
+- Network (560): https://bitview.space/studio/presets/network/index.html.md
   - Blocks (33): https://bitview.space/studio/presets/network/blocks/index.html.md
   - Transactions (162): https://bitview.space/studio/presets/network/transactions/index.html.md
   - Inputs (96): https://bitview.space/studio/presets/network/inputs/index.html.md
   - Outputs (59): https://bitview.space/studio/presets/network/outputs/index.html.md
-  - OP_RETURN (206): https://bitview.space/studio/presets/network/op-return/index.html.md
+  - OP_RETURN (199): https://bitview.space/studio/presets/network/op-return/index.html.md
   - Inputs and outputs (11): https://bitview.space/studio/presets/network/inputs-and-outputs/index.html.md
 - UTXOs (1070): https://bitview.space/studio/presets/utxos/index.html.md
   - By amount (285): https://bitview.space/studio/presets/utxos/by-amount/index.html.md

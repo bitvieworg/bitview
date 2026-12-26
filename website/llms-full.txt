@@ -11,10 +11,61 @@
 - Privacy policy: https://bitview.space/privacy/
 - Support: https://bitview.space/support/
 - Data and charts: CC BY 4.0; republishing charts or substantial data needs credit to "Bitview (bitview.space)", quoting a few numbers doesn't. Code: MIT.
-- Metrics: 34444
-- Operations: 144
+- Metrics: 34529
+- Operations: 151
 
 For machine-readable tool construction, use [https://bitview.space/openapi.json](https://bitview.space/openapi.json).
+
+## Introduction
+
+Bitview is a free, open-source Bitcoin data server: on-chain metrics, blocks, mempool and mining data, with charts and an API, at bitview.space or beside your own Bitcoin Core node.
+
+API for querying Bitcoin blockchain data, mempool state, and on-chain series.
+
+### Features
+
+- **[Mempool.space](https://mempool.space/docs/api/rest) compatible**: Blocks, transactions, addresses, mining, fees, and mempool endpoints match the mempool.space REST API
+- **Series**: Thousands of on-chain time-series across multiple indexes (date, block height, etc.)
+- **Multiple formats**: JSON and CSV output
+- **For LLMs**: [`/llms.txt`](https://bitview.space/llms.txt) for discovery, [`/api.json`](https://bitview.space/api.json) a compact custom summary of this spec for reading (not OpenAPI); build tools from [`/openapi.json`](https://bitview.space/openapi.json)
+- **MCP**: Stateless, read-only access to these operations at [bitview.space/mcp](https://bitview.space/mcp), with no authentication required
+
+### Quick start
+
+```bash
+curl -s https://bitview.space/api/blocks/tip/height
+curl -s https://bitview.space/api/v1/fees/recommended
+curl -s https://bitview.space/api/mempool
+curl -s https://bitview.space/api/series/search?q=price
+```
+
+### Following the chain
+
+There is no WebSocket. To follow the chain or the mempool, ask again with the last answer's `ETag` in `If-None-Match`: while nothing has changed, the answer is an empty `304`.
+
+A block that a reorganization replaced can no longer be read by its hash (404), so keep the hashes of the blocks you have read. When a new block's `previousblockhash` isn't the last of them, go back through them until `GET /api/block/{hash}/status` answers `in_best_chain: true`, and read on from there.
+
+### Errors
+
+Errors use `application/problem+json`:
+
+```json
+{
+  "error": {
+    "type": "not_found",
+    "code": "series_not_found",
+    "message": "'foo' not found, did you mean 'bar'? What became of it: /changes/?id=foo",
+    "doc_url": "/api"
+  }
+}
+```
+
+- **`type`**: Error category, following the status — `invalid_request` (4xx other than 404), `not_found` (404), `unavailable` (503), `timeout` (504), or `internal` (other 5xx); see the `ErrorType` schema
+- **`code`**: Machine-readable error code (e.g. `invalid_address`, `series_not_found`, `weight_exceeded`); see the `ErrorCode` schema
+
+### Citing
+
+A series answer (values, bulk values or the latest value) carries a `Bitview-Height` header, the height of the last block its values hold data of; so do an address's history and other answers worked out from every block up to one. Cite a value by its series id and that block: "Bitview (bitview.space), series `mvrv`, block 980,000".
 
 ## Limits and stability
 
@@ -32,7 +83,7 @@ A request over one of these caps is refused. These are the defaults; each server
 - `kind_txs_per_request`: 25
 - `broadcast_body_bytes`: 800000
 
-Since v2026.12.0, a series renamed in a release still answers at its old id, with a `Link: <…>; rel="canonical"` header that gives the same request with the new id. An id renamed after v0.12.2 and before v2026.12.0 answers the same way if the series still has the same unit and calculation. If not, or if nobody compared the two, it gets a 404 that names the current id and says why. Some ids, nearly all of them Bedrock's, answer although their numbers changed. A series removed in a release is listed in [/changes/](https://bitview.space/changes/) as no longer served. If another series answers the same question, the error (`series_retired`) names it.
+Since v2026.12.0, a series renamed in a release still answers at its old id, with a `Link: <…>; rel="canonical"` header that gives the same request with the new id. An id renamed after v0.12.2 and before v2026.12.0 answers the same way if the series still has the same unit and calculation. If not, or if nobody compared the two, it gets a 404 that names the current id and says why. Some ids, nearly all of them Bedrock's, answer although their numbers changed. A series removed in a release is listed in [/changes/](https://bitview.space/changes/) as no longer served. If another series answers the same question, the error (`series_retired`) names it. In a JSON bulk answer (`GET /api/series/bulk`), an unknown name or a retired series gets its error in its place, with status 200, if at least one other series asked for can be served. Any other error, such as a series not served at the index asked, refuses the whole request.
 
 ## Operations
 
@@ -88,7 +139,7 @@ Returns: JSON `Logs`
 
 Sync status
 
-How far the server's data is behind the Bitcoin chain: the last block it has indexed and the last one its node has seen. The server follows its node's tip by itself, and no request asks the node. The two heights differ while a new block is being indexed; the answer is one snapshot. `node_silent_since` says since when the node answers nothing, null while it answers.
+How far the server's data is behind the Bitcoin chain: the last block it has indexed and the last one its node has seen. The server follows its node's tip by itself, and no request asks the node. The two heights differ while a new block is being indexed; the answer is one snapshot. `node_silent_since` says since when the node answers nothing, null while it answers. `node_alone_since` says since when it has been connected to no other node, so blocks may be missing from both heights.
 
 Returns: JSON `SyncStatus`
 
@@ -96,7 +147,7 @@ Returns: JSON `SyncStatus`
 
 Health check
 
-Whether the server is up, with its version, its uptime, how many requests it answered since it started, and how far its data is behind the chain. That last part is the answer of `GET /api/server/sync`. No request asks the Bitcoin node. `status` says the server answers, whatever `blocks_behind` is and whether its node answers: `node_silent_since` says that. While a block is being processed it reads the last published state; an empty index answers 503 `state_updating` at once. Answers are not cached.
+Whether the server is up, with its version, its uptime, how many requests it answered since it started, and how far its data is behind the chain. That last part is the answer of `GET /api/server/sync`. No request asks the Bitcoin node. `status` says the server answers, whatever `blocks_behind` is, whether its node answers (`node_silent_since`) and whether that node has lost its connections (`node_alone_since`). While a block is being processed it reads the last published state; an empty index answers 503 `state_updating` at once. Answers are not cached.
 
 Returns: JSON `Health`
 
@@ -149,7 +200,7 @@ Returns: JSON `TreeNode`
 
 Bulk series data
 
-The values of several series at once, read at one index and over one range. JSON answers an array with one `SeriesData` object per series, CSV one table. For a single series, use `GET /api/series/{series}/{index}`. For rows with their dates, use `GET /api/series/{series}/{index}/table`, which takes several series too.
+The values of several series at once, read at one index and over one range. JSON answers an array with one `SeriesData` object per series, in the order asked, CSV one table. In JSON, a name no series has gets `{"series", "error"}` in its place, and the others keep their values; CSV with such a name, or a request with no other, is refused with a 404. For a single series, use `GET /api/series/{series}/{index}`. For rows with their dates, use `GET /api/series/{series}/{index}/table`, which takes several series too. By a period of time (`day1`, `week1`, `month1`), each series' last value is the current period's and changes until the period is over; `end=-1` leaves it out.
 
 Parameters:
 - `series` (query, SeriesList, required)
@@ -159,16 +210,16 @@ Parameters:
 - `limit` (query, Limit, optional): Maximum number of values to return; with `end` too, the tighter of the two applies. Omitted, the rest of the range.
 - `format` (query, Format, optional)
 
-Returns: JSON `SeriesData[]`
+Returns: JSON `SeriesDataItem[]`
 
 #### GET `/api/series/compute`
 
 Compute a formula over series
 
-The result of a formula over series, such as `market_cap / realized_cap`, computed by the server: one value, or one per row. It reads the series, by their ids from `GET /api/series/search`, at one index and over one range (rows selected as `GET /api/series/{series}/{index}` selects them). Row by row: numbers, `+ - * / ^`, comparisons `< > <= >= == !=` (true or false; arithmetic reads true as 1; they don't chain: `(a < x) * (x < b)` is true where both hold), `abs`, `log`, `log10`, `sqrt`, `exp`, `min(a, b)`, `max(a, b)`, `sma(x, n)`, `lag(x, n)`, `change(x, n)` (`n` rows back; earlier rows are read for them), `cumsum(x)` (from the range's start), `cummax(x)` and `cummin(x)` (the highest or lowest since the series began). Or one value over the range: `sum`, `mean`, `median`, `min`, `max`, `first`, `last`, `count` (rows present and not false, so `count(x > 3)` counts the rows where it holds), `argmax` or `argmin` (the highest or lowest value, its row, and on a calendar index its date). The last row where a condition held: `argmax(cumsum(x > 3))`; its value is how many rows did, 0 for none. Nulls stay null and are left out of reductions. Answers `{"value": …}`, or row by row `{"index", "start", "end", "data"}`. Examples: `count(price_close < realized_price)` on `day1` over 2024; `argmax(fees)` over a year of `height`; `market_cap / realized_cap` at a date; `(5896.5 - 7037.9) / 7037.9 * 100` (numbers alone need no index). Bounds: 1000 bytes, 64 terms, 10 levels of nesting, 8 series, and 3000000 units of work: rows read (earlier rows windows need included) × the formula's cost per row, where each number, series and operation costs 1 except ^ 16, exp 8, log 6, log10 6, sma 4, median 4, and each distinct series read adds 6 (40 for a series read through its decimals: 32-bit floats, and exact BTC sums).
+The result of a formula over series, such as `market_cap / realized_cap`, computed by the server: one value, or one per row. It reads the series, by their ids from `GET /api/series/search`, at one index and over one range (rows selected as `GET /api/series/{series}/{index}` selects them). Row by row: numbers, `+ - * / ^`, comparisons `< > <= >= == !=` (true or false; arithmetic reads true as 1) joined by `and` and `or`, `abs`, `log`, `log10`, `sqrt`, `exp`, `min(a, b)`, `max(a, b)`, `mod(a, b)` (what is left of `a` divided by `b`), `sma(x, n)`, `lag(x, n)`, `change(x, n)` (`n` rows back; earlier rows are read for them), `cumsum(x)` (from the range's start), `cummax(x)` and `cummin(x)` (the highest or lowest since the series began). Or one value over the range: `sum`, `mean`, `median`, `min`, `max`, `first`, `last`, `count` (rows present and not false, so `count(x > 3)` counts the rows where it holds), `argmax` or `argmin` (the highest or lowest value, its row, and on a calendar index its date, or its time where a row is shorter than a day). Only the rows where a condition holds: `mean(x / (y > 3))`, as a division by false is null. The last row where a condition held: `argmax(cumsum(x > 3))`; its value is how many rows did, 0 for none. Nulls stay null and are left out of reductions. Answers `{"value": …}`, or row by row `{"index", "start", "end", "data"}`; with a `note` when the range starts after the latest block, so holds no row. Examples: `count(price_close < realized_price)` on `day1` over 2024; `argmax(fees)` over a year of `height`; `market_cap / realized_cap` at a date; `mean(tx_count / (mod(timestamp - 172800, 604800) < 172800))` on `day1`, Saturdays and Sundays alone; `(5896.5 - 7037.9) / 7037.9 * 100` (numbers alone need no index). The highest or lowest rows of one series, over every block too: `GET /api/series/{series}/{index}/ranking`. Bounds: 1000 bytes, 64 terms, 10 levels of nesting, 8 series, and 3000000 units of work: rows read (earlier rows windows need included) × the formula's cost per row, where each number, series and operation costs 1 except ^ 16, mod 5, exp 8, log 6, log10 6, sma 4, median 4, and each distinct series read adds 6 (40 for a series read through its decimals: 32-bit floats, and exact BTC sums).
 
 Parameters:
-- `formula` (query, string, required): The formula, over series ids: numbers, `+ - * / ^`, comparisons and functions. The first example names no series, so it answers alone; the others need `index`.
+- `formula` (query, string, required): The formula, over series ids: numbers, `+ - * / ^`, comparisons, `and`, `or` and functions. The first example names no series, so it answers alone; the others need `index`.
 - `index` (query, Index, optional): The index the formula's series are read at: needed when it names one.
 - `start` (query, RangeIndex, optional): Inclusive start: a row position (an integer; negative counts from the end), a date (YYYY-MM-DD), or a UTC timestamp (YYYY-MM-DDTHH:MM:SSZ, with an optional fraction of 1 to 9 digits before the Z, no UTC offset). On a date index, a year written as a position past the rows (`2024` on `year1`) is refused: write `2024-01-01`. A date or timestamp selects the time bucket that holds it; on `height`, the first block at or after it (a date is midnight UTC) by the running maximum of block times, so a block in range can be stamped a little before it; on `difficulty_epoch` and `halving_epoch`, the epoch holding that block.
 - `end` (query, RangeIndex, optional): Exclusive end: a row position (an integer; negative counts from the end), a date (YYYY-MM-DD), or a UTC timestamp (YYYY-MM-DDTHH:MM:SSZ, with an optional fraction of 1 to 9 digits before the Z, no UTC offset). A date or timestamp selects a row as `start` does, and that row is left out: on `month1`, `end=2025-02-28` still falls in February, so with `start=2025-02-01` nothing returns; `end=2025-03-01` includes February.
@@ -257,7 +308,7 @@ Returns: JSON `SeriesInfo`
 
 Get series data
 
-The values of an on-chain metric (a series), all of them or a range, as JSON or CSV. The range is given as row numbers, dates (`2026-12-20`) or UTC times (`2026-12-20T00:00:00Z`), never as Unix seconds; `GET /api/series/search` finds the series' id. The values come with no dates beside them: `GET /api/series/{series}/{index}/table` answers the same rows, each with its date, and what the values measure.
+The values of an on-chain metric (a series), all of them or a range, as JSON or CSV. The range is given as row numbers, dates (`2026-12-20`) or UTC times (`2026-12-20T00:00:00Z`), never as Unix seconds; `GET /api/series/search` finds the series' id. The values come with no dates beside them: `GET /api/series/{series}/{index}/table` answers the same rows, each with its date, and what the values measure. By a period of time (`day1`, `week1`, `month1`), the last value is the current period's: it stands at the latest block and changes until the period is over. `end=-1` leaves it out.
 
 Parameters:
 - `series` (path, SeriesName, required)
@@ -273,7 +324,7 @@ Returns: JSON `SeriesData`
 
 Get raw series data
 
-The values of a series with no object around them, as a plain JSON array or as CSV. `GET /api/series/{series}/{index}` answers the same values inside an object that names their index, type and range, and takes the same parameters.
+The values of a series with no object around them, as a plain JSON array or as CSV. `GET /api/series/{series}/{index}` answers the same values inside an object that names their index, type and range, and takes the same parameters. By a period of time (`day1`, `week1`, `month1`), the last value is the current period's and changes until the period is over; `end=-1` leaves it out.
 
 Parameters:
 - `series` (path, SeriesName, required)
@@ -289,7 +340,7 @@ Returns: JSON `value[]`
 
 Get latest series value
 
-The latest value of an on-chain metric (a series), alone rather than inside an object: a bare number has no unit, time or block beside it. The `unit` of `GET /api/series/{series}` says what it counts. `GET /api/series/search` finds the series' id.
+The latest value of an on-chain metric (a series), alone rather than inside an object: a bare number has no unit, time or block beside it. By a period of time (`day1`, `week1`, `month1`), it is the current period's and changes until the period is over. The `unit` of `GET /api/series/{series}` says what it counts. `GET /api/series/search` finds the series' id.
 
 Parameters:
 - `series` (path, SeriesName, required)
@@ -308,6 +359,23 @@ Parameters:
 - `index` (path, Index, required)
 
 Returns: JSON `integer`
+
+#### GET `/api/series/{series}/{index}/ranking`
+
+Get a series' highest or lowest rows
+
+The most ever, and the least: a series' highest rows, or with `order=lowest` its lowest, each with its rank and when it was. The largest fee ever paid is the first of `tx_fee_max` by `height`, with its transaction; the longest wait for a block, of `block_interval` by `height` with `start=2011-01-01`, as block times before 2011 are too rough to rank waits by; the day with the most transactions, of `tx_count` by `day1`. With `at`, also where one row stands among all: `start=2011-01-01&end=977699&at=977698` says that the wait for block 977,698 was the 68th longest from 2011 up to that block. Of equal values the earlier comes first, and they share a rank. By day or longer, a row is what `unit` says. A block with only its coinbase has 0 as its highest and its lowest fee, though nobody paid one. Three kinds of row are left out: rows without a value; without a `start`, the zeros at the beginning, before what is counted existed; and a last period that isn't over, when its value depends on all its blocks. A running total, a series whose `accumulation` is `cumulative`, has no ranking: most only grow, so their highest rows are their latest. Up to 1.5 million rows a call.
+
+Parameters:
+- `series` (path, SeriesName, required)
+- `index` (path, Index, required)
+- `order` (query, RankingOrder, optional): `highest` (default) or `lowest` first.
+- `limit` (query, integer, optional): How many rows to list, 1 to 100 (default: 10).
+- `start` (query, RangeIndex, optional): The first row ranked. Without it, the first with a value other than 0: what didn't exist yet was counted 0.
+- `end` (query, RangeIndex, optional): The row after the last one ranked. Without it, all to the latest.
+- `at` (query, RangeIndex, optional): A row whose own rank is wanted, listed or not: `977698`, a day, or `-1` for the last one ranked.
+
+Returns: JSON `SeriesRanking`
 
 #### GET `/api/series/{series}/{index}/table`
 
@@ -420,7 +488,7 @@ Returns: JSON `AddressHashPrefixMatches`
 
 Address information
 
-An address's balance and transaction counts, confirmed and pending. Supports P2PKH, P2SH, P2WPKH, P2WSH, P2TR and P2A addresses, and P2PK public keys in hex (33 or 65 bytes). Whether the address's public key is on show: `GET /api/address/{address}/exposed`. *[Mempool.space docs](https://mempool.space/docs/api/rest#get-address)*
+An address's balance and transaction counts, confirmed and pending. Supports P2PKH, P2SH, P2WPKH, P2WSH, P2TR and P2A addresses, and P2PK public keys in hex (33 or 65 bytes). An output paid straight to a public key, as most block rewards of 2009 were, is listed under that key and not under the address made from it: the first block's 50 BTC are under its miner's key, not under `1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa`. Whether the address's public key is on show: `GET /api/address/{address}/exposed`. *[Mempool.space docs](https://mempool.space/docs/api/rest#get-address)*
 
 Parameters:
 - `address` (path, Address, required)
@@ -442,14 +510,15 @@ Returns: JSON `AddressExposed`
 
 Address history
 
-Every payment to and from an address, newest first, a row each: when, by which transaction, how much its balance changed, the balance after it, and what that change was worth in dollars by Bitview's own estimate of the price. For a year: `?start=2025-01-01&end=2026-01-01`; for a spreadsheet: `format=csv`, the columns and rows alone. `opening_sat` plus every `change_sat` is `closing_sat`. An answer holds at most 100 rows in blocks; more are read page by page with `limit=100`, then `after_txid`, the last row's `txid`, while `more` is `true`. The balance after a row is the balance after the row above it, less the change of that row above: further than about 200 payments from both ends of a long history, `balance_sat`, `opening_sat` and `closing_sat` are `null`, which is not zero, and whoever reads from the newest page goes on from the last balance they had by that sum. Payments not in a block yet come first, all on the first page, without a time, a height or dollars, and `unfinished` says how many; while what one of them spends is still being looked up, its change and the balances from it on are `null`. Asking with an `end` leaves them out, and more than 100 of them are left out too: `waiting_left_out` says how many, and beside a CSV the header `Bitview-Waiting-Left-Out`. Dates pick blocks as they do in a series, so a block's own time can lie a little outside them. An address never used answers no rows and a balance of 0. Blockchain data only: which payments belong to one person, or what tax is due, it can't say.
+Every payment to and from an address, newest first, a row each: when, by which transaction, how much its balance changed, the balance after it, and what that change was worth in dollars by Bitview's own estimate of the price. For a year: `?start=2025-01-01&end=2026-01-01`; for a spreadsheet: `format=csv`, the columns and rows alone. `opening_sat` plus every `change_sat` is `closing_sat`. An answer holds at most 100 rows in blocks; more are read page by page with `limit=100`, then `after_txid`, the last row's `txid`, while `more` is `true`. When was an address first paid? The first row of `order=oldest&limit=1`: the oldest come first, and `after_txid` goes on to the newer ones. Newest first, the balance after a row is the balance after the row above it, less the change of that row above: further than about 200 payments from both ends of a long history, `balance_sat`, `opening_sat` and `closing_sat` are `null`, which is not zero, and whoever reads from the newest page goes on from the last balance they had by that sum; oldest first, by adding each row's own change. Payments not in a block yet come first, all on the first page, without a time, a height or dollars, and `unfinished` says how many; oldest first they come last, on the page whose `more` is `false`, and only that one counts those left out; while what one of them spends is still being looked up, its change and the balances from it on are `null`. Asking with an `end` leaves them out, and more than 100 of them are left out too: `waiting_left_out` says how many, and beside a CSV the header `Bitview-Waiting-Left-Out`. Dates pick blocks as they do in a series, so a block's own time can lie a little outside them. An address never used answers no rows and a balance of 0. Blockchain data only: which payments belong to one person, or what tax is due, it can't say.
 
 Parameters:
 - `address` (path, Address, required)
 - `start` (query, RangeIndex, optional): From this block on: a height, a date (its first block, UTC) or a UTC time; a negative number counts back from the last block.
 - `end` (query, RangeIndex, optional): Up to this block, not included, written as `start`: `end=2026-01-01` ends with the last block of 2025. Payments not in a block yet are then left out.
-- `after_txid` (query, Txid, optional): Only the payments older than this transaction, one of the address's in a block: the last row's `txid`, for the next page. Any other answers 422.
-- `limit` (query, integer, optional): Rows to return, the newest first, at most 100, beside those of payments not in a block yet. Without it, everything asked for has to fit in 100, or the request is refused.
+- `order` (query, HistoryOrder, optional): `newest` (default) or `oldest` first.
+- `after_txid` (query, Txid, optional): Only the payments older than this transaction, or with `order=oldest` the newer ones: one of the address's in a block, the last row's `txid` for the next page. Any other answers 422.
+- `limit` (query, integer, optional): Rows to return, from the first in the order asked, at most 100, beside those of payments not in a block yet. Without it, everything asked for has to fit in 100, or the request is refused.
 - `format` (query, Format, optional)
 
 Returns: JSON `AddressHistory`
@@ -458,7 +527,7 @@ Returns: JSON `AddressHistory`
 
 Address transactions
 
-An address's transactions, newest first: those waiting in the mempool, then the confirmed ones. Up to `max_txs` are answered (50 by default and at most). To continue, pass the last returned txid as `after_txid`, or request `GET /api/address/{address}/txs/chain/{after_txid}` for confirmed history. *[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions)*
+An address's transactions, newest first: those waiting in the mempool, then the confirmed ones. Up to `max_txs` are answered (50 by default and at most). To continue, pass the last returned txid as `after_txid`, or request `GET /api/address/{address}/txs/chain/{after_txid}` for confirmed history. It gives no dollars: `GET /api/address/{address}/history` says what each payment was worth, and `GET /api/series/price_close/day1?start=2025-03-15&limit=1` a day's closing price. *[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions)*
 
 Parameters:
 - `address` (path, Address, required)
@@ -466,6 +535,17 @@ Parameters:
 - `max_txs` (query, integer, optional): Transactions to return, at most 50 (the default); larger values return 50.
 
 Returns: JSON `Transaction[]`
+
+#### GET `/api/address/{address}/txs/brief`
+
+Address transactions in brief
+
+An address's latest 50 transactions, usually in a few KB: those `GET /api/address/{address}/txs` answers whole, the ones waiting in the mempool first, then the confirmed ones, newest first. Each has its ID, its block's height and time, and `value`: the satoshis the address received less those it spent. A waiting one has no height or time, and no `value` while what it spends is still being looked up. `paid_itself` is `true` where the address only paid itself: all the transaction spends and pays is its own, so the fee is `-value`. For the whole confirmed history: `GET /api/address/{address}/txs/summary`. `look_alikes` helps against address poisoning: a small payment sent so that an address made to resemble a familiar one is copied by mistake. It lists the addresses in the transaction that look like the one asked for, or like an address in another of these transactions, and is mostly `[]`. Of two such others each is listed as like the other: which one is genuine can't be told from here, and a likeness can be chance. Two addresses look alike when their last 4 characters agree and so do the first ones, past what every address of their type begins with (`1`, `3`, `bc1q`, `bc1p`): 2 of them against the address asked for, 3 between two others. Upper and lower case count as the same. One further back in the history isn't looked for, nor are two others compared that first appear in the same transaction: whoever made it chose both.
+
+Parameters:
+- `address` (path, Address, required)
+
+Returns: JSON `AddressTxBrief[]`
 
 #### GET `/api/address/{address}/txs/chain`
 
@@ -508,7 +588,7 @@ Returns: JSON `Transaction[]`
 
 Address transaction summary
 
-What each of an address's confirmed transactions did to its balance, newest first: the transaction's ID, its block's height and time, its place in the block, and `value`, the satoshis the address received less those it spent. Up to `max_txs` are answered (5,000 by default and at most). For the next page, request `GET /api/address/{address}/txs/summary/{last_seen_txid}` with the last returned txid. *[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions-summary)*
+What each of an address's confirmed transactions did to its balance, newest first: the transaction's ID, its block's height and time, its place in the block, and `value`, the satoshis the address received less those it spent. Up to `max_txs` are answered (5,000 by default and at most). For the next page, request `GET /api/address/{address}/txs/summary/{last_seen_txid}` with the last returned txid. It gives no dollars: `GET /api/address/{address}/history` says what each payment was worth, and `GET /api/series/price_close/day1?start=2025-03-15&limit=1` a day's closing price. *[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions-summary)*
 
 Parameters:
 - `address` (path, Address, required)
@@ -586,6 +666,17 @@ Parameters:
 
 Returns: text `Hex`
 
+#### GET `/api/block/{hash}/notes`
+
+A block's notes by kind
+
+How many of a block's transactions carry a note, what an `OP_RETURN` output holds (an output that only carries data), and how many of each kind: minting a token (Runes, a way of putting tokens on Bitcoin), other Runes notes, words, other text, and the rest. Counts only: what a note says isn't given, nor which transaction carries it. The coinbase is left out. Each kind is told by a rule on the bytes, not by a guess of what they are for: an order to an exchange, or a note of another token protocol, is among the words, the text or the rest. The formats of single protocols are counted by block in the `op_return_*` series.
+
+Parameters:
+- `hash` (path, BlockHash, required)
+
+Returns: JSON `BlockNotes`
+
 #### GET `/api/block/{hash}/raw`
 
 Raw block
@@ -596,6 +687,17 @@ Parameters:
 - `hash` (path, BlockHash, required)
 
 Returns: binary data
+
+#### GET `/api/block/{hash}/sent`
+
+What a block's transactions sent
+
+Every transaction of a block but the coinbase in one answer, a list for each fact about them: how much it sent, who got it (others, only itself, or nobody), its fee, its size, how many outputs it spent, whether it has an `OP_RETURN` output (one that only holds data), and which of them have the same address on their first input. No address is named. What is sent is an upper limit, as in `GET /api/txs/day/{date}`: all that didn't go back to an address the transaction spent from, `OP_RETURN` outputs left out. Change to a new address counts too, as the chain doesn't tell it from a payment.
+
+Parameters:
+- `hash` (path, BlockHash, required)
+
+Returns: JSON `BlockSent`
 
 #### GET `/api/block/{hash}/status`
 
@@ -762,7 +864,7 @@ Returns: JSON `ChainTip[]`
 
 Block by timestamp
 
-The block whose timestamp is the closest at or before the given UNIX time. Of several with that timestamp, the lowest. *[Mempool.space docs](https://mempool.space/docs/api/rest#get-block-timestamp)*
+The block whose timestamp is the closest at or before the given UNIX time. Of several with that timestamp, the lowest. For a time to come, that is the latest block. *[Mempool.space docs](https://mempool.space/docs/api/rest#get-block-timestamp)*
 
 Parameters:
 - `timestamp` (path, Timestamp, required)
@@ -773,7 +875,7 @@ Returns: JSON `BlockTimestamp`
 
 Stale tips
 
-The latest stale blocks, mined but left out of the best chain, highest first: the last block of each of the 25 highest forks. They are the forks the server's node holds as valid (`valid-fork` or `valid-headers` in `getchaintips`); every fork at the last height listed comes along, so a page ends between heights. Each fork's other blocks are listed in `extras.orphans` of the block rows at their heights. mempool.space's `stale`, `canonical`, `resolvedBy` and `txOverlap` are left out: the stale block's own details aren't indexed, and the canonical blocks at the tip's height and the next are rows of `/api/v1/blocks/{height}`. 503 until the node's first answer is read.
+The latest stale blocks, mined but left out of the best chain, highest first: the last block of each of the 25 highest forks. This is no record of all there have been: a node only learns of a fork while it runs, so there are none here from before this server's node was set up, and earlier ones have been longer. They are the forks the server's node holds as valid (`valid-fork` or `valid-headers` in `getchaintips`); every fork at the last height listed comes along, so a page ends between heights. Each fork's other blocks are listed in `extras.orphans` of the block rows at their heights. mempool.space's `stale`, `canonical`, `resolvedBy` and `txOverlap` are left out: the stale block's own details aren't indexed, and the canonical blocks at the tip's height and the next are rows of `/api/v1/blocks/{height}`. 503 until the node's first answer is read.
 
 Returns: JSON `ChainTip[]`
 
@@ -781,7 +883,7 @@ Returns: JSON `ChainTip[]`
 
 Stale tips below a height
 
-Stale blocks below a height, highest first: the next page of `GET /api/v1/stale-tips`. It lists the last blocks of 25 forks and of every other at the last height listed; empty past the last.
+Stale blocks below a height, highest first: the next page of `GET /api/v1/stale-tips`. It lists the last blocks of 25 forks and of every other at the last height listed; empty past the last, about where this server's node was set up, not where forks began.
 
 Parameters:
 - `height` (path, Height, required)
@@ -1062,11 +1164,19 @@ Returns: JSON `RewardStats`
 
 ### Fees
 
+#### GET `/api/fees/now`
+
+What to pay now, and how soon each fee rate would get into a block
+
+What to pay for a place in a block now: `within_hour` for the next hour, `within_day` when a day is soon enough, each in sat/vB with how often it was enough lately. `rates` then says what any other fee rate gets. `within_hour` is just over the rate in the middle of the next block's room, and never under what half of the last 48 blocks took; while less than half a block waits, those 48 alone say it. `within_day` is just over what one in four of those blocks took, so never more. What a block took is the rate its cheapest tenth paid at most. The `Bitview-Height` header is the last of those blocks. Neither is a promise: `in_time` is the share of past minutes, over the last four weeks, at which a block took as little as the price said then, in time, and `minutes_counted` is how many minutes that rests on. Minutes close together share the same blocks: over a single day the share swings by some ten points. When fees climb fast, both miss more often than `in_time` says. `in_time` is null until 1,440 minutes are counted. For the hour these are minutes the server followed the mempool in, so a new server says null for its first day. `rates` is what a payment of 140 vbytes made now would get, at each of up to a few dozen fee rates, the dearest first: the projected block it would stand in, what is ahead of it, and in how many minutes it should be in a block. A larger payment waits a little longer. `GET /api/tx/{txid}/progress` says the same of a payment that already waits; one made now stands behind all who pay the same, one that waits behind half of them. The rates are chosen from the mempool. They lie closest together near the front of the queue, where little is ahead, and where the payments at one rate by themselves fill a large stretch of the queue, that rate and the one 0.001 sat/vB above it each have a row. For a rate between two, take the cheaper one's row: it gets that or better. The last is the least the server's node takes. `minutes` is a range, `early` to `late`, then the `likely` time. It is given for the next three blocks only (`block` 0 to 2), and null there too when the range would be over 6 hours wide. If it is null on the first row, no time can be told for now: the server hasn't followed the mempool for the whole of the last hour, because it has just started or its node stopped answering for a while. `late` is a stricter mark than `within_hour`: a row at that price can say over 60 minutes. `GET /api/tx/{txid}/progress` says how often such times were right and where they are weakest. For the moment between a new block and the mempool following it, the answer is a 503 with the code `state_updating`: ask again a second later. It is the same while a node just started loads its mempool, and once the server's node hasn't answered for 5 minutes, which can last: `node_silent_since` of `GET /api/server/sync` says whether the node is silent, and since when.
+
+Returns: JSON `FeesNow`
+
 #### GET `/api/fees/usual`
 
 Usual fees by hour and day
 
-When it has usually been cheaper to pay for a place in a block, by hour of the day and for Sunday against the other days, in UTC. Each figure is the median, over the blocks found then in the last 8 weeks of whole days, of the low end of what a block took (`tx_effective_fee_rate_low_estimate`, in sat/vB); it changes once a day. The figures rank the hours and aren't rates to pay: of the payments waiting at a block's low end or up to 10% over it, only about 60% were in that block. `GET /api/v1/fees/precise` says what to pay now. Usually cheaper, never a promise: on the blocks since 2017, waiting from the afternoon (15:00 to 19:00) for the usually cheapest hour cost 37% less in all, though about one in four who waited paid more, and waiting from the night saved little. The other days are one figure because no order among them has held.
+When it has usually been cheaper to pay for a place in a block, by hour of the day and for Sunday against the other days, in UTC. Each figure is the median, over the blocks found then in the last 8 weeks of whole days, of the low end of what a block took (`tx_effective_fee_rate_low_estimate`, in sat/vB); it changes once a day. The figures rank the hours and aren't rates to pay: of the payments waiting at a block's low end or up to 10% over it, only about 60% were in that block. `GET /api/fees/now` says what to pay now. Usually cheaper, never a promise: on the blocks since 2017, waiting from the afternoon (15:00 to 19:00) for the usually cheapest hour cost 37% less in all, though about one in four who waited paid more, and waiting from the night saved little. The other days are one figure because no order among them has held.
 
 Returns: JSON `UsualFees`
 
@@ -1074,7 +1184,7 @@ Returns: JSON `UsualFees`
 
 Projected mempool blocks
 
-The next blocks as they'd be mined from the transactions waiting now, each with its size, transaction count and fees. Up to eight are projected, as mempool.space does. Every block, block 0 the next, is packed as Core's block assembler packs (whole CPFP chunks by feerate, in dependency order, within Core's default weight and sigop budgets), ranked by the node's signed modified fees (including `prioritisetransaction`), with paid fees in the statistics. The last holds whatever is left: more than a block when the mempool is busy. `GET /api/mempool-blocks/{index}` serves each with its transactions, except such a last one. *[Mempool.space docs](https://mempool.space/docs/api/rest#get-mempool-blocks-fees)*
+The next blocks as they'd be mined from the transactions waiting now, each with its size, transaction count and fees. Up to eight are projected, as mempool.space does. Every block, block 0 the next, is packed much as Bitcoin Core packs a block (whole CPFP chunks by feerate, in dependency order, within Core's default weight and sigop budgets), ranked by the node's signed modified fees (including `prioritisetransaction`), with paid fees in the statistics. One thing differs from Core: a large transaction, or group of linked ones, that just misses takes the place of the last smaller ones when it pays more than they do together. The last block holds whatever is left: more than a block when the mempool is busy. `GET /api/mempool-blocks/{index}` serves each with its transactions, except such a last one. *[Mempool.space docs](https://mempool.space/docs/api/rest#get-mempool-blocks-fees)*
 
 Returns: JSON `MempoolBlock[]`
 
@@ -1082,7 +1192,7 @@ Returns: JSON `MempoolBlock[]`
 
 Recommended fee rates (precise)
 
-The fee rate to pay for a transaction to confirm in the next block, within half an hour or within an hour, in sat/vB (satoshis per virtual byte) to three decimals. The fields are those of `GET /api/v1/fees/recommended`, but, as mempool.space does it, `fastestFee` has 0.5 sat/vB added and is at least 1, and `halfHourFee` has 0.25 added and is at least 0.5; the others can be under 1 sat/vB. *[Mempool.space docs](https://mempool.space/docs/api/rest#get-recommended-fees-precise)*
+The fee rate to pay for a transaction to confirm in the next block, within half an hour or within an hour, in sat/vB (satoshis per virtual byte) to three decimals. The fields are those of `GET /api/v1/fees/recommended`, but, as mempool.space does it, `fastestFee` has 0.5 sat/vB added and is at least 1, and `halfHourFee` has 0.25 added and is at least 0.5; the others can be under 1 sat/vB. `hourFee` is no promise of an hour: it is worked out from the middle rates of the next three projected blocks, and is lower when they aren't full. From 19 November to 17 December 2026 it was enough for a block within the hour 70.6% of the time; the one of `GET /api/v1/fees/recommended`, never under 1 and most often the higher of the two, 82.8%. *[Mempool.space docs](https://mempool.space/docs/api/rest#get-recommended-fees-precise)*
 
 Returns: JSON `PreciseRecommendedFees`
 
@@ -1090,7 +1200,7 @@ Returns: JSON `PreciseRecommendedFees`
 
 Recommended fees
 
-The fee rate to pay for a transaction to confirm in the next block, within half an hour or within an hour, in whole sat/vB (satoshis per virtual byte). `economyFee` is for one that can wait, and `minimumFee` is the lowest rate the mempool takes, rounded up to a whole sat/vB, so at least 1. *[Mempool.space docs](https://mempool.space/docs/api/rest#get-recommended-fees)*
+The fee rate to pay for a transaction to confirm in the next block, within half an hour or within an hour, in whole sat/vB (satoshis per virtual byte). `economyFee` is for one that can wait, and `minimumFee` is the lowest rate the mempool takes, rounded up to a whole sat/vB, so at least 1. `hourFee` is no promise of an hour: it is worked out from the middle rates of the next three projected blocks, and is lower when they aren't full. When the third block's middle rate is under `minimumFee`, it is `minimumFee`, so it can be 1 here and 1.6 in `GET /api/v1/fees/precise`, whose `minimumFee` can be far under 1. From 19 November to 17 December 2026 it was enough for a block within the hour 82.8% of the time. *[Mempool.space docs](https://mempool.space/docs/api/rest#get-recommended-fees)*
 
 Returns: JSON `RecommendedFees`
 
@@ -1282,7 +1392,7 @@ Returns: JSON `TxOutspend[]`
 
 Where a payment stands
 
-Whether a payment waits, is in a block, was replaced or was dropped, and what that means for it: its place in the line, when it should be in a block, what a new version of it would have to pay, the block it is in, or what replaced it. `minutes` is a range first, `early` to `late`, then the `likely` time. It is given for the next three blocks only (`position.block` 0 to 2): further back there is just the place. Of 21,000 payments first seen from 4 to 17 December 2026, 78% were given a time, and 88% of those were in a block within it; most of the rest came later or never. The other 22% stood further back, or their range was over 6 hours wide. The times are weakest for payments under 0.21 sat/vB that stand in the second or third block: 76% of those were in a block within theirs. Those days held no jam. None is given either until the server has followed the mempool for an hour. `fee` and the amounts in `bump` are whole fees in sats, not rates: over `vsize` they are sat/vB. Only whoever sent the payment can make a new version. The chain comes first: a payment replaced in the mempool but mined after all is `mined`. One this server hasn't seen yet, or no longer remembers, is `unknown`: it remembers a payment for an hour after it left the mempool, and a replaced one for a day after its last version did.
+Whether a payment waits, is in a block, was replaced or was dropped, and what that means for it: its place in the line, when it should be in a block, what a new version of it would have to pay, the block it is in, or what replaced it. `minutes` is a range first, `early` to `late`, then the `likely` time. It is given for the next three blocks only (`position.block` 0 to 2): further back there is just the place. Of 21,000 payments first seen from 4 to 17 December 2026, 78% were given a time, and 88% of those were in a block within it; most of the rest came later or never. The other 22% stood further back, or their range was over 6 hours wide. Asked while they wait, the times hold less often: of all that waited in the next three blocks at any hour from 4 to 16 December 2026, however long already, 61% were given a time, and 79% of those were in a block within it. A payment that ten blocks have passed over, taking others as cheap or cheaper, is given none: a time told then was wrong more often than right. It can still be mined. The times are weakest for payments under 0.21 sat/vB that stand in the second or third block: 76% of those were in a block within theirs. Those days held no jam. None is given either until the server has followed the mempool for an hour. `fee` and the amounts in `bump` are whole fees in sats, not rates: over `vsize` they are sat/vB. Only whoever sent the payment can make a new version. The chain comes first: a payment replaced in the mempool but mined after all is `mined`. One this server hasn't seen yet, or no longer remembers, is `unknown`: it remembers a payment for an hour after it left the mempool, and a replaced one for a day after its last version did.
 
 Parameters:
 - `txid` (path, Txid, required)
@@ -1315,7 +1425,7 @@ Returns: JSON `TxStatus`
 
 A day's transactions
 
-What a UTC day's transactions were for and what they sent: totals of four kinds (tokens, inscriptions, other `OP_RETURN` data, plain ones), an even sample of up to 4,000, and the 150 that sent the most, each with the others of them it spends from. What is sent is an upper limit: all that didn't go back to an address the transaction spent from, so change to a new address counts too, as the chain doesn't tell it from a payment. Days are on the running maximum of block times, as in the series by day, so a block's own `time` can fall in the day before, or be earlier than the block before it. A closed day always gives the same rows; while a day isn't over, `last` is the latest block and the sample changes with each one. Coinbases are left out. Each kind is counted after the ones before it, so `inscription` and `op_return` can be below `inscription_tx_count` and `op_return_tx_count`, which counts coinbases too, while `plain` equals `plain_tx_count` over the day. 404 for a day without a block yet.
+What a UTC day's transactions were for and what they sent at most: totals of four kinds (tokens, inscriptions, other `OP_RETURN` data, plain ones), an even sample of up to 4,000, and the 150 whose `sent` is largest, each with the others of them it spends from. `sent` is an upper limit: all that didn't go back to an address the transaction spent from, so change to a new address counts too, as the chain doesn't tell it from a payment. It can be most of the figure, so the 150 needn't be the day's largest payments. Only where several people spend in one transaction can it be too low: what comes back to any address spent from is left out, also when another of them paid it. Days are on the running maximum of block times, as in the series by day, so a block's own `time` can fall in the day before, or be earlier than the block before it. A closed day always gives the same rows; while a day isn't over, `last` is the latest block and the sample changes with each one. Coinbases are left out. Each kind is counted after the ones before it, so `inscription` and `op_return` can be below `inscription_tx_count` and `op_return_tx_count`, which counts coinbases too, while `plain` equals `plain_tx_count` over the day. Planned for January 2027: the kind `inscription` splits into `inscription_token` (an inscription that is text with the keys `p` and `tick`, as BRC-20's are) and `inscription_other`, and `inscription` goes away. 404 for a day without a block yet.
 
 Parameters:
 - `date` (path, Date, required): UTC day, on the running maximum of block times, as the series by day have it
@@ -1421,11 +1531,23 @@ Returns: JSON `Dollars | null`
 
 ### UTXO Set
 
+#### GET `/api/coins`
+
+Coins that match a rule
+
+How much bitcoin matches a rule of your own, by when it last moved and the price then, at any block or day. A rule compares, for each coin still unspent, `age` (days since the coin last moved), `paid` (the dollar price of a bitcoin when it last moved), `price` (the dollar price at the block asked about), `block` (the height it last moved at). `age >= 210 and paid > 2 * price` is the coins that haven't moved for 210 days and are worth less than half of what was paid. In profit is `paid < price`, in loss `paid > price`, every coin `age >= 0`. `paid` is 0 for coins that last moved before the first price, 16 August 2010. It is a formula as `GET /api/series/compute` takes: numbers, `+ - * / ^`, comparisons `< > <= >= == !=`, `and`, `or`, parentheses, `abs`, `log`, `log10`, `sqrt`, `exp`, `min(a, b)`, `max(a, b)` and `mod(a, b)`. Returns the rule and the block with the matching BTC, its share of all bitcoin, the average price paid, its cost, worth and profit in dollars, the number of outputs, and `undecided_btc`: the BTC the rule has no answer for, such as where it divides by a price of 0, in none of the sums. For a share of a group, ask twice and divide. To see how much of an old group has moved since, ask for the same blocks at two dates: `block <= 209581` is the bitcoin that had lain still for five years on 25 November 2017, 2,807,015 BTC `at=2017-11-25` and 2,373,382 `at=2026-12-23`, so 433,634 (15.4%) moved in between. Moving proves a coin wasn't lost; lying still proves nothing. A rule takes 1000 bytes, 10 levels of nesting and a cost of 32 a coin, where each number, field and operation costs 1 except ^ 16, mod 5, exp 8, log 6, log10 6, sma 4, median 4.
+
+Parameters:
+- `where` (query, string, required): The rule, true or false for each coin: comparisons over `age`, `paid`, `price` and `block`, joined by `and`, `or` and parentheses.
+- `at` (query, HeightOrDate, optional): A block height (`840000`) or a UTC day (`YYYY-MM-DD`, its last block). The latest block when absent.
+
+Returns: JSON `Coins`
+
 #### GET `/api/utxo-set`
 
 Latest UTXO set
 
-What is still unspent of each block's outputs (the UTXO set), how many and how much bitcoin, as of the latest block. The layout is that of `GET /api/utxo-set/{point}`. `?index=day1` gives it by the UTC day the coins last moved, about 120 KB instead of 12.6 MB.
+What is still unspent of each block's outputs (the UTXO set), how many and how much bitcoin, as of the latest block. The layout is that of `GET /api/utxo-set/{point}`. `?index=day1` gives it by the UTC day the coins last moved, each day named in `origins.date`, about 200 KB instead of 12.6 MB.
 
 Parameters:
 - `index` (query, Index, optional): Sums `origins` by the period each coin was created in, numbered as the series at this index are: a time period (`day1`, `week1`, `month1`, `year1`, ...), `halving_epoch` or `difficulty_epoch`. Without it, one entry per block.
@@ -1436,7 +1558,7 @@ Returns: JSON `UtxoSet`
 
 UTXO set at block height or date
 
-What was still unspent of each block's outputs (the UTXO set), how many and how much bitcoin, after a given block or day. The point is a block (`840000`) or a UTC day (`YYYY-MM-DD`), read after its last published block. Returns `{ height, hash, date, count, supply, origins }`; entry `i` of `origins.count` and `origins.supply` (BTC) is what remains unspent of block `i`'s outputs: about 12.6 MB. With `index`, entry `i` is what remains of the outputs created in period `i` instead, 0 for a period without any: at `day1` (about 120 KB), period 0 is 1 January 2009, two days before the first block, and the last one the point's own day so far.
+What was still unspent of each block's outputs (the UTXO set), how many and how much bitcoin, after a given block or day. The point is a block (`840000`) or a UTC day (`YYYY-MM-DD`), read after its last published block. Returns `{ height, hash, date, count, supply, origins }`; entry `i` of `origins.count` and `origins.supply` (BTC) is what remains unspent of block `i`'s outputs: about 12.6 MB. With `index`, entry `i` is what remains of the outputs created in period `i` instead, 0 for a period without any, and entry `i` of `origins.date` is that period's first day (UTC): at `day1` (about 200 KB), 1 January 2009 first, two days before the first block, and last the point's own day so far. Epochs are numbered from 0 and have no `date`, nor do periods shorter than a day, counted from 1 January 2009, 00:00 UTC. Two dates at the same `index` show what a rise or fall is made of: between 22 December 2024 and 23 December 2026 the set fell from 188.0 to 161.0 million outputs. At `year1`, those made in 2023 and 2024 fell by 63.2 million, those of earlier years by 8.1 million, and 44.3 million made in 2025 and 2026 are still there.
 
 Parameters:
 - `point` (path, HeightOrDate, required): Confirmed block height (`840000`) or UTC calendar day (`YYYY-MM-DD`)
@@ -1454,6 +1576,17 @@ Parameters:
 - `point` (path, HeightOrDate, required): Confirmed block height (`840000`) or UTC calendar day (`YYYY-MM-DD`)
 
 Returns: JSON `UtxoSetDiff`
+
+#### GET `/api/utxo-set/{point}/flows`
+
+Where the coins of a block or date went, by type
+
+Which types of output (such as Taproot) the spent coins came from and which they went to, the same type included, for a block (`840000`) or a UTC day (`YYYY-MM-DD`), in BTC. Do coins leave Taproot, and for what? What went back to an address it was spent from is apart, in `returned`, and is often most of the money. Change sent to a new address can't be told from a payment, so it counts in `to`. Fees have a line of their own, and `coinbase` is what miners were paid. A payment of several types of input doesn't say which of them paid which output: what each gives is shared among all it pays, in proportion. A type's `spent` is its `*_transfer_volume`. Its `*_output_value` is its own `returned`, plus every type's `to` for it, plus `coinbase` for it (`op_return_value` for `op_return`). A closed day always gives the same answer; the last day is its blocks so far.
+
+Parameters:
+- `point` (path, HeightOrDate, required): Confirmed block height (`840000`) or UTC calendar day (`YYYY-MM-DD`)
+
+Returns: JSON `UtxoSetFlows`
 
 ### URPD
 
@@ -1662,12 +1795,12 @@ Returns: JSON `BlindbitUtxo[]`
 - `address`: `Address` (required)
 - `opening_sat`: `integer` (required) — The address's balance before the oldest row, in satoshis. `null` when it isn't known.
 - `closing_sat`: `integer` (required) — The address's balance after the newest row, in satoshis: `opening_sat` plus every `change_sat`. `null` when it isn't known.
-- `more`: `boolean` (required) — Whether older rows of what was asked are left: ask again with `after_txid`, the last row's `txid`. Rows not in a block yet are all on the first page.
+- `more`: `boolean` (required) — Whether more rows of what was asked are left, older ones, or with `order=oldest` newer ones: ask again with `after_txid`, the last row's `txid`. Rows not in a block yet are all on one page: the first, or with `order=oldest` the last.
 - `columns`: `string[]` (required) — The name of each cell of a row.
-- `rows`: `value[][]` (required) — One row per transaction that pays the address or spends from it, newest first, its cells in the order of `columns`. `null` is no value, never zero.
+- `rows`: `value[][]` (required) — One row per transaction that pays the address or spends from it, in the order asked, its cells in the order of `columns`. `null` is no value, never zero.
 - `unit`: `object` (required) — What each column holds, by its name.
-- `unfinished`: `object` (required) — The first rows, when their transactions aren't in a block yet: they can still change or go. `null` when every row is in a block.
-- `waiting_left_out`: `integer` (required) — How many payments not in a block yet are left out: all of them when there are more than 100, else 0. (Those an `end` leaves out aren't counted.)
+- `unfinished`: `object` (required) — The first rows, or with `order=oldest` the last, when their transactions aren't in a block yet: they can still change or go. `null` when every row is in a block.
+- `waiting_left_out`: `integer` (required) — How many payments not in a block yet are left out of the page they belong on: all of them when there are more than 100, else 0. (Those an `end` leaves out aren't counted.)
 - `note`: `string | null` — That payments not in a block yet are left out, when some are; how far off exchanges' prices Bitview's own can be, and where there is no price yet. Absent when none applies.
 
 ### `AddressHoldings`
@@ -1676,6 +1809,12 @@ Returns: JSON `BlindbitUtxo[]`
 - `count_share`: `Percent | null` — Their part of all funded addresses, in percent. `null` while there is none.
 - `supply`: `Bitcoin` (required) — BTC they hold.
 - `supply_share`: `Percent | null` — Its part of what all addresses hold, in percent. `null` while they hold nothing.
+
+### `AddressLookAlike`
+
+- `address`: `Address` (required) — The address in this transaction
+- `like`: `Address` (required) — The address it looks like
+- `like_height`: `Height | null` — Height of the block of the oldest of these transactions that names `like`. Absent while that one waits in the mempool, and when `like` is the address asked for
 
 ### `AddressMempoolStats`
 
@@ -1697,6 +1836,15 @@ Returns: JSON `BlindbitUtxo[]`
 - `chain_stats`: `AddressChainStats` (required) — Statistics for confirmed transactions on the blockchain
 - `mempool_stats`: `AddressMempoolStats` (required) — Statistics for unconfirmed transactions in the mempool
 - `balance`: `Sats` (required) — Total current balance in satoshis, including pending (unconfirmed) mempool changes
+
+### `AddressTxBrief`
+
+- `txid`: `Txid` (required)
+- `height`: `Height | null` — Height of its block. Absent while it waits in the mempool
+- `time`: `Timestamp | null` — Time of its block. Absent while it waits in the mempool
+- `value`: `integer | null` — What the address received less what it spent (sats): negative when it spent more. Absent while what a waiting transaction spends is still being looked up
+- `paid_itself`: `boolean` — `true` when the address only paid itself: every coin the transaction spends and every amount it pays is the address's own, those of 0 sats aside. It has less by the fee alone, which is `-value`. Absent otherwise
+- `look_alikes`: `AddressLookAlike[]` (required) — Addresses in it that start and end like the one asked for, or like an address in another of these transactions. Those like the one asked for come first
 
 ### `AddressTxSummary`
 
@@ -1918,6 +2066,16 @@ Returns: JSON `BlindbitUtxo[]`
 - `stale`: `boolean` (required) — Whether this block has been replaced by a longer chain
 - `extras`: `BlockExtras` (required)
 
+### `BlockNotes`
+
+- `height`: `Height` (required)
+- `notes`: `integer` (required) — How many transactions carry a note
+- `rune_mint`: `integer` (required) — Notes that ask to mint a Runes token (Runes is a way of putting tokens on Bitcoin), whether or not the mint succeeded
+- `rune`: `integer` (required) — Other notes of the Runes protocol: tokens sent or created
+- `words`: `integer` (required) — Text with a space in it: only printable ASCII characters
+- `text`: `integer` (required) — Text without a space, as codes, addresses and orders to exchanges are: only printable ASCII characters
+- `other`: `integer` (required) — All others: bytes for a program, text in other characters, or nothing at all
+
 ### `BlockOrphan`
 
 - `height`: `Height` (required)
@@ -1944,6 +2102,21 @@ Returns: JSON `BlindbitUtxo[]`
 - `timestamp`: `Timestamp` (required) — Average block timestamp in this bucket
 - `avgRewards`: `Sats` (required) — Mean coinbase reward (subsidy + fees) per block in this bucket, rounded half up (sats)
 - `USD`: `Dollars | null` (required) — Mean BTC/USD spot price over the bucket's blocks (the price, not the rewards in USD); null before the first price (block 74,641, August 2010)
+
+### `BlockSent`
+
+- `height`: `Height` (required)
+- `time`: `Timestamp` (required) — The block's header time, in Unix seconds
+- `price`: `Dollars | null` (required) — USD price at the block, null before the first price (block 74,641, August 2010)
+- `reward`: `Sats` (required) — Sats its miner got: new coins and fees
+- `first_tx_index`: `TxIndex` (required) — The coinbase's number in the whole chain, as in the series `first_tx_index`: the first entry's is the next one, and `GET /api/tx-index/{index}` gives a number's ID
+- `fee`: `Sats[]` (required) — Sats paid as fee
+- `vsize`: `VSize[]` (required) — Virtual size, rounded up
+- `inputs`: `integer[]` (required) — How many outputs it spends
+- `op_return`: `boolean[]` (required) — Whether it has an `OP_RETURN` output, one that only holds data
+- `to`: `SentTo[]` (required) — Who got what it sent
+- `sent`: `Sats[]` (required) — Sats it sent to others: all its outputs but those to an address it spent from and `OP_RETURN` ones. An upper limit, as change to a new address counts
+- `sender`: `integer[]` (required) — The address of its first input, as a number that means something only inside this answer: 0 for the first seen in the block, 1 for the next. Its other inputs aren't compared, so two entries with different numbers can still have spent from the same address. An output without an address has a number of its own
 
 ### `BlockSizeEntry`
 
@@ -2065,6 +2238,22 @@ Returns: JSON `BlindbitUtxo[]`
 
 `invalid | headers-only | valid-headers | valid-fork | active | unknown`
 
+### `Coins`
+
+- `where`: `string` (required) — The rule, as asked.
+- `height`: `Height` (required) — The block the rule was asked at.
+- `hash`: `BlockHash` (required)
+- `date`: `Date` (required) — UTC date of the block's monotonic timestamp (the running maximum of block times).
+- `price`: `Dollars | null` — Dollar price of a bitcoin at the block.
+- `btc`: `Bitcoin` (required) — BTC the matching coins hold.
+- `share_of_all_bitcoin_pct`: `number | null` — Their part of all unspent bitcoin, in percent.
+- `average_paid`: `Dollars | null` — Dollar price when they last moved, averaged by the BTC they hold. Null when none match.
+- `cost_usd`: `Dollars | null` — Their value in dollars when each last moved.
+- `worth_usd`: `Dollars | null` — Their value in dollars at the block.
+- `profit_usd`: `Dollars | null` — `worth_usd - cost_usd`: negative for a loss.
+- `outputs`: `integer` (required) — Number of matching unspent outputs.
+- `undecided_btc`: `Bitcoin` (required) — BTC the rule has no answer for, such as where it divides by a price of 0: in none of the sums.
+
 ### `ConfirmedCpfp`
 
 - `ancestors`: `CpfpEntry[]` (required)
@@ -2130,8 +2319,8 @@ Returns: JSON `BlindbitUtxo[]`
 - `tx_index`: `TxIndex` (required) — Its number in the whole chain: `GET /api/tx-index/{index}` gives its ID
 - `kind`: `DayTxKind` (required)
 - `time`: `Timestamp` (required) — Its block's header time, in Unix seconds: it can fall in the day before
-- `sent`: `Sats` (required) — Sats it sent
-- `addresses`: `integer` (required) — How many different addresses it sent them to. An output without an address (bare multisig, an unknown script) counts in `sent` and not here, so this can be 0 beside it
+- `sent`: `Sats` (required) — Sats it sent at most: change to a new address counts too
+- `addresses`: `integer` (required) — How many different addresses it sent them to, a new one for its change among them. An output without an address (bare multisig, an unknown script) counts in `sent` and not here, so this can be 0 beside it
 - `input_value`: `Sats` (required) — Sats in all it spent: the sum of its inputs
 - `spends`: `DayTxSpend[]` (required) — The others of `largest` it spends outputs of, directly. That can be change the other sent back to itself. Empty for most
 
@@ -2143,15 +2332,15 @@ Returns: JSON `BlindbitUtxo[]`
 
 - `kind`: `DayTxKind` (required)
 - `count`: `integer` (required) — How many
-- `sent`: `Sats` (required) — Sats they sent
+- `sent`: `Sats` (required) — Sats they sent at most: change to a new address counts too
 
 ### `DayTxSample`
 
 - `tx_index`: `TxIndex[]` (required) — Its number in the whole chain: `GET /api/tx-index/{index}` gives its ID
 - `kind`: `DayTxKind[]` (required)
 - `time`: `Timestamp[]` (required) — Its block's header time, in Unix seconds: it can fall in the day before, or be earlier than the entry before it
-- `sent`: `Sats[]` (required) — Sats it sent
-- `addresses`: `integer[]` (required) — How many different addresses it sent them to. An output without an address (bare multisig, an unknown script) counts in `sent` and not here, so this can be 0 beside it
+- `sent`: `Sats[]` (required) — Sats it sent at most: change to a new address counts too
+- `addresses`: `integer[]` (required) — How many different addresses it sent them to, a new one for its change among them. An output without an address (bare multisig, an unknown script) counts in `sent` and not here, so this can be 0 beside it
 
 ### `DayTxSpend`
 
@@ -2163,11 +2352,11 @@ Returns: JSON `BlindbitUtxo[]`
 - `first`: `Height` (required) — The day's first block
 - `last`: `Height` (required) — Its last block: for a day not over, the latest
 - `count`: `integer` (required) — How many transactions
-- `sent`: `Sats` (required) — Sats they sent: all outputs but those to an address the transaction spent from and `OP_RETURN` ones. An upper limit, as change to a new address counts
+- `sent`: `Sats` (required) — Sats they sent at most: all outputs but those to an address the transaction spent from and `OP_RETURN` ones. Change to a new address counts too, as the chain doesn't tell it from a payment
 - `kinds`: `DayTxKindTotal[]` (required) — The same by kind: all four, `token` first, adding up to the day
 - `every`: `integer` (required) — The sample holds one transaction in this many
 - `sample`: `DayTxSample` (required) — The `every`-th transaction of the day in the chain's order, the one `every` further on, and so on. `every` grows with a day that isn't over, so only a closed day keeps its rows
-- `largest`: `DayTx[]` (required) — The 150 that sent the most, largest first
+- `largest`: `DayTx[]` (required) — The 150 whose `sent` is largest, largest first. As that can be mostly change, they needn't be the day's largest payments
 
 ### `DayValue`
 
@@ -2271,9 +2460,21 @@ Returns: JSON `BlindbitUtxo[]`
 
 `type | spent | pending | sibling`
 
+### `FeePrice`
+
+- `rate`: `FeeRate` (required) — sat/vB, rounded up to two digits, and never under the least the server's node takes
+- `in_time`: `number | null` — How often it was enough: of the minutes counted, the share at which a block took as little as this price said then, in time (0.937 is 93.7%, rounded down). Null while `minutes_counted` is under 1,440, a day's worth.
+- `minutes_counted`: `integer` (required) — Number of minutes counted: those of the last four weeks whose hour, or day, is over. For `within_hour`, only those this server followed the mempool in. Minutes close together share the same blocks: over a single day the share swings by some ten points.
+
 ### `FeeRate`
 
 `number`
+
+### `FeesNow`
+
+- `within_hour`: `FeePrice` (required) — What to pay to be in a block within the hour: just over the rate in the middle of the next block's room, and never under what half of the last 48 blocks took. While less than half a block waits, those 48 alone say it.
+- `within_day`: `FeePrice` (required) — What to pay when a day is soon enough: just over what one in four of the last 48 blocks took. Never more than `within_hour`.
+- `rates`: `RateNow[]` (required) — A few dozen rates at most, the dearest first, closest together near the front of the queue. Between two, take the cheaper one's row: such a rate gets that or better. The last is the least the server's node takes.
 
 ### `Format`
 
@@ -2311,6 +2512,7 @@ Returns: JSON `BlindbitUtxo[]`
 - `tip_height`: `Height` (required) — Height of the Bitcoin node's chain tip, as the server last saw it
 - `blocks_behind`: `Height` (required) — Number of blocks behind the tip
 - `node_silent_since`: `string | null` (required) — Since when the Bitcoin node answers none of the server's calls (ISO 8601): the time of the first, once it has waited 5 seconds. Null while it answers. Until it does again, `tip_height` and `blocks_behind` are as it last gave them
+- `node_alone_since`: `string | null` (required) — Since when the Bitcoin node has had no connection to any other node (ISO 8601), so that no block reaches it from the network: when the server first found it so. Until it has one again, blocks may exist that `tip_height` doesn't count. Null while it has one, and if it refuses `getconnectioncount`. A test chain run on a single node is always without one
 - `last_indexed_at`: `string` (required) — Human-readable timestamp of the last indexed block (ISO 8601)
 - `last_indexed_at_unix`: `Timestamp` (required) — Unix timestamp of the last indexed block
 
@@ -2334,6 +2536,10 @@ Returns: JSON `BlindbitUtxo[]`
 
 - `prices`: `PricePoint[]` (required)
 - `exchangeRates`: `ExchangeRates` (required) — Exchange rates (currently empty)
+
+### `HistoryOrder`
+
+`newest | oldest`
 
 ### `Index`
 
@@ -2563,6 +2769,20 @@ Returns: JSON `BlindbitUtxo[]`
 - `has_more`: `boolean` (required)
 - `series`: `SeriesName[]` (required)
 
+### `PaidByType`
+
+- `p2pk`: `Bitcoin` (required) — Uses pay-to-public-key outputs, with a 33- or 65-byte key.
+- `p2pkh`: `Bitcoin` (required) — Uses pay-to-public-key-hash outputs.
+- `p2ms`: `Bitcoin` (required) — Uses bare pay-to-multisig outputs.
+- `p2sh`: `Bitcoin` (required) — Uses pay-to-script-hash outputs.
+- `p2wpkh`: `Bitcoin` (required) — Uses version-0 pay-to-witness-public-key-hash outputs.
+- `p2wsh`: `Bitcoin` (required) — Uses version-0 pay-to-witness-script-hash outputs.
+- `p2tr`: `Bitcoin` (required) — Uses pay-to-Taproot outputs.
+- `p2a`: `Bitcoin` (required) — Uses pay-to-Anchor outputs.
+- `empty_script`: `Bitcoin` (required) — Uses outputs with an empty locking script.
+- `unknown_script`: `Bitcoin` (required) — Uses outputs that do not match another recognized locking-script type.
+- `op_return`: `Bitcoin` (required) — Paid into `OP_RETURN` outputs, which nobody can spend.
+
 ### `PatoshiBlocks`
 
 - `about`: `string` (required) — What the list claims and what it doesn't, in a sentence
@@ -2680,7 +2900,7 @@ Returns: JSON `BlindbitUtxo[]`
 
 - `fastestFee`: `FeeRate` (required) — Fee rate for fastest confirmation (next block)
 - `halfHourFee`: `FeeRate` (required) — Fee rate for confirmation within ~30 minutes (second projected block)
-- `hourFee`: `FeeRate` (required) — Fee rate for confirmation within ~1 hour (third projected block)
+- `hourFee`: `FeeRate` (required) — Worked out from the middle rates of the next three projected blocks, lower when they aren't full: often enough for a block within the hour, no promise of it
 - `economyFee`: `FeeRate` (required) — Smoothed, fullness-adjusted third-block fee estimate, bounded by `minimumFee` and twice it; `minimumFee` when no third projected block exists
 - `minimumFee`: `FeeRate` (required) — The node's current mempool minimum fee rate, rounded up to 0.001 sat/vB (at least 0.001)
 
@@ -2692,6 +2912,26 @@ Returns: JSON `BlindbitUtxo[]`
 ### `RangeIndex`
 
 `integer | string | string`
+
+### `RankedRow`
+
+- `rank`: `integer` (required) — 1 for the first. Rows of the same value share the rank of the first of them.
+- `row`: `value` (required) — Which row: a block's height, a period's first day, or its number.
+- `time`: `string | null` (required) — A block's time, or an epoch's first block's, UTC, as its miner wrote it; `null` where `row` is a date or a time, or a transaction.
+- `value`: `number` (required)
+- `txid`: `Txid | null` (required) — The transaction behind the row: the row itself where rows are transactions, or, for a block's highest or lowest of something each transaction has (`tx_fee_max` of `tx_fee`), the block's first with that value, the coinbase only if no other has it. `null` for any other row, and for a fee of 0 in a block that has its coinbase alone.
+
+### `RankingOrder`
+
+`highest | lowest`
+
+### `RateNow`
+
+- `rate`: `FeeRate` (required) — sat/vB
+- `block`: `integer` (required) — The projected block it would stand in, 0 the next one, counted as `position.block` of `/api/tx/{txid}/progress`
+- `vsize_ahead`: `VSize` (required) — Room taken ahead of it, from the front of the line (vbytes)
+- `count_ahead`: `integer` (required) — Number of transactions ahead of it
+- `minutes`: `LandingMinutes | null` — When it should be in a block, counted from now, in the next three blocks (`block` 0 to 2). Null further back, and when `early` and `late` would be over 6 hours apart: every cheaper rate's is null then too. Null from the first row on while no time can be told: until this server has followed the mempool for an hour without a gap of 5 minutes.
 
 ### `RawLockTime`
 
@@ -2718,7 +2958,7 @@ Returns: JSON `BlindbitUtxo[]`
 
 - `fastestFee`: `integer` (required) — Fee rate for fastest confirmation (next block)
 - `halfHourFee`: `integer` (required) — Fee rate for confirmation within ~30 minutes (second projected block)
-- `hourFee`: `integer` (required) — Fee rate for confirmation within ~1 hour (third projected block)
+- `hourFee`: `integer` (required) — Worked out from the middle rates of the next three projected blocks, lower when they aren't full: often enough for a block within the hour, no promise of it
 - `economyFee`: `integer` (required) — Smoothed, fullness-adjusted third-block fee estimate, bounded by `minimumFee` and twice it; `minimumFee` when no third projected block exists
 - `minimumFee`: `integer` (required) — The node's current mempool minimum fee rate, rounded up to a whole sat/vB (at least 1)
 
@@ -2759,6 +2999,10 @@ Returns: JSON `BlindbitUtxo[]`
 - `searched_for`: `string | null` — The words searched for, where one that no series says was read as another: a typing error, or a word cut short. `null` when they are those asked.
 - `series`: `LatestValue[]` (required)
 
+### `SentTo`
+
+`others | itself | nobody`
+
 ### `SeriesCount`
 
 - `distinct`: `integer` (required) — Number of series: each current id once, earlier ids (aliases) left out
@@ -2773,7 +3017,11 @@ Returns: JSON `BlindbitUtxo[]`
 - `type`: `string` (required) — Value type (e.g. "Ratio", "Sats", "Cents")
 - `start`: `integer` (required) — Start index (inclusive) of the returned range
 - `end`: `integer` (required) — End index (exclusive) of the returned range
-- `data`: `value[]` (required) — The series data. A value is `null` where it is missing (a period before the first block) or undefined (e.g. NaN, a ratio over zero); CSV leaves such a cell empty.
+- `data`: `value[]` (required) — The series data. A value is `null` where it is missing (a period before the first block) or undefined (e.g. NaN, a ratio over zero); CSV leaves such a cell empty. By a period of time (`day1`, `week1`), a series' last value is the current period's and changes until the period is over.
+
+### `SeriesDataItem`
+
+`SeriesData | SeriesItemError`
 
 ### `SeriesInfo`
 
@@ -2826,13 +3074,25 @@ Returns: JSON `BlindbitUtxo[]`
 
 `string`
 
+### `SeriesRanking`
+
+- `series`: `SeriesName` (required)
+- `index`: `Index` (required)
+- `order`: `RankingOrder` (required)
+- `unit`: `string` (required) — What a value measures, and how a period's blocks make one.
+- `ranked`: `integer` (required) — How many rows were ranked: those with a value.
+- `rows`: `RankedRow[]` (required) — The first of them, the earlier first where values are the same.
+- `at`: `RankedRow | null` (required) — The row asked for with `at`; `null` without it.
+- `unfinished`: `UnfinishedRow | null` (required) — The last row ranked, when its period isn't over: its next block can change its value. `null` when none is.
+- `note`: `string | null` (required) — How far off exchanges' prices a series made with Bitview's own price can be, and where it has no price yet; `null` when neither applies.
+
 ### `SeriesTable`
 
 - `columns`: `string[]` (required) — The name of each cell of a row: what names the row (`date`, `time`, `height`, `epoch`, or the index's own name), its `time` beside a height or an epoch, then each series as it was asked, but for `date`, `timestamp` or the row's own number, which are there already.
 - `rows`: `value[][]` (required) — One row per period, epoch, block or entity, oldest first, its cells in the order of `columns`. `null` is no value.
 - `unit`: `object` (required) — What each column holds, by its name: how long a row is; what the values measure, over which blocks, and how a period's blocks make one.
 - `unfinished`: `UnfinishedRow | null` (required) — The last row, when its period isn't over: its values can still change, and a total is not to be compared with a whole period's. `null` when no row is a period still running.
-- `note`: `string | null` — How far off exchanges' prices the columns made with Bitview's own price can be, and where they have no price yet. Absent when neither applies.
+- `note`: `string | null` — How far off exchanges' prices the columns made with Bitview's own price can be, and where they have no price yet. Or, with no rows, that the range starts after the latest block. Absent when none applies.
 
 ### `Served`
 
@@ -2847,6 +3107,19 @@ Returns: JSON `BlindbitUtxo[]`
 
 `integer`
 
+### `SpendableType`
+
+- `p2pk`: `TypeFlows` (required) — Uses pay-to-public-key outputs, with a 33- or 65-byte key.
+- `p2pkh`: `TypeFlows` (required) — Uses pay-to-public-key-hash outputs.
+- `p2ms`: `TypeFlows` (required) — Uses bare pay-to-multisig outputs.
+- `p2sh`: `TypeFlows` (required) — Uses pay-to-script-hash outputs.
+- `p2wpkh`: `TypeFlows` (required) — Uses version-0 pay-to-witness-public-key-hash outputs.
+- `p2wsh`: `TypeFlows` (required) — Uses version-0 pay-to-witness-script-hash outputs.
+- `p2tr`: `TypeFlows` (required) — Uses pay-to-Taproot outputs.
+- `p2a`: `TypeFlows` (required) — Uses pay-to-Anchor outputs.
+- `empty_script`: `TypeFlows` (required) — Uses outputs with an empty locking script.
+- `unknown_script`: `TypeFlows` (required) — Uses outputs that do not match another recognized locking-script type.
+
 ### `SpentOutputHash`
 
 `string`
@@ -2858,6 +3131,7 @@ Returns: JSON `BlindbitUtxo[]`
 - `tip_height`: `Height` (required) — Height of the Bitcoin node's chain tip, as the server last saw it
 - `blocks_behind`: `Height` (required) — Number of blocks behind the tip
 - `node_silent_since`: `string | null` (required) — Since when the Bitcoin node answers none of the server's calls (ISO 8601): the time of the first, once it has waited 5 seconds. Null while it answers. Until it does again, `tip_height` and `blocks_behind` are as it last gave them
+- `node_alone_since`: `string | null` (required) — Since when the Bitcoin node has had no connection to any other node (ISO 8601), so that no block reaches it from the network: when the server first found it so. Until it has one again, blocks may exist that `tip_height` doesn't count. Null while it has one, and if it refuses `getconnectioncount`. A test chain run on a single node is always without one
 - `last_indexed_at`: `string` (required) — Human-readable timestamp of the last indexed block (ISO 8601)
 - `last_indexed_at_unix`: `Timestamp` (required) — Unix timestamp of the last indexed block
 
@@ -2948,9 +3222,9 @@ Returns: JSON `BlindbitUtxo[]`
 - `state`: `TxState` (required)
 - `first_seen`: `Timestamp | null` — When this server's node first saw it waiting: null once that is no longer remembered.
 - `position`: `MempoolPosition | null` — Its place in the line, while it waits. Null for the moment between a new block and the mempool following it, and so are `minutes`, `fee`, `vsize` and `bump`.
-- `minutes`: `LandingMinutes | null` — When it should be in a block, counted from now, while it waits in the next three blocks' worth of the line (`position.block` 0 to 2). Null further back, where a time is wrong too often, and when `early` and `late` would be over 6 hours apart: it may take hours or days. Null too until this server has followed the mempool for an hour without a gap of 5 minutes, and once its node hasn't answered for that long.
+- `minutes`: `LandingMinutes | null` — When it should be in a block, counted from now, while it waits in the next three blocks' worth of the line (`position.block` 0 to 2). Null further back, where a time is wrong too often, and when `early` and `late` would be over 6 hours apart: it may take hours or days. Null once ten blocks have passed it over, taking payments as cheap or cheaper since it came (or since the last one it is mined with did): a time told then was wrong more often than right. Null too until this server has followed the mempool for an hour without a gap of 5 minutes, and once its node hasn't answered for that long.
 - `fee`: `Sats | null` — What it pays now, in all, while it waits (sats, not a rate)
-- `vsize`: `VSize | null` — Its size, while it waits (vbytes): an amount in sats over it is a rate in sat/vB
+- `vsize`: `VSize | null` — Its size as fee rates count it, while it waits (vbytes): an amount in sats over it is a rate in sat/vB. Larger than its weight / 4 where it holds many signature operations
 - `bump`: `TxBump | null` — What a new version of it would have to pay in place of `fee`, while it waits. Only whoever sent it can make one, not whoever is to receive it. Null when that can't be told: the server's operator ranks it, or one it waits with, by other than its fee.
 - `block`: `TxBlock | null` — The block that holds it, once mined.
 - `replaced_by`: `TxReplacement | null` — What took its place, once replaced: the last version, when that one was replaced too.
@@ -2978,6 +3252,13 @@ Returns: JSON `BlindbitUtxo[]`
 ### `Txid`
 
 `string`
+
+### `TypeFlows`
+
+- `spent`: `Bitcoin` (required) — All that was spent of the type: its `*_transfer_volume`.
+- `returned`: `Bitcoin` (required) — What went back to an address it was spent from, in the same payment. Change to a new address can't be told from a payment, so it is in `to`.
+- `fees`: `Bitcoin` (required) — What was paid to miners as fees.
+- `to`: `PaidByType` (required) — The rest, by the type it was paid to, the same one included.
 
 ### `TypeIndex`
 
@@ -3055,6 +3336,7 @@ Returns: JSON `BlindbitUtxo[]`
 
 ### `UtxoOrigins`
 
+- `date`: `Date[] | null` — First day of each creation period, UTC, as the series at that index are dated. Read at an `index` of a day or longer alone: an epoch is its place in the lists, from 0, and so is a block; a shorter period starts its place times its length after 2009-01-01T00:00:00Z.
 - `count`: `integer[]` (required) — Number of unspent outputs per creation height or period.
 - `supply`: `Bitcoin[]` (required) — BTC held by the unspent outputs per creation height or period.
 
@@ -3075,6 +3357,15 @@ Returns: JSON `BlindbitUtxo[]`
 - `date`: `Date` (required) — UTC date of block `last`'s monotonic timestamp.
 - `created`: `UtxoChanges` (required) — Outputs created, one row per block, including those spent again within the range (which `spent` lists too).
 - `spent`: `UtxoChanges` (required) — Outputs removed, one row per creation height in ascending order: spent outputs, plus the coinbase outputs of blocks 91812 and 91722, which duplicates at 91842 and 91880 overwrote.
+
+### `UtxoSetFlows`
+
+- `first`: `Height` (required)
+- `last`: `Height` (required) — Last block, described by `hash` and `date`.
+- `hash`: `BlockHash` (required)
+- `date`: `Date` (required) — UTC date of block `last`'s monotonic timestamp.
+- `from`: `SpendableType` (required) — By the type spent.
+- `coinbase`: `PaidByType` (required) — What miners were paid, new coins and fees, by the type they took it in.
 
 ### `VSize`
 

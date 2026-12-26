@@ -28,6 +28,7 @@ Base URL: https://bitview.space. Every operation, with its query parameters (`*`
 - `GET /api/urpd/{cohort}` Latest URPD. Query: `agg`, `weight`
 - `GET /api/urpd/{cohort}/{point}` URPD at block height or date. Query: `agg`, `weight`
 - `GET /api/series/last-time` Get the last time a series was like this. Query: `series`*, `at`, `value`
+- `GET /api/series/{series}/{index}/ranking` Get a series' highest or lowest rows. Query: `order`, `limit`, `start`, `end`, `at`
 - `GET /api/v1/difficulty-adjustment` Difficulty adjustment
 - `GET /api/v1/prices` Current BTC price
 - `GET /api/v1/historical-price` Historical price. Query: `timestamp`, `currency`
@@ -38,12 +39,13 @@ Base URL: https://bitview.space. Every operation, with its query parameters (`*`
 - `GET /api/address/hash-prefix/{address_type}/{prefix}` Address hash-prefix matches
 - `GET /api/address/{address}` Address information
 - `GET /api/address/{address}/exposed` Address exposure
-- `GET /api/address/{address}/history` Address history. Query: `start`, `end`, `after_txid`, `limit`, `format`
+- `GET /api/address/{address}/history` Address history. Query: `start`, `end`, `order`, `after_txid`, `limit`, `format`
 - `GET /api/address/{address}/txs` Address transactions. Query: `after_txid`, `max_txs`
 - `GET /api/address/{address}/txs/chain` Address confirmed transactions. Query: `max_txs`
 - `GET /api/address/{address}/txs/chain/{after_txid}` Address confirmed transactions (paginated). Query: `max_txs`
 - `GET /api/address/{address}/txs/summary` Address transaction summary. Query: `max_txs`
 - `GET /api/address/{address}/txs/summary/{last_seen_txid}` Address transaction summary (paginated). Query: `max_txs`
+- `GET /api/address/{address}/txs/brief` Address transactions in brief
 - `GET /api/address/{address}/txs/mempool` Address mempool transactions. Query: `max_txs`
 - `GET /api/address/{address}/utxo` Address UTXOs
 - `GET /api/v1/validate-address/{address}` Validate address
@@ -51,6 +53,8 @@ Base URL: https://bitview.space. Every operation, with its query parameters (`*`
 - `GET /api/v1/block/{hash}` Block with extras
 - `GET /api/v1/block/{hash}/summary` Block summary
 - `GET /api/v1/block/{hash}/tx/{txid}/summary` Block summary of one transaction
+- `GET /api/block/{hash}/sent` What a block's transactions sent
+- `GET /api/block/{hash}/notes` A block's notes by kind
 - `GET /api/block/{hash}/header` Block header
 - `GET /api/block-height/{height}` Block hash by height
 - `GET /api/v1/mining/blocks/timestamp/{timestamp}` Block by timestamp
@@ -101,6 +105,7 @@ Base URL: https://bitview.space. Every operation, with its query parameters (`*`
 - `GET /api/v1/fees/mempool-blocks` Projected mempool blocks
 - `GET /api/v1/fees/recommended` Recommended fees
 - `GET /api/v1/fees/precise` Recommended fee rates (precise)
+- `GET /api/fees/now` What to pay now, and how soon each fee rate would get into a block
 - `GET /api/fees/usual` Usual fees by hour and day
 - `GET /api/mempool` Mempool statistics
 - `GET /api/mempool/txids` Mempool transaction IDs
@@ -132,6 +137,8 @@ Base URL: https://bitview.space. Every operation, with its query parameters (`*`
 - `GET /api/utxo-set` Latest UTXO set. Query: `index`
 - `GET /api/utxo-set/{point}` UTXO set at block height or date. Query: `index`
 - `GET /api/utxo-set/{point}/diff` UTXO set changes of a block or date
+- `GET /api/utxo-set/{point}/flows` Where the coins of a block or date went, by type
+- `GET /api/coins` Coins that match a rule. Query: `where`*, `at`
 - `GET /blindbit/mainnet/info` Server info
 - `GET /blindbit/mainnet/block-height` Last indexed block
 - `GET /blindbit/mainnet/block-hash/{height}` Block hash

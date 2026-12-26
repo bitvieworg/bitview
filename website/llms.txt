@@ -1,6 +1,6 @@
 # Bitview
 
-> Bitview is a free, open-source Bitcoin data server: on-chain metrics, blocks, mempool and mining data, with charts and an API, at bitview.space or beside your own Bitcoin Core node. 34444 on-chain time-series and 144 API operations.
+> Bitview is a free, open-source Bitcoin data server: on-chain metrics, blocks, mempool and mining data, with charts and an API, at bitview.space or beside your own Bitcoin Core node. 34529 on-chain time-series and 151 API operations.
 
 ## API
 
@@ -34,13 +34,13 @@ A request over one of these caps is refused. These are the defaults; each server
 - `kind_txs_per_request`: 25
 - `broadcast_body_bytes`: 800000
 
-Since v2026.12.0, a series renamed in a release still answers at its old id, with a `Link: <…>; rel="canonical"` header that gives the same request with the new id. An id renamed after v0.12.2 and before v2026.12.0 answers the same way if the series still has the same unit and calculation. If not, or if nobody compared the two, it gets a 404 that names the current id and says why. Some ids, nearly all of them Bedrock's, answer although their numbers changed. A series removed in a release is listed in [/changes/](https://bitview.space/changes/) as no longer served. If another series answers the same question, the error (`series_retired`) names it.
+Since v2026.12.0, a series renamed in a release still answers at its old id, with a `Link: <…>; rel="canonical"` header that gives the same request with the new id. An id renamed after v0.12.2 and before v2026.12.0 answers the same way if the series still has the same unit and calculation. If not, or if nobody compared the two, it gets a 404 that names the current id and says why. Some ids, nearly all of them Bedrock's, answer although their numbers changed. A series removed in a release is listed in [/changes/](https://bitview.space/changes/) as no longer served. If another series answers the same question, the error (`series_retired`) names it. In a JSON bulk answer (`GET /api/series/bulk`), an unknown name or a retired series gets its error in its place, with status 200, if at least one other series asked for can be served. Any other error, such as a series not served at the index asked, refuses the whole request.
 
 ## Series workflow
 
-1. `GET /api/series/search?q=<q>`, `GET /api/series/search/latest?q=<q>`: search by meaning with plain words; the first returns series ids, the second each one's meaning, latest value and unit too.
+1. `GET /api/series/search?q=<q>`, `GET /api/series/search/latest?q=<q>`: search by words; the first returns series ids, the second each one's meaning, latest value and unit too.
 2. `GET /api/series/{series}`: read a returned id's description, supported indexes, value type, unit (what the values measure), accumulation (how its values combine over time), and the indexes whose values can be null (missing or undefined).
-3. `GET /api/series/{series}/{index}/table`, `GET /api/series/{series}/{index}`, `GET /api/series/{series}/{index}/latest`, `GET /api/series/bulk?series=<series>&index=<index>`: pick one of those indexes and fetch its rows (`start` inclusive, `end` exclusive), of one or several comma-separated series: as a table, each row with its date, what the values measure and which row isn't over yet beside them; or the values alone, the latest alone, or several series' values.
+3. `GET /api/series/{series}/{index}/table`, `GET /api/series/{series}/{index}`, `GET /api/series/{series}/{index}/latest`, `GET /api/series/bulk?series=<series>&index=<index>`: pick one of those indexes and fetch its rows (`start` inclusive, `end` exclusive): `/table` gives rows with their dates and what the values measure, for one or several comma-separated series, and marks the row that isn't over yet; the plain route gives values only; `/latest` the last one; `/bulk` several series' values. By day, week or month the last value is the current period's and changes until it is over: `end=-1` leaves it out.
 4. `GET /api/series/compute?formula=<formula>`: when the question is one number worked out from many rows (a record and its day, an average, a count, a ratio), send the formula and get the number alone: `formula=argmax(fees)` with `index=day1` answers the day whose transactions paid the most fees, and how much.
 
 Never invent a series id: only ids the API returned exist.

@@ -124,47 +124,64 @@ const _I6: &[Index] = &[
     Index::DifficultyEpoch,
 ];
 const _I7: &[Index] = &[
+    Index::Minute10,
+    Index::Minute30,
+    Index::Hour1,
+    Index::Hour4,
+    Index::Hour12,
+    Index::Day1,
+    Index::Day3,
+    Index::Week1,
+    Index::Month1,
+    Index::Month3,
+    Index::Month6,
+    Index::Year1,
+    Index::Year10,
+    Index::HalvingEpoch,
+    Index::DifficultyEpoch,
+];
+const _I8: &[Index] = &[
     Index::Day1,
     Index::Week1,
     Index::Month1,
     Index::Year1,
     Index::Height,
 ];
-const _I8: &[Index] = &[Index::Day1, Index::Height];
-const _I9: &[Index] = &[Index::Minute10];
-const _I10: &[Index] = &[Index::Minute30];
-const _I11: &[Index] = &[Index::Hour1];
-const _I12: &[Index] = &[Index::Hour4];
-const _I13: &[Index] = &[Index::Hour12];
-const _I14: &[Index] = &[Index::Day1];
-const _I15: &[Index] = &[Index::Day3];
-const _I16: &[Index] = &[Index::Week1];
-const _I17: &[Index] = &[Index::Month1];
-const _I18: &[Index] = &[Index::Month3];
-const _I19: &[Index] = &[Index::Month6];
-const _I20: &[Index] = &[Index::Year1];
-const _I21: &[Index] = &[Index::Year10];
-const _I22: &[Index] = &[Index::HalvingEpoch];
-const _I23: &[Index] = &[Index::DifficultyEpoch];
-const _I24: &[Index] = &[Index::Height];
+const _I9: &[Index] = &[Index::Day1, Index::Height];
+const _I10: &[Index] = &[Index::Minute10];
+const _I11: &[Index] = &[Index::Minute30];
+const _I12: &[Index] = &[Index::Hour1];
+const _I13: &[Index] = &[Index::Hour4];
+const _I14: &[Index] = &[Index::Hour12];
+const _I15: &[Index] = &[Index::Day1];
+const _I16: &[Index] = &[Index::Day3];
+const _I17: &[Index] = &[Index::Week1];
+const _I18: &[Index] = &[Index::Month1];
+const _I19: &[Index] = &[Index::Month3];
+const _I20: &[Index] = &[Index::Month6];
+const _I21: &[Index] = &[Index::Year1];
+const _I22: &[Index] = &[Index::Year10];
+const _I23: &[Index] = &[Index::HalvingEpoch];
+const _I24: &[Index] = &[Index::DifficultyEpoch];
 const _I25: &[Index] = &[Index::Height];
-const _I26: &[Index] = &[Index::TxIndex];
-const _I27: &[Index] = &[Index::TxInIndex];
+const _I26: &[Index] = &[Index::Height];
+const _I27: &[Index] = &[Index::TxIndex];
 const _I28: &[Index] = &[Index::TxInIndex];
-const _I29: &[Index] = &[Index::TxOutIndex];
+const _I29: &[Index] = &[Index::TxInIndex];
 const _I30: &[Index] = &[Index::TxOutIndex];
-const _I31: &[Index] = &[Index::EmptyScriptOutputIndex];
-const _I32: &[Index] = &[Index::OpReturnOutputIndex];
-const _I33: &[Index] = &[Index::P2AAddressIndex];
-const _I34: &[Index] = &[Index::P2MSOutputIndex];
-const _I35: &[Index] = &[Index::P2PK33AddressIndex];
-const _I36: &[Index] = &[Index::P2PK65AddressIndex];
-const _I37: &[Index] = &[Index::P2PKHAddressIndex];
-const _I38: &[Index] = &[Index::P2SHAddressIndex];
-const _I39: &[Index] = &[Index::P2TRAddressIndex];
-const _I40: &[Index] = &[Index::P2WPKHAddressIndex];
-const _I41: &[Index] = &[Index::P2WSHAddressIndex];
-const _I42: &[Index] = &[Index::UnknownScriptOutputIndex];
+const _I31: &[Index] = &[Index::TxOutIndex];
+const _I32: &[Index] = &[Index::EmptyScriptOutputIndex];
+const _I33: &[Index] = &[Index::OpReturnOutputIndex];
+const _I34: &[Index] = &[Index::P2AAddressIndex];
+const _I35: &[Index] = &[Index::P2MSOutputIndex];
+const _I36: &[Index] = &[Index::P2PK33AddressIndex];
+const _I37: &[Index] = &[Index::P2PK65AddressIndex];
+const _I38: &[Index] = &[Index::P2PKHAddressIndex];
+const _I39: &[Index] = &[Index::P2SHAddressIndex];
+const _I40: &[Index] = &[Index::P2TRAddressIndex];
+const _I41: &[Index] = &[Index::P2WPKHAddressIndex];
+const _I42: &[Index] = &[Index::P2WSHAddressIndex];
+const _I43: &[Index] = &[Index::UnknownScriptOutputIndex];
 
 accessor! { SeriesPattern1, SeriesPattern1By, _I1, T::Nullable {
     date minute10: Minute10 -> T::Nullable,
@@ -271,117 +288,134 @@ accessor! { SeriesPattern6, SeriesPattern6By, _I6, T::Nullable {
     plain halving_epoch: HalvingEpoch -> T,
     plain difficulty_epoch: DifficultyEpoch -> T::Nullable,
 } }
-accessor! { SeriesPattern7, SeriesPattern7By, _I7, T {
-    date day1: Day1 -> T,
-    date week1: Week1 -> T,
-    date month1: Month1 -> T,
-    date year1: Year1 -> T,
-    plain height: Height -> T,
+accessor! { SeriesPattern7, SeriesPattern7By, _I7, T::Nullable {
+    date minute10: Minute10 -> T::Nullable,
+    date minute30: Minute30 -> T::Nullable,
+    date hour1: Hour1 -> T::Nullable,
+    date hour4: Hour4 -> T::Nullable,
+    date hour12: Hour12 -> T::Nullable,
+    date day1: Day1 -> T::Nullable,
+    date day3: Day3 -> T::Nullable,
+    date week1: Week1 -> T::Nullable,
+    date month1: Month1 -> T::Nullable,
+    date month3: Month3 -> T::Nullable,
+    date month6: Month6 -> T::Nullable,
+    date year1: Year1 -> T::Nullable,
+    date year10: Year10 -> T::Nullable,
+    plain halving_epoch: HalvingEpoch -> T::Nullable,
+    plain difficulty_epoch: DifficultyEpoch -> T::Nullable,
 } }
 accessor! { SeriesPattern8, SeriesPattern8By, _I8, T {
     date day1: Day1 -> T,
+    date week1: Week1 -> T,
+    date month1: Month1 -> T,
+    date year1: Year1 -> T,
     plain height: Height -> T,
 } }
 accessor! { SeriesPattern9, SeriesPattern9By, _I9, T {
-    date minute10: Minute10 -> T,
-} }
-accessor! { SeriesPattern10, SeriesPattern10By, _I10, T {
-    date minute30: Minute30 -> T,
-} }
-accessor! { SeriesPattern11, SeriesPattern11By, _I11, T {
-    date hour1: Hour1 -> T,
-} }
-accessor! { SeriesPattern12, SeriesPattern12By, _I12, T {
-    date hour4: Hour4 -> T,
-} }
-accessor! { SeriesPattern13, SeriesPattern13By, _I13, T {
-    date hour12: Hour12 -> T,
-} }
-accessor! { SeriesPattern14, SeriesPattern14By, _I14, T {
     date day1: Day1 -> T,
-} }
-accessor! { SeriesPattern15, SeriesPattern15By, _I15, T {
-    date day3: Day3 -> T,
-} }
-accessor! { SeriesPattern16, SeriesPattern16By, _I16, T {
-    date week1: Week1 -> T,
-} }
-accessor! { SeriesPattern17, SeriesPattern17By, _I17, T {
-    date month1: Month1 -> T,
-} }
-accessor! { SeriesPattern18, SeriesPattern18By, _I18, T {
-    date month3: Month3 -> T,
-} }
-accessor! { SeriesPattern19, SeriesPattern19By, _I19, T {
-    date month6: Month6 -> T,
-} }
-accessor! { SeriesPattern20, SeriesPattern20By, _I20, T {
-    date year1: Year1 -> T,
-} }
-accessor! { SeriesPattern21, SeriesPattern21By, _I21, T {
-    date year10: Year10 -> T,
-} }
-accessor! { SeriesPattern22, SeriesPattern22By, _I22, T {
-    plain halving_epoch: HalvingEpoch -> T,
-} }
-accessor! { SeriesPattern23, SeriesPattern23By, _I23, T {
-    plain difficulty_epoch: DifficultyEpoch -> T,
-} }
-accessor! { SeriesPattern24, SeriesPattern24By, _I24, T {
     plain height: Height -> T,
 } }
-accessor! { SeriesPattern25, SeriesPattern25By, _I25, T::Nullable {
+accessor! { SeriesPattern10, SeriesPattern10By, _I10, T {
+    date minute10: Minute10 -> T,
+} }
+accessor! { SeriesPattern11, SeriesPattern11By, _I11, T {
+    date minute30: Minute30 -> T,
+} }
+accessor! { SeriesPattern12, SeriesPattern12By, _I12, T {
+    date hour1: Hour1 -> T,
+} }
+accessor! { SeriesPattern13, SeriesPattern13By, _I13, T {
+    date hour4: Hour4 -> T,
+} }
+accessor! { SeriesPattern14, SeriesPattern14By, _I14, T {
+    date hour12: Hour12 -> T,
+} }
+accessor! { SeriesPattern15, SeriesPattern15By, _I15, T {
+    date day1: Day1 -> T,
+} }
+accessor! { SeriesPattern16, SeriesPattern16By, _I16, T {
+    date day3: Day3 -> T,
+} }
+accessor! { SeriesPattern17, SeriesPattern17By, _I17, T {
+    date week1: Week1 -> T,
+} }
+accessor! { SeriesPattern18, SeriesPattern18By, _I18, T {
+    date month1: Month1 -> T,
+} }
+accessor! { SeriesPattern19, SeriesPattern19By, _I19, T {
+    date month3: Month3 -> T,
+} }
+accessor! { SeriesPattern20, SeriesPattern20By, _I20, T {
+    date month6: Month6 -> T,
+} }
+accessor! { SeriesPattern21, SeriesPattern21By, _I21, T {
+    date year1: Year1 -> T,
+} }
+accessor! { SeriesPattern22, SeriesPattern22By, _I22, T {
+    date year10: Year10 -> T,
+} }
+accessor! { SeriesPattern23, SeriesPattern23By, _I23, T {
+    plain halving_epoch: HalvingEpoch -> T,
+} }
+accessor! { SeriesPattern24, SeriesPattern24By, _I24, T {
+    plain difficulty_epoch: DifficultyEpoch -> T,
+} }
+accessor! { SeriesPattern25, SeriesPattern25By, _I25, T {
+    plain height: Height -> T,
+} }
+accessor! { SeriesPattern26, SeriesPattern26By, _I26, T::Nullable {
     plain height: Height -> T::Nullable,
 } }
-accessor! { SeriesPattern26, SeriesPattern26By, _I26, T {
+accessor! { SeriesPattern27, SeriesPattern27By, _I27, T {
     plain tx_index: TxIndex -> T,
 } }
-accessor! { SeriesPattern27, SeriesPattern27By, _I27, T {
+accessor! { SeriesPattern28, SeriesPattern28By, _I28, T {
     plain txin_index: TxInIndex -> T,
 } }
-accessor! { SeriesPattern28, SeriesPattern28By, _I28, T::Nullable {
+accessor! { SeriesPattern29, SeriesPattern29By, _I29, T::Nullable {
     plain txin_index: TxInIndex -> T::Nullable,
 } }
-accessor! { SeriesPattern29, SeriesPattern29By, _I29, T {
+accessor! { SeriesPattern30, SeriesPattern30By, _I30, T {
     plain txout_index: TxOutIndex -> T,
 } }
-accessor! { SeriesPattern30, SeriesPattern30By, _I30, T::Nullable {
+accessor! { SeriesPattern31, SeriesPattern31By, _I31, T::Nullable {
     plain txout_index: TxOutIndex -> T::Nullable,
 } }
-accessor! { SeriesPattern31, SeriesPattern31By, _I31, T {
+accessor! { SeriesPattern32, SeriesPattern32By, _I32, T {
     plain empty_script_output_index: EmptyScriptOutputIndex -> T,
 } }
-accessor! { SeriesPattern32, SeriesPattern32By, _I32, T {
+accessor! { SeriesPattern33, SeriesPattern33By, _I33, T {
     plain op_return_output_index: OpReturnOutputIndex -> T,
 } }
-accessor! { SeriesPattern33, SeriesPattern33By, _I33, T {
+accessor! { SeriesPattern34, SeriesPattern34By, _I34, T {
     plain p2a_address_index: P2AAddressIndex -> T,
 } }
-accessor! { SeriesPattern34, SeriesPattern34By, _I34, T {
+accessor! { SeriesPattern35, SeriesPattern35By, _I35, T {
     plain p2ms_output_index: P2MSOutputIndex -> T,
 } }
-accessor! { SeriesPattern35, SeriesPattern35By, _I35, T {
+accessor! { SeriesPattern36, SeriesPattern36By, _I36, T {
     plain p2pk33_address_index: P2PK33AddressIndex -> T,
 } }
-accessor! { SeriesPattern36, SeriesPattern36By, _I36, T {
+accessor! { SeriesPattern37, SeriesPattern37By, _I37, T {
     plain p2pk65_address_index: P2PK65AddressIndex -> T,
 } }
-accessor! { SeriesPattern37, SeriesPattern37By, _I37, T {
+accessor! { SeriesPattern38, SeriesPattern38By, _I38, T {
     plain p2pkh_address_index: P2PKHAddressIndex -> T,
 } }
-accessor! { SeriesPattern38, SeriesPattern38By, _I38, T {
+accessor! { SeriesPattern39, SeriesPattern39By, _I39, T {
     plain p2sh_address_index: P2SHAddressIndex -> T,
 } }
-accessor! { SeriesPattern39, SeriesPattern39By, _I39, T {
+accessor! { SeriesPattern40, SeriesPattern40By, _I40, T {
     plain p2tr_address_index: P2TRAddressIndex -> T,
 } }
-accessor! { SeriesPattern40, SeriesPattern40By, _I40, T {
+accessor! { SeriesPattern41, SeriesPattern41By, _I41, T {
     plain p2wpkh_address_index: P2WPKHAddressIndex -> T,
 } }
-accessor! { SeriesPattern41, SeriesPattern41By, _I41, T {
+accessor! { SeriesPattern42, SeriesPattern42By, _I42, T {
     plain p2wsh_address_index: P2WSHAddressIndex -> T,
 } }
-accessor! { SeriesPattern42, SeriesPattern42By, _I42, T {
+accessor! { SeriesPattern43, SeriesPattern43By, _I43, T {
     plain unknown_script_output_index: UnknownScriptOutputIndex -> T,
 } }
 impl SeriesValue for Address {
@@ -578,28 +612,28 @@ pub mod tree {
     use super::*;
 
     shape! { Awake at "series().rarity_meter.compass.awake" {
-        index: SeriesPattern14<Option<Float>> = "*_index",
-        short_term_cloud_position: SeriesPattern14<Option<Float>> = "*_short_term_cloud_position",
-        long_term_cloud_position: SeriesPattern14<Option<Float>> = "*_long_term_cloud_position",
-        mood: SeriesPattern14<Option<Mood>> = "*_mood",
-        extreme: SeriesPattern14<Option<Flag>> = "*_extreme",
-        mood_days: SeriesPattern14<Option<Days>> = "*_mood_days",
+        index: SeriesPattern15<Option<Float>> = "*_index",
+        short_term_cloud_position: SeriesPattern15<Option<Float>> = "*_short_term_cloud_position",
+        long_term_cloud_position: SeriesPattern15<Option<Float>> = "*_long_term_cloud_position",
+        mood: SeriesPattern15<Option<Mood>> = "*_mood",
+        extreme: SeriesPattern15<Option<Flag>> = "*_extreme",
+        mood_days: SeriesPattern15<Option<Days>> = "*_mood_days",
     } }
     shape! { PendulumSeries at "series().rarity_meter.pendulum.awake" {
-        index: SeriesPattern14<Option<Float>> = "*_index",
-        index_at_extreme_low: SeriesPattern14<Option<Float>> = "*_index_at_extreme_low",
-        index_at_extreme_high: SeriesPattern14<Option<Float>> = "*_index_at_extreme_high",
-        short_term_cloud_position: SeriesPattern14<Option<Float>> = "*_short_term_cloud_position",
-        long_term_cloud_position: SeriesPattern14<Option<Float>> = "*_long_term_cloud_position",
-        short_term_cloud_low_price: SeriesPattern14<Option<Dollars>> = "*_short_term_cloud_low_price",
-        short_term_cloud_high_price: SeriesPattern14<Option<Dollars>> = "*_short_term_cloud_high_price",
-        long_term_cloud_low_price: SeriesPattern14<Option<Dollars>> = "*_long_term_cloud_low_price",
-        long_term_cloud_high_price: SeriesPattern14<Option<Dollars>> = "*_long_term_cloud_high_price",
-        extreme_low_price: SeriesPattern14<Option<Dollars>> = "*_extreme_low_price",
-        extreme_high_price: SeriesPattern14<Option<Dollars>> = "*_extreme_high_price",
-        mood: SeriesPattern14<Option<Mood>> = "*_mood",
-        mood_days: SeriesPattern14<Option<Days>> = "*_mood_days",
-        extreme: SeriesPattern14<Option<Flag>> = "*_extreme",
+        index: SeriesPattern15<Option<Float>> = "*_index",
+        index_at_extreme_low: SeriesPattern15<Option<Float>> = "*_index_at_extreme_low",
+        index_at_extreme_high: SeriesPattern15<Option<Float>> = "*_index_at_extreme_high",
+        short_term_cloud_position: SeriesPattern15<Option<Float>> = "*_short_term_cloud_position",
+        long_term_cloud_position: SeriesPattern15<Option<Float>> = "*_long_term_cloud_position",
+        short_term_cloud_low_price: SeriesPattern15<Option<Dollars>> = "*_short_term_cloud_low_price",
+        short_term_cloud_high_price: SeriesPattern15<Option<Dollars>> = "*_short_term_cloud_high_price",
+        long_term_cloud_low_price: SeriesPattern15<Option<Dollars>> = "*_long_term_cloud_low_price",
+        long_term_cloud_high_price: SeriesPattern15<Option<Dollars>> = "*_long_term_cloud_high_price",
+        extreme_low_price: SeriesPattern15<Option<Dollars>> = "*_extreme_low_price",
+        extreme_high_price: SeriesPattern15<Option<Dollars>> = "*_extreme_high_price",
+        mood: SeriesPattern15<Option<Mood>> = "*_mood",
+        mood_days: SeriesPattern15<Option<Days>> = "*_mood_days",
+        extreme: SeriesPattern15<Option<Flag>> = "*_extreme",
     } }
     shape! { Pendulum<A> at "series().rarity_meter.pendulum" {
         mobile: A = "mobile_*",
@@ -822,11 +856,29 @@ pub mod tree {
         local: Meter = "local_*_meter",
         cycle: Meter = "cycle_*_meter",
         pendulum: Pendulum<PendulumSeries> = "pendulum",
-        trend: SeriesPattern14<Option<Dollars>> = "active_price_*_p5_power_law",
-        low: SeriesPattern14<Option<Dollars>> = "active_price_*_p5_power_law_low",
-        high: SeriesPattern14<Option<Dollars>> = "active_price_*_p5_power_law_high",
+        trend: SeriesPattern15<Option<Dollars>> = "active_price_*_p5_power_law",
+        low: SeriesPattern15<Option<Dollars>> = "active_price_*_p5_power_law_low",
+        high: SeriesPattern15<Option<Dollars>> = "active_price_*_p5_power_law_high",
         #[deprecated(note = "Use `pendulum`: the same series, by their current ids.")]
         compass: Pendulum<Awake> = "compass",
+    } }
+    shape! { Bears at "series().bedrock.bottoms.awake.capital" {
+        _2018: SeriesPattern15<Option<Dollars>> = "*_2018",
+        _2022: SeriesPattern15<Option<Dollars>> = "*_2022",
+        _2026: SeriesPattern15<Option<Dollars>> = "*_2026",
+    } }
+    shape! { BedrockMode at "series().bedrock.bottoms.awake" {
+        supply: Bears = "*_supply_bottom",
+        capital: Bears = "*_capital_bottom",
+    } }
+    shape! { Bottoms at "series().bedrock.bottoms" {
+        mobile: BedrockMode = "*_mobile",
+        awake: BedrockMode = "*_awake",
+    } }
+    shape! { Plan at "series().bedrock.plan" {
+        step: SeriesPattern15<Option<PlanStep>> = "*_step",
+        spend_share: SeriesPattern15<Option<Percent>> = "*_spend_share",
+        close_ath: SeriesPattern15<Option<Dollars>> = "price_close_ath",
     } }
     shape! { UnweightedEntrySupplyBetweenP95AndP98Floors at "series().bedrock.unweighted.entry_supply.between_p95_and_p98_floors" {
         btc: SeriesPattern1<Option<Bitcoin>> = "bedrock_unweighted_entry_supply_*",
@@ -1406,12 +1458,12 @@ pub mod tree {
         _2028: SpotValue = "first_funded_2028_*",
     } }
     shape! { Concentration at "series().pools.concentration" {
-        top1: SeriesPattern14<Count32> = "top_1_*",
-        top2: SeriesPattern14<Count32> = "top_2_*",
-        top3: SeriesPattern14<Count32> = "top_3_*",
-        top4: SeriesPattern14<Count32> = "top_4_*",
-        top5: SeriesPattern14<Count32> = "top_5_*",
-        top6: SeriesPattern14<Count32> = "top_6_*",
+        top1: SeriesPattern15<Count32> = "top_1_*",
+        top2: SeriesPattern15<Count32> = "top_2_*",
+        top3: SeriesPattern15<Count32> = "top_3_*",
+        top4: SeriesPattern15<Count32> = "top_4_*",
+        top5: SeriesPattern15<Count32> = "top_5_*",
+        top6: SeriesPattern15<Count32> = "top_6_*",
     } }
     shape! { HashPriceValue<A> at "series().mining.hash_price" {
         value: SeriesPattern1<A> = "*",
@@ -1443,24 +1495,24 @@ pub mod tree {
         _1y: MiningAverageFee = "*_1y",
     } }
     shape! { EffectiveFeeRate at "series().transactions.fees.effective_fee_rate" {
-        tx: SeriesPattern26<Option<FeeRate>> = "*",
-        min: SeriesPattern24<Option<FeeRate>> = "*_low_estimate",
-        max: SeriesPattern24<Option<FeeRate>> = "*_high_estimate",
-        p10: SeriesPattern7<Option<FeeRate>> = "*_p10",
-        p25: SeriesPattern7<Option<FeeRate>> = "*_p25",
-        median: SeriesPattern7<Option<FeeRate>> = "*_median",
-        p75: SeriesPattern7<Option<FeeRate>> = "*_p75",
-        p90: SeriesPattern7<Option<FeeRate>> = "*_p90",
+        tx: SeriesPattern27<Option<FeeRate>> = "*",
+        min: SeriesPattern25<Option<FeeRate>> = "*_low_estimate",
+        max: SeriesPattern25<Option<FeeRate>> = "*_high_estimate",
+        p10: SeriesPattern8<Option<FeeRate>> = "*_p10",
+        p25: SeriesPattern8<Option<FeeRate>> = "*_p25",
+        median: SeriesPattern8<Option<FeeRate>> = "*_median",
+        p75: SeriesPattern8<Option<FeeRate>> = "*_p75",
+        p90: SeriesPattern8<Option<FeeRate>> = "*_p90",
     } }
     shape! { Fee at "series().transactions.fees.fee" {
-        tx: SeriesPattern26<Sats> = "*",
+        tx: SeriesPattern27<Sats> = "*",
         min: SeriesPattern2<Sats> = "*_min",
         max: SeriesPattern2<Sats> = "*_max",
-        p10: SeriesPattern7<Sats> = "*_p10",
-        p25: SeriesPattern7<Sats> = "*_p25",
-        median: SeriesPattern7<Sats> = "*_median",
-        p75: SeriesPattern7<Sats> = "*_p75",
-        p90: SeriesPattern7<Sats> = "*_p90",
+        p10: SeriesPattern8<Sats> = "*_p10",
+        p25: SeriesPattern8<Sats> = "*_p25",
+        median: SeriesPattern8<Sats> = "*_median",
+        p75: SeriesPattern8<Sats> = "*_p75",
+        p90: SeriesPattern8<Sats> = "*_p90",
     } }
     shape! { Value at "series().addresses.avg_balance" {
         btc: SeriesPattern1<Option<Bitcoin>> = "*",
@@ -1512,9 +1564,9 @@ pub mod tree {
         in_loss_share_threshold: Percentiles<Option<Percent>> = "*_capital_in_loss_share_threshold",
         in_loss_share_threshold_block_count: BedrockPercentiles = "*_capital_in_loss_share_threshold",
         in_loss_share_depth: SeriesPattern1<Option<NullableCount>> = "*_capital_in_loss_share_depth",
-        in_profit_share_rank: SeriesPattern14<Option<Ratio>> = "*_capital_in_profit_share_rank",
-        in_profit_share_low: SeriesPattern14<Option<Percent>> = "*_capital_in_profit_share_low",
-        in_profit_share_low_rank: SeriesPattern14<Option<Ratio>> = "*_capital_in_profit_share_low_rank",
+        in_profit_share_rank: SeriesPattern15<Option<Ratio>> = "*_capital_in_profit_share_rank",
+        in_profit_share_low: SeriesPattern15<Option<Percent>> = "*_capital_in_profit_share_low",
+        in_profit_share_low_rank: SeriesPattern15<Option<Ratio>> = "*_capital_in_profit_share_low_rank",
         floor: Percentiles<Option<Dollars>> = "*_capital_floor",
         cost_basis_above_p95_floor: Levels = "*_cost_basis_above_p95_capital_floor",
         entry_supply: CapitalEntrySupply = "*_entry_supply",
@@ -1545,9 +1597,9 @@ pub mod tree {
         in_loss_share_threshold: Percentiles<Option<Percent>> = "*_supply_in_loss_share_threshold",
         in_loss_share_threshold_block_count: BedrockPercentiles = "*_supply_in_loss_share_threshold",
         in_loss_share_depth: SeriesPattern1<Option<NullableCount>> = "*_supply_in_loss_share_depth",
-        in_profit_share_rank: SeriesPattern14<Option<Ratio>> = "*_supply_in_profit_share_rank",
-        in_profit_share_low: SeriesPattern14<Option<Percent>> = "*_supply_in_profit_share_low",
-        in_profit_share_low_rank: SeriesPattern14<Option<Ratio>> = "*_supply_in_profit_share_low_rank",
+        in_profit_share_rank: SeriesPattern15<Option<Ratio>> = "*_supply_in_profit_share_rank",
+        in_profit_share_low: SeriesPattern15<Option<Percent>> = "*_supply_in_profit_share_low",
+        in_profit_share_low_rank: SeriesPattern15<Option<Ratio>> = "*_supply_in_profit_share_low_rank",
         floor: Percentiles<Option<Dollars>> = "*_supply_floor",
         cost_basis_above_p95_floor: Levels = "*_cost_basis_above_p95_supply_floor",
         entry_supply: SupplyEntrySupply = "*_entry_supply",
@@ -1563,7 +1615,7 @@ pub mod tree {
         #[deprecated(note = "Use `supply.in_loss_share_threshold`: the same series, by their current ids.")]
         supply_in_loss_share_threshold: Floor<Option<Percent>> = "*_supply_in_loss_share_threshold",
         #[deprecated(note = "Use `supply.in_profit_share_rank`: the same series, by their current ids.")]
-        supply_in_profit_share_rank: SeriesPattern14<Option<Ratio>> = "*_supply_in_profit_share_rank",
+        supply_in_profit_share_rank: SeriesPattern15<Option<Ratio>> = "*_supply_in_profit_share_rank",
         #[deprecated(note = "Use `supply.floor`: the same series, by their current ids.")]
         floor: Floor<Option<Dollars>> = "*_floor",
         #[deprecated(note = "Use `supply.cost_basis_above_p95_floor`: the same series, by their current ids.")]
@@ -1573,8 +1625,10 @@ pub mod tree {
         awake: Mode<AwakeEntrySupplyBetweenP95AndP98Floors> = "*_awake",
         mobile: Mode<MobileEntrySupplyBetweenP95AndP98Floors> = "*_mobile",
         unweighted: Mode<UnweightedEntrySupplyBetweenP95AndP98Floors> = "*_unweighted",
+        plan: Plan = "*_plan",
+        bottoms: Bottoms = "*",
     } }
-    shape! { AgeSupply at "series().age.unmoved.supply" {
+    shape! { UnmovedSupply at "series().age.unmoved.supply" {
         _1y: Value = "*_1y_supply",
         _2y: Value = "*_2y_supply",
         _3y: Value = "*_3y_supply",
@@ -1624,11 +1678,6 @@ pub mod tree {
         _10y: ValueFlow = "*_10y_transfer_volume",
         _12y: ValueFlow = "*_12y_transfer_volume",
     } }
-    shape! { Unmoved at "series().age.unmoved" {
-        supply: AgeSupply = "*",
-        supply_share: SupplyShare = "*",
-        transfer_volume: TransferVolume = "*",
-    } }
     shape! { HoldersValueFlow at "series().holders.all.activity.transfer_volume" {
         block: Value = "*",
         cumulative: Value = "*_cumulative",
@@ -1637,7 +1686,7 @@ pub mod tree {
         in_loss: ValueFlow = "*_in_loss",
     } }
     shape! { Patoshi at "series().patoshi" {
-        is_patoshi: SeriesPattern24<Boolean> = "is_*",
+        is_patoshi: SeriesPattern25<Boolean> = "is_*",
         supply: SpotValue = "*",
         outflow: ValueFlow = "*_outflow",
         last_outflow_height: SeriesPattern3<Height> = "*_last_outflow_height",
@@ -1711,11 +1760,11 @@ pub mod tree {
         _1y: SeriesPattern1<A> = "*_1y",
     } }
     shape! { AddressCount at "series().addresses.activity.active" {
-        block: SeriesPattern8<Count> = "*",
+        block: SeriesPattern9<Count> = "*",
         avg: Windows<Option<CountFract>> = "*_avg",
     } }
     shape! { AddressesAddressCount at "series().addresses.activity.reactivated" {
-        block: SeriesPattern24<Count> = "*",
+        block: SeriesPattern25<Count> = "*",
         avg: Windows<Option<CountFract>> = "*_avg",
     } }
     shape! { AddressesActivity at "series().addresses.activity" {
@@ -1853,7 +1902,7 @@ pub mod tree {
         chain_share: Share = "*_chain_share",
     } }
     shape! { Inscription at "series().transactions.inscription" {
-        flag: SeriesPattern26<Boolean> = "has_*",
+        flag: SeriesPattern27<Boolean> = "has_*",
         block: SeriesPattern1<Count> = "*_tx_count",
         cumulative: SeriesPattern1<Count> = "*_tx_count_cumulative",
         sum: Windows<Count> = "*_tx_count_sum",
@@ -1862,20 +1911,20 @@ pub mod tree {
         fees: FeesSeries = "*",
     } }
     shape! { Vsize at "series().transactions.vsize" {
-        tx: SeriesPattern26<VSize> = "*",
+        tx: SeriesPattern27<VSize> = "*",
         min: SeriesPattern2<VSize> = "*_min",
         max: SeriesPattern2<VSize> = "*_max",
-        p10: SeriesPattern7<VSize> = "*_p10",
-        p25: SeriesPattern7<VSize> = "*_p25",
-        median: SeriesPattern7<VSize> = "*_median",
-        p75: SeriesPattern7<VSize> = "*_p75",
-        p90: SeriesPattern7<VSize> = "*_p90",
+        p10: SeriesPattern8<VSize> = "*_p10",
+        p25: SeriesPattern8<VSize> = "*_p25",
+        median: SeriesPattern8<VSize> = "*_median",
+        p75: SeriesPattern8<VSize> = "*_p75",
+        p90: SeriesPattern8<VSize> = "*_p90",
         block: SeriesPattern5<VSize> = "*",
         cumulative: SeriesPattern1<VSize> = "*_cumulative",
         sum: Windows<VSize> = "*_sum",
     } }
     shape! { TransactionsFlagged at "series().transactions.nonstandard" {
-        flag: SeriesPattern26<Boolean> = "is_*",
+        flag: SeriesPattern27<Boolean> = "is_*",
         block: SeriesPattern1<Count> = "*_tx_count",
         cumulative: SeriesPattern1<Count> = "*_tx_count_cumulative",
         sum: Windows<Count> = "*_tx_count_sum",
@@ -1888,7 +1937,7 @@ pub mod tree {
         batch_payout: TransactionsFlagged = "batch_payout",
     } }
     shape! { Flagged at "series().transactions.features.dust_output" {
-        flag: SeriesPattern26<Boolean> = "has_*",
+        flag: SeriesPattern27<Boolean> = "has_*",
         block: SeriesPattern1<Count> = "*_tx_count",
         cumulative: SeriesPattern1<Count> = "*_tx_count_cumulative",
         sum: Windows<Count> = "*_tx_count_sum",
@@ -1939,7 +1988,7 @@ pub mod tree {
         p90: Windows<Count> = "*_p90",
     } }
     shape! { Fullness at "series().blocks.fullness" {
-        block: SeriesPattern24<Option<Percent>> = "*",
+        block: SeriesPattern25<Option<Percent>> = "*",
         avg: Windows<Option<Percent>> = "*_avg",
         min: Windows<Option<Percent>> = "*_min",
         max: Windows<Option<Percent>> = "*_max",
@@ -2103,6 +2152,25 @@ pub mod tree {
         transfer_volume: ValueFlow = "*_transfer_volume",
         coindays_destroyed: Flow<Option<CoinDays>> = "*_coindays_destroyed",
     } }
+    shape! { OverYears at "series().age.unmoved.realized_loss" {
+        _1y: Flow<Option<Dollars>> = "age_over_1y_*",
+        _2y: Flow<Option<Dollars>> = "age_over_2y_*",
+        _3y: Flow<Option<Dollars>> = "age_over_3y_*",
+        _4y: Flow<Option<Dollars>> = "age_over_4y_*",
+        _5y: Flow<Option<Dollars>> = "age_over_5y_*",
+        _6y: Flow<Option<Dollars>> = "age_over_6y_*",
+        _7y: Flow<Option<Dollars>> = "age_over_7y_*",
+        _8y: Flow<Option<Dollars>> = "age_over_8y_*",
+        _10y: Flow<Option<Dollars>> = "age_over_10y_*",
+        _12y: Flow<Option<Dollars>> = "age_over_12y_*",
+    } }
+    shape! { Unmoved at "series().age.unmoved" {
+        supply: UnmovedSupply = "*",
+        supply_share: SupplyShare = "*",
+        transfer_volume: TransferVolume = "*",
+        realized_profit: OverYears = "realized_profit",
+        realized_loss: OverYears = "realized_loss",
+    } }
     shape! { CreationRealized at "series().entry.discount.realized" {
         profit: Flow<Option<Dollars>> = "*_realized_profit",
         loss: Flow<Option<Dollars>> = "*_realized_loss",
@@ -2140,7 +2208,7 @@ pub mod tree {
         realized: Realized = "*_realized",
         cost_basis: CohortCostBasis = "*",
     } }
-    shape! { UtxosSpendableType at "series().utxos.types" {
+    shape! { UtxosSpendableTypeSeries at "series().utxos.types" {
         p2pk: Cohort = "p2pk",
         p2pkh: Cohort = "p2pkh",
         p2ms: Cohort = "p2ms",
@@ -2174,9 +2242,9 @@ pub mod tree {
     } }
     shape! { Utxos at "series().utxos" {
         amounts: AmountRange<Zero, Cohort> = "*",
-        types: UtxosSpendableType = "script",
+        types: UtxosSpendableTypeSeries = "script",
         post_quantum_script: PostQuantum = "post_quantum_script",
-        amount_gini: SeriesPattern14<Option<Float>> = "utxo_*_gini",
+        amount_gini: SeriesPattern15<Option<Float>> = "utxo_*_gini",
     } }
     shape! { CreationCohort<A, B, C, D, E, F> at "series().entry.discount" {
         supply: A = "*",
@@ -2199,8 +2267,8 @@ pub mod tree {
         under_6m: CreationCohort<SharedSupply, SharedCapital, HoldersActivity, AdjustedRealized, Unrealized, HoldersCostBasis> = "*_under_6m",
         over_4m: CreationCohort<SharedSupply, SharedCapital, HoldersActivity, HoldersRealized, Unrealized, HoldersCostBasis> = "*_over_4m",
         over_6m: CreationCohort<SharedSupply, SharedCapital, HoldersActivity, HoldersRealized, Unrealized, HoldersCostBasis> = "*_over_6m",
-        mvrv_z: SeriesPattern14<Option<Float>> = "mvrv_z",
-        seller_exhaustion: SeriesPattern14<Option<Float>> = "seller_exhaustion",
+        mvrv_z: SeriesPattern15<Option<Float>> = "mvrv_z",
+        seller_exhaustion: SeriesPattern15<Option<Float>> = "seller_exhaustion",
         realized_to_market_cap: RealizedToMarketCap = "to_market_cap",
     } }
     shape! { Vintage at "series().age.vintages" {
@@ -2348,7 +2416,6 @@ pub mod tree {
         docproof: Bucket = "*_docproof",
         factom: Bucket = "*_factom",
         eternity_wall: Bucket = "*_eternity_wall",
-        memo: Bucket = "*_memo",
         bitproof: Bucket = "*_bitproof",
         ascribe: Bucket = "*_ascribe",
         stampery: Bucket = "*_stampery",
@@ -2359,7 +2426,7 @@ pub mod tree {
         unknown: Bucket = "*_unknown",
     } }
     shape! { OpReturn at "series().op_return" {
-        flag: SeriesPattern26<Boolean> = "has_*",
+        flag: SeriesPattern27<Boolean> = "has_*",
         output_count: Flow<Count> = "*_output_count",
         data_bytes: DataBytesSeries = "*_data",
         tx_count: Flow<Count> = "*_tx_count",
@@ -2425,7 +2492,7 @@ pub mod tree {
     shape! { Fees at "series().transactions.fees" {
         fee: Fee = "*_fee",
         above_cheapest_rate: TxValue = "fees_above_cheapest_rate",
-        fee_rate: SeriesPattern26<Option<FeeRate>> = "*_fee_rate",
+        fee_rate: SeriesPattern27<Option<FeeRate>> = "*_fee_rate",
         effective_fee_rate: EffectiveFeeRate = "*_effective_fee_rate",
         cpfp_parent: TransactionsFlagged = "cpfp_parent",
         cpfp_child: TransactionsFlagged = "cpfp_child",
@@ -2556,8 +2623,8 @@ pub mod tree {
         op_return: TypeSeries = "op_return_*",
     } }
     shape! { Outputs at "series().outputs" {
-        spending_txin_index: SeriesPattern30<TxInIndex> = "spending_txin_index",
-        spending_txin_height: SeriesPattern30<Height> = "spending_txin_height",
+        spending_txin_index: SeriesPattern31<TxInIndex> = "spending_txin_index",
+        spending_txin_height: SeriesPattern31<Height> = "spending_txin_height",
         count: InputsFlowStats = "*_count",
         per_second: Windows<Option<PerSecond>> = "outputs_per_second",
         non_op_return_count: Flow<Count> = "non_op_return_*_count",
@@ -2568,7 +2635,7 @@ pub mod tree {
         #[deprecated(note = "Use `non_op_return_count`: the same series, by their current ids.")]
         spendable_count: Flow<Count> = "spendable_*_count",
     } }
-    shape! { SpendableType at "series().inputs.types" {
+    shape! { SpendableTypeSeries at "series().inputs.types" {
         p2pk: TypeSeries = "p2pk_*",
         p2pkh: TypeSeries = "p2pkh_*",
         p2ms: TypeSeries = "p2ms_*",
@@ -2581,7 +2648,7 @@ pub mod tree {
         unknown_script: TypeSeries = "unknown_script_*",
     } }
     shape! { FlowStats<A, B> at "series().blocks.size" {
-        block: SeriesPattern24<A> = "*",
+        block: SeriesPattern25<A> = "*",
         cumulative: SeriesPattern1<A> = "*_cumulative",
         sum: Windows<A> = "*_sum",
         avg: Windows<B> = "*_avg",
@@ -2594,10 +2661,11 @@ pub mod tree {
         p90: Windows<A> = "*_p90",
     } }
     shape! { Averaged at "series().blocks.interval" {
-        block: SeriesPattern24<Seconds> = "*",
+        block: SeriesPattern25<Seconds> = "*",
         cumulative: SeriesPattern1<Seconds> = "*_cumulative",
         sum: Windows<Seconds> = "*_sum",
         avg: Windows<Option<SecondsFract>> = "*_avg",
+        max: SeriesPattern7<Seconds> = "*_max",
     } }
     shape! { CumulativeFlow at "series().blocks.count" {
         block: SeriesPattern5<Count> = "*",
@@ -2622,7 +2690,7 @@ pub mod tree {
         hashrate: Windows<Option<Hashrate>> = "*_hashrate",
     } }
     shape! { Pools at "series().pools" {
-        block_pool: SeriesPattern24<PoolSlug> = "block_*",
+        block_pool: SeriesPattern25<PoolSlug> = "block_*",
         unknown: Pool = "*_unknown",
         blockfills: Pool = "*_blockfills",
         ultimuspool: Pool = "*_ultimuspool",
@@ -2793,7 +2861,7 @@ pub mod tree {
         _2miners: Pool = "*_2miners",
         concentration: Concentration = "pools_block_count",
         concentration_grouped: Concentration = "pools_antpool_group_as_one_block_count",
-        top_pool: SeriesPattern14<PoolSlug> = "top_*",
+        top_pool: SeriesPattern15<PoolSlug> = "top_*",
         groups: Groups = "*_antpool_group_block_count",
         stratum_v2: StratumV2 = "stratum_v2_tagged_block_count",
         #[deprecated(note = "Use `cloverpool`: the same series, by their current ids.")]
@@ -2802,7 +2870,7 @@ pub mod tree {
     shape! { Inputs at "series().inputs" {
         count: InputsFlowStats = "input_*",
         per_second: Windows<Option<PerSecond>> = "inputs_per_second",
-        types: SpendableType = "input",
+        types: SpendableTypeSeries = "input",
         signatures: InputSignatures = "signature",
         pubkeys: Pubkeys = "pubkey_in_input_*",
         nested_segwit: NestedSegwit = "input_*",
@@ -2812,10 +2880,10 @@ pub mod tree {
         inscriptions: Flow<Count> = "inscription_input_*",
         spent_within: SpentWithin = "spent_utxo_*",
         same_block: Flow<Count> = "same_block_spent_utxo_*",
-        oldest_output: SeriesPattern25<TxOutIndex> = "oldest_spent_txout_index",
-        oldest_output_height: SeriesPattern25<Height> = "oldest_spent_txout_height",
+        oldest_output: SeriesPattern26<TxOutIndex> = "oldest_spent_txout_index",
+        oldest_output_height: SeriesPattern26<Height> = "oldest_spent_txout_height",
         coinbase_witness: CumulativeFlow = "coinbase_witness_block_*",
-        spent_txout_height: SeriesPattern28<Height> = "spent_txout_height",
+        spent_txout_height: SeriesPattern29<Height> = "spent_txout_height",
     } }
     shape! { CoinbaseLocktime at "series().blocks.coinbase_locktime" {
         nonzero: CumulativeFlow = "nonzero_*",
@@ -2855,7 +2923,7 @@ pub mod tree {
         version_bits: VersionBits = "version_bit",
         version_numbers: VersionNumbers = "or_higher_*_count",
         coinbase_locktime: CoinbaseLocktime = "coinbase_locktime_*_count",
-        coinbase_extra_nonce: SeriesPattern25<Count> = "coinbase_extra_nonce",
+        coinbase_extra_nonce: SeriesPattern26<Count> = "coinbase_extra_nonce",
     } }
     shape! { Price at "series().price" {
         open: SeriesPattern4<Option<Dollars>> = "*_open",
@@ -2867,101 +2935,101 @@ pub mod tree {
         sats_per_dollar: SeriesPattern3<Sats> = "sats_per_dollar",
     } }
     shape! { Timestamps at "series().mappings.timestamp" {
-        monotonic: SeriesPattern24<Timestamp> = "*_monotonic",
+        monotonic: SeriesPattern25<Timestamp> = "*_monotonic",
         period_start: SeriesPattern4<Timestamp> = "*",
     } }
     shape! { TxoutIndex at "series().mappings.txout_index" {
-        identity: SeriesPattern29<TxOutIndex> = "*",
+        identity: SeriesPattern30<TxOutIndex> = "*",
     } }
     shape! { TxinIndex at "series().mappings.txin_index" {
-        identity: SeriesPattern27<TxInIndex> = "*",
+        identity: SeriesPattern28<TxInIndex> = "*",
     } }
     shape! { MappingsTxIndex at "series().mappings.tx_index" {
-        identity: SeriesPattern26<TxIndex> = "*_index",
-        input_count: SeriesPattern26<Count> = "*_input_count",
-        output_count: SeriesPattern26<Count> = "*_output_count",
+        identity: SeriesPattern27<TxIndex> = "*_index",
+        input_count: SeriesPattern27<Count> = "*_input_count",
+        output_count: SeriesPattern27<Count> = "*_output_count",
     } }
     shape! { MappingsYear10 at "series().mappings.year10" {
+        date: SeriesPattern22<Date> = "*",
+        first_height: SeriesPattern22<Height> = "first_height",
+    } }
+    shape! { MappingsYear1 at "series().mappings.year1" {
         date: SeriesPattern21<Date> = "*",
         first_height: SeriesPattern21<Height> = "first_height",
     } }
-    shape! { MappingsYear1 at "series().mappings.year1" {
+    shape! { MappingsMonth6 at "series().mappings.month6" {
         date: SeriesPattern20<Date> = "*",
         first_height: SeriesPattern20<Height> = "first_height",
     } }
-    shape! { MappingsMonth6 at "series().mappings.month6" {
+    shape! { MappingsMonth3 at "series().mappings.month3" {
         date: SeriesPattern19<Date> = "*",
         first_height: SeriesPattern19<Height> = "first_height",
     } }
-    shape! { MappingsMonth3 at "series().mappings.month3" {
+    shape! { MappingsMonth1 at "series().mappings.month1" {
         date: SeriesPattern18<Date> = "*",
         first_height: SeriesPattern18<Height> = "first_height",
     } }
-    shape! { MappingsMonth1 at "series().mappings.month1" {
+    shape! { MappingsWeek1 at "series().mappings.week1" {
         date: SeriesPattern17<Date> = "*",
         first_height: SeriesPattern17<Height> = "first_height",
     } }
-    shape! { MappingsWeek1 at "series().mappings.week1" {
+    shape! { MappingsDay3 at "series().mappings.day3" {
         date: SeriesPattern16<Date> = "*",
         first_height: SeriesPattern16<Height> = "first_height",
     } }
-    shape! { MappingsDay3 at "series().mappings.day3" {
+    shape! { MappingsDay1 at "series().mappings.day1" {
         date: SeriesPattern15<Date> = "*",
         first_height: SeriesPattern15<Height> = "first_height",
     } }
-    shape! { MappingsDay1 at "series().mappings.day1" {
-        date: SeriesPattern14<Date> = "*",
-        first_height: SeriesPattern14<Height> = "first_height",
-    } }
     shape! { MappingsHour12 at "series().mappings.hour12" {
-        first_height: SeriesPattern13<Height> = "*",
+        first_height: SeriesPattern14<Height> = "*",
     } }
     shape! { MappingsHour4 at "series().mappings.hour4" {
-        first_height: SeriesPattern12<Height> = "*",
+        first_height: SeriesPattern13<Height> = "*",
     } }
     shape! { MappingsHour1 at "series().mappings.hour1" {
-        first_height: SeriesPattern11<Height> = "*",
+        first_height: SeriesPattern12<Height> = "*",
     } }
     shape! { MappingsMinute30 at "series().mappings.minute30" {
-        first_height: SeriesPattern10<Height> = "*",
+        first_height: SeriesPattern11<Height> = "*",
     } }
     shape! { MappingsMinute10 at "series().mappings.minute10" {
-        first_height: SeriesPattern9<Height> = "*",
+        first_height: SeriesPattern10<Height> = "*",
     } }
     shape! { MappingsHalvingEpoch at "series().mappings.halving_epoch" {
-        first_height: SeriesPattern22<Height> = "*",
-    } }
-    shape! { MappingsDifficultyEpoch at "series().mappings.difficulty_epoch" {
         first_height: SeriesPattern23<Height> = "*",
     } }
+    shape! { MappingsDifficultyEpoch at "series().mappings.difficulty_epoch" {
+        first_height: SeriesPattern24<Height> = "*",
+    } }
     shape! { MappingsHeight at "series().mappings.height" {
-        minute10: SeriesPattern24<Minute10> = "*_minute10",
-        minute30: SeriesPattern24<Minute30> = "*_minute30",
-        hour1: SeriesPattern24<Hour1> = "*_hour1",
-        hour4: SeriesPattern24<Hour4> = "*_hour4",
-        hour12: SeriesPattern24<Hour12> = "*_hour12",
-        day1: SeriesPattern24<Day1> = "*_day1",
-        day3: SeriesPattern24<Day3> = "*_day3",
-        difficulty_epoch: SeriesPattern24<DifficultyEpoch> = "difficulty_epoch",
-        halving_epoch: SeriesPattern24<HalvingEpoch> = "halving_epoch",
-        week1: SeriesPattern24<Week1> = "*_week1",
-        month1: SeriesPattern24<Month1> = "*_month1",
-        month3: SeriesPattern24<Month3> = "*_month3",
-        month6: SeriesPattern24<Month6> = "*_month6",
-        year1: SeriesPattern24<Year1> = "*_year1",
-        year10: SeriesPattern24<Year10> = "*_year10",
+        minute10: SeriesPattern25<Minute10> = "*_minute10",
+        minute30: SeriesPattern25<Minute30> = "*_minute30",
+        hour1: SeriesPattern25<Hour1> = "*_hour1",
+        hour4: SeriesPattern25<Hour4> = "*_hour4",
+        hour12: SeriesPattern25<Hour12> = "*_hour12",
+        day1: SeriesPattern25<Day1> = "*_day1",
+        day3: SeriesPattern25<Day3> = "*_day3",
+        difficulty_epoch: SeriesPattern25<DifficultyEpoch> = "difficulty_epoch",
+        halving_epoch: SeriesPattern25<HalvingEpoch> = "halving_epoch",
+        week1: SeriesPattern25<Week1> = "*_week1",
+        month1: SeriesPattern25<Month1> = "*_month1",
+        month3: SeriesPattern25<Month3> = "*_month3",
+        month6: SeriesPattern25<Month6> = "*_month6",
+        year1: SeriesPattern25<Year1> = "*_year1",
+        year10: SeriesPattern25<Year10> = "*_year10",
     } }
     shape! { MappingsOpReturn at "series().mappings.scripts.op_return" {
-        identity: SeriesPattern32<OpReturnOutputIndex> = "*",
+        identity: SeriesPattern33<OpReturnOutputIndex> = "*",
     } }
     shape! { MappingsUnknownScript at "series().mappings.scripts.unknown_script" {
-        identity: SeriesPattern42<UnknownScriptOutputIndex> = "*",
+        identity: SeriesPattern43<UnknownScriptOutputIndex> = "*",
     } }
     shape! { EmptyScript at "series().mappings.scripts.empty_script" {
-        identity: SeriesPattern31<EmptyScriptOutputIndex> = "*",
+        identity: SeriesPattern32<EmptyScriptOutputIndex> = "*",
     } }
     shape! { MappingsP2ms at "series().mappings.scripts.p2ms" {
-        identity: SeriesPattern34<P2MSOutputIndex> = "*",
+        identity: SeriesPattern35<P2MSOutputIndex> = "*",
     } }
     shape! { Script at "series().mappings.scripts" {
         p2ms: MappingsP2ms = "p2ms_*",
@@ -2970,56 +3038,56 @@ pub mod tree {
         op_return: MappingsOpReturn = "op_return_*",
     } }
     shape! { MappingsP2a at "series().mappings.addresses.p2a" {
-        identity: SeriesPattern33<P2AAddressIndex> = "*_index",
-        address: SeriesPattern33<Address> = "*",
+        identity: SeriesPattern34<P2AAddressIndex> = "*_index",
+        address: SeriesPattern34<Address> = "*",
     } }
     shape! { MappingsP2tr at "series().mappings.addresses.p2tr" {
-        identity: SeriesPattern39<P2TRAddressIndex> = "*_index",
-        address: SeriesPattern39<Address> = "*",
-    } }
-    shape! { MappingsP2wsh at "series().mappings.addresses.p2wsh" {
-        identity: SeriesPattern41<P2WSHAddressIndex> = "*_index",
-        address: SeriesPattern41<Address> = "*",
-    } }
-    shape! { MappingsP2wpkh at "series().mappings.addresses.p2wpkh" {
-        identity: SeriesPattern40<P2WPKHAddressIndex> = "*_index",
+        identity: SeriesPattern40<P2TRAddressIndex> = "*_index",
         address: SeriesPattern40<Address> = "*",
     } }
+    shape! { MappingsP2wsh at "series().mappings.addresses.p2wsh" {
+        identity: SeriesPattern42<P2WSHAddressIndex> = "*_index",
+        address: SeriesPattern42<Address> = "*",
+    } }
+    shape! { MappingsP2wpkh at "series().mappings.addresses.p2wpkh" {
+        identity: SeriesPattern41<P2WPKHAddressIndex> = "*_index",
+        address: SeriesPattern41<Address> = "*",
+    } }
     shape! { MappingsP2sh at "series().mappings.addresses.p2sh" {
-        identity: SeriesPattern38<P2SHAddressIndex> = "*_index",
-        address: SeriesPattern38<Address> = "*",
+        identity: SeriesPattern39<P2SHAddressIndex> = "*_index",
+        address: SeriesPattern39<Address> = "*",
     } }
     shape! { MappingsP2pkh at "series().mappings.addresses.p2pkh" {
-        identity: SeriesPattern37<P2PKHAddressIndex> = "*_index",
-        address: SeriesPattern37<Address> = "*",
+        identity: SeriesPattern38<P2PKHAddressIndex> = "*_index",
+        address: SeriesPattern38<Address> = "*",
     } }
     shape! { MappingsP2pk33 at "series().mappings.addresses.p2pk33" {
-        identity: SeriesPattern35<P2PK33AddressIndex> = "*_index",
-        address: SeriesPattern35<Address> = "*",
-    } }
-    shape! { MappingsP2pk65 at "series().mappings.addresses.p2pk65" {
-        identity: SeriesPattern36<P2PK65AddressIndex> = "*_index",
+        identity: SeriesPattern36<P2PK33AddressIndex> = "*_index",
         address: SeriesPattern36<Address> = "*",
     } }
+    shape! { MappingsP2pk65 at "series().mappings.addresses.p2pk65" {
+        identity: SeriesPattern37<P2PK65AddressIndex> = "*_index",
+        address: SeriesPattern37<Address> = "*",
+    } }
     shape! { IndexerOpReturn at "series().indexer.op_return" {
-        first_index: SeriesPattern24<OpReturnOutputIndex> = "first_*_output_index",
-        tx_index: SeriesPattern32<TxIndex> = "*_output_tx_index",
-        protocol: SeriesPattern32<OpReturnKind> = "*_protocol",
-        post_op_return_bytes: SeriesPattern32<Bytes> = "post_*_bytes",
+        first_index: SeriesPattern25<OpReturnOutputIndex> = "first_*_output_index",
+        tx_index: SeriesPattern33<TxIndex> = "*_output_tx_index",
+        protocol: SeriesPattern33<OpReturnKind> = "*_protocol",
+        post_op_return_bytes: SeriesPattern33<Bytes> = "post_*_bytes",
     } }
     shape! { IndexerUnknownScript at "series().indexer.scripts.unknown_script" {
-        first_index: SeriesPattern24<UnknownScriptOutputIndex> = "first_*_output_index",
-        tx_index: SeriesPattern42<TxIndex> = "*_output_tx_index",
-        legacy_sigop_cost: SeriesPattern42<SigOps> = "*_legacy_sigop_cost",
+        first_index: SeriesPattern25<UnknownScriptOutputIndex> = "first_*_output_index",
+        tx_index: SeriesPattern43<TxIndex> = "*_output_tx_index",
+        legacy_sigop_cost: SeriesPattern43<SigOps> = "*_legacy_sigop_cost",
     } }
     shape! { ScriptType at "series().indexer.scripts.empty_script" {
-        first_index: SeriesPattern24<EmptyScriptOutputIndex> = "first_*_index",
-        tx_index: SeriesPattern31<TxIndex> = "*_tx_index",
+        first_index: SeriesPattern25<EmptyScriptOutputIndex> = "first_*_index",
+        tx_index: SeriesPattern32<TxIndex> = "*_tx_index",
     } }
     shape! { IndexerP2ms at "series().indexer.scripts.p2ms" {
-        first_index: SeriesPattern24<P2MSOutputIndex> = "first_*_output_index",
-        tx_index: SeriesPattern34<TxIndex> = "*_output_tx_index",
-        legacy_sigop_cost: SeriesPattern34<SigOps> = "*_legacy_sigop_cost",
+        first_index: SeriesPattern25<P2MSOutputIndex> = "first_*_output_index",
+        tx_index: SeriesPattern35<TxIndex> = "*_output_tx_index",
+        legacy_sigop_cost: SeriesPattern35<SigOps> = "*_legacy_sigop_cost",
     } }
     shape! { Scripts at "series().indexer.scripts" {
         p2ms: IndexerP2ms = "p2ms",
@@ -3027,36 +3095,36 @@ pub mod tree {
         unknown_script: IndexerUnknownScript = "unknown_*",
     } }
     shape! { IndexerP2a at "series().indexer.addresses.p2a" {
-        first_index: SeriesPattern24<P2AAddressIndex> = "first_*_address_index",
-        bytes: SeriesPattern33<P2ABytes> = "*_bytes",
+        first_index: SeriesPattern25<P2AAddressIndex> = "first_*_address_index",
+        bytes: SeriesPattern34<P2ABytes> = "*_bytes",
     } }
     shape! { IndexerP2tr at "series().indexer.addresses.p2tr" {
-        first_index: SeriesPattern24<P2TRAddressIndex> = "first_*_address_index",
-        bytes: SeriesPattern39<P2TRBytes> = "*_bytes",
+        first_index: SeriesPattern25<P2TRAddressIndex> = "first_*_address_index",
+        bytes: SeriesPattern40<P2TRBytes> = "*_bytes",
     } }
     shape! { IndexerP2wsh at "series().indexer.addresses.p2wsh" {
-        first_index: SeriesPattern24<P2WSHAddressIndex> = "first_*_address_index",
-        bytes: SeriesPattern41<P2WSHBytes> = "*_bytes",
+        first_index: SeriesPattern25<P2WSHAddressIndex> = "first_*_address_index",
+        bytes: SeriesPattern42<P2WSHBytes> = "*_bytes",
     } }
     shape! { IndexerP2wpkh at "series().indexer.addresses.p2wpkh" {
-        first_index: SeriesPattern24<P2WPKHAddressIndex> = "first_*_address_index",
-        bytes: SeriesPattern40<P2WPKHBytes> = "*_bytes",
+        first_index: SeriesPattern25<P2WPKHAddressIndex> = "first_*_address_index",
+        bytes: SeriesPattern41<P2WPKHBytes> = "*_bytes",
     } }
     shape! { IndexerP2sh at "series().indexer.addresses.p2sh" {
-        first_index: SeriesPattern24<P2SHAddressIndex> = "first_*_address_index",
-        bytes: SeriesPattern38<P2SHBytes> = "*_bytes",
+        first_index: SeriesPattern25<P2SHAddressIndex> = "first_*_address_index",
+        bytes: SeriesPattern39<P2SHBytes> = "*_bytes",
     } }
     shape! { IndexerP2pkh at "series().indexer.addresses.p2pkh" {
-        first_index: SeriesPattern24<P2PKHAddressIndex> = "first_*_address_index",
-        bytes: SeriesPattern37<P2PKHBytes> = "*_bytes",
+        first_index: SeriesPattern25<P2PKHAddressIndex> = "first_*_address_index",
+        bytes: SeriesPattern38<P2PKHBytes> = "*_bytes",
     } }
     shape! { IndexerP2pk33 at "series().indexer.addresses.p2pk33" {
-        first_index: SeriesPattern24<P2PK33AddressIndex> = "first_*_address_index",
-        bytes: SeriesPattern35<P2PK33Bytes> = "*_bytes",
+        first_index: SeriesPattern25<P2PK33AddressIndex> = "first_*_address_index",
+        bytes: SeriesPattern36<P2PK33Bytes> = "*_bytes",
     } }
     shape! { IndexerP2pk65 at "series().indexer.addresses.p2pk65" {
-        first_index: SeriesPattern24<P2PK65AddressIndex> = "first_*_address_index",
-        bytes: SeriesPattern36<P2PK65Bytes> = "*_bytes",
+        first_index: SeriesPattern25<P2PK65AddressIndex> = "first_*_address_index",
+        bytes: SeriesPattern37<P2PK65Bytes> = "*_bytes",
     } }
     shape! { Addrs<A, B, C, D, E, F, G, H> at "series().indexer.addresses" {
         p2pk65: A = "p2pk65_*",
@@ -3093,22 +3161,22 @@ pub mod tree {
         timestamp: Timestamps = "timestamp",
     } }
     shape! { IndexerOutputs at "series().indexer.outputs" {
-        first_txout_index: SeriesPattern24<TxOutIndex> = "first_txout_index",
-        value: SeriesPattern29<Sats> = "*_value",
-        output_type: SeriesPattern29<OutputType> = "*_type",
-        type_index: SeriesPattern29<TypeIndex> = "type_index",
+        first_txout_index: SeriesPattern25<TxOutIndex> = "first_txout_index",
+        value: SeriesPattern30<Sats> = "*_value",
+        output_type: SeriesPattern30<OutputType> = "*_type",
+        type_index: SeriesPattern30<TypeIndex> = "type_index",
     } }
     shape! { IndexerInputs at "series().indexer.inputs" {
-        first_txin_index: SeriesPattern24<TxInIndex> = "first_txin_*",
-        outpoint: SeriesPattern28<OutPoint> = "outpoint",
-        txout_index: SeriesPattern28<TxOutIndex> = "spent_txout_*",
-        tx_index: SeriesPattern27<TxIndex> = "input_tx_*",
-        output_type: SeriesPattern27<OutputType> = "output_type",
-        type_index: SeriesPattern28<TypeIndex> = "type_*",
-        value: SeriesPattern27<Sats> = "input_value",
+        first_txin_index: SeriesPattern25<TxInIndex> = "first_txin_*",
+        outpoint: SeriesPattern29<OutPoint> = "outpoint",
+        txout_index: SeriesPattern29<TxOutIndex> = "spent_txout_*",
+        tx_index: SeriesPattern28<TxIndex> = "input_tx_*",
+        output_type: SeriesPattern28<OutputType> = "output_type",
+        type_index: SeriesPattern29<TypeIndex> = "type_*",
+        value: SeriesPattern28<Sats> = "input_value",
     } }
     shape! { CountSeries at "series().indexer.transactions.features.one_input" {
-        block: SeriesPattern24<Count> = "*",
+        block: SeriesPattern25<Count> = "*",
     } }
     shape! { VersionCount<A> at "series().transactions.versions" {
         v1: A = "v1_*",
@@ -3135,12 +3203,12 @@ pub mod tree {
         per_second: Windows<Option<PerSecond>> = "*_per_second",
     } }
     shape! { IndexerFeature at "series().indexer.transactions.features.epobc" {
-        flag: SeriesPattern26<Boolean> = "is_*",
-        block: SeriesPattern24<Count> = "*_tx_count",
+        flag: SeriesPattern27<Boolean> = "is_*",
+        block: SeriesPattern25<Count> = "*_tx_count",
     } }
     shape! { Feature at "series().indexer.transactions.features.annex" {
-        flag: SeriesPattern26<Boolean> = "has_*",
-        block: SeriesPattern24<Count> = "*_tx_count",
+        flag: SeriesPattern27<Boolean> = "has_*",
+        block: SeriesPattern25<Count> = "*_tx_count",
     } }
     shape! { TransactionFeatures at "series().indexer.transactions.features" {
         p2pk: Feature = "p2pk",
@@ -3171,28 +3239,28 @@ pub mod tree {
         one_output: CountSeries = "one_output_tx_count",
     } }
     shape! { IndexerTransactions at "series().indexer.transactions" {
-        first_tx_index: SeriesPattern24<TxIndex> = "first_*_index",
-        txid: SeriesPattern26<Txid> = "txid",
-        version: SeriesPattern26<TxVersion> = "*_version",
-        locktime: SeriesPattern26<RawLockTime> = "*_locktime",
-        weight: SeriesPattern26<Weight> = "*_weight",
-        size: SeriesPattern26<Bytes> = "*_size",
-        sigop_cost: SeriesPattern26<SigOps> = "*_sigop_cost",
-        first_txin_index: SeriesPattern26<TxInIndex> = "first_txin_index",
-        first_txout_index: SeriesPattern26<TxOutIndex> = "first_txout_index",
+        first_tx_index: SeriesPattern25<TxIndex> = "first_*_index",
+        txid: SeriesPattern27<Txid> = "txid",
+        version: SeriesPattern27<TxVersion> = "*_version",
+        locktime: SeriesPattern27<RawLockTime> = "*_locktime",
+        weight: SeriesPattern27<Weight> = "*_weight",
+        size: SeriesPattern27<Bytes> = "*_size",
+        sigop_cost: SeriesPattern27<SigOps> = "*_sigop_cost",
+        first_txin_index: SeriesPattern27<TxInIndex> = "first_txin_index",
+        first_txout_index: SeriesPattern27<TxOutIndex> = "first_txout_index",
         features: TransactionFeatures = "sighash",
         versions: VersionCount<CountSeries> = "*_count",
     } }
     shape! { IndexerBlocks at "series().indexer.blocks" {
-        blockhash: SeriesPattern24<BlockHash> = "blockhash",
-        coinbase_tag: SeriesPattern24<CoinbaseTag> = "coinbase_tag",
-        timestamp: SeriesPattern24<Timestamp> = "timestamp",
-        median_time: SeriesPattern24<Timestamp> = "median_time",
-        size: SeriesPattern24<Bytes> = "block_size",
-        weight: SeriesPattern24<Weight> = "block_weight",
-        segwit_tx_count: SeriesPattern24<Count> = "*_count",
-        segwit_tx_size: SeriesPattern24<Bytes> = "*_size",
-        segwit_tx_weight: SeriesPattern24<Weight> = "*_weight",
+        blockhash: SeriesPattern25<BlockHash> = "blockhash",
+        coinbase_tag: SeriesPattern25<CoinbaseTag> = "coinbase_tag",
+        timestamp: SeriesPattern25<Timestamp> = "timestamp",
+        median_time: SeriesPattern25<Timestamp> = "median_time",
+        size: SeriesPattern25<Bytes> = "block_size",
+        weight: SeriesPattern25<Weight> = "block_weight",
+        segwit_tx_count: SeriesPattern25<Count> = "*_count",
+        segwit_tx_size: SeriesPattern25<Bytes> = "*_size",
+        segwit_tx_weight: SeriesPattern25<Weight> = "*_weight",
     } }
     shape! { Indexer at "series().indexer" {
         blocks: IndexerBlocks = "segwit_*",
@@ -3259,6 +3327,41 @@ pub mod tree {
     pub type UnweightedEntrySupplyBelowP99_9Floor = UnweightedEntrySupplyBetweenP95AndP98Floors;
 }
 pub use tree::SeriesTree;
+/// The optional parameters of [`BitviewClient::get_series_ranking`].
+#[derive(Clone, Debug, Default)]
+pub struct GetSeriesRankingOptions {
+    /// `highest` (default) or `lowest` first.
+    pub order: Option<RankingOrder>,
+    /// How many rows to list, 1 to 100 (default: 10).
+    pub limit: Option<usize>,
+    /// The first row ranked. Without it, the first with a value other than 0: what didn't exist yet was counted 0.
+    pub start: Option<RangeIndex>,
+    /// The row after the last one ranked. Without it, all to the latest.
+    pub end: Option<RangeIndex>,
+    /// A row whose own rank is wanted, listed or not: `977698`, a day, or `-1` for the last one ranked.
+    pub at: Option<RangeIndex>,
+}
+
+/// The optional parameters of [`BitviewClient::get_address_history`].
+#[derive(Clone, Debug, Default)]
+pub struct GetAddressHistoryOptions {
+    /// From this block on: a height, a date (its first block, UTC) or a UTC time; a negative number counts back from the
+    /// last block.
+    pub start: Option<RangeIndex>,
+    /// Up to this block, not included, written as `start`: `end=2026-01-01` ends with the last block of 2025. Payments not
+    /// in a block yet are then left out.
+    pub end: Option<RangeIndex>,
+    /// `newest` (default) or `oldest` first.
+    pub order: Option<HistoryOrder>,
+    /// Only the payments older than this transaction, or with `order=oldest` the newer ones: one of the address's in a
+    /// block, the last row's `txid` for the next page. Any other answers 422.
+    pub after_txid: Option<Txid>,
+    /// Rows to return, from the first in the order asked, at most 100, beside those of payments not in a block yet.
+    /// Without it, everything asked for has to fit in 100, or the request is refused.
+    pub limit: Option<usize>,
+    pub format: Option<Format>,
+}
+
 /// A method per API endpoint, and the typed series tree.
 pub struct BitviewClient {
     base: Arc<BitviewClientBase>,
@@ -3343,7 +3446,7 @@ impl BitviewClient {
 
     /// Health check
     ///
-    /// Whether the server is up, with its version, its uptime, how many requests it answered since it started, and how far its data is behind the chain. That last part is the answer of `GET /api/server/sync`. No request asks the Bitcoin node. `status` says the server answers, whatever `blocks_behind` is and whether its node answers: `node_silent_since` says that. While a block is being processed it reads the last published state; an empty index answers 503 `state_updating` at once. Answers are not cached.
+    /// Whether the server is up, with its version, its uptime, how many requests it answered since it started, and how far its data is behind the chain. That last part is the answer of `GET /api/server/sync`. No request asks the Bitcoin node. `status` says the server answers, whatever `blocks_behind` is, whether its node answers (`node_silent_since`) and whether that node has lost its connections (`node_alone_since`). While a block is being processed it reads the last published state; an empty index answers 503 `state_updating` at once. Answers are not cached.
     ///
     /// Endpoint: `GET /health`
     pub fn get_health(&self) -> Result<Health> {
@@ -3361,7 +3464,7 @@ impl BitviewClient {
 
     /// Sync status
     ///
-    /// How far the server's data is behind the Bitcoin chain: the last block it has indexed and the last one its node has seen. The server follows its node's tip by itself, and no request asks the node. The two heights differ while a new block is being indexed; the answer is one snapshot. `node_silent_since` says since when the node answers nothing, null while it answers.
+    /// How far the server's data is behind the Bitcoin chain: the last block it has indexed and the last one its node has seen. The server follows its node's tip by itself, and no request asks the node. The two heights differ while a new block is being indexed; the answer is one snapshot. `node_silent_since` says since when the node answers nothing, null while it answers. `node_alone_since` says since when it has been connected to no other node, so blocks may be missing from both heights.
     ///
     /// Endpoint: `GET /api/server/sync`
     pub fn get_sync_status(&self) -> Result<SyncStatus> {
@@ -3524,7 +3627,7 @@ impl BitviewClient {
 
     /// Get series data
     ///
-    /// The values of an on-chain metric (a series), all of them or a range, as JSON or CSV. The range is given as row numbers, dates (`2026-12-20`) or UTC times (`2026-12-20T00:00:00Z`), never as Unix seconds; `GET /api/series/search` finds the series' id. The values come with no dates beside them: `GET /api/series/{series}/{index}/table` answers the same rows, each with its date, and what the values measure.
+    /// The values of an on-chain metric (a series), all of them or a range, as JSON or CSV. The range is given as row numbers, dates (`2026-12-20`) or UTC times (`2026-12-20T00:00:00Z`), never as Unix seconds; `GET /api/series/search` finds the series' id. The values come with no dates beside them: `GET /api/series/{series}/{index}/table` answers the same rows, each with its date, and what the values measure. By a period of time (`day1`, `week1`, `month1`), the last value is the current period's: it stands at the latest block and changes until the period is over. `end=-1` leaves it out.
     ///
     /// Endpoint: `GET /api/series/{series}/{index}`
     pub fn get_series(
@@ -3614,7 +3717,7 @@ impl BitviewClient {
 
     /// Get raw series data
     ///
-    /// The values of a series with no object around them, as a plain JSON array or as CSV. `GET /api/series/{series}/{index}` answers the same values inside an object that names their index, type and range, and takes the same parameters.
+    /// The values of a series with no object around them, as a plain JSON array or as CSV. `GET /api/series/{series}/{index}` answers the same values inside an object that names their index, type and range, and takes the same parameters. By a period of time (`day1`, `week1`, `month1`), the last value is the current period's and changes until the period is over; `end=-1` leaves it out.
     ///
     /// Endpoint: `GET /api/series/{series}/{index}/data`
     pub fn get_series_data(
@@ -3659,7 +3762,7 @@ impl BitviewClient {
 
     /// Get latest series value
     ///
-    /// The latest value of an on-chain metric (a series), alone rather than inside an object: a bare number has no unit, time or block beside it. The `unit` of `GET /api/series/{series}` says what it counts. `GET /api/series/search` finds the series' id.
+    /// The latest value of an on-chain metric (a series), alone rather than inside an object: a bare number has no unit, time or block beside it. By a period of time (`day1`, `week1`, `month1`), it is the current period's and changes until the period is over. The `unit` of `GET /api/series/{series}` says what it counts. `GET /api/series/search` finds the series' id.
     ///
     /// Endpoint: `GET /api/series/{series}/{index}/latest`
     pub fn get_series_latest(&self, series: SeriesName, index: Index) -> Result<serde_json::Value> {
@@ -3698,7 +3801,7 @@ impl BitviewClient {
 
     /// Bulk series data
     ///
-    /// The values of several series at once, read at one index and over one range. JSON answers an array with one `SeriesData` object per series, CSV one table. For a single series, use `GET /api/series/{series}/{index}`. For rows with their dates, use `GET /api/series/{series}/{index}/table`, which takes several series too.
+    /// The values of several series at once, read at one index and over one range. JSON answers an array with one `SeriesData` object per series, in the order asked, CSV one table. In JSON, a name no series has gets `{"series", "error"}` in its place, and the others keep their values; CSV with such a name, or a request with no other, is refused with a 404. For a single series, use `GET /api/series/{series}/{index}`. For rows with their dates, use `GET /api/series/{series}/{index}/table`, which takes several series too. By a period of time (`day1`, `week1`, `month1`), each series' last value is the current period's and changes until the period is over; `end=-1` leaves it out.
     ///
     /// Endpoint: `GET /api/series/bulk`
     pub fn get_series_bulk(
@@ -3709,7 +3812,7 @@ impl BitviewClient {
         end: Option<RangeIndex>,
         limit: Option<Limit>,
         format: Option<Format>,
-    ) -> Result<FormatResponse<Vec<SeriesData>>> {
+    ) -> Result<FormatResponse<Vec<SeriesDataItem>>> {
         let mut query = Vec::new();
         query.push(query_pair("series", series));
         query.push(query_pair("index", index.name()));
@@ -3740,7 +3843,7 @@ impl BitviewClient {
 
     /// Compute a formula over series
     ///
-    /// The result of a formula over series, such as `market_cap / realized_cap`, computed by the server: one value, or one per row. It reads the series, by their ids from `GET /api/series/search`, at one index and over one range (rows selected as `GET /api/series/{series}/{index}` selects them). Row by row: numbers, `+ - * / ^`, comparisons `< > <= >= == !=` (true or false; arithmetic reads true as 1; they don't chain: `(a < x) * (x < b)` is true where both hold), `abs`, `log`, `log10`, `sqrt`, `exp`, `min(a, b)`, `max(a, b)`, `sma(x, n)`, `lag(x, n)`, `change(x, n)` (`n` rows back; earlier rows are read for them), `cumsum(x)` (from the range's start), `cummax(x)` and `cummin(x)` (the highest or lowest since the series began). Or one value over the range: `sum`, `mean`, `median`, `min`, `max`, `first`, `last`, `count` (rows present and not false, so `count(x > 3)` counts the rows where it holds), `argmax` or `argmin` (the highest or lowest value, its row, and on a calendar index its date). The last row where a condition held: `argmax(cumsum(x > 3))`; its value is how many rows did, 0 for none. Nulls stay null and are left out of reductions. Answers `{"value": …}`, or row by row `{"index", "start", "end", "data"}`. Examples: `count(price_close < realized_price)` on `day1` over 2024; `argmax(fees)` over a year of `height`; `market_cap / realized_cap` at a date; `(5896.5 - 7037.9) / 7037.9 * 100` (numbers alone need no index). Bounds: 1000 bytes, 64 terms, 10 levels of nesting, 8 series, and 3000000 units of work: rows read (earlier rows windows need included) × the formula's cost per row, where each number, series and operation costs 1 except ^ 16, exp 8, log 6, log10 6, sma 4, median 4, and each distinct series read adds 6 (40 for a series read through its decimals: 32-bit floats, and exact BTC sums).
+    /// The result of a formula over series, such as `market_cap / realized_cap`, computed by the server: one value, or one per row. It reads the series, by their ids from `GET /api/series/search`, at one index and over one range (rows selected as `GET /api/series/{series}/{index}` selects them). Row by row: numbers, `+ - * / ^`, comparisons `< > <= >= == !=` (true or false; arithmetic reads true as 1) joined by `and` and `or`, `abs`, `log`, `log10`, `sqrt`, `exp`, `min(a, b)`, `max(a, b)`, `mod(a, b)` (what is left of `a` divided by `b`), `sma(x, n)`, `lag(x, n)`, `change(x, n)` (`n` rows back; earlier rows are read for them), `cumsum(x)` (from the range's start), `cummax(x)` and `cummin(x)` (the highest or lowest since the series began). Or one value over the range: `sum`, `mean`, `median`, `min`, `max`, `first`, `last`, `count` (rows present and not false, so `count(x > 3)` counts the rows where it holds), `argmax` or `argmin` (the highest or lowest value, its row, and on a calendar index its date, or its time where a row is shorter than a day). Only the rows where a condition holds: `mean(x / (y > 3))`, as a division by false is null. The last row where a condition held: `argmax(cumsum(x > 3))`; its value is how many rows did, 0 for none. Nulls stay null and are left out of reductions. Answers `{"value": …}`, or row by row `{"index", "start", "end", "data"}`; with a `note` when the range starts after the latest block, so holds no row. Examples: `count(price_close < realized_price)` on `day1` over 2024; `argmax(fees)` over a year of `height`; `market_cap / realized_cap` at a date; `mean(tx_count / (mod(timestamp - 172800, 604800) < 172800))` on `day1`, Saturdays and Sundays alone; `(5896.5 - 7037.9) / 7037.9 * 100` (numbers alone need no index). The highest or lowest rows of one series, over every block too: `GET /api/series/{series}/{index}/ranking`. Bounds: 1000 bytes, 64 terms, 10 levels of nesting, 8 series, and 3000000 units of work: rows read (earlier rows windows need included) × the formula's cost per row, where each number, series and operation costs 1 except ^ 16, mod 5, exp 8, log 6, log10 6, sma 4, median 4, and each distinct series read adds 6 (40 for a series read through its decimals: 32-bit floats, and exact BTC sums).
     ///
     /// Endpoint: `GET /api/series/compute`
     pub fn compute_series(
@@ -3871,6 +3974,54 @@ impl BitviewClient {
         self.base.get_json(&path)
     }
 
+    /// Get a series' highest or lowest rows
+    ///
+    /// The most ever, and the least: a series' highest rows, or with `order=lowest` its lowest, each with its rank and when it was. The largest fee ever paid is the first of `tx_fee_max` by `height`, with its transaction; the longest wait for a block, of `block_interval` by `height` with `start=2011-01-01`, as block times before 2011 are too rough to rank waits by; the day with the most transactions, of `tx_count` by `day1`. With `at`, also where one row stands among all: `start=2011-01-01&end=977699&at=977698` says that the wait for block 977,698 was the 68th longest from 2011 up to that block. Of equal values the earlier comes first, and they share a rank. By day or longer, a row is what `unit` says. A block with only its coinbase has 0 as its highest and its lowest fee, though nobody paid one. Three kinds of row are left out: rows without a value; without a `start`, the zeros at the beginning, before what is counted existed; and a last period that isn't over, when its value depends on all its blocks. A running total, a series whose `accumulation` is `cumulative`, has no ranking: most only grow, so their highest rows are their latest. Up to 1.5 million rows a call.
+    ///
+    /// Endpoint: `GET /api/series/{series}/{index}/ranking`
+    pub fn get_series_ranking(
+        &self,
+        series: SeriesName,
+        index: Index,
+        options: GetSeriesRankingOptions,
+    ) -> Result<SeriesRanking> {
+        let GetSeriesRankingOptions {
+            order,
+            limit,
+            start,
+            end,
+            at,
+        } = options;
+        let mut query = Vec::new();
+        if let Some(v) = order {
+            query.push(query_pair("order", v));
+        }
+        if let Some(v) = limit {
+            query.push(query_pair("limit", v));
+        }
+        if let Some(v) = start {
+            query.push(query_pair("start", v));
+        }
+        if let Some(v) = end {
+            query.push(query_pair("end", v));
+        }
+        if let Some(v) = at {
+            query.push(query_pair("at", v));
+        }
+        let query_str = if query.is_empty() {
+            String::new()
+        } else {
+            format!("?{}", query.join("&"))
+        };
+        let path = format!(
+            "/api/series/{}/{}/ranking{}",
+            path_segment(series),
+            index.name(),
+            query_str
+        );
+        self.base.get_json(&path)
+    }
+
     /// Difficulty adjustment
     ///
     /// Progress toward the next mining difficulty adjustment, with its estimated size and date. Every field is computed from the chain alone, so the answer changes only with a new block: elapsed time is measured to the tip block, and `estimatedRetargetDate` is the tip block's time plus `remainingTime`, where mempool.space counts both from its clock. That date is early by the tip's age and, with a block or two left in the epoch, can be before now; add `remainingTime` to your own clock for a date counted from now.
@@ -3977,7 +4128,7 @@ impl BitviewClient {
 
     /// Address information
     ///
-    /// An address's balance and transaction counts, confirmed and pending. Supports P2PKH, P2SH, P2WPKH, P2WSH, P2TR and P2A addresses, and P2PK public keys in hex (33 or 65 bytes). Whether the address's public key is on show: `GET /api/address/{address}/exposed`.
+    /// An address's balance and transaction counts, confirmed and pending. Supports P2PKH, P2SH, P2WPKH, P2WSH, P2TR and P2A addresses, and P2PK public keys in hex (33 or 65 bytes). An output paid straight to a public key, as most block rewards of 2009 were, is listed under that key and not under the address made from it: the first block's 50 BTC are under its miner's key, not under `1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa`. Whether the address's public key is on show: `GET /api/address/{address}/exposed`.
     ///
     /// *[Mempool.space docs](https://mempool.space/docs/api/rest#get-address)*
     ///
@@ -4001,24 +4152,31 @@ impl BitviewClient {
 
     /// Address history
     ///
-    /// Every payment to and from an address, newest first, a row each: when, by which transaction, how much its balance changed, the balance after it, and what that change was worth in dollars by Bitview's own estimate of the price. For a year: `?start=2025-01-01&end=2026-01-01`; for a spreadsheet: `format=csv`, the columns and rows alone. `opening_sat` plus every `change_sat` is `closing_sat`. An answer holds at most 100 rows in blocks; more are read page by page with `limit=100`, then `after_txid`, the last row's `txid`, while `more` is `true`. The balance after a row is the balance after the row above it, less the change of that row above: further than about 200 payments from both ends of a long history, `balance_sat`, `opening_sat` and `closing_sat` are `null`, which is not zero, and whoever reads from the newest page goes on from the last balance they had by that sum. Payments not in a block yet come first, all on the first page, without a time, a height or dollars, and `unfinished` says how many; while what one of them spends is still being looked up, its change and the balances from it on are `null`. Asking with an `end` leaves them out, and more than 100 of them are left out too: `waiting_left_out` says how many, and beside a CSV the header `Bitview-Waiting-Left-Out`. Dates pick blocks as they do in a series, so a block's own time can lie a little outside them. An address never used answers no rows and a balance of 0. Blockchain data only: which payments belong to one person, or what tax is due, it can't say.
+    /// Every payment to and from an address, newest first, a row each: when, by which transaction, how much its balance changed, the balance after it, and what that change was worth in dollars by Bitview's own estimate of the price. For a year: `?start=2025-01-01&end=2026-01-01`; for a spreadsheet: `format=csv`, the columns and rows alone. `opening_sat` plus every `change_sat` is `closing_sat`. An answer holds at most 100 rows in blocks; more are read page by page with `limit=100`, then `after_txid`, the last row's `txid`, while `more` is `true`. When was an address first paid? The first row of `order=oldest&limit=1`: the oldest come first, and `after_txid` goes on to the newer ones. Newest first, the balance after a row is the balance after the row above it, less the change of that row above: further than about 200 payments from both ends of a long history, `balance_sat`, `opening_sat` and `closing_sat` are `null`, which is not zero, and whoever reads from the newest page goes on from the last balance they had by that sum; oldest first, by adding each row's own change. Payments not in a block yet come first, all on the first page, without a time, a height or dollars, and `unfinished` says how many; oldest first they come last, on the page whose `more` is `false`, and only that one counts those left out; while what one of them spends is still being looked up, its change and the balances from it on are `null`. Asking with an `end` leaves them out, and more than 100 of them are left out too: `waiting_left_out` says how many, and beside a CSV the header `Bitview-Waiting-Left-Out`. Dates pick blocks as they do in a series, so a block's own time can lie a little outside them. An address never used answers no rows and a balance of 0. Blockchain data only: which payments belong to one person, or what tax is due, it can't say.
     ///
     /// Endpoint: `GET /api/address/{address}/history`
     pub fn get_address_history(
         &self,
         address: Address,
-        start: Option<RangeIndex>,
-        end: Option<RangeIndex>,
-        after_txid: Option<Txid>,
-        limit: Option<usize>,
-        format: Option<Format>,
+        options: GetAddressHistoryOptions,
     ) -> Result<FormatResponse<AddressHistory>> {
+        let GetAddressHistoryOptions {
+            start,
+            end,
+            order,
+            after_txid,
+            limit,
+            format,
+        } = options;
         let mut query = Vec::new();
         if let Some(v) = start {
             query.push(query_pair("start", v));
         }
         if let Some(v) = end {
             query.push(query_pair("end", v));
+        }
+        if let Some(v) = order {
+            query.push(query_pair("order", v));
         }
         if let Some(v) = after_txid {
             query.push(query_pair("after_txid", v));
@@ -4048,7 +4206,7 @@ impl BitviewClient {
 
     /// Address transactions
     ///
-    /// An address's transactions, newest first: those waiting in the mempool, then the confirmed ones. Up to `max_txs` are answered (50 by default and at most). To continue, pass the last returned txid as `after_txid`, or request `GET /api/address/{address}/txs/chain/{after_txid}` for confirmed history.
+    /// An address's transactions, newest first: those waiting in the mempool, then the confirmed ones. Up to `max_txs` are answered (50 by default and at most). To continue, pass the last returned txid as `after_txid`, or request `GET /api/address/{address}/txs/chain/{after_txid}` for confirmed history. It gives no dollars: `GET /api/address/{address}/history` says what each payment was worth, and `GET /api/series/price_close/day1?start=2025-03-15&limit=1` a day's closing price.
     ///
     /// *[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions)*
     ///
@@ -4137,7 +4295,7 @@ impl BitviewClient {
 
     /// Address transaction summary
     ///
-    /// What each of an address's confirmed transactions did to its balance, newest first: the transaction's ID, its block's height and time, its place in the block, and `value`, the satoshis the address received less those it spent. Up to `max_txs` are answered (5,000 by default and at most). For the next page, request `GET /api/address/{address}/txs/summary/{last_seen_txid}` with the last returned txid.
+    /// What each of an address's confirmed transactions did to its balance, newest first: the transaction's ID, its block's height and time, its place in the block, and `value`, the satoshis the address received less those it spent. Up to `max_txs` are answered (5,000 by default and at most). For the next page, request `GET /api/address/{address}/txs/summary/{last_seen_txid}` with the last returned txid. It gives no dollars: `GET /api/address/{address}/history` says what each payment was worth, and `GET /api/series/price_close/day1?start=2025-03-15&limit=1` a day's closing price.
     ///
     /// *[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions-summary)*
     ///
@@ -4193,6 +4351,18 @@ impl BitviewClient {
             query_str
         );
         self.base.get_json(&path)
+    }
+
+    /// Address transactions in brief
+    ///
+    /// An address's latest 50 transactions, usually in a few KB: those `GET /api/address/{address}/txs` answers whole, the ones waiting in the mempool first, then the confirmed ones, newest first. Each has its ID, its block's height and time, and `value`: the satoshis the address received less those it spent. A waiting one has no height or time, and no `value` while what it spends is still being looked up. `paid_itself` is `true` where the address only paid itself: all the transaction spends and pays is its own, so the fee is `-value`. For the whole confirmed history: `GET /api/address/{address}/txs/summary`.
+    ///
+    /// `look_alikes` helps against address poisoning: a small payment sent so that an address made to resemble a familiar one is copied by mistake. It lists the addresses in the transaction that look like the one asked for, or like an address in another of these transactions, and is mostly `[]`. Of two such others each is listed as like the other: which one is genuine can't be told from here, and a likeness can be chance. Two addresses look alike when their last 4 characters agree and so do the first ones, past what every address of their type begins with (`1`, `3`, `bc1q`, `bc1p`): 2 of them against the address asked for, 3 between two others. Upper and lower case count as the same. One further back in the history isn't looked for, nor are two others compared that first appear in the same transaction: whoever made it chose both.
+    ///
+    /// Endpoint: `GET /api/address/{address}/txs/brief`
+    pub fn get_address_txs_brief(&self, address: Address) -> Result<Vec<AddressTxBrief>> {
+        self.base
+            .get_json(&format!("/api/address/{}/txs/brief", path_segment(address)))
     }
 
     /// Address mempool transactions
@@ -4311,6 +4481,30 @@ impl BitviewClient {
         ))
     }
 
+    /// What a block's transactions sent
+    ///
+    /// Every transaction of a block but the coinbase in one answer, a list for each fact about them: how much it sent, who got it (others, only itself, or nobody), its fee, its size, how many outputs it spent, whether it has an `OP_RETURN` output (one that only holds data), and which of them have the same address on their first input. No address is named.
+    ///
+    /// What is sent is an upper limit, as in `GET /api/txs/day/{date}`: all that didn't go back to an address the transaction spent from, `OP_RETURN` outputs left out. Change to a new address counts too, as the chain doesn't tell it from a payment.
+    ///
+    /// Endpoint: `GET /api/block/{hash}/sent`
+    pub fn get_block_sent(&self, hash: BlockHash) -> Result<BlockSent> {
+        self.base
+            .get_json(&format!("/api/block/{}/sent", path_segment(hash)))
+    }
+
+    /// A block's notes by kind
+    ///
+    /// How many of a block's transactions carry a note, what an `OP_RETURN` output holds (an output that only carries data), and how many of each kind: minting a token (Runes, a way of putting tokens on Bitcoin), other Runes notes, words, other text, and the rest. Counts only: what a note says isn't given, nor which transaction carries it. The coinbase is left out.
+    ///
+    /// Each kind is told by a rule on the bytes, not by a guess of what they are for: an order to an exchange, or a note of another token protocol, is among the words, the text or the rest. The formats of single protocols are counted by block in the `op_return_*` series.
+    ///
+    /// Endpoint: `GET /api/block/{hash}/notes`
+    pub fn get_block_notes(&self, hash: BlockHash) -> Result<BlockNotes> {
+        self.base
+            .get_json(&format!("/api/block/{}/notes", path_segment(hash)))
+    }
+
     /// Block header
     ///
     /// The block's 80-byte header, in hex.
@@ -4339,7 +4533,7 @@ impl BitviewClient {
 
     /// Block by timestamp
     ///
-    /// The block whose timestamp is the closest at or before the given UNIX time. Of several with that timestamp, the lowest.
+    /// The block whose timestamp is the closest at or before the given UNIX time. Of several with that timestamp, the lowest. For a time to come, that is the latest block.
     ///
     /// *[Mempool.space docs](https://mempool.space/docs/api/rest#get-block-timestamp)*
     ///
@@ -4516,7 +4710,7 @@ impl BitviewClient {
 
     /// Stale tips
     ///
-    /// The latest stale blocks, mined but left out of the best chain, highest first: the last block of each of the 25 highest forks. They are the forks the server's node holds as valid (`valid-fork` or `valid-headers` in `getchaintips`); every fork at the last height listed comes along, so a page ends between heights. Each fork's other blocks are listed in `extras.orphans` of the block rows at their heights. mempool.space's `stale`, `canonical`, `resolvedBy` and `txOverlap` are left out: the stale block's own details aren't indexed, and the canonical blocks at the tip's height and the next are rows of `/api/v1/blocks/{height}`. 503 until the node's first answer is read.
+    /// The latest stale blocks, mined but left out of the best chain, highest first: the last block of each of the 25 highest forks. This is no record of all there have been: a node only learns of a fork while it runs, so there are none here from before this server's node was set up, and earlier ones have been longer. They are the forks the server's node holds as valid (`valid-fork` or `valid-headers` in `getchaintips`); every fork at the last height listed comes along, so a page ends between heights. Each fork's other blocks are listed in `extras.orphans` of the block rows at their heights. mempool.space's `stale`, `canonical`, `resolvedBy` and `txOverlap` are left out: the stale block's own details aren't indexed, and the canonical blocks at the tip's height and the next are rows of `/api/v1/blocks/{height}`. 503 until the node's first answer is read.
     ///
     /// Endpoint: `GET /api/v1/stale-tips`
     pub fn get_stale_tips(&self) -> Result<Vec<ChainTip>> {
@@ -4525,7 +4719,7 @@ impl BitviewClient {
 
     /// Stale tips below a height
     ///
-    /// Stale blocks below a height, highest first: the next page of `GET /api/v1/stale-tips`. It lists the last blocks of 25 forks and of every other at the last height listed; empty past the last.
+    /// Stale blocks below a height, highest first: the next page of `GET /api/v1/stale-tips`. It lists the last blocks of 25 forks and of every other at the last height listed; empty past the last, about where this server's node was set up, not where forks began.
     ///
     /// Endpoint: `GET /api/v1/stale-tips/{height}`
     pub fn get_stale_tips_below(&self, height: Height) -> Result<Vec<ChainTip>> {
@@ -4931,7 +5125,7 @@ impl BitviewClient {
 
     /// Projected mempool blocks
     ///
-    /// The next blocks as they'd be mined from the transactions waiting now, each with its size, transaction count and fees. Up to eight are projected, as mempool.space does. Every block, block 0 the next, is packed as Core's block assembler packs (whole CPFP chunks by feerate, in dependency order, within Core's default weight and sigop budgets), ranked by the node's signed modified fees (including `prioritisetransaction`), with paid fees in the statistics. The last holds whatever is left: more than a block when the mempool is busy. `GET /api/mempool-blocks/{index}` serves each with its transactions, except such a last one.
+    /// The next blocks as they'd be mined from the transactions waiting now, each with its size, transaction count and fees. Up to eight are projected, as mempool.space does. Every block, block 0 the next, is packed much as Bitcoin Core packs a block (whole CPFP chunks by feerate, in dependency order, within Core's default weight and sigop budgets), ranked by the node's signed modified fees (including `prioritisetransaction`), with paid fees in the statistics. One thing differs from Core: a large transaction, or group of linked ones, that just misses takes the place of the last smaller ones when it pays more than they do together. The last block holds whatever is left: more than a block when the mempool is busy. `GET /api/mempool-blocks/{index}` serves each with its transactions, except such a last one.
     ///
     /// *[Mempool.space docs](https://mempool.space/docs/api/rest#get-mempool-blocks-fees)*
     ///
@@ -4942,7 +5136,7 @@ impl BitviewClient {
 
     /// Recommended fees
     ///
-    /// The fee rate to pay for a transaction to confirm in the next block, within half an hour or within an hour, in whole sat/vB (satoshis per virtual byte). `economyFee` is for one that can wait, and `minimumFee` is the lowest rate the mempool takes, rounded up to a whole sat/vB, so at least 1.
+    /// The fee rate to pay for a transaction to confirm in the next block, within half an hour or within an hour, in whole sat/vB (satoshis per virtual byte). `economyFee` is for one that can wait, and `minimumFee` is the lowest rate the mempool takes, rounded up to a whole sat/vB, so at least 1. `hourFee` is no promise of an hour: it is worked out from the middle rates of the next three projected blocks, and is lower when they aren't full. When the third block's middle rate is under `minimumFee`, it is `minimumFee`, so it can be 1 here and 1.6 in `GET /api/v1/fees/precise`, whose `minimumFee` can be far under 1. From 19 November to 17 December 2026 it was enough for a block within the hour 82.8% of the time.
     ///
     /// *[Mempool.space docs](https://mempool.space/docs/api/rest#get-recommended-fees)*
     ///
@@ -4953,7 +5147,7 @@ impl BitviewClient {
 
     /// Recommended fee rates (precise)
     ///
-    /// The fee rate to pay for a transaction to confirm in the next block, within half an hour or within an hour, in sat/vB (satoshis per virtual byte) to three decimals. The fields are those of `GET /api/v1/fees/recommended`, but, as mempool.space does it, `fastestFee` has 0.5 sat/vB added and is at least 1, and `halfHourFee` has 0.25 added and is at least 0.5; the others can be under 1 sat/vB.
+    /// The fee rate to pay for a transaction to confirm in the next block, within half an hour or within an hour, in sat/vB (satoshis per virtual byte) to three decimals. The fields are those of `GET /api/v1/fees/recommended`, but, as mempool.space does it, `fastestFee` has 0.5 sat/vB added and is at least 1, and `halfHourFee` has 0.25 added and is at least 0.5; the others can be under 1 sat/vB. `hourFee` is no promise of an hour: it is worked out from the middle rates of the next three projected blocks, and is lower when they aren't full. From 19 November to 17 December 2026 it was enough for a block within the hour 70.6% of the time; the one of `GET /api/v1/fees/recommended`, never under 1 and most often the higher of the two, 82.8%.
     ///
     /// *[Mempool.space docs](https://mempool.space/docs/api/rest#get-recommended-fees-precise)*
     ///
@@ -4962,9 +5156,28 @@ impl BitviewClient {
         self.base.get_json("/api/v1/fees/precise")
     }
 
+    /// What to pay now, and how soon each fee rate would get into a block
+    ///
+    /// What to pay for a place in a block now: `within_hour` for the next hour, `within_day` when a day is soon enough, each in sat/vB with how often it was enough lately. `rates` then says what any other fee rate gets.
+    ///
+    /// `within_hour` is just over the rate in the middle of the next block's room, and never under what half of the last 48 blocks took; while less than half a block waits, those 48 alone say it. `within_day` is just over what one in four of those blocks took, so never more. What a block took is the rate its cheapest tenth paid at most. The `Bitview-Height` header is the last of those blocks. Neither is a promise: `in_time` is the share of past minutes, over the last four weeks, at which a block took as little as the price said then, in time, and `minutes_counted` is how many minutes that rests on. Minutes close together share the same blocks: over a single day the share swings by some ten points. When fees climb fast, both miss more often than `in_time` says. `in_time` is null until 1,440 minutes are counted. For the hour these are minutes the server followed the mempool in, so a new server says null for its first day.
+    ///
+    /// `rates` is what a payment of 140 vbytes made now would get, at each of up to a few dozen fee rates, the dearest first: the projected block it would stand in, what is ahead of it, and in how many minutes it should be in a block. A larger payment waits a little longer. `GET /api/tx/{txid}/progress` says the same of a payment that already waits; one made now stands behind all who pay the same, one that waits behind half of them.
+    ///
+    /// The rates are chosen from the mempool. They lie closest together near the front of the queue, where little is ahead, and where the payments at one rate by themselves fill a large stretch of the queue, that rate and the one 0.001 sat/vB above it each have a row. For a rate between two, take the cheaper one's row: it gets that or better. The last is the least the server's node takes.
+    ///
+    /// `minutes` is a range, `early` to `late`, then the `likely` time. It is given for the next three blocks only (`block` 0 to 2), and null there too when the range would be over 6 hours wide. If it is null on the first row, no time can be told for now: the server hasn't followed the mempool for the whole of the last hour, because it has just started or its node stopped answering for a while. `late` is a stricter mark than `within_hour`: a row at that price can say over 60 minutes. `GET /api/tx/{txid}/progress` says how often such times were right and where they are weakest.
+    ///
+    /// For the moment between a new block and the mempool following it, the answer is a 503 with the code `state_updating`: ask again a second later. It is the same while a node just started loads its mempool, and once the server's node hasn't answered for 5 minutes, which can last: `node_silent_since` of `GET /api/server/sync` says whether the node is silent, and since when.
+    ///
+    /// Endpoint: `GET /api/fees/now`
+    pub fn get_fees_now(&self) -> Result<FeesNow> {
+        self.base.get_json("/api/fees/now")
+    }
+
     /// Usual fees by hour and day
     ///
-    /// When it has usually been cheaper to pay for a place in a block, by hour of the day and for Sunday against the other days, in UTC. Each figure is the median, over the blocks found then in the last 8 weeks of whole days, of the low end of what a block took (`tx_effective_fee_rate_low_estimate`, in sat/vB); it changes once a day. The figures rank the hours and aren't rates to pay: of the payments waiting at a block's low end or up to 10% over it, only about 60% were in that block. `GET /api/v1/fees/precise` says what to pay now. Usually cheaper, never a promise: on the blocks since 2017, waiting from the afternoon (15:00 to 19:00) for the usually cheapest hour cost 37% less in all, though about one in four who waited paid more, and waiting from the night saved little. The other days are one figure because no order among them has held.
+    /// When it has usually been cheaper to pay for a place in a block, by hour of the day and for Sunday against the other days, in UTC. Each figure is the median, over the blocks found then in the last 8 weeks of whole days, of the low end of what a block took (`tx_effective_fee_rate_low_estimate`, in sat/vB); it changes once a day. The figures rank the hours and aren't rates to pay: of the payments waiting at a block's low end or up to 10% over it, only about 60% were in that block. `GET /api/fees/now` says what to pay now. Usually cheaper, never a promise: on the blocks since 2017, waiting from the afternoon (15:00 to 19:00) for the usually cheapest hour cost 37% less in all, though about one in four who waited paid more, and waiting from the night saved little. The other days are one figure because no order among them has held.
     ///
     /// Endpoint: `GET /api/fees/usual`
     pub fn get_usual_fees(&self) -> Result<UsualFees> {
@@ -5207,7 +5420,7 @@ impl BitviewClient {
     ///
     /// Whether a payment waits, is in a block, was replaced or was dropped, and what that means for it: its place in the line, when it should be in a block, what a new version of it would have to pay, the block it is in, or what replaced it.
     ///
-    /// `minutes` is a range first, `early` to `late`, then the `likely` time. It is given for the next three blocks only (`position.block` 0 to 2): further back there is just the place. Of 21,000 payments first seen from 4 to 17 December 2026, 78% were given a time, and 88% of those were in a block within it; most of the rest came later or never. The other 22% stood further back, or their range was over 6 hours wide. The times are weakest for payments under 0.21 sat/vB that stand in the second or third block: 76% of those were in a block within theirs. Those days held no jam. None is given either until the server has followed the mempool for an hour.
+    /// `minutes` is a range first, `early` to `late`, then the `likely` time. It is given for the next three blocks only (`position.block` 0 to 2): further back there is just the place. Of 21,000 payments first seen from 4 to 17 December 2026, 78% were given a time, and 88% of those were in a block within it; most of the rest came later or never. The other 22% stood further back, or their range was over 6 hours wide. Asked while they wait, the times hold less often: of all that waited in the next three blocks at any hour from 4 to 16 December 2026, however long already, 61% were given a time, and 79% of those were in a block within it. A payment that ten blocks have passed over, taking others as cheap or cheaper, is given none: a time told then was wrong more often than right. It can still be mined. The times are weakest for payments under 0.21 sat/vB that stand in the second or third block: 76% of those were in a block within theirs. Those days held no jam. None is given either until the server has followed the mempool for an hour.
     ///
     /// `fee` and the amounts in `bump` are whole fees in sats, not rates: over `vsize` they are sat/vB. Only whoever sent the payment can make a new version.
     ///
@@ -5334,9 +5547,9 @@ impl BitviewClient {
 
     /// A day's transactions
     ///
-    /// What a UTC day's transactions were for and what they sent: totals of four kinds (tokens, inscriptions, other `OP_RETURN` data, plain ones), an even sample of up to 4,000, and the 150 that sent the most, each with the others of them it spends from. What is sent is an upper limit: all that didn't go back to an address the transaction spent from, so change to a new address counts too, as the chain doesn't tell it from a payment.
+    /// What a UTC day's transactions were for and what they sent at most: totals of four kinds (tokens, inscriptions, other `OP_RETURN` data, plain ones), an even sample of up to 4,000, and the 150 whose `sent` is largest, each with the others of them it spends from. `sent` is an upper limit: all that didn't go back to an address the transaction spent from, so change to a new address counts too, as the chain doesn't tell it from a payment. It can be most of the figure, so the 150 needn't be the day's largest payments. Only where several people spend in one transaction can it be too low: what comes back to any address spent from is left out, also when another of them paid it.
     ///
-    /// Days are on the running maximum of block times, as in the series by day, so a block's own `time` can fall in the day before, or be earlier than the block before it. A closed day always gives the same rows; while a day isn't over, `last` is the latest block and the sample changes with each one. Coinbases are left out. Each kind is counted after the ones before it, so `inscription` and `op_return` can be below `inscription_tx_count` and `op_return_tx_count`, which counts coinbases too, while `plain` equals `plain_tx_count` over the day. 404 for a day without a block yet.
+    /// Days are on the running maximum of block times, as in the series by day, so a block's own `time` can fall in the day before, or be earlier than the block before it. A closed day always gives the same rows; while a day isn't over, `last` is the latest block and the sample changes with each one. Coinbases are left out. Each kind is counted after the ones before it, so `inscription` and `op_return` can be below `inscription_tx_count` and `op_return_tx_count`, which counts coinbases too, while `plain` equals `plain_tx_count` over the day. Planned for January 2027: the kind `inscription` splits into `inscription_token` (an inscription that is text with the keys `p` and `tick`, as BRC-20's are) and `inscription_other`, and `inscription` goes away. 404 for a day without a block yet.
     ///
     /// Endpoint: `GET /api/txs/day/{date}`
     pub fn get_day_txs(&self, date: Date) -> Result<DayTxs> {
@@ -5346,7 +5559,7 @@ impl BitviewClient {
 
     /// Latest UTXO set
     ///
-    /// What is still unspent of each block's outputs (the UTXO set), how many and how much bitcoin, as of the latest block. The layout is that of `GET /api/utxo-set/{point}`. `?index=day1` gives it by the UTC day the coins last moved, about 120 KB instead of 12.6 MB.
+    /// What is still unspent of each block's outputs (the UTXO set), how many and how much bitcoin, as of the latest block. The layout is that of `GET /api/utxo-set/{point}`. `?index=day1` gives it by the UTC day the coins last moved, each day named in `origins.date`, about 200 KB instead of 12.6 MB.
     ///
     /// Endpoint: `GET /api/utxo-set`
     pub fn get_utxo_set_latest(&self, index: Option<Index>) -> Result<UtxoSet> {
@@ -5365,7 +5578,7 @@ impl BitviewClient {
 
     /// UTXO set at block height or date
     ///
-    /// What was still unspent of each block's outputs (the UTXO set), how many and how much bitcoin, after a given block or day. The point is a block (`840000`) or a UTC day (`YYYY-MM-DD`), read after its last published block. Returns `{ height, hash, date, count, supply, origins }`; entry `i` of `origins.count` and `origins.supply` (BTC) is what remains unspent of block `i`'s outputs: about 12.6 MB. With `index`, entry `i` is what remains of the outputs created in period `i` instead, 0 for a period without any: at `day1` (about 120 KB), period 0 is 1 January 2009, two days before the first block, and the last one the point's own day so far.
+    /// What was still unspent of each block's outputs (the UTXO set), how many and how much bitcoin, after a given block or day. The point is a block (`840000`) or a UTC day (`YYYY-MM-DD`), read after its last published block. Returns `{ height, hash, date, count, supply, origins }`; entry `i` of `origins.count` and `origins.supply` (BTC) is what remains unspent of block `i`'s outputs: about 12.6 MB. With `index`, entry `i` is what remains of the outputs created in period `i` instead, 0 for a period without any, and entry `i` of `origins.date` is that period's first day (UTC): at `day1` (about 200 KB), 1 January 2009 first, two days before the first block, and last the point's own day so far. Epochs are numbered from 0 and have no `date`, nor do periods shorter than a day, counted from 1 January 2009, 00:00 UTC. Two dates at the same `index` show what a rise or fall is made of: between 22 December 2024 and 23 December 2026 the set fell from 188.0 to 161.0 million outputs. At `year1`, those made in 2023 and 2024 fell by 63.2 million, those of earlier years by 8.1 million, and 44.3 million made in 2025 and 2026 are still there.
     ///
     /// Endpoint: `GET /api/utxo-set/{point}`
     pub fn get_utxo_set(&self, point: HeightOrDate, index: Option<Index>) -> Result<UtxoSet> {
@@ -5390,6 +5603,38 @@ impl BitviewClient {
     pub fn get_utxo_set_diff(&self, point: HeightOrDate) -> Result<UtxoSetDiff> {
         self.base
             .get_json(&format!("/api/utxo-set/{}/diff", path_segment(point)))
+    }
+
+    /// Where the coins of a block or date went, by type
+    ///
+    /// Which types of output (such as Taproot) the spent coins came from and which they went to, the same type included, for a block (`840000`) or a UTC day (`YYYY-MM-DD`), in BTC. Do coins leave Taproot, and for what? What went back to an address it was spent from is apart, in `returned`, and is often most of the money. Change sent to a new address can't be told from a payment, so it counts in `to`. Fees have a line of their own, and `coinbase` is what miners were paid.
+    ///
+    /// A payment of several types of input doesn't say which of them paid which output: what each gives is shared among all it pays, in proportion. A type's `spent` is its `*_transfer_volume`. Its `*_output_value` is its own `returned`, plus every type's `to` for it, plus `coinbase` for it (`op_return_value` for `op_return`). A closed day always gives the same answer; the last day is its blocks so far.
+    ///
+    /// Endpoint: `GET /api/utxo-set/{point}/flows`
+    pub fn get_utxo_set_flows(&self, point: HeightOrDate) -> Result<UtxoSetFlows> {
+        self.base
+            .get_json(&format!("/api/utxo-set/{}/flows", path_segment(point)))
+    }
+
+    /// Coins that match a rule
+    ///
+    /// How much bitcoin matches a rule of your own, by when it last moved and the price then, at any block or day. A rule compares, for each coin still unspent, `age` (days since the coin last moved), `paid` (the dollar price of a bitcoin when it last moved), `price` (the dollar price at the block asked about), `block` (the height it last moved at). `age >= 210 and paid > 2 * price` is the coins that haven't moved for 210 days and are worth less than half of what was paid. In profit is `paid < price`, in loss `paid > price`, every coin `age >= 0`. `paid` is 0 for coins that last moved before the first price, 16 August 2010. It is a formula as `GET /api/series/compute` takes: numbers, `+ - * / ^`, comparisons `< > <= >= == !=`, `and`, `or`, parentheses, `abs`, `log`, `log10`, `sqrt`, `exp`, `min(a, b)`, `max(a, b)` and `mod(a, b)`. Returns the rule and the block with the matching BTC, its share of all bitcoin, the average price paid, its cost, worth and profit in dollars, the number of outputs, and `undecided_btc`: the BTC the rule has no answer for, such as where it divides by a price of 0, in none of the sums. For a share of a group, ask twice and divide. To see how much of an old group has moved since, ask for the same blocks at two dates: `block <= 209581` is the bitcoin that had lain still for five years on 25 November 2017, 2,807,015 BTC `at=2017-11-25` and 2,373,382 `at=2026-12-23`, so 433,634 (15.4%) moved in between. Moving proves a coin wasn't lost; lying still proves nothing. A rule takes 1000 bytes, 10 levels of nesting and a cost of 32 a coin, where each number, field and operation costs 1 except ^ 16, mod 5, exp 8, log 6, log10 6, sma 4, median 4.
+    ///
+    /// Endpoint: `GET /api/coins`
+    pub fn get_coins(&self, where_: &str, at: Option<HeightOrDate>) -> Result<Coins> {
+        let mut query = Vec::new();
+        query.push(query_pair("where", where_));
+        if let Some(v) = at {
+            query.push(query_pair("at", v));
+        }
+        let query_str = if query.is_empty() {
+            String::new()
+        } else {
+            format!("?{}", query.join("&"))
+        };
+        let path = format!("/api/coins{}", query_str);
+        self.base.get_json(&path)
     }
 
     /// Server info
