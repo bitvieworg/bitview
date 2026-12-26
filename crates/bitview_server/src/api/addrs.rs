@@ -48,6 +48,13 @@ const TXS_PAGE: usize = 50;
 const CHAIN_PAGE: usize = 25;
 const SUMMARY_PAGE: usize = 5_000;
 
+/// Closes the descriptions of the three lists of whole transactions (`/txs`, `/txs/chain` and its next pages).
+const LIGHTER_LISTS: &str = "Two lists are far smaller, about 140 bytes a transaction, because they leave out inputs, outputs and fees. \
+    `GET /api/address/{address}/txs/brief` gives only the latest 50, those waiting in the mempool included: each one's ID, \
+    `value` (the satoshis the address received less those it spent), any look-alike addresses and, once it is in a block, the \
+    block's height and time. `GET /api/address/{address}/txs/summary` gives the whole confirmed history, up to 5,000 a page, \
+    without those waiting: each one's ID, `value`, block height and time, and place in the block.";
+
 /// How many payments not in a block yet a history leaves out, when it does.
 const WAITING_LEFT_OUT: HeaderName = HeaderName::from_static("bitview-waiting-left-out");
 
@@ -546,7 +553,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             serve_txs(state, method, &headers, path.addr, query).await
         },
         |op| op.id("get_address_txs").tag(tags::ADDRESSES).summary("Address transactions")
-            .description("An address's transactions, newest first: those waiting in the mempool, then the confirmed ones. Up to `max_txs` are answered (50 by default and at most). To continue, pass the last returned txid as `after_txid`, or request `GET /api/address/{address}/txs/chain/{after_txid}` for confirmed history. It gives no dollars: `GET /api/address/{address}/history` says what each payment was worth, and `GET /api/series/price_close/day1?start=2025-03-15&limit=1` a day's closing price.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions)*")
+            .description(&format!("An address's transactions, newest first: those waiting in the mempool, then the confirmed ones. Up to `max_txs` are answered (50 by default and at most). To continue, pass the last returned txid as `after_txid`, or request `GET /api/address/{{address}}/txs/chain/{{after_txid}}` for confirmed history. It gives no dollars: `GET /api/address/{{address}}/history` says what each payment was worth, and `GET /api/series/price_close/day1?start=2025-03-15&limit=1` a day's closing price. {LIGHTER_LISTS}\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions)*"))
             .json_response::<Vec<Transaction>>().not_modified().unknown_cursor(),
     )).api_route("/api/address/{address}/txs/chain", get_with(
         async |method: Method, headers: HeaderMap, Path(path): Path<AddressParam>, Query(query): Query<AddressChainTxsQuery>,
@@ -554,7 +561,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             state.respond_addr_chain_txs(method, &headers, path.addr, None, query.max_txs).await
         },
         |op| op.id("get_address_confirmed_txs").tag(tags::ADDRESSES).summary("Address confirmed transactions")
-            .description("An address's newest confirmed transactions, up to `max_txs` (25 by default and at most). For the next page, request `GET /api/address/{address}/txs/chain/{after_txid}` with the last returned txid.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions-chain)*")
+            .description(&format!("An address's newest confirmed transactions, up to `max_txs` (25 by default and at most). For the next page, request `GET /api/address/{{address}}/txs/chain/{{after_txid}}` with the last returned txid. {LIGHTER_LISTS}\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions-chain)*"))
             .json_response::<Vec<Transaction>>().not_modified(),
     )).api_route("/api/address/{address}/txs/chain/{after_txid}", get_with(
         async |method: Method, headers: HeaderMap, Path(path): Path<AddressAfterTxidParam>, Query(query): Query<AddressChainTxsQuery>,
@@ -562,7 +569,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             state.respond_addr_chain_txs(method, &headers, path.addr, Some(path.after_txid), query.max_txs).await
         },
         |op| op.id("get_address_confirmed_txs_after").tag(tags::ADDRESSES).summary("Address confirmed transactions (paginated)")
-            .description("An address's confirmed transactions older than `after_txid`, newest first: the next page of `GET /api/address/{address}/txs/chain`. Up to `max_txs` are answered (25 by default and at most); a txid outside the address's history answers `[]`. Esplora and mempool.space page the same way.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions-chain)*")
+            .description(&format!("An address's confirmed transactions older than `after_txid`, newest first: the next page of `GET /api/address/{{address}}/txs/chain`. Up to `max_txs` are answered (25 by default and at most); a txid outside the address's history answers `[]`. Esplora and mempool.space page the same way. {LIGHTER_LISTS}\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions-chain)*"))
             .json_response::<Vec<Transaction>>().not_modified(),
     )).api_route("/api/address/{address}/txs/summary", get_with(
         async |headers: HeaderMap, Path(path): Path<AddressParam>, Query(query): Query<AddressSummaryQuery>,

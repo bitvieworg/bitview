@@ -17,6 +17,12 @@ All notable changes to Bitview will be documented in this file.
 - Oops? shows how a huge fee happens: the same payment twice, once with the change written down and once without.
 - An address where nothing is has a search over all pages, which also opens a block, a transaction or an address.
 
+### API
+
+- The descriptions of an address's whole transactions (`/api/address/{address}/txs`, `/txs/chain` and
+  `/txs/chain/{after_txid}`) name the two smaller lists, `/txs/brief` and `/txs/summary`, and say what each leaves out:
+  about 140 bytes a transaction, where a whole one can take tens of KB.
+
 ## [v2026.12.5](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.5) - 2026-12-26
 
 ### Wrong numbers put right

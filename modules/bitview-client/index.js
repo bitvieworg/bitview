@@ -9502,7 +9502,7 @@ class BitviewClient extends BitviewClientBase {
   VERSION = "v2026.12.5";
 
   /** The client's content stamp: the SHA-256 of `core.js`, then this file with this value empty, so any other byte of either changes it. */
-  static HASH = "44a638cc163dc22551666293db87b0cf311d9fdfaa6db14d02295536b535934a";
+  static HASH = "528e15f134c1fd3d6c3395e5d8419066837abc0ecaa6876d9601f34715673c7e";
 
   INDEXES = /** @type {const} */ ([
     "minute10",
@@ -11236,7 +11236,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Address transactions
    *
-   * An address's transactions, newest first: those waiting in the mempool, then the confirmed ones. Up to `max_txs` are answered (50 by default and at most). To continue, pass the last returned txid as `after_txid`, or request `GET /api/address/{address}/txs/chain/{after_txid}` for confirmed history. It gives no dollars: `GET /api/address/{address}/history` says what each payment was worth, and `GET /api/series/price_close/day1?start=2025-03-15&limit=1` a day's closing price.
+   * An address's transactions, newest first: those waiting in the mempool, then the confirmed ones. Up to `max_txs` are answered (50 by default and at most). To continue, pass the last returned txid as `after_txid`, or request `GET /api/address/{address}/txs/chain/{after_txid}` for confirmed history. It gives no dollars: `GET /api/address/{address}/history` says what each payment was worth, and `GET /api/series/price_close/day1?start=2025-03-15&limit=1` a day's closing price. Two lists are far smaller, about 140 bytes a transaction, because they leave out inputs, outputs and fees. `GET /api/address/{address}/txs/brief` gives only the latest 50, those waiting in the mempool included: each one's ID, `value` (the satoshis the address received less those it spent), any look-alike addresses and, once it is in a block, the block's height and time. `GET /api/address/{address}/txs/summary` gives the whole confirmed history, up to 5,000 a page, without those waiting: each one's ID, `value`, block height and time, and place in the block.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions)*
    *
@@ -11265,7 +11265,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Address confirmed transactions
    *
-   * An address's newest confirmed transactions, up to `max_txs` (25 by default and at most). For the next page, request `GET /api/address/{address}/txs/chain/{after_txid}` with the last returned txid.
+   * An address's newest confirmed transactions, up to `max_txs` (25 by default and at most). For the next page, request `GET /api/address/{address}/txs/chain/{after_txid}` with the last returned txid. Two lists are far smaller, about 140 bytes a transaction, because they leave out inputs, outputs and fees. `GET /api/address/{address}/txs/brief` gives only the latest 50, those waiting in the mempool included: each one's ID, `value` (the satoshis the address received less those it spent), any look-alike addresses and, once it is in a block, the block's height and time. `GET /api/address/{address}/txs/summary` gives the whole confirmed history, up to 5,000 a page, without those waiting: each one's ID, `value`, block height and time, and place in the block.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions-chain)*
    *
@@ -11291,7 +11291,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Address confirmed transactions (paginated)
    *
-   * An address's confirmed transactions older than `after_txid`, newest first: the next page of `GET /api/address/{address}/txs/chain`. Up to `max_txs` are answered (25 by default and at most); a txid outside the address's history answers `[]`. Esplora and mempool.space page the same way.
+   * An address's confirmed transactions older than `after_txid`, newest first: the next page of `GET /api/address/{address}/txs/chain`. Up to `max_txs` are answered (25 by default and at most); a txid outside the address's history answers `[]`. Esplora and mempool.space page the same way. Two lists are far smaller, about 140 bytes a transaction, because they leave out inputs, outputs and fees. `GET /api/address/{address}/txs/brief` gives only the latest 50, those waiting in the mempool included: each one's ID, `value` (the satoshis the address received less those it spent), any look-alike addresses and, once it is in a block, the block's height and time. `GET /api/address/{address}/txs/summary` gives the whole confirmed history, up to 5,000 a page, without those waiting: each one's ID, `value`, block height and time, and place in the block.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-address-transactions-chain)*
    *
