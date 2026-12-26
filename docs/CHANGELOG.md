@@ -25,6 +25,8 @@ All notable changes to Bitview will be documented in this file.
   much bitcoin it moves at least, with what may be change left out.
 - A link to Bitview's home shows a new picture: its name in tall letters, with its logo and things from its pages on top
   and behind.
+- Lost, Exposed, Any second now and Benchmarks stay right when the year turns. On January 1, Lost would still have ended
+  in 2026, and Exposed would have said that 0 BTC woke in 2027, "less than in 2026".
 
 ## [v2026.12.5](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.5) - 2026-12-26
 
