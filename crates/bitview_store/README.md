@@ -16,7 +16,7 @@ let mut store: Store<TxidPrefix, Height> = Store::import(
 
 store.insert(txid, height);
 if let Some(ingest) = store.take_pending_ingest() {
-    ingest.run()?;
+    ingest.run(&|| Ok(()))?;
 }
 
 let height = store.get(&txid)?;

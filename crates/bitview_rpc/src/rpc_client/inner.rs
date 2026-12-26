@@ -13,7 +13,7 @@ use bitview_primitives::Timestamp;
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{
-    from_str,
+    Result as JsonResult,
     value::{RawValue, to_raw_value},
 };
 use tracing::{debug, info, warn};
@@ -119,83 +119,22 @@ impl ClientInner {
         Ok(self.call(method, &to_raw_value(args)?, Some(deadline))?)
     }
 
-    /// One batch round-trip, responses in request order, retried as single calls are (lost
-    /// connections, the node's warm-up): every batch only reads. Callers decide batch sizing and
-    /// per-item failure semantics.
-    fn send_batch<'a>(
+    /// One batch in one round trip, retried as single calls are (lost connections, the node's
+    /// warm-up): every batch only reads. Each call's raw result or error (callers match on its code)
+    /// comes back on its own, in the calls' order: a missing response is that call's error, and only
+    /// a failed round trip fails them all. Callers decide how many calls a batch holds.
+    pub fn call_batch(
         &self,
-        label: &str,
-        calls: impl IntoIterator<Item = (&'a str, &'a RawValue)>,
-    ) -> Result<Vec<Option<Response>>> {
-        let requests: Vec<Request> = calls
-            .into_iter()
-            .map(|(method, params)| self.request(method, params))
-            .collect();
-        debug_assert!(!requests.is_empty(), "an empty batch asks the node nothing");
-        self.retrying(format_args!("batch {label}"), || {
-            unless_warming_up(in_request_order(&requests, self.http.post(&requests)?)?)
-        })
-    }
-
-    fn serialize_args<P: Serialize>(
-        batch_args: impl IntoIterator<Item = P>,
-    ) -> Result<Vec<Box<RawValue>>> {
-        batch_args
-            .into_iter()
-            .map(|args| to_raw_value(&args).map_err(Error::from))
-            .collect()
-    }
-
-    /// Send a batch of calls sharing `method`, one set of args per request.
-    /// Any failed item fails the whole batch.
-    pub fn call_batch<T, P>(
-        &self,
-        method: &str,
-        batch_args: impl IntoIterator<Item = P>,
-    ) -> Result<Vec<T>>
-    where
-        T: for<'de> Deserialize<'de>,
-        P: Serialize,
-    {
-        let params = Self::serialize_args(batch_args)?;
-        self.send_batch(method, params.iter().map(|p| (method, &**p)))?
-            .into_iter()
-            .map(|response| {
-                raw_result(response)
-                    .and_then(|raw| Ok(from_str(raw.get())?))
-                    .map_err(|e| Error::Parse(format!("batch {method} result: {e}")))
-            })
-            .collect()
-    }
-
-    /// Like `call_batch`, but each item's raw result or RPC error (callers match on its code)
-    /// comes back on its own; only a failed round trip fails the outer `Result`.
-    pub fn call_batch_raw<P: Serialize>(
-        &self,
-        method: &str,
-        batch_args: impl IntoIterator<Item = P>,
+        calls: impl IntoIterator<Item = JsonResult<RpcCall>>,
     ) -> Result<Vec<Result<Box<RawValue>>>> {
-        let params = Self::serialize_args(batch_args)?;
-        Ok(self
-            .send_batch(method, params.iter().map(|p| (method, &**p)))?
-            .into_iter()
-            .map(raw_result)
-            .collect())
-    }
-
-    /// Mixed-method batch: each `(method, args)` pair becomes one request
-    /// in a single round-trip. Each result is independently parsed by the
-    /// caller using its own `T`. Outer `Result` fails on transport errors;
-    /// inner `Result`s fail on per-item RPC errors.
-    pub fn call_mixed_batch(&self, calls: &[RpcCall]) -> Result<Vec<Result<Box<RawValue>>>> {
-        Ok(self
-            .send_batch(
-                "mixed",
-                calls.iter().map(|call| (call.method, &*call.params)),
-            )?
-            .into_iter()
-            .map(raw_result)
-            .collect())
+        let calls = calls.into_iter().collect::<JsonResult<Vec<_>>>()?;
+        let requests: Vec<Request> =
+            calls.iter().map(|call| self.request(call.method, &call.params)).collect();
+        let label = format_args!("batch {}", calls[0].method);
+        let responses = self.retrying(label, || {
+            unless_warming_up(in_request_order(&requests, self.http.post(&requests)?)?)
+        })?;
+        Ok(responses.into_iter().map(raw_result).collect())
     }
 
     /// Runs `op` until it answers, one second apart while it fails in a way that can pass

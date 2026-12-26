@@ -132,18 +132,22 @@ fn contains(row: &[u64], index: usize) -> bool {
     row[index / 64] & (1u64 << (index % 64)) != 0
 }
 
-/// The set bits of `row`, ascending.
-fn members(row: &[u64]) -> impl Iterator<Item = usize> + '_ {
-    row.iter().enumerate().flat_map(|(word_index, &word)| {
-        let mut bits = word;
-        std::iter::from_fn(move || {
-            (bits != 0).then(|| {
-                let bit = bits.trailing_zeros() as usize;
-                bits &= bits - 1;
-                word_index * 64 + bit
-            })
+/// The set bits of `word`, ascending.
+fn bits(mut word: u64) -> impl Iterator<Item = usize> {
+    std::iter::from_fn(move || {
+        (word != 0).then(|| {
+            let bit = word.trailing_zeros() as usize;
+            word &= word - 1;
+            bit
         })
     })
+}
+
+/// The set bits of `row`, ascending.
+fn members(row: &[u64]) -> impl Iterator<Item = usize> + '_ {
+    row.iter()
+        .enumerate()
+        .flat_map(|(at, &word)| bits(word).map(move |bit| at * 64 + bit))
 }
 
 /// The given topological order, each transaction a group, chunked.
@@ -154,12 +158,38 @@ fn topological(
 ) {
     let Scratch { order, chunks, .. } = scratch;
     order.clear();
-    chunks.clear();
-    for (index, node) in nodes.iter().enumerate() {
-        order.push(CpfpClusterTxIndex::from(index as u32));
-        push_group(chunks, index + 1, node.modified, node.weight);
+    order.extend((0..nodes.len()).map(|index| CpfpClusterTxIndex::from(index as u32)));
+    emit_chunks(nodes, order, chunks, emit);
+}
+
+/// The end of the two methods that reorder: Core's PostLinearize over `scratch.order` (back to
+/// front over descendants, then front to back over ancestors, as Core runs it after every
+/// linearization), and the result chunked. `scratch.ancestors` holds the component's rows.
+fn post_linearize(
+    nodes: &[Node],
+    scratch: &mut Scratch,
+    emit: impl FnMut(&[CpfpClusterTxIndex], FeeRate),
+) {
+    let words = nodes.len().div_ceil(64);
+    let Scratch {
+        ancestors,
+        descendants,
+        post,
+        order,
+        chunks,
+        ..
+    } = scratch;
+    // The ancestor rows transposed.
+    descendants.clear();
+    descendants.resize(ancestors.len(), 0);
+    for index in 0..nodes.len() {
+        for ancestor in members(&ancestors[index * words..][..words]) {
+            descendants[ancestor * words + index / 64] |= 1u64 << (index % 64);
+        }
     }
-    emit_chunks(order, chunks, emit);
+    post.pass(nodes, descendants, words, order, true);
+    post.pass(nodes, ancestors, words, order, false);
+    emit_chunks(nodes, order, chunks, emit);
 }
 
 /// Appends the group ending at `end` of the order: one paying more than the chunk before it
@@ -181,12 +211,18 @@ fn push_group(chunks: &mut Vec<Chunk>, end: usize, fee: i64, weight: Weight) {
     chunks.push(chunk);
 }
 
-/// Each chunk's members (in the linearization's order) and feerate, in chunk order.
+/// Chunks `order`, and gives each chunk's members (in that order) and feerate, in chunk order.
 fn emit_chunks(
+    nodes: &[Node],
     order: &[CpfpClusterTxIndex],
-    chunks: &[Chunk],
+    chunks: &mut Vec<Chunk>,
     mut emit: impl FnMut(&[CpfpClusterTxIndex], FeeRate),
 ) {
+    chunks.clear();
+    for (at, &index) in order.iter().enumerate() {
+        let node = &nodes[u32::from(index) as usize];
+        push_group(chunks, at + 1, node.modified, node.weight);
+    }
     let mut start = 0;
     for chunk in chunks {
         emit(&order[start..chunk.end], published_rate(chunk.fee, chunk.weight));

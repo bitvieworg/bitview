@@ -6,8 +6,8 @@
 //! Queyranne).
 
 use super::{
-    EXACT_MAX,
-    exact::{Set, bit, set_members},
+    EXACT_MAX, bits,
+    exact::{Set, bit},
 };
 
 /// A minimum-cut graph over a component's remaining members (source and sink last), reused.
@@ -38,9 +38,10 @@ impl Flow {
         weight: impl Fn(usize) -> i128,
     ) -> (Set, i128) {
         self.build(remaining, direct, &weight);
-        let positive: i128 = set_members(remaining).map(&weight).filter(|&w| w > 0).sum();
+        let positive: i128 = bits(remaining).map(&weight).filter(|&w| w > 0).sum();
         let cut = self.max_flow();
-        (self.source_side(), positive - cut)
+        // What the source still reaches: a minimum cut's smallest source side.
+        (self.reached(&[self.source()]), positive - cut)
     }
 
     /// The smallest nonempty closure of `remaining` weighing zero (the best feerate's), from the
@@ -51,12 +52,12 @@ impl Flow {
     /// member), one breadth-first search each instead of a flow.
     pub(super) fn smallest_tight_closure(&mut self, remaining: Set, ancestors: &[Set], best: Set) -> Set {
         let mut smallest = best;
-        for member in set_members(best) {
+        for member in bits(best) {
             // A closure holding `member` holds its remaining ancestors: none smaller than those.
             if (ancestors[member] & remaining).count_ones() >= smallest.count_ones() {
                 continue;
             }
-            let closure = self.reach(self.node_of[member]);
+            let closure = self.reached(&[self.source(), self.node_of[member]]);
             if (closure.count_ones(), closure.trailing_zeros())
                 < (smallest.count_ones(), smallest.trailing_zeros())
             {
@@ -66,38 +67,26 @@ impl Flow {
         smallest
     }
 
-    /// The members the source and `start` reach over edges with capacity left.
-    fn reach(&mut self, start: usize) -> Set {
-        let nodes = self.edges.len();
-        let (source, sink) = (nodes - 2, nodes - 1);
-        self.level.clear();
-        self.level.resize(nodes, u32::MAX);
-        self.queue.clear();
-        for node in [source, start] {
-            self.level[node] = 0;
-            self.queue.push(node);
-        }
-        let mut head = 0;
-        while let Some(&node) = self.queue.get(head) {
-            head += 1;
-            for &edge in &self.edges[node] {
-                let to = self.to[edge];
-                if self.cap[edge] > 0 && self.level[to] == u32::MAX {
-                    self.level[to] = 0;
-                    self.queue.push(to);
-                }
-            }
-        }
-        debug_assert_eq!(self.level[sink], u32::MAX, "a member of a minimum cut's source side");
-        (0..nodes - 2)
-            .filter(|&node| self.level[node] != u32::MAX)
-            .fold(0, |set, node| set | bit(self.member_of[node]))
+    /// The members `starts` reach over edges with capacity left: after a maximum flow, never the sink.
+    fn reached(&mut self, starts: &[usize]) -> Set {
+        let sink = self.levels(starts);
+        debug_assert!(!sink, "a member of a minimum cut's source side");
+        self.member_of
+            .iter()
+            .zip(&self.level)
+            .filter(|&(_, &level)| level != u32::MAX)
+            .fold(0, |set, (&member, _)| set | bit(member))
+    }
+
+    /// The source's node; the sink's is the next.
+    fn source(&self) -> usize {
+        self.edges.len() - 2
     }
 
     /// The cut graph of `remaining` under `weight`.
     fn build(&mut self, remaining: Set, direct: &[Set], weight: &impl Fn(usize) -> i128) {
         self.member_of.clear();
-        self.member_of.extend(set_members(remaining));
+        self.member_of.extend(bits(remaining));
         let members = self.member_of.len();
         let (source, sink) = (members, members + 1);
         self.node_of.clear();
@@ -119,7 +108,7 @@ impl Flow {
                 _ => {}
             }
             // Taking a member takes its parents.
-            for parent in set_members(direct[member] & remaining) {
+            for parent in bits(direct[member] & remaining) {
                 let parent = self.node_of[parent];
                 self.add(node, parent, INFINITE);
             }
@@ -137,12 +126,12 @@ impl Flow {
 
     /// Dinic's maximum flow from the source to the sink.
     fn max_flow(&mut self) -> i128 {
-        let nodes = self.edges.len();
-        let (source, sink) = (nodes - 2, nodes - 1);
+        let source = self.source();
+        let sink = source + 1;
         let mut flow = 0;
-        while self.levels(source, sink) {
+        while self.levels(&[source]) {
             self.next.clear();
-            self.next.resize(nodes, 0);
+            self.next.resize(self.edges.len(), 0);
             loop {
                 let pushed = self.push(source, sink, INFINITE);
                 if pushed == 0 {
@@ -154,13 +143,15 @@ impl Flow {
         flow
     }
 
-    /// Breadth-first levels over edges with capacity left; whether the sink is reached.
-    fn levels(&mut self, source: usize, sink: usize) -> bool {
+    /// Breadth-first levels from `starts` over edges with capacity left; whether the sink is reached.
+    fn levels(&mut self, starts: &[usize]) -> bool {
         self.level.clear();
         self.level.resize(self.edges.len(), u32::MAX);
-        self.level[source] = 0;
         self.queue.clear();
-        self.queue.push(source);
+        for &start in starts {
+            self.level[start] = 0;
+            self.queue.push(start);
+        }
         let mut head = 0;
         while let Some(&node) = self.queue.get(head) {
             head += 1;
@@ -172,7 +163,7 @@ impl Flow {
                 }
             }
         }
-        self.level[sink] != u32::MAX
+        self.level[self.source() + 1] != u32::MAX
     }
 
     /// One augmenting path's flow along increasing levels, at most `limit`.
@@ -194,15 +185,5 @@ impl Flow {
             self.next[node] += 1;
         }
         0
-    }
-
-    /// The members the source still reaches: a minimum cut's smallest source side.
-    fn source_side(&mut self) -> Set {
-        let nodes = self.edges.len();
-        let source = nodes - 2;
-        self.levels(source, nodes - 1);
-        (0..nodes - 2)
-            .filter(|&node| self.level[node] != u32::MAX)
-            .fold(0, |set, node| set | bit(self.member_of[node]))
     }
 }

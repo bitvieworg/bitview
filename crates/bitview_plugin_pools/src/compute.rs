@@ -48,10 +48,10 @@ impl ComputePlugin for Vecs {
             exit,
         )?;
         crate::template_groups::compute(&mut self.antpool_group, &self.block_pool, from, exit)?;
-        self.stratum_v2_tagged.compute_cumulative_transformed(
+        self.stratum_v2_tagged.compute_from(
             from,
             &indexer.vecs().blocks.coinbase_tag,
-            |tag| Count::from(tagged_stratum_v2(&tag)),
+            |_, tag| Count::from(tagged_stratum_v2(&tag)),
             exit,
         )
     }

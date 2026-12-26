@@ -1,6 +1,6 @@
 [package]
 name = "bitview-custom-plugin-example"
-version = "0.13.0"
+version = "0.14.0"
 edition = "2024"
 license = "MIT"
 publish = false
@@ -14,5 +14,4 @@ bitview_primitives = { version = "2026.12.4", path = "../../crates/bitview_primi
 bitview_traversable = { version = "2026.12.4", path = "../../crates/bitview_traversable", features = ["derive", "pco"] }
 bitview_alloc = { version = "2026.12.4", path = "../../crates/bitview_alloc" }
 bitview_error = { version = "2026.12.4", path = "../../crates/bitview_error" }
-bitview_reader = { version = "2026.12.4", path = "../../crates/bitview_reader" }
 vecdb = { version = "2026.12.4", path = "../../crates/vecdb", features = ["pco", "serde"] }

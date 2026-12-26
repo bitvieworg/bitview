@@ -6,7 +6,7 @@ use serde_json::{Map, Value, to_writer};
 use vecdb::{ReadableVec, ValueWriter};
 
 use super::{CSV_CELL_BYTES, JSON_CELL_BYTES, ResolvedQuery};
-use crate::{Output, Query, Result};
+use crate::{Query, Result};
 
 /// The name of [`row_key`]'s column.
 pub fn row_key_name(index: Index) -> &'static str {
@@ -96,7 +96,7 @@ pub(crate) fn write_cell(out: &mut Vec<u8>, cell: &Value, format: Format) -> Res
 impl Query {
     /// The rows as a table: JSON as [`bitview_api::SeriesTable`], CSV its columns and rows alone. A block or an
     /// epoch, which its number doesn't date, has its time beside it.
-    pub fn format_table(&self, resolved: ResolvedQuery) -> Result<Output> {
+    pub fn format_table(&self, resolved: ResolvedQuery) -> Result<Vec<u8>> {
         #[cfg(feature = "full-api")]
         let as_of = resolved.as_of;
         let ResolvedQuery {
@@ -164,7 +164,7 @@ impl Query {
         }
         drop(scope);
         if format == Format::CSV {
-            return Ok(Output::CSV(out));
+            return Ok(out);
         }
 
         let mut unit = Map::from_iter([(columns[0].to_owned(), row_key_unit(index).into())]);
@@ -199,7 +199,7 @@ impl Query {
             to_writer(&mut out, &note)?;
         }
         out.push(b'}');
-        Ok(Output::Json(out))
+        Ok(out)
     }
 
     /// The time of each block `start..end`, or of each epoch's first block; `None` for an index whose rows name their

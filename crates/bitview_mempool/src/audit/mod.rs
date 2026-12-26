@@ -1,10 +1,6 @@
 //! Permanent observations of the block this server expected, never reconstructed on reads.
 
-use std::{
-    collections::HashMap,
-    sync::{Arc, atomic::{AtomicU64, Ordering}},
-    time::{Duration, Instant},
-};
+use std::{collections::HashMap, sync::Arc, time::Duration};
 
 use bitview_primitives::{BlockHash, Height, Sats, Timestamp, Txid, Vout, Weight};
 
@@ -16,35 +12,6 @@ mod store;
 
 pub use record::{Audit, Difference, Expected, Mined, Summary};
 pub use store::{AuditReader, AuditStore, ImportedAudit};
-
-/// A monotonic observation clock, separate from publication time: unchanged successful cycles
-/// refresh it, failed cycles do not, and an explicit Core reload revokes it.
-pub(crate) struct Observations {
-    epoch: Instant,
-    stamp: AtomicU64,
-}
-
-impl Default for Observations {
-    fn default() -> Self {
-        Self { epoch: Instant::now(), stamp: AtomicU64::new(0) }
-    }
-}
-
-impl Observations {
-    pub(crate) fn clear(&self) {
-        self.stamp.store(0, Ordering::Release);
-    }
-
-    pub(crate) fn publish(&self, at: Instant) {
-        self.stamp.store(at.duration_since(self.epoch).as_nanos() as u64 + 1, Ordering::Release);
-    }
-
-    /// How long before `at` the last one was: none when there is none.
-    pub(crate) fn age(&self, at: Instant) -> Option<Duration> {
-        let stamp = self.stamp.load(Ordering::Acquire).checked_sub(1)?;
-        Some(at.saturating_duration_since(self.epoch + Duration::from_nanos(stamp)))
-    }
-}
 
 /// The oldest observation an audit compares with. The pool is read every second (the driver's
 /// `PERIOD`), so an older one means the reads stalled and it no longer shows what miners saw.
@@ -58,16 +25,14 @@ pub struct Capture {
 }
 
 impl ReadOnlyMempool {
-    /// Pin exactly once at receipt. Reading the stamp first can only overstate the age of a
-    /// publication that races this read. A withheld observation retains its original stamp.
+    /// Pin exactly once at receipt. Reading the observation's time first can only overstate the age
+    /// of a publication that races this read. A withheld observation retains its original time.
     pub fn capture_audit(&self) -> Option<Capture> {
-        self.capture_audit_at(Timestamp::now(), Instant::now())
-    }
-
-    fn capture_audit_at(&self, receipt: Timestamp, at: Instant) -> Option<Capture> {
-        let age = self.observations.age(at)?;
+        let receipt = Timestamp::now();
+        let observed = self.observed.load_full()?;
         let state = self.load();
         state.pool.as_ref()?;
+        let age = observed.elapsed();
         (age <= MAX_CAPTURE_AGE).then_some(Capture { state, age, receipt })
     }
 }

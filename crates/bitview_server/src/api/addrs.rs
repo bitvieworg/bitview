@@ -12,7 +12,7 @@ use axum::{
 };
 use bitview_primitives::BlockHashPrefix;
 use bitview_query::{
-    AddrHistoryRange, Output, PreparedAddrTxs, Query as BitviewQuery, ReadMode, ResolvedAddrChainTxs,
+    AddrHistoryRange, PreparedAddrTxs, Query as BitviewQuery, ReadMode, ResolvedAddrChainTxs,
     Result as QueryResult,
 };
 use bitview_api::{
@@ -475,14 +475,14 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             let AddressHistoryQuery { start, end, after_txid, limit, format } = query;
             state.respond(&headers, state.chain(), move |q| {
                 let history = q.addr_history(path.addr, AddrHistoryRange { start, end, after_txid, limit }, format)?;
-                let (kind, bytes) = match history.output {
-                    Output::Json(json) => (JSON, json),
-                    Output::CSV(csv) => ("text/csv", csv),
+                let kind = match format {
+                    Format::JSON => JSON,
+                    Format::CSV => "text/csv",
                 };
                 // (In the tag too: a CSV's bytes don't change with it.)
                 let left_out = history.waiting_left_out;
-                let tag = format!("h-{left_out}-{:x}", tag_hash(&bytes));
-                let mut content = Content::new(kind, bytes);
+                let tag = format!("h-{left_out}-{:x}", tag_hash(&history.bytes));
+                let mut content = Content::new(kind, history.bytes);
                 if left_out > 0 {
                     content = content.with(WAITING_LEFT_OUT, HeaderValue::from(left_out));
                 }

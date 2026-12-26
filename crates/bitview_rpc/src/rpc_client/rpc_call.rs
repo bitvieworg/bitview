@@ -4,7 +4,7 @@ use serde_json::{
     value::{RawValue, to_raw_value},
 };
 
-/// One mixed batch RPC call with parameters serialized exactly once.
+/// One call of a batch, its parameters serialized once.
 pub struct RpcCall {
     pub method: &'static str,
     pub params: Box<RawValue>,

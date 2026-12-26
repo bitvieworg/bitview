@@ -1,25 +1,18 @@
 use bitview_cohort::{Age, ByEntry, EntryPrice};
 use bitview_compute::{write_chunks, write_locked};
+use bitview_distribution::state::supply;
 use bitview_plugin::{ComputePlugin, UpdateContext, compute_items};
-use bitview_primitives::{CentsCompact, CostBasisSnapshot, SupplyState};
+use bitview_primitives::{CentsCompact, CostBasisSnapshot};
 use bitview_traversable::Traversable;
 use bitview_error::{Error, Result};
 use bitview_vecs::priced_from;
 use bitview_primitives::{Cents, Sats, Version};
-use statedb::Amount;
 use vecdb::{AnyVec, ReadableVec};
 
 use crate::{
     Dependencies, Vecs,
     live::{CohortState, LiveState},
 };
-
-fn supply(amount: Amount) -> SupplyState {
-    SupplyState {
-        value: Sats::new(amount.sats),
-        utxo_count: amount.count,
-    }
-}
 
 /// Discount at or below the previous block's capitalized price, and at the first priced block,
 /// which has none before it.

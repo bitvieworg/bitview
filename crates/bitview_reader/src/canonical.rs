@@ -30,7 +30,7 @@ impl CanonicalRange {
             None => (Height::ZERO, None),
         };
         let by_hash = client
-            .get_block_hashes_range(*start, *end)?
+            .get_block_hashes_range(start, end)?
             .into_iter()
             .enumerate()
             .map(|(i, h)| (h, i as u32))

@@ -540,12 +540,5 @@ fn render_schema(output: &mut String, name: &str, schema: &Value) {
 }
 
 fn one_line(value: &str) -> String {
-    let mut result = String::new();
-    for word in value.split_whitespace() {
-        if !result.is_empty() {
-            result.push(' ');
-        }
-        result.push_str(word);
-    }
-    result
+    value.split_whitespace().collect::<Vec<_>>().join(" ")
 }

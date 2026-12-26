@@ -8,7 +8,7 @@ use bitcoin::{Block as BitcoinBlock, Transaction, VarInt, block::Header, consens
 use bitview_error::{Error, Result};
 use bitview_primitives::{BlkPosition, BlockHash, Height, ReadBlock};
 
-use crate::{XORBytes, XORIndex};
+use crate::XORBytes;
 
 const HEADER_LEN: usize = 80;
 
@@ -28,7 +28,7 @@ pub fn read_header(
     }
     let mut bytes = [0u8; HEADER_LEN];
     file.read_exact_at(&mut bytes, offset as u64)?;
-    XORIndex::at_offset(offset).bytes(&mut bytes, xor_bytes);
+    xor_bytes.decode(&mut bytes, offset);
     Ok(Some(
         Header::consensus_decode_from_finite_reader(&mut &bytes[..])
             .expect("an 80-byte header always decodes"),
@@ -38,13 +38,12 @@ pub fn read_header(
 pub fn parse_canonical_body(
     mut bytes: Vec<u8>,
     position: BlkPosition,
-    mut xor_state: XORIndex,
     xor_bytes: XORBytes,
     height: Height,
     header: Header,
 ) -> Result<ReadBlock> {
     debug_assert!(bytes.len() >= HEADER_LEN);
-    xor_state.bytes(&mut bytes, xor_bytes);
+    xor_bytes.decode(&mut bytes, position.offset() as usize);
     // Read again for its body: Core rewriting the file in place since (crash recovery) would put
     // another block's transactions under the header found first.
     let reread = Header::consensus_decode_from_finite_reader(&mut &bytes[..HEADER_LEN])

@@ -8,7 +8,7 @@
 
 use bitview_primitives::{CpfpClusterTxIndex, FeeRate, Weight};
 
-use super::{Scratch, Totals, compare_rates, contains, emit_chunks, members, push_group};
+use super::{Scratch, Totals, compare_rates, contains, members, post_linearize};
 use crate::cluster::Node;
 
 /// The best remaining ancestor sets, then Core's PostLinearize over that order, chunked.
@@ -19,32 +19,7 @@ pub(crate) fn ancestor_sets(
     emit: impl FnMut(&[CpfpClusterTxIndex], FeeRate),
 ) {
     greedy(nodes, parents, scratch);
-    let words = nodes.len().div_ceil(64);
-    let Scratch {
-        ancestors,
-        descendants,
-        post,
-        order,
-        chunks,
-        ..
-    } = scratch;
-    // Each transaction's descendants, itself included: the ancestor rows transposed.
-    descendants.clear();
-    descendants.resize(ancestors.len(), 0);
-    for index in 0..nodes.len() {
-        for ancestor in members(&ancestors[index * words..][..words]) {
-            descendants[ancestor * words + index / 64] |= 1u64 << (index % 64);
-        }
-    }
-    // Back to front over descendants, then front to back over ancestors, as Core.
-    post.pass(nodes, descendants, words, order, true);
-    post.pass(nodes, ancestors, words, order, false);
-    chunks.clear();
-    for (end, &index) in order.iter().enumerate() {
-        let node = &nodes[u32::from(index) as usize];
-        push_group(chunks, end + 1, node.modified, node.weight);
-    }
-    emit_chunks(order, chunks, emit);
+    post_linearize(nodes, scratch, emit);
 }
 
 /// The best remaining ancestor set, repeatedly (ties: the larger set, then the earlier

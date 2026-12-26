@@ -12,7 +12,7 @@ use vecdb::{ReadMode, ReadableVec, VecIndex};
 
 use super::{changes::sats, parse_addr};
 use crate::{
-    Error, OptionData, Output, Query, ReadPin, Result,
+    Error, OptionData, Query, ReadPin, Result,
     block_span, read_sorted,
     series::{grouped, write_cell},
 };
@@ -63,7 +63,7 @@ pub struct AddrHistoryRange {
 
 /// A page of an address's history.
 pub struct AddrHistory {
-    pub output: Output,
+    pub bytes: Vec<u8>,
     /// How many payments not in a block yet it leaves out, for a CSV has no place to say so.
     pub waiting_left_out: usize,
     /// Whether no block changes it, short of a deep reorg.
@@ -226,8 +226,8 @@ impl Query {
         let balances = balances(&rows, opening);
         let closing = balances.first().copied().unwrap_or(opening);
 
-        let output = match format {
-            Format::CSV => Output::CSV(csv(&rows, &balances)?),
+        let bytes = match format {
+            Format::CSV => csv(&rows, &balances)?,
             Format::JSON => {
                 let priced = rows.iter().filter_map(|row| row.block);
                 let ends = priced.clone().next_back().zip(priced.clone().next());
@@ -260,11 +260,11 @@ impl Query {
                 };
                 let mut out = Vec::with_capacity(rows.len() * 220 + 2048);
                 to_writer(&mut out, &answer)?;
-                Output::Json(out)
+                out
             }
         };
         Ok(AddrHistory {
-            output,
+            bytes,
             waiting_left_out: left_out,
             // (Counted from today's balance, it turns null once enough payments came after it.)
             settled: start_settled && top_settled && !asks_waiting && !is_from_today,

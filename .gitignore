@@ -44,7 +44,7 @@ flamegraph.svg
 
 # AI
 .claude/settings*
-!CLAUDE.md
+!/AGENTS.md
 
 # Expand
 expand.rs

@@ -6,7 +6,6 @@ mod api;
 mod r#async;
 mod disk;
 mod error;
-mod output;
 mod pin;
 mod plugins;
 #[cfg(feature = "full-api")]
@@ -21,7 +20,6 @@ pub use r#async::*;
 #[cfg(feature = "full-api")]
 pub(crate) use error::{OptionData, read_range, read_sorted};
 pub use error::{Error, Result, SeriesNotFound};
-pub use output::*;
 pub(crate) use pin::check_bound;
 #[cfg(feature = "full-api")]
 pub(crate) use pin::{ReadPin, block_span, end_span};

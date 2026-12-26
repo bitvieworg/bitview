@@ -295,12 +295,9 @@ fn listed_answer(
     let kept = site.kept(Kept::Document);
     // Named as the site loaded: a request that has it costs no page.
     let tag = listed.tag(form);
-    let response = if bitview_http::if_none_match(request_headers, Some(tag.as_bytes())) {
-        bitview_http::not_modified()
-    } else {
+    let mut response = tagged(tag, tag, kept, request_headers, || {
         file_response(listed.contents(form), form.content_type(), listed.policy(form))
-    };
-    let mut response = tagged(response, tag, tag, kept);
+    });
     let link = match form {
         Form::Html => format!(
             "<{}>; rel=\"alternate\"; type=\"text/markdown\"",
@@ -364,12 +361,9 @@ fn answer(
     kept: (&'static str, Option<&'static str>),
     request_headers: &HeaderMap,
 ) -> Response<Body> {
-    let response = if bitview_http::if_none_match(request_headers, Some(found.hash.as_bytes())) {
-        bitview_http::not_modified()
-    } else {
+    tagged(found.hash, found.hash, kept, request_headers, || {
         file_response(found.contents(), found.content_type, found.policy)
-    };
-    tagged(response, found.hash, found.hash, kept)
+    })
 }
 
 /// One of Explorer's places, with what is said of it: until the next release where only that changes it, else asked
@@ -387,23 +381,24 @@ fn placed_answer(site: &Site, placed: &Placed<'_>, said: &Said, request_headers:
             return response;
         }
     };
-    let response = if bitview_http::if_none_match(request_headers, Some(page.tag.as_bytes())) {
-        bitview_http::not_modified()
-    } else {
-        whole()
-    };
-    tagged(response, &page.tag, placed.version(), kept)
+    tagged(&page.tag, placed.version(), kept, request_headers, whole)
 }
 
-/// A 200 or 304 with the validator and cache policy the two share, and the version of the page: what a release alone
-/// changes of it, for an open page to tell a newer one is served (`website/assets/version`). (Not told by the
-/// validator, which a CDN that rewrites pages drops: Cloudflare does.)
+/// The answer `full` makes, or a 304 to a request that has it, with the validator and cache policy the two share, and
+/// the version of the page: what a release alone changes of it, for an open page to tell a newer one is served
+/// (`website/assets/version`). (Not told by the validator, which a CDN that rewrites pages drops: Cloudflare does.)
 fn tagged(
-    mut response: Response<Body>,
     etag: &str,
     version: &str,
     (browser, cdn): (&'static str, Option<&'static str>),
+    request_headers: &HeaderMap,
+    full: impl FnOnce() -> Response<Body>,
 ) -> Response<Body> {
+    let mut response = if bitview_http::if_none_match(request_headers, Some(etag.as_bytes())) {
+        bitview_http::not_modified()
+    } else {
+        full()
+    };
     let headers = response.headers_mut();
     // Weak: a CDN compressing the file serves other bytes under the same validator.
     headers.insert(header::ETAG, format!("W/\"{etag}\"").parse().unwrap());

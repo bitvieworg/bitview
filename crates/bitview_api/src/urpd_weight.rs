@@ -16,15 +16,9 @@ pub enum UrpdWeight {
     Mobility,
 }
 
+/// Its name on the wire.
 impl fmt::Display for UrpdWeight {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        fmt::Display::fmt(
-            match self {
-                Self::None => "none",
-                Self::Wakefulness => "wakefulness",
-                Self::Mobility => "mobility",
-            },
-            f,
-        )
+        self.serialize(f)
     }
 }

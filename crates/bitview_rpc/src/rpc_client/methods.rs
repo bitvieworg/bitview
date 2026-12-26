@@ -20,7 +20,7 @@ use tracing::{debug, info, warn};
 use super::{
     BlockSpends, Client, NOW,
     mempool_entry::MempoolEntry,
-    mempool_state::{MempoolObservation, MempoolState},
+    mempool_observation::MempoolObservation,
     responses::{
         GetBlockCount, GetBlockHeaderVerbose, GetBlockchainInfo, GetChainTip, GetMempoolInfo,
         WaitForNewBlock,
@@ -127,26 +127,17 @@ impl Client {
     /// The canonical block hashes of the inclusive height range `start..=end`, in height order,
     /// in sequential batches of `BATCH_CHUNK` (2,000) requests, each retried as single calls are
     /// (lost connections, the node warming up).
-    pub fn get_block_hashes_range<H1, H2>(&self, start: H1, end: H2) -> Result<Vec<BlockHash>>
-    where
-        H1: Into<u64>,
-        H2: Into<u64>,
-    {
-        let start: u64 = start.into();
-        let end: u64 = end.into();
-        if end < start {
-            return Ok(Vec::new());
-        }
-        let total = (end - start + 1) as usize;
-        let mut hashes = Vec::with_capacity(total);
-
-        let mut chunk_start = start;
-        while chunk_start <= end {
-            let chunk_end = (chunk_start + BATCH_CHUNK as u64 - 1).min(end);
-            let args = (chunk_start..=chunk_end).map(|height| (height,));
-            let chunk: Vec<BitcoinBlockHash> = self.0.call_batch("getblockhash", args)?;
-            hashes.extend(chunk.into_iter().map(BlockHash::from));
-            chunk_start = chunk_end + 1;
+    pub fn get_block_hashes_range(&self, start: Height, end: Height) -> Result<Vec<BlockHash>> {
+        let heights: Vec<u32> = (*start..=*end).collect();
+        let mut hashes = Vec::with_capacity(heights.len());
+        for chunk in heights.chunks(BATCH_CHUNK) {
+            let calls = chunk.iter().map(|height| RpcCall::new("getblockhash", &(height,)));
+            for raw in self.0.call_batch(calls)? {
+                let hash: BitcoinBlockHash = raw
+                    .and_then(|raw| Ok(from_str(raw.get())?))
+                    .map_err(|e| Error::Parse(format!("batch getblockhash result: {e}")))?;
+                hashes.push(BlockHash::from(hash));
+            }
         }
         Ok(hashes)
     }
@@ -161,27 +152,24 @@ impl Client {
         previous: &[(Txid, i64)],
     ) -> Result<MempoolObservation> {
         let calls = [
-            RpcCall::new("getbestblockhash", &NO_ARGS)?,
+            RpcCall::new("getbestblockhash", &NO_ARGS),
             // Before the listing (Core runs a batch in order): a load reported finished was
             // finished when the listing was taken.
-            RpcCall::new("getmempoolinfo", &NO_ARGS)?,
-            RpcCall::new("getrawmempool", &(false,))?,
-            RpcCall::new("getprioritisedtransactions", &NO_ARGS)?,
+            RpcCall::new("getmempoolinfo", &NO_ARGS),
+            RpcCall::new("getrawmempool", &(false,)),
+            RpcCall::new("getprioritisedtransactions", &NO_ARGS),
         ];
-        // The batch answers every request, a missing response as an item error.
         let [tip_raw, info_raw, txids_raw, priorities_raw] =
-            <[_; 4]>::try_from(self.0.call_mixed_batch(&calls)?).expect("one result per call");
+            <[_; 4]>::try_from(self.0.call_batch(calls)?).expect("one result per call");
         let tip: String = from_str(tip_raw?.get())?;
         let info: GetMempoolInfo = from_str(info_raw?.get())?;
 
         Ok(MempoolObservation {
-            state: MempoolState {
-                live_txids: parse_txid_array(txids_raw?.get())?,
-                min_fee: Self::build_fee_rate(info.mempool_min_fee)?,
-                incremental_fee: Self::build_fee_rate(info.incremental_relay_fee)?,
-                tip_hash: Self::parse_block_hash(&tip, "getbestblockhash")?,
-                loaded: info.loaded,
-            },
+            live_txids: parse_txid_array(txids_raw?.get())?,
+            min_fee: Self::build_fee_rate(info.mempool_min_fee)?,
+            incremental_fee: Self::build_fee_rate(info.incremental_relay_fee)?,
+            tip_hash: Self::parse_block_hash(&tip, "getbestblockhash")?,
+            loaded: info.loaded,
             modified_fees: Self::modified_fees(priorities_raw, previous),
         })
     }
@@ -239,11 +227,11 @@ impl Client {
         }
         let mut out = HashMap::with_capacity(outpoints.len());
         for chunk in outpoints.chunks(BATCH_CHUNK) {
-            let args = chunk.iter().map(|(txid, vout)| {
+            let calls = chunk.iter().map(|(txid, vout)| {
                 let txid: &BitcoinTxid = txid.into();
-                (txid, u32::from(*vout), false)
+                RpcCall::new("gettxout", &(txid, u32::from(*vout), false))
             });
-            let results = match self.0.call_batch_raw("gettxout", args) {
+            let results = match self.0.call_batch(calls) {
                 Ok(results) => results,
                 Err(error) => {
                     warn!(%error, outpoints = chunk.len(), "gettxout batch failed");
@@ -303,24 +291,19 @@ impl Client {
         mut paired: impl FnMut(MempoolEntryInfo, Transaction),
     ) -> Result<()> {
         for chunk in txids.chunks(BATCH_CHUNK) {
-            let mut calls = Vec::with_capacity(chunk.len() * 2);
-            for txid in chunk {
+            let calls = chunk.iter().flat_map(|txid| {
                 let txid: &BitcoinTxid = txid.into();
-                let txid = txid.to_string();
-                calls.push(RpcCall::new("getmempoolentry", &(&txid,))?);
-                calls.push(RpcCall::new("getrawtransaction", &(&txid, false))?);
-            }
-
-            // The batch answers every request, a missing response as an item error.
-            let mut results = self.0.call_mixed_batch(&calls)?.into_iter();
+                [
+                    RpcCall::new("getmempoolentry", &(txid,)),
+                    RpcCall::new("getrawtransaction", &(txid, false)),
+                ]
+            });
+            let mut results = self.0.call_batch(calls)?.into_iter();
             for txid in chunk {
                 let entry = results
                     .next()
                     .expect("one result per call")
-                    .and_then(|raw| {
-                        let entry: MempoolEntry = from_str(raw.get())?;
-                        Ok(entry.into_info(*txid))
-                    });
+                    .and_then(|raw| from_str::<MempoolEntry>(raw.get())?.into_info(*txid));
                 let entry = Self::pool_item(entry, "getmempoolentry", txid);
                 let tx = results
                     .next()

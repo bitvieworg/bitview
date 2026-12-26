@@ -50,11 +50,12 @@ where
         self.last.push(&mut self.cumulative.height, value);
     }
 
-    pub fn compute_cumulative_transformed<S>(
+    /// Adds up `transform` of each block's height and `source` value.
+    pub fn compute_from<S>(
         &mut self,
         max_from: Height,
         source: &impl ReadableVec<Height, S>,
-        mut transform: impl FnMut(S) -> T,
+        mut transform: impl FnMut(Height, S) -> T,
         exit: &Exit,
     ) -> Result<()>
     where
@@ -64,7 +65,10 @@ where
         Ok(self.cumulative.height.compute_transform(
             max_from,
             source,
-            |(height, value, this)| last.add_at(height, this, transform(value)),
+            |(height, value, this)| {
+                let value = transform(height, value);
+                last.add_at(height, this, value)
+            },
             exit,
         )?)
     }
@@ -113,10 +117,10 @@ where
         source: &impl ReadableVec<Height, Count32>,
         exit: &Exit,
     ) -> Result<()> {
-        self.compute_cumulative_transformed(
+        self.compute_from(
             max_from,
             source,
-            |count| T::from(u64::from(u32::from(count))),
+            |_, count| T::from(u64::from(u32::from(count))),
             exit,
         )
     }

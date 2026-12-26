@@ -13,5 +13,3 @@ pub use distribution::RollingDistribution;
 pub use lazy_per_second_windows::LazyPerSecondWindows;
 pub use sums::*;
 pub use windows::RollingWindows;
-mod totals;
-pub use totals::RollingTotals;

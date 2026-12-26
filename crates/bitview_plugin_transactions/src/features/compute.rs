@@ -90,7 +90,7 @@ impl Counts<'_> {
             };
         }
         for (count, source) in self.0.into_iter().zip(with_flagged_features!(sources)) {
-            count.compute_cumulative_transformed(start, source, Count::from, exit)?;
+            count.compute_from(start, source, |_, count| Count::from(count), exit)?;
         }
         Ok(())
     }

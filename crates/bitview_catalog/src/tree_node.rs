@@ -30,13 +30,25 @@ impl TreeNode {
 
     /// Visit every leaf of this subtree, in tree order.
     pub fn for_each_leaf<'a>(&'a self, f: &mut impl FnMut(&'a SeriesLeafWithSchema)) {
+        self.for_each_leaf_at(&mut Vec::new(), &mut |_, leaf| f(leaf));
+    }
+
+    /// Visit every leaf of this subtree with its keys from the root, in tree order. `path` is this
+    /// subtree's own place: empty at the root.
+    pub fn for_each_leaf_at<'a>(
+        &'a self,
+        path: &mut Vec<&'a str>,
+        f: &mut impl FnMut(&[&'a str], &'a SeriesLeafWithSchema),
+    ) {
         match self {
             Self::Branch(children) => {
-                for child in children.values() {
-                    child.for_each_leaf(f);
+                for (key, child) in children.iter() {
+                    path.push(key);
+                    child.for_each_leaf_at(path, f);
+                    path.pop();
                 }
             }
-            Self::Leaf(leaf) => f(leaf),
+            Self::Leaf(leaf) => f(path, leaf),
         }
     }
 
@@ -153,26 +165,10 @@ impl TreeNode {
     /// clients both read it, so an alias table that doesn't fit the catalog (a target missing, a place
     /// taken or under a series) panics in bindgen and at the server's start alike.
     pub fn with_aliases(&self, aliases: &[SeriesAlias]) -> (Self, HashMap<Vec<String>, Vec<String>>) {
-        fn places<'a>(
-            node: &'a TreeNode,
-            path: &mut Vec<String>,
-            out: &mut HashMap<&'a str, (Vec<String>, &'a SeriesLeafWithSchema)>,
-        ) {
-            match node {
-                TreeNode::Leaf(leaf) => {
-                    out.insert(&leaf.leaf.name, (path.clone(), leaf));
-                }
-                TreeNode::Branch(branch) => {
-                    for (key, child) in &branch.children {
-                        path.push(key.clone());
-                        places(child, path, out);
-                        path.pop();
-                    }
-                }
-            }
-        }
         let mut targets = HashMap::new();
-        places(self, &mut Vec::new(), &mut targets);
+        self.for_each_leaf_at(&mut Vec::new(), &mut |path, leaf| {
+            targets.insert(leaf.leaf.name.as_str(), (path.to_vec(), leaf));
+        });
         let mut tree = self.clone();
         let mut moved = HashMap::new();
         for alias in aliases {
@@ -210,7 +206,7 @@ impl TreeNode {
                     .is_none(),
                 "series alias at {place}: the place is taken"
             );
-            moved.insert(alias.path.clone(), target_path.clone());
+            moved.insert(alias.path.clone(), target_path.iter().map(|&key| key.to_owned()).collect());
         }
         (tree, moved)
     }

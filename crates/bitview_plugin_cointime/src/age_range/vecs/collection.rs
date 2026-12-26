@@ -59,10 +59,6 @@ impl<M: StorageMode> Vecs<M> {
     pub fn urpd_weight_sources(&self) -> AgeRange<&impl ReadableVec<Height, BoundedRatio>> {
         AgeRange::from_fn(|id| &id.select(&self.ranges).wakefulness_source)
     }
-
-    pub(crate) fn wakefulness_sources(&self) -> AgeRange<&CachedSeries<BoundedRatio, M>> {
-        AgeRange::from_fn(|id| &id.select(&self.ranges).wakefulness_source)
-    }
 }
 
 impl Vecs {

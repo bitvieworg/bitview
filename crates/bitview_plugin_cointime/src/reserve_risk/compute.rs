@@ -1,4 +1,4 @@
-use bitview_compute::ComputeRollingMedianFromStarts;
+use bitview_compute::compute_rolling_median_from_starts;
 use bitview_plugin_holders::Vecs as HoldersVecs;
 use bitview_plugin_indexer::Indexer;
 use bitview_plugin_mappings::Vecs as MappingsVecs;
@@ -52,7 +52,8 @@ impl Vecs {
         )?;
 
         // (From the first block whose day's sum has a value: none before it, as the sum.)
-        self.vocdd_median_1m.compute_rolling_median_from_starts(
+        compute_rolling_median_from_starts(
+            &mut self.vocdd_median_1m,
             starting_height,
             first_wholly_priced(&mappings.lookback._24h),
             &mappings.lookback._1m,
