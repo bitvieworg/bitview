@@ -2354,6 +2354,7 @@
         next: null,
         view: null,
         alike: new Map(),
+        silentSince: 0, // when the server last answered (ms since the epoch), while it doesn't
       };
 
       // One read of each kind at a time: a slow answer is never overtaken by the next tick's.
@@ -2567,7 +2568,8 @@
       function drawForming() {
         if (state.view?.kind !== "home" || !$("answer")) return;
         const last = state.confirmed[0];
-        if (last) $("forming").textContent = `Forming for ${nowS() - last.timestamp < 60 ? "under a minute" : span(nowS() - last.timestamp)}`;
+        if (state.silentSince) $("forming").textContent = `No answer since ${clockTime(state.silentSince / 1000)}`;
+        else if (last) $("forming").textContent = `Forming for ${nowS() - last.timestamp < 60 ? "under a minute" : span(nowS() - last.timestamp)}`;
         const s = state.next?.stats;
         if (s) {
           const fresh = state.next.txs.filter((t) => t.born && performance.now() - t.born < 60000).length;
@@ -4101,7 +4103,19 @@
       const follow = () => !document.hidden && showsNext() && readNext().catch(() => {});
       setInterval(follow, 4000);
       document.addEventListener("visibilitychange", follow);
-      watchTip(readTip);
+      // The home view says so once the server has been silent for 15 s, and until it answers.
+      let answered = Date.now();
+      // (Nothing is asked while the page is hidden: that silence isn't the server's.)
+      document.addEventListener("visibilitychange", () => document.hidden || state.silentSince || (answered = Date.now()));
+      watchTip(readTip, {
+        looked(ok) {
+          if (ok) answered = Date.now();
+          const silentSince = !ok && Date.now() - answered > 15_000 ? answered : 0;
+          if (silentSince === state.silentSince) return;
+          state.silentSince = silentSince;
+          drawForming();
+        },
+      });
       // The view each ten seconds, as its reads are the visitor's own.
       const look = () => recheckView().catch(() => {});
       setInterval(look, 10000);
