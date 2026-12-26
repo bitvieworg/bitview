@@ -16,6 +16,7 @@ All notable changes to Bitview will be documented in this file.
   pictures no longer fade in as you scroll.
 - Oops? shows how a huge fee happens: the same payment twice, once with the change written down and once without.
 - An address where nothing is has a search over all pages, which also opens a block, a transaction or an address.
+- A link to Bitview's home shows a new picture: seven posters that spell its name.
 
 ### Performance
 
