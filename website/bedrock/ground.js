@@ -37,7 +37,7 @@
 // A picture drawn once is drawn again when its box or the screen's pixel density changes; the ground has no colours of
 // its own for a dark page (the page there is the deepest rock's colour, COLORS[16]).
 
-import { LANDSCAPE, SKY } from "/studio/palette.js";
+import { LANDSCAPE, SKY } from "../studio/palette.js";
 
 /** The open water's one colour, over the highest edge up to the picture's top. */
 export const OPEN = SKY;
@@ -50,6 +50,7 @@ const WATER = 5, SAND = 5;
 export const COLORS = [...LANDSCAPE.slice(0, WATER + SAND), "#adb1b4", "#93979a", "#7b7f82", "#63676a", "#4c4f52", "#36393c", LANDSCAPE[14]];
 
 /** @typedef {"grain" | "speckle" | "pebbles" | "cleavage" | "crystals" | "current"} TileKind */
+/** @typedef {CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D} Context the page's, or the worker's */
 /** @typedef {{ kind: TileKind, color: string, ink: string, light: string, seed: number, amount: number, size: number }} Texture */
 /** @typedef {{ ink: string, light: string, r: () => number, amount: number, size: number, near: number, band?: Band }} Pen (`near`: how close it's seen, for what stays as fine as the screen; `band`: where a still picture's clip lets it show) */
 /**
@@ -101,7 +102,7 @@ const GLINT = /** @type {const} */ ([[3, 0.18], [0.8, 1]]);
 /** The share of lit streaks the sun catches. */
 const CREST = 0.4;
 
-/** @type {Record<TileKind, (g: CanvasRenderingContext2D, w: number, h: number, p: Pen) => void>} */
+/** @type {Record<TileKind, (g: Context, w: number, h: number, p: Pen) => void>} */
 const TILES = {
   // The finest there is: a screen pixel each, however close the rest is seen.
   grain(g, w, h, p) {
@@ -272,7 +273,7 @@ const TILES = {
   },
 };
 
-/** A texture's grain painted over `w` by `h`. @param {CanvasRenderingContext2D} g @param {Texture} texture @param {number} w @param {number} h @param {number} near @param {Band} [band] */
+/** A texture's grain painted over `w` by `h`. @param {Context} g @param {Texture} texture @param {number} w @param {number} h @param {number} near @param {Band} [band] */
 const grained = (g, texture, w, h, near, band) => (TILES[texture.kind](g, w, h, { ...texture, near, band, r: random(texture.seed) }), (g.globalAlpha = 1));
 
 /** A texture's tile, made once for each closeness and pixel density. Its pixels to the ground's px are `a` and `d`: whole canvas pixels, so it repeats without a seam. */
@@ -308,9 +309,7 @@ export function prepare(dpr, near = 1) {
 
 /** @param {number} w @param {number} h @param {boolean} [written] its pixels set from script, so kept in memory, not on the GPU */
 function sheet(w, h, written = false) {
-  const canvas = document.createElement("canvas");
-  (canvas.width = w), (canvas.height = h);
-  return /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d", { willReadFrequently: written }));
+  return /** @type {OffscreenCanvasRenderingContext2D} */ (new OffscreenCanvas(w, h).getContext("2d", { willReadFrequently: written }));
 }
 
 /** The grain's pixels, grown to the largest asked for and kept, clear between layers. @type {ImageData | null} */
@@ -462,7 +461,7 @@ function marksFrom(near) {
 /**
  * Each painted solid in a box from −1 to 1, as what stands out of the stone. `px` is one pixel there: under about 20
  * pixels across each is only its sign.
- * @type {Record<string, (g: CanvasRenderingContext2D, px: number) => void>}
+ * @type {Record<string, (g: Context, px: number) => void>}
  */
 const SHELLS = {
   // A shell cut edgewise, as most of them lie: a thin bow, hollow side down.
@@ -526,7 +525,7 @@ const SHELLS = {
 /** Which of them, by a number in 0…1: most are shells cut edgewise, few a coil. */
 const KINDS = /** @type {[number, string][]} */ ([[0.5, "bow"], [0.78, "cup"], [0.86, "fan"], [0.9, "coil"], [0.95, "bone"], [1, "guard"]]);
 
-/** Their pictures, made once each. @type {Map<string, HTMLCanvasElement>} */
+/** Their pictures, made once each. @type {Map<string, OffscreenCanvas>} */
 const pictures = new Map();
 
 /**
@@ -575,7 +574,38 @@ const LAP = 2;
  * @typedef {{ spacing: number, x: (i: number) => number, index: (x: number) => number }} Time
  * @typedef {{ y: (level: number) => number, height: number, dpr: number, time?: Time, width?: number, x0?: number, x1?: number, near?: number, still?: boolean, lying?: boolean }} View
  * @typedef {{ time: Time, y: (level: number) => number, height: number, x0: number, x1: number, dpr: number, near: number, still: boolean }} Seen the same in the ground's own px, upright
+ * @typedef {Pick<Seen, "x0" | "x1" | "dpr" | "near" | "still">} Shown
  */
+
+/* Drawn off the page's thread. */
+
+/**
+ * A ground as it was read, all it takes to draw it, for a worker: `Ground.drawn` makes its picture, `wide` by `high` canvas pixels.
+ * @typedef {{ wide: number, high: number, matrix: [number, number, number, number, number, number], view: Shown, read: Pick<Ground, "top" | "xs" | "ys" | "count" | "gap" | "origin" | "at" | "height" | "near" | "from" | "upto" | "level"> }} Asked
+ */
+/** A ground drawn elsewhere: what was asked, and its picture. @typedef {{ asked: Asked, picture: ImageBitmap }} Ready */
+/** While a paint runs ahead: its grounds so far, those of them it has used, and the ground it stopped at. @type {{ ready: Ready[], used: Set<Ready>, asked: Asked | null } | null} */
+let ahead = null;
+/** Whether two grounds asked for are the same one: every number, name and edge of them. @param {any} a @param {any} b @returns {boolean} */
+const same = (a, b) => Object.is(a, b) || (ArrayBuffer.isView(a) ? a.length === b.length && a.every((/** @type {number} */ v, /** @type {number} */ i) => Object.is(v, b[i])) : typeof a === "object" && Object.keys(a).every((key) => same(a[key], b[key])));
+/**
+ * Runs `paint`, each ground it draws taken from `ready`, and stops it at the first that isn't there: that one is what
+ * it returns, to be drawn elsewhere and added before `paint` is run again from its start. Null once it's painted
+ * whole. What a run has no use for is let go: a ground is known by its edges, so one a hand has moved since is none.
+ * @param {Ready[]} ready @param {() => void} paint
+ */
+export function paintAhead(ready, paint) {
+  const run = (ahead = { ready, used: new Set(), asked: null });
+  try {
+    paint();
+  } catch (stopped) {
+    if (stopped !== run.asked) throw stopped;
+  } finally {
+    ahead = null;
+  }
+  for (const one of ready.splice(0)) run.asked && run.used.has(one) ? ready.push(one) : one.picture.close();
+  return run.asked;
+}
 
 export class Ground {
   /**
@@ -718,7 +748,7 @@ export class Ground {
   /**
    * One layer's marks, each following its upper edge and drawn only where the layer is thick enough to show it: what
    * the next layer would cover is never drawn.
-   * @param {CanvasRenderingContext2D} g @param {number} k @param {Mark[]} marks @param {{ ink: string, light: string }} inks @param {number} dpr
+   * @param {Context} g @param {number} k @param {Mark[]} marks @param {{ ink: string, light: string }} inks @param {number} dpr
    */
   #marks(g, k, marks, inks, dpr) {
     const xs = this.xs, ys = this.ys[k], thick = this.thick, origin = this.origin, gap = this.gap, from = this.from, upto = this.upto, left = xs[from], right = xs[upto], fine = gap < 1.5 ? 3 : 1, upright = g.getTransform();
@@ -810,7 +840,7 @@ export class Ground {
 
   /**
    * The open water down to `foot`: the water's colour, with the sun on it.
-   * @param {CanvasRenderingContext2D} g @param {Seen} view @param {number} foot
+   * @param {Context} g @param {Shown} view @param {number} foot
    */
   #open(g, { x0, x1, dpr, near, still }, foot) {
     if (still) {
@@ -824,7 +854,7 @@ export class Ground {
   }
 
   /**
-   * @param {CanvasRenderingContext2D} g @param {View} view
+   * @param {Context} g @param {View} view
    */
   draw(g, view) {
     if (!(g instanceof CanvasRenderingContext2D) || !this.levels.length) return;
@@ -845,9 +875,29 @@ export class Ground {
     g.restore();
   }
 
-  /** @param {CanvasRenderingContext2D} g @param {Seen} view */
+  /** @param {Context} g @param {Seen} view */
   #ground(g, view) {
     this.#read(view);
+    if (!ahead) return this.#paint(g, view);
+    // (Drawn on a canvas as large as this one, however little of it the ground takes: moved on a smaller one, Safari rounds its edges otherwise.)
+    const { a, b, c, d, e, f } = g.getTransform(), { width: wide, height: high } = g.canvas, { x0, x1, dpr, near, still } = view, { count, gap, origin, at, height, from, upto, level } = this;
+    const asked = /** @type {Asked} */ ({
+      wide, high, matrix: [a, b, c, d, e, f], view: { x0, x1, dpr, near, still },
+      read: { top: this.top, xs: this.xs.slice(0, count), ys: this.ys.map((edge) => edge.slice(0, count)), count, gap, origin, at, height, near, from, upto, level },
+    }), one = ahead.ready.find((one) => same(one.asked, asked));
+    if (!one) throw (ahead.asked = asked);
+    ahead.used.add(one), g.setTransform(1, 0, 0, 1, 0, 0), g.drawImage(one.picture, 0, 0);
+  }
+
+  /** The picture of a ground a paint stopped at (see `paintAhead`). @param {Asked} asked */
+  static drawn({ wide, high, matrix, view, read }) {
+    const g = sheet(wide, high), n = read.count, ground = Object.assign(new Ground(), read, { thick: new Float32Array(n), once: new Float32Array(n), sums: new Float64Array(n + 1) });
+    g.setTransform(...matrix), ground.#paint(g, view);
+    return g.canvas.transferToImageBitmap();
+  }
+
+  /** Paints the ground as last read. @param {Context} g @param {Shown} view */
+  #paint(g, view) {
     const { xs, ys, count, height } = this, { x0, x1, dpr, near, still } = view, base = this.top;
     if (count < 2) return base ? undefined : this.#open(g, view, height);
     const from = this.from, upto = this.upto;

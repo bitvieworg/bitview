@@ -24,6 +24,7 @@
     <!-- /launch -->
     <!-- modules -->
     <link rel="modulepreload" href="/bedrock/ground.js" />
+    <link rel="modulepreload" href="/studio/workers.js" />
     <link rel="modulepreload" href="/modules/bitview-charts/dates.js" />
     <link rel="modulepreload" href="/modules/bitcoin-amount/index.js" />
     <link rel="modulepreload" href="/assets/read.js" />
@@ -2255,7 +2256,8 @@
     </nav>
 
     <script type="module">
-      import { Ground, COLORS, OPEN, prepare } from "/bedrock/ground.js";
+      import { Ground, COLORS, OPEN, prepare, paintAhead } from "/bedrock/ground.js";
+      import { startWorker } from "/studio/workers.js";
       import * as dates from "/modules/bitview-charts/dates.js";
       import { usd as dollarsOf, share as percentOf } from "/modules/bitcoin-amount/index.js";
       import { json as readJson } from "/assets/read.js";
@@ -3230,8 +3232,8 @@
 
       /**
        * Painted pixels out of the screen's reach, kept so that a picture scrolled back to, or a pair pressed again, comes
-       * back with no paint: a picture's for a pair, size and theme, and the sheets laid under pictures. Past eight screens
-       * of them (95 MB on a 390 × 844 phone at 3×), the least lately used are emptied, since Mobile Safari blanks every
+       * back with no paint: a picture's for a pair, size and theme, and the sheets laid under pictures. Past six screens
+       * of them (71 MB on a 390 × 844 phone at 3×), the least lately used are emptied, since Mobile Safari blanks every
        * canvas once their total, on the page or off it, passes a limit. `drop` tells their owner.
        * @type {Map<unknown, { canvas: HTMLCanvasElement, bytes: number, drop: () => void }>}
        */
@@ -3247,7 +3249,7 @@
       /** Into the store, as its latest used. */
       const stow = (/** @type {unknown} */ key, /** @type {HTMLCanvasElement} */ canvas, drop = () => {}) => {
         take(key);
-        const bytes = canvas.width * canvas.height * 4, most = 8 * innerWidth * innerHeight * dprNow() ** 2 * 4;
+        const bytes = canvas.width * canvas.height * 4, most = 6 * innerWidth * innerHeight * dprNow() ** 2 * 4;
         stowed.set(key, { canvas, bytes, drop }), (stowedBytes += bytes);
         for (const [old, one] of stowed) {
           if (stowedBytes <= most || old === key) break;
@@ -3257,7 +3259,7 @@
 
       /**
        * A picture of the page: its box and canvas, its size and theme as last read, whether its pixels are out of date,
-       * whether it's within a screen of the screen (null until first seen), and the key of the pixels it holds (none
+       * whether it's within AHEAD of the screen (null until first seen), and the key of the pixels it holds (none
        * for one a hand moves: its pixels hang on where the hand is).
        * @typedef {{ box: HTMLElement, paint: Paint, canvas: HTMLCanvasElement, g: CanvasRenderingContext2D, handed: boolean, pair: string, slot: string, key: string,
        *   w: number, h: number, theme: [ink: string, page: string, night: boolean] | null, stale: boolean, painted: boolean, near: boolean | null, queued: boolean, signal: AbortSignal }} Picture
@@ -3289,17 +3291,21 @@
           if (p.key && stowed.get(p.key)?.canvas === p.canvas) take(p.key);
           const wide = Math.round(w * dpr), high = Math.round(h * dpr);
           if (p.canvas.width !== wide || p.canvas.height !== high) (p.canvas.width = wide), (p.canvas.height = high);
-          p.g.setTransform(dpr, 0, 0, dpr, 0, 0), p.g.clearRect(0, 0, w, h), p.paint(p.g, w, h, dpr);
+          p.g.reset(), p.g.setTransform(dpr, 0, 0, dpr, 0, 0), p.paint(p.g, w, h, dpr);
         }
         (p.key = key), (p.stale = false), (p.painted = true);
       };
 
       /** Pictures to paint before the screen is next drawn. @type {Set<Picture>} */
       const due = new Set();
+      /** How far off the screen pictures are painted ahead, in screens: at one, a phone scrolled fast without a stop showed twice as many not painted yet. */
+      const AHEAD = 2;
+      /** How far off the screen a box is, in CSS px. */
+      const farOff = (/** @type {DOMRect} */ r) => Math.max(0, -r.bottom, r.top - innerHeight);
       const ask = (/** @type {Picture} */ p) => { if (!due.size) requestAnimationFrame(flush); due.add(p); };
       /**
        * Pictures new, asked again or resized: those on the screen are painted before it is next drawn, so a press, a
-       * hand or a new width answers in that frame; those within a screen of it come a task each after, nearest first;
+       * hand or a new width answers in that frame; those within AHEAD of it come a task each after, nearest first;
        * the rest when they come that near.
        */
       const flush = () => {
@@ -3310,8 +3316,8 @@
           if (p.painted && !p.near) return false;
           const r = p.box.getBoundingClientRect();
           if (r.bottom > 0 && r.top < innerHeight) return (p.near = true);
-          const far = Math.max(0, -r.bottom, r.top - innerHeight);
-          if (p.painted || (p.near = far <= innerHeight)) soon(p, far);
+          const far = farOff(r);
+          if (p.painted || (p.near = far <= AHEAD * innerHeight)) soon(p, far);
           return false;
         });
         now.forEach(measure), now.forEach(paintOne);
@@ -3326,16 +3332,56 @@
         for (let one; (one = turns.shift()) && !one.work(); );
         if (turns.length) setTimeout(nextTurn);
       };
-      const soon = (/** @type {Picture} */ p, /** @type {number} */ far) => {
+      /** Draws the grounds of pictures not on the screen yet, off this thread: started for the first. @type {Worker | null} */
+      let drawer = null, drawerFailed = false;
+      /** @typedef {{ p: Picture, asked: import("/bedrock/ground.js").Asked, done: (picture: ImageBitmap | null) => void }} Waiting */
+      /** The grounds asked for, and the one being drawn. @type {Waiting[]} */
+      let waiting = [], drawing = /** @type {Waiting | null} */ (null);
+      const groundOf = (/** @type {Picture} */ p, /** @type {Waiting["asked"]} */ asked) => /** @type {Promise<ImageBitmap | null>} */ (new Promise((done) => { waiting.push({ p, asked, done }), drawNext(); }));
+      /** One ground at a time, the nearest to the screen first: a picture scrolled past since isn't drawn at all. */
+      const drawNext = () => {
+        if (drawing || !waiting.length) return;
+        const wanted = waiting.filter(({ p }) => p.near && !p.signal.aborted).map((one) => ({ one, far: farOff(one.p.box.getBoundingClientRect()) })).sort((a, b) => a.far - b.far).map(({ one }) => one);
+        for (const one of waiting) if (!wanted.includes(one)) one.done(null);
+        const first = wanted.shift();
+        (waiting = wanted), (drawing = first ?? null);
+        if (!first) return;
+        try {
+          if (!drawer) (drawer = startWorker(new URL("/bedrock/worker.js", location.href))), (drawer.onmessage = ({ data }) => { drawing?.done(data), (drawing = null), drawNext(); }), (drawer.onerror = drawHere);
+          drawer.postMessage(first.asked);
+        } catch {
+          drawHere();
+        }
+      };
+      /** The worker can't (startWorker says so in the console): the grounds are drawn on this thread, slower to scroll past, but there. */
+      const drawHere = () => {
+        (drawerFailed = true), drawer?.terminate();
+        for (const one of [drawing, ...waiting.splice(0)]) one?.done(null);
+        drawing = null;
+      };
+      /**
+       * A picture in its turn, painted in goes: each stops at a ground that isn't drawn yet, and the next comes once it
+       * is. `ready` are its grounds so far.
+       */
+      const soon = (/** @type {Picture} */ p, /** @type {number} */ far, /** @type {import("/bedrock/ground.js").Ready[]} */ ready = []) => {
         if (p.queued) return;
         p.queued = true;
+        const drop = () => { for (const { picture } of ready.splice(0)) picture.close(); };
+        // (Stopped before it was whole and gone by since: its canvas is let go, or a fling leaves one for each picture passed.)
+        const leave = () => { drop(); if (p.stale && !p.signal.aborted && stowed.get(p.key)?.canvas !== p.canvas) empty(p.canvas); return false; };
         inTurn(far, () => {
           p.queued = false;
-          if (p.signal.aborted || !p.stale || !p.near) return false;
-          return measure(p), paintOne(p), true;
+          if (p.signal.aborted || !p.stale || !p.near) return leave();
+          measure(p);
+          if (drawerFailed) return drop(), paintOne(p), true;
+          const asked = paintAhead(ready, () => paintOne(p));
+          if (!asked) return true;
+          p.queued = true;
+          groundOf(p, asked).then((picture) => { if (picture) ready.push({ asked, picture }); (p.queued = false), soon(p, 0, ready); });
+          return true;
         });
       };
-      /** Within a screen of the screen, or out of it: out of it, a picture's pixels go to the store, or for one a hand moves, go. */
+      /** Within AHEAD of the screen, or out of it: out of it, a picture's pixels go to the store, or for one a hand moves, go. */
       const reach = (/** @type {Picture} */ p, /** @type {boolean} */ near) => {
         if (p.near === near) return;
         p.near = near;
@@ -3347,7 +3393,7 @@
       };
       /** @type {Map<Element, Picture>} */
       const pictures = new Map();
-      const sight = new IntersectionObserver((seen) => { for (const { target, isIntersecting } of seen) { const p = pictures.get(target); if (p) reach(p, isIntersecting); } }, { rootMargin: "100% 0px" });
+      const sight = new IntersectionObserver((seen) => { for (const { target, isIntersecting } of seen) { const p = pictures.get(target); if (p) reach(p, isIntersecting); } }, { rootMargin: `${100 * AHEAD}% 0px` });
       const sized = new ResizeObserver((seen) => {
         for (const { target } of seen) {
           const p = pictures.get(target);
@@ -3359,7 +3405,7 @@
       dark.addEventListener("change", () => { for (const p of pictures.values()) (p.theme = null), redo(p); });
       /**
        * Draws on a canvas filling `box`, again at each size, when the theme turns and when one of `hands` moves, but
-       * only within a screen of the screen: further away it waits until it comes that near.
+       * only within AHEAD of the screen: further away it waits until it comes that near.
        * @param {HTMLElement} box @param {Paint} paint @param {{ on: (tell: () => void) => void }[]} [hands]
        * @returns {() => void} draws it again as it is
        */
@@ -3395,7 +3441,9 @@
             sheet = document.createElement("canvas");
             (sheet.width = Math.round(w * dpr)), (sheet.height = Math.round(h * dpr));
             const s = context(sheet);
-            s.setTransform(dpr, 0, 0, dpr, 0, 0), paint(s, w, h, dpr);
+            s.setTransform(dpr, 0, 0, dpr, 0, 0);
+            // (Stopped at a ground that isn't drawn yet, the sheet is started again with it.)
+            try { paint(s, w, h, dpr); } catch (stopped) { empty(sheet); throw stopped; }
           }
           g.drawImage(sheet, 0, 0, w, h), stow(key, sheet);
         };
@@ -3455,7 +3503,7 @@
       let away = new Map();
       const readAway = () => {
         const places = new Set([...all("main > section"), ...[...wordsGo.values()].flatMap((parts) => [...parts])]);
-        away = new Map([...places].map((place) => { const r = place.getBoundingClientRect(); return [place, Math.max(0, -r.bottom, r.top - innerHeight)]; }));
+        away = new Map([...places].map((place) => [place, farOff(place.getBoundingClientRect())]));
       };
       /**
        * A part of the page, made from what it `needs` once all of it is read, unless another build has started since. A
@@ -3935,10 +3983,12 @@
           const height = y + thick, sheet = /** @type {{ canvas: HTMLCanvasElement, dpr: number, height: number }} */ (sheets.get(w) ?? sheets.set(w, { canvas: document.createElement("canvas"), dpr: 0, height: 0 }).get(w));
           // (The sheet is kept in the store, which may empty it: then its height is 0 and it's drawn again.)
           if (sheet.dpr !== dpr || sheet.height < height) {
-            Object.assign(sheet, { dpr, height });
             const s = /** @type {CanvasRenderingContext2D} */ (sheet.canvas.getContext("2d"));
+            // (Nothing on it until the end: a paint can stop at the ground, and another picture's come before it starts here again.)
+            sheet.height = 0;
             (sheet.canvas.width = Math.round(w * dpr)), (sheet.canvas.height = Math.round(height * dpr)), s.setTransform(dpr, 0, 0, dpr, 0, 0);
             ground.draw(s, { y: (price) => (price / top) * w, width: w, height, dpr, near: 1, still: false, lying: true });
+            Object.assign(sheet, { dpr, height });
           }
           stow(sheet, sheet.canvas, () => (sheet.height = 0));
           const cut = /** @type {CanvasPattern} */ (g.createPattern(sheet.canvas, "repeat"));
