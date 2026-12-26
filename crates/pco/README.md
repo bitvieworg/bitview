@@ -1,3 +1,7 @@
+This is Bitview's own fork of [pco](https://github.com/pcodec/pcodec) 1.0.3, changed for Bitview (`PATCH.md`
+says how). It doesn't read every file that upstream's pco writes. If you want the general codec, use
+[`pco`](https://crates.io/crates/pco).
+
 <p align="center">
   <img alt="Pco logo: a pico-scale, compressed version of the Pyramid of Khafre in the palm of your hand" src="https://raw.githubusercontent.com/pcodec/pcodec/cac902e714077426d915f4fc397508b187c72380/images/logo.svg" width="160px">
 </p>
