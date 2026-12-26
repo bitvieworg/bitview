@@ -54,9 +54,9 @@ What was wrong, in every version until now:
 - `OP_RETURN` outputs by protocol (`op_return_*`: outputs, transactions, bytes, sizes and fees), and each output's
   `op_return_protocol`:
   - Bitproof counted 369 outputs up to block 981,000, none of them its own. It has 770, which counted as unknown.
-  - Cross-chain swaps' memos (`idk:to:BNB(BSC):0x…`), written since April 2025, counted as Blockstack or Eternity Wall
-    when their first letters matched. They are text. Since block 890,000 that was 149 of Blockstack's 171 outputs and
-    164 of Eternity Wall's 189.
+  - Cross-chain swaps' memos (`idk:to:BNB(BSC):0x…`), written since April 2025, counted as Blockstack, Eternity Wall or
+    Colu when their first letters matched. They are text. Since block 890,000 that was 149 of Blockstack's 171 outputs,
+    164 of Eternity Wall's 189 and 181 of Colu's 4,413.
   - Readable text of 20, 32, 34 to 37 or 80 bytes counted as a bare hash, Komodo or VeriBlock, which are told by their
     length. It is text: some 94,000 outputs up to block 981,000 (39,600, 32,400 and 22,100).
   - Eternity Wall is `EW` and a space, as it wrote it. Up to block 453,200 it has 3,715 outputs, the number published in
