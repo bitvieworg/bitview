@@ -1,8 +1,15 @@
 <!doctype html>
 <!-- (data-drawing until the page is built: home.mjs waits on it before shooting the page.) -->
-<html lang="en" data-drawing>
+<html lang="en" data-drawing data-modules-first>
   <head>
     <meta charset="utf-8" />
+    <script>
+      // The main page's first answers, asked for before the scripts are in (read.js takes each answer).
+      window.asked = {};
+      if (!/^\/miners\/[a-z0-9]/.test(location.pathname)) {
+        for (const url of [...["24h", "1w", "1m", "1y", "all"].map((frame) => `/api/v1/mining/pools/${frame}`), "/api/v1/blocks", "/api/series/bulk?series=block_pool,timestamp&index=height&start=-2800"]) (window.asked[url] = fetch(url)).catch(() => {});
+      }
+    </script>
     <script src="/assets/launch/launch.js" data-app="Miners" data-wait></script>
     <!-- launch -->
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -30,6 +37,7 @@
     <meta property="og:image:alt" content="A page of Bitview's Miners: Bitcoin's blocks and the miners that found them" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/svg+xml" href="/assets/favicon/favicon.svg" />
+    <link rel="modulepreload" href="/miners/main.js" />
     <link rel="preload" href="/assets/fonts/InterVariable.core.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/miners/fonts/BricolageGrotesque-ExtraBold.miners.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/miners/fonts/IBMPlexMono-Medium.miners.woff2" as="font" type="font/woff2" crossorigin />
@@ -382,10 +390,25 @@
     <link rel="stylesheet" href="/miners/miners.css" />
     <link rel="stylesheet" href="/miners/main.css" />
     <!-- modules -->
-    <link rel="modulepreload" fetchpriority="low" href="/assets/read.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/miners/kit.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/assets/pools/logos.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/miners/data.js" />
+    <link rel="modulepreload" href="/assets/read.js" />
+    <link rel="modulepreload" href="/miners/kit.js" />
+    <link rel="modulepreload" href="/assets/pools/logos.js" />
+    <link rel="modulepreload" href="/miners/data.js" />
+    <link rel="modulepreload" href="/miners/belt.js" />
+    <link rel="modulepreload" href="/miners/choices.js" />
+    <link rel="modulepreload" href="/miners/lists.js" />
+    <link rel="modulepreload" href="/miners/half.js" />
+    <link rel="modulepreload" href="/miners/months.js" />
+    <link rel="modulepreload" href="/assets/pools/names.js" />
+    <link rel="modulepreload" href="/miners/order.js" />
+    <link rel="modulepreload" href="/miners/money.js" />
+    <link rel="modulepreload" href="/miners/parts.js" />
+    <link rel="modulepreload" href="/miners/chart.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/dates.js" />
+    <link rel="modulepreload" href="/assets/pools/places.js" />
+    <link rel="modulepreload" href="/modules/bitview-motion/reduced.js" />
+    <link rel="modulepreload" href="/miners/members.js" />
+    <link rel="modulepreload" href="/miners/reach.js" />
     <!-- /modules -->
     <script type="module" src="/miners/app.js"></script>
     <!-- place -->
