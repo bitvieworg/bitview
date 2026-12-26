@@ -9499,10 +9499,10 @@ const _SeriesTree = _s({
  * @extends BitviewClientBase
  */
 class BitviewClient extends BitviewClientBase {
-  VERSION = "v2026.12.4";
+  VERSION = "v2026.12.5";
 
   /** The client's content stamp: the SHA-256 of `core.js`, then this file with this value empty, so any other byte of either changes it. */
-  static HASH = "0d4643c55e82835bc875d75ee8898969a4923fe636698b047d87b6837df3c55e";
+  static HASH = "44a638cc163dc22551666293db87b0cf311d9fdfaa6db14d02295536b535934a";
 
   INDEXES = /** @type {const} */ ([
     "minute10",
