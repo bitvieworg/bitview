@@ -3,12 +3,13 @@
 // what it is. The same files and the same figures as Home's (posters/, titles/, lines.js), a blog post's pencils drawn to its numbers (pencils/); how each lies is share.css. Loaded only
 // where a card is made (data-card, docs/share-cards.md): a visitor's page never asks for it.
 import { dollars } from "/gain-loss/words.js";
+import { least } from "/settled/words.js";
 import { figures, plan } from "./lines.js";
 import look from "./share.css" with { type: "css" };
 
 /**
  * What a card says: its figure and, where they have one, the line under it, which goes on from it as one sentence, and words over it (`lead`), which it ends or goes on, its name where it isn't its page's title (none: ""), its pencils where its picture is a row of them, the day its figure is of where that isn't today, and which of its pictures that day asks for where it has several (`view`, a class for share.css).
- * @typedef {{ figure: string, line?: string, lead?: string, name?: string, row?: import("./pencils/draw.js").Row, day?: string, view?: string }} Said
+ * @typedef {{ figure: string, line?: string, lead?: string, name?: string, row?: import("./pencils/draw.js").Row, day?: string, view?: string }} Said (words between two * stand out: b)
  * What a post says on it (scripts/blog.mjs, from its file): its figure, which is the red pencil's, and its line as written, its day, and its pencils.
  * @typedef {{ figure: string, line: string, day: string, row: import("./pencils/draw.js").Row }} Post
  * What Stack's plan came to, as its page opens (stack/index.html).
@@ -33,6 +34,8 @@ const CARDS = {
   stack: async (own) => { const { worth, spent } = /** @type {Plan} */ (own); return { lead: `${plan("four", "bitcoin’s big")}, is now worth`, figure: worth, line: `${spent} went in` }; },
   // (The larger of the two leads, and the hill and the crater are drawn to them.)
   "gain-loss": async () => { const got = await figures("gain-loss"); if (!got) return null; const [gained, lost, view] = got, [more, less] = [{ sum: gained, way: "gained" }, { sum: lost, way: "lost" }].sort((a, b) => b.sum - a.sum); return { figure: dollars(more.sum), line: `${more.way} in a day by bitcoins that moved. Others ${less.way} ${dollars(less.sum)}`, view }; },
+  // (Its key stands over the salt; the least, in orange as its heaps, is never left out.)
+  settled: async () => { const got = await figures("settled"); return got && { lead: "Each heap\na trillion", figure: got[0], line: `by bitcoin since 2009\n*At least ${least}* of it reached a different address` }; },
   // (Counted by Studio in its own list of charts, which it makes from what the server has. Asked of its global: named here, its app would be in the import map of every page with a card.)
   studio: async () => ({ figure: (await /** @type {any} */ (globalThis).studio.charts()).toLocaleString("en-US"), line: "Bitcoin charts\nready to open, or make your own" }),
   // (The newest post's.)
@@ -53,7 +56,11 @@ async function lay(app, own) {
   const said = await CARDS[app](own);
   if (!said) throw new Error(`${app}: no figure today for its card`);
   document.adoptedStyleSheets.push(look);
-  const card = document.createElement("div"), part = (/** @type {string} */ tag, /** @type {string} */ words) => Object.assign(document.createElement(tag), { textContent: words });
+  const card = document.createElement("div"), part = (/** @type {string} */ tag, /** @type {string} */ words) => {
+    const element = document.createElement(tag);
+    element.append(...words.split("*").map((run, i) => (i % 2 ? part("b", run) : run)));
+    return element;
+  };
   card.id = "share-card", card.className = `${app} ${said.view ?? ""}`;
   const called = said.name ?? document.title.replace(/ · Bitview$/, "");
   if (called) {

@@ -169,6 +169,19 @@ body > :not(#share-card) {
   .art path:last-child { fill: #f27f6d !important; }
   p { left: 716px; width: 424px; }
 }
+/* The salt across the card, the words on the bare ground over it: the second line in the orange of its heaps. */
+#share-card.settled {
+  --poster: url("/assets/home/posters/settled-wide.webp");
+  --at: 0 0; --words: #2f1025; --face: Hanken; --left: 65px; --room: 1075px;
+  --name: 32px; --tall: 64px; --figure: 98px; --large: 137px; --hang: -5px; --small: 38px; --line: 230px; --lines: 108px; --lead: 508px; --leads: 88px;
+
+  strong, b, .lead { font-family: Yeseva; font-weight: 400; }
+  p { white-space: pre-line; }
+  p:not(.lead) { color: #983200; font-size: 35px; }
+  p:not(.lead)::first-line { color: var(--words); }
+  b { font-size: 50px; }
+  .lead { left: 944px; width: 196px; }
+}
 /* The desk's lights and knobs under the words, the dark room above them drawn out. */
 #share-card.studio {
   --poster: url("/assets/home/posters/studio-broad.webp");
