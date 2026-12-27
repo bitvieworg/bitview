@@ -163,6 +163,10 @@ main.miners .panel {
 /* The opening: how many blocks the past hour had, over the row of them. */
 .opening {
   margin-top: clamp(6px, 2svh, 26px);
+  /* (A feed keeps a share card for days, so it shows no block of this hour.) */
+  [data-card] & {
+    display: none;
+  }
   .pace {
     display: flex;
     flex-wrap: wrap;
