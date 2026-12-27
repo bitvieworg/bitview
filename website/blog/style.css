@@ -32,8 +32,8 @@
   --line: light-dark(rgb(17 18 22 / 0.3), rgb(242 240 236 / 0.3));
 }
 @media (prefers-color-scheme: dark) { :root { --thin: 30; } }
-/* The index's share card (scripts/home.mjs sets data-card): its picture on Home, with the newest post's figure (assets/home/share.js). */
-[data-card]:has(.index) { --card: own; --card-dated: yes; }
+/* Its share cards (scripts/home.mjs sets data-card), a post's and the index's: the blog's picture on Home with the post's figure, on the index the newest's, and that post's day (assets/home/share.js). */
+[data-card] { --card: own; }
 * { box-sizing: border-box; }
 html { background: var(--paper); }
 body { margin: 0; background: var(--paper); color: var(--text); font: calc(380 - var(--thin)) 18px/1.62 var(--serif); font-optical-sizing: auto; -webkit-text-size-adjust: none; }

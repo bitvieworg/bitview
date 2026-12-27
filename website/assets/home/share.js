@@ -7,10 +7,10 @@ import { figures } from "./lines.js";
 import look from "./share.css" with { type: "css" };
 
 /**
- * What a card says: its figure, the line under it, which goes on from it as one sentence, and, where they have one, words over it that go on from its name (`lead`); `sunk`: the day asks for its other picture.
- * @typedef {{ figure: string, line: string, lead?: string, sunk?: boolean }} Said
- * What a post says on it (scripts/blog.mjs, from its file): its figure as written, its line, and, for a figure of the post's own day, the series it is read from again.
- * @typedef {{ figure: string, line: string, id?: string, format?: string }} Post
+ * What a card says: its figure, the line under it, which goes on from it as one sentence, and, where they have one, words over it that go on from its name (`lead`), its name where it isn't its page's title, and the day its figure is of where that isn't today; `sunk`: the day asks for its other picture.
+ * @typedef {{ figure: string, line: string, lead?: string, name?: string, day?: string, sunk?: boolean }} Said
+ * What a post says on it (scripts/blog.mjs, from its file): its figure and its line as written, and its day, which the figure is of.
+ * @typedef {{ figure: string, line: string, day: string }} Post
  * What Stack's plan came to, as its page opens (stack/index.html).
  * @typedef {{ worth: string, spent: string }} Plan
  * @type {Record<string, (own?: Post | Plan) => Promise<Said | null | undefined>>}
@@ -31,12 +31,10 @@ const CARDS = {
   stack: async (plan) => { const { worth, spent } = /** @type {Plan} */ (plan); return { lead: "$100 a week for four years on the smart plan is now worth", figure: worth, line: `${spent} went in, much of it saved up for when bitcoin is low` }; },
   // (Counted in its own list of charts, which it makes from what the server has.)
   studio: async () => ({ figure: (await (await import("/studio/app.js")).loadPresets()).length.toLocaleString("en-US"), line: "Bitcoin charts\nready to open, or make your own" }),
-  // (The newest post's. Its sentence's first word is its figure, whatever unit follows: "1.07M", "BTC hasn’t moved since 2009".)
+  // (A post's, on the Blog's the newest's. Its sentence's first word is its figure, whatever unit follows: "1.07M", "BTC hasn’t moved since 2009".)
   blog: async (post) => {
-    const { figure, line, id, format: as = "" } = /** @type {Post} */ (post);
-    const now = id && (await import("/blog/format.js")).format(as)((await json(`/api/series/${id}/day1?start=-2`)).data.findLast(Number.isFinite));
-    const [, first, rest] = /** @type {RegExpExecArray} */ (/^(\S+) (.+)$/.exec(`${now || figure} ${line}`));
-    return { figure: first, line: rest };
+    const { figure, line, day } = /** @type {Post} */ (post), [, first, rest] = /** @type {RegExpExecArray} */ (/^(\S+) (.+)$/.exec(`${figure} ${line}`));
+    return { name: "Blog", figure: first, line: rest, day };
   },
 };
 
@@ -50,7 +48,8 @@ export async function share(app, own) {
   card.innerHTML = title;
   // (Lettering, not words: its label is what a check of the card reads.)
   const name = /** @type {SVGElement} */ (card.firstElementChild);
-  name.removeAttribute("aria-hidden"), name.setAttribute("aria-label", document.title.replace(/ · Bitview$/, ""));
+  name.removeAttribute("aria-hidden"), name.setAttribute("aria-label", said.name ?? document.title.replace(/ · Bitview$/, ""));
+  if (said.day) document.documentElement.style.setProperty("--card-dated", said.day);
   const figure = part("strong", said.figure), line = part("p", said.line), lead = said.lead ? [Object.assign(part("p", said.lead), { className: "lead" })] : [];
   card.append(...lead, figure, line);
   document.body.append(card);

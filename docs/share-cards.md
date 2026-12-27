@@ -17,8 +17,9 @@ A page's card mode is that card's only definition.
 - **Pages with a picture on Home** (Never, Miners, Blog, Exposed, Bottoms, Growth, Midlines, Pendulum, Stack, Studio's first page). Their card is that picture:
   `website/assets/home/share.js` lays Home's poster, its lettering, one of Home's figures (Stack: the figure its page opens with) and a line over the page, and `share.css` names the poster and says where each
   lies. `posters/NAME-wide.webp` is the scene drawn again for a wide frame, the thing on one side and quiet room for the words on the other (Home may take it too). Figure and
-  line read as one sentence, and one about money says what has happened, never what will. The Blog's are its newest post's: the `<p class="card">` every post carries (`scripts/blog.mjs`
-  says how it is written, and refuses a post without one or with one too long for the card). The page's
+  line read as one sentence, and one about money says what has happened, never what will. A blog post's are its `<p class="card">` (`scripts/blog.mjs`
+  says how it is written, and refuses a post without one, with one too long for the card, or with a figure of another day than its own), and its card is dated the
+  post's day (`--card-dated: 2026-12-25`), not the day it is made; the Blog's card is its newest post's. The page's
   script asks for it only under `data-card`, so a visitor never loads it. Another page joins with a row in each file, the
   call in its script, `--card: own` and `own` in `cards.json`. Studio's desk has the dark room over it
   drawn out for the words (`--slice`, `--drawn`). A page of the same app that is still shot as it opens (a

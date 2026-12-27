@@ -726,8 +726,8 @@ const TOUCH_ICONS = ["apple-touch-icon.png", "apple-touch-icon-precomposed.png"]
 
 /** Every page's share card's making (assets/cards/NAME.jpg, made with --pictures; with the brand, not in the page's
  * folder, which a server route can shadow, as /api/ is the API's), by its folder: each app's in website/assets/cards.json,
- * and every other page whose og:image names its folder's card (a blog post's, assets/cards/blog/SLUG.jpg), a plain crop
- * of it as it opens. bitviewd makes its cards on demand by the same (`pages` in bitview_website's cards.rs); card.js's
+ * and every other page whose og:image names its folder's card (a blog post's, assets/cards/blog/SLUG.jpg), its page's
+ * own card where it styles one, else a plain crop of it as it opens. bitviewd makes its cards on demand by the same (`pages` in bitview_website's cards.rs); card.js's
  * `finish` says what `own` and `draws` mean. */
 const CARDS = {
   ...Object.fromEntries(readdirSync(SITE, { recursive: true, encoding: "utf8" })

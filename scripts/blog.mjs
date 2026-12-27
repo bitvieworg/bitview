@@ -31,12 +31,12 @@
 //                                                 line and it are its X post's text (post-format.mjs's xPost), SHORT
 //                                                 characters at most; it is also the description and the feed's
 //                                                 summary; every number in it, or in the title, is one its body writes
-//   <p class="card"><data …>70.3%</data> of all bitcoin …</p>   its words on the blog's share card while it is the newest
-//                                                 (assets/home/share.js): the figure that best makes someone want to
-//                                                 read it, one the post writes, and what follows it, as one sentence in
-//                                                 plain words, CARD characters at most after the figure. The figure is
-//                                                 read again as the card is made when it is a value on the post's own
-//                                                 day, so the words after it are ones that stay true as it moves
+//   <p class="card"><data …>70.3%</data> of all bitcoin …</p>   its words on its share card, and on the blog's while it is
+//                                                 the newest (assets/home/share.js): the figure that best makes someone
+//                                                 want to read it, one the post writes, and what follows it, as one
+//                                                 sentence in plain words, CARD characters at most after the figure. The
+//                                                 card is dated the post's day, so the figure is that day's: a value on
+//                                                 it, or a change up to it
 //   <ul class="updates"><li><time datetime="2026-12-14">Dec 14</time> What changed.</li></ul>   once updated, newest first
 //   <bitview-chart …>…</bitview-chart>            the lead chart, first, its claim its figure
 //   …the body: <p>, <h2> (each starts a part, its chart if any right after it), <bitview-chart>…
@@ -255,7 +255,7 @@ function read(file) {
   if (rest.trim()) wrong(`text outside a block: "${rest.trim().slice(0, 60)}"`);
   if (h1?.tag !== "h1" || time?.tag !== "time" || time.attrs.class !== "published" || summary?.tag !== "p" || summary.attrs.class !== "summary")
     return wrong(`it doesn't start <h1>, <time class="published">, <p class="summary">`), null;
-  if (card?.tag !== "p" || card.attrs.class !== "card") return wrong(`no <p class="card"> after its summary: the one line written for the blog's share card, "<data …>its figure</data> and what follows it"`), null;
+  if (card?.tag !== "p" || card.attrs.class !== "card") return wrong(`no <p class="card"> after its summary: the one line written for its share card, "<data …>its figure</data> and what follows it"`), null;
   const published = time.attrs.datetime ?? "", title = plain(h1.inner), short = plain(summary.inner);
   if (!/^[a-z0-9-]+$/.test(slug)) wrong(`its name "${slug}" isn't an address (a-z, 0-9, -)`);
   if (elements(h1.inner, "*").list.length) wrong("its <h1> is its title: text alone");
@@ -316,10 +316,10 @@ function read(file) {
   } catch (error) {
     wrong(`the lead chart's note "${lead.attrs.note}": ${/** @type {Error} */ (error).message}`);
   }
-  // (Read again as the card is made: a value on the post's own day. One of another day, or between two, is what it was.)
-  const [, cardId = null] = new RegExp(`^(${ID})@${published}$`).exec(shown.attrs["value-of"] ?? "") ?? [];
+  const cardOn = shown.attrs["value-of"] ?? "";
+  if (!cardOn.endsWith(`@${published}`) && !cardOn.endsWith(`..${published}`)) wrong(`its card's figure is ${cardOn}; the card is dated ${published}: a value on that day, or a change up to it`);
   return {
-    slug, path, todos, card: { figure: plain(shown.inner), line: cardLine, ...(cardId && { id: cardId, format: shown.attrs.format }) }, datas, x: xId, title, published, summary: summary.inner, short, updates, updated: updates[0]?.date ?? published, blocks: post,
+    slug, path, todos, card: { figure: plain(shown.inner), line: cardLine, day: published }, datas, x: xId, title, published, summary: summary.inner, short, updates, updated: updates[0]?.date ?? published, blocks: post,
     lead: { ...lead.attrs, id, name: lead.attrs.names?.split("|")[0] ?? "", then: NaN, thenText: claim.text, claim: lead.inner, note },
     minutes: Math.ceil(plain(post.map((b) => b.whole).join(" ")).split(" ").length / PACE),
   };
@@ -546,6 +546,10 @@ const sinceLine = (p, written) => {
 };
 /** The way back, last before the footer: the index, the one list, at this post's row. @param {{ slug: string }} p */
 const back = (p) => `<p class="back"><a href="/blog/#${p.slug}"><span aria-hidden="true">←</span> All posts</a></p>`;
+/** What a page's script does first where its share card is made: a post's card laid over it. @param {Post} p */
+const carded = (p) => `if ("card" in document.documentElement.dataset) await (await import("/assets/home/share.js")).share("blog", ${JSON.stringify(p.card).replaceAll("<", "\\u003c")});`;
+/** What a page's share card shows, for who can't see it. @param {Post} p */
+const altOf = (p) => `Blog: a row of pencils, the last one red, and the words “${p.card.figure} ${p.card.line}”`;
 /** A post's share card: its folder's, made by the share-card pipeline (home.mjs --pictures, bitviewd on demand). @param {Post} p */
 const cardOf = (p) => `${ORIGIN}/assets/cards/blog/${p.slug}.jpg`;
 // (A card no post names goes; other files there, a Finder's .DS_Store say, aren't cards.)
@@ -582,7 +586,7 @@ for (const p of posts) {
   const meta = [`<time datetime="${p.published}">${dated(p.published)}</time>`, `${p.minutes} min`, ...(p.x ? [`<a href="${onX(p.x)}">On X</a>`] : []), ...(p.updates.length ? [`<a class="to-update" href="#update">Updated ${monthDay(p.updated)}</a>`] : [])].join(" · ");
   put(path, `<!doctype html>
 <html lang="en" data-drawing data-modules-first>
-  ${head({ title: p.title, description: p.short, url, type: "article", image: cardOf(p), alt: p.lead.label, post: p })}
+  ${head({ title: p.title, description: p.short, url, type: "article", image: cardOf(p), alt: altOf(p), post: p })}
   <body>
     <div class="page">
       ${masthead(false)}
@@ -598,6 +602,7 @@ ${parts.map((part) => `          <section class="part">${part.heading}${part.cha
     <!-- word --><!-- /word -->
     <script type="module">
       import { article } from "/blog/blog.js";
+      ${carded(p)}
       await article();
     </script>${listed(p) ? `
     <noscript><!-- page-info-body --><!-- /page-info-body --></noscript>` : ""}
@@ -643,7 +648,7 @@ const stream = posts.flatMap((p, i) => {
 const indexPath = "website/blog/index.html";
 put(indexPath, `<!doctype html>
 <html lang="en" data-drawing data-modules-first data-no-sections>
-  ${head({ title: "Blog", description: ABOUT, url: `${ORIGIN}/blog/`, type: "website", image: `${ORIGIN}/assets/cards/blog.jpg`, alt: "Blog: a row of pencils, the last one red, and the figure of the newest post" })}
+  ${head({ title: "Blog", description: ABOUT, url: `${ORIGIN}/blog/`, type: "website", image: `${ORIGIN}/assets/cards/blog.jpg`, alt: altOf(posts[0]) })}
   <body>
     <div class="page index">
       ${masthead(true)}
@@ -657,7 +662,7 @@ ${stream.map((li) => `          ${li}\n`).join("")}        </ul>
     <!-- word --><!-- /word -->
     <script type="module">
       import { index } from "/blog/blog.js";
-      if ("card" in document.documentElement.dataset) await (await import("/assets/home/share.js")).share("blog", ${JSON.stringify(posts[0].card).replaceAll("<", "\\u003c")});
+      ${carded(posts[0])}
       await index();
     </script>
   </body>
