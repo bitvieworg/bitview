@@ -29,6 +29,7 @@ export const POSTERS = {
   "any-second-now": { see: { tall: [0.14, 0.07, 0.86, 0.6], wide: [0.55, 0.06, 0.9, 0.7] } },
   globe: { see: { tall: [0.15, 0, 0.95, 0.7], wide: [0.24, 0.02, 0.92, 0.86] }, views: ["globe-china", "globe-america", "globe"] },
   satoshi: { see: { tall: [0.22, 0.07, 0.75, 0.54], wide: [0.56, 0.05, 0.84, 0.7] }, ink: "day" },
+  settled: { see: { tall: [0.09, 0.07, 0.975, 0.565] }, ink: "day" },
   hourglass: { see: { tall: [0.27, 0.05, 0.73, 0.71] }, ink: "lit", lies: true },
   calendar: { see: { tall: [0.05, 0.02, 0.95, 0.735], wide: [0.49, 0.04, 0.965, 0.92] } },
   oops: { see: { tall: [0.15, 0, 0.97, 0.59] }, ink: "day" },
@@ -70,7 +71,7 @@ export const ROWS = [
   { id: "data", name: "Dig into the data", kind: "wide", apps: ["studio", "catalog", "blog"] },
   { id: "answers", name: "Quick answers", kind: "small", apps: ["explorer", "tide", "size", "rate", "stack", "oracle"] },
   { id: "coins", name: "Who holds, who spends", kind: "pairs", apps: ["gain-loss", "lost", "exposed", "patina", "distribution", "trail"] },
-  { id: "history", name: "Since 2009", kind: "large", apps: ["satoshi", "hourglass", "calendar", "oops", "vintages"] },
+  { id: "history", name: "Since 2009", kind: "large", apps: ["settled", "satoshi", "hourglass", "calendar", "oops", "vintages"] },
 ];
 /** Those over the page's whole width. */
 const WHOLE = new Set(ROWS.filter(({ kind }) => kind === "two" || kind === "pairs").map(({ apps }) => apps[0]));
@@ -158,7 +159,7 @@ export function rows({ ten, above, begins, pins, named, said, view, figures, tit
     let count = 1, x = 0, strong = false;
     for (const part of text.split(/(<\/?b>)/)) {
       if (/^<\/?b>$/.test(part)) { strong = part === "<b>"; continue; }
-      for (const [word] of part.matchAll(/\S+\s*/g)) {
+      for (const [word] of part.matchAll(/[^ ]+ */g)) {
         if (x && x + wide(word.trimEnd(), strong) * size > room * 0.95) count++, (x = 0);
         x += wide(word, strong) * size;
       }
