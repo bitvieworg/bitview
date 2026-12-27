@@ -40,7 +40,7 @@ export const days = async () => /** @type {(number | null)[]} */ ((await json("/
 /** The plan Stack's page opens with, as its card here and its share card both say it. @param {string} years @param {string} which */
 export const plan = (years, which) => `$100 a week for ${years} years, much of it held back for ${which} drops`;
 
-/** @typedef {{ asks: string, says: string | ((...v: any[]) => string), read?: () => Promise<any[] | null>, else?: string }} Line `else` left out: its question */
+/** @typedef {{ asks: string, says: string | ((...v: any[]) => string), tells?: string | ((...v: any[]) => string), read?: () => Promise<any[] | null>, else?: string }} Line `tells`: what stands on top of Home, where that is another sentence; `else` left out: its question */
 /** @type {Record<string, Line>} */
 export const LINES = {
   price: { asks: "Is bitcoin cheap right now?", says: (p) => `Is ${p} cheap for a bitcoin?`, read: async () => [usd(await price())] },
@@ -67,8 +67,8 @@ export const LINES = {
   pendulum: { asks: "Is the market fearful or hopeful?", says: (at) => `*${at}_ of 100_* for mood, ${at === 50 ? "halfway" : `closer to ${at < 50 ? "fear" : "hope"}`}`, read: async () => [Math.round(await day("mobile_pendulum_index"))] },
   explorer: { asks: "When will my payment go through?", says: (cost) => `*${cost.replace("under ", "_under _")}* to send a payment`, read: async () => { const [fees, p] = await Promise.all([json("/api/v1/fees/precise"), price()]), cost = usualFee(fees) * p; return [cost < 0.005 ? "under $0.01" : usd(cost, 2)]; } },
   tide: { asks: "Which payments go through next?", says: (many) => `*${many}* payments waiting`, read: async () => [whole.format(sure((await json("/api/mempool")).count, "count"))] },
-  // (No figure to read: the picture is drawn to its price.)
-  size: { asks: "How big is one bitcoin?", says: "If *$10* is a pea, a bitcoin is an orange" },
+  // (No figure to read: the picture is drawn to its price. $10 of a $49,583 bitcoin is one part in 4,958, a ball 17 times less wide: beside an orange of 8 cm, 4.7 mm. It stays a peppercorn from $30,000 a bitcoin, 5.6 mm, to $150,000, 3.2 mm; a pea is 8.)
+  size: { asks: "How big is one bitcoin?", says: "If *$10* is a peppercorn, a bitcoin is an orange" },
   oracle: { asks: "What is one bitcoin worth?", says: (p) => `*${p}* for one bitcoin`, read: async () => [usd(await price())] },
   // (Its board shows the figure: here it is only heard, home.css.)
   rate: { asks: "How much bitcoin is $100?", says: (much) => `*${much}* What $100 buys in bitcoin`, read: async () => [(100 / (await price())).toPrecision(3)] },
@@ -78,7 +78,7 @@ export const LINES = {
   // (The fewest that have half of the week's blocks together, as its page lights them.)
   miners: { asks: "Who mines bitcoin?", says: (who, part) => `*${part}* of the week’s new bitcoin, made by ${who}`,
     read: async () => { const { blockCount: all, pools } = await json("/api/v1/mining/pools/1w"), half = reach(pools.map((/** @type {{ slug: string, blockCount: number }} */ { slug, blockCount }) => ({ slug, blocks: blockCount })), all); return half ? [half.count === 1 ? "1 mining group" : `${half.count} mining groups`, percent(half.sum / all), pools.filter((/** @type {{ slug: string }} */ { slug }) => slug !== "unknown").slice(0, 3).map((/** @type {{ name: string, blockCount: number }} */ { name, blockCount }) => [name, percent(blockCount / all)])] : null; } },
-  "any-second-now": { asks: "When does the next block come?", says: (wait) => `*${wait === "under a minute" ? "_under _1_ minute_" : wait.replace(/ (.*)/, "_ $1_")}* since the last block`,
+  "any-second-now": { asks: "When does the next block come?", tells: "A new block comes about every 10 minutes", says: (wait) => `*${wait === "under a minute" ? "_under _1_ minute_" : wait.replace(/ (.*)/, "_ $1_")}* since the last block`,
     read: async () => { const minutes = Math.max(0, Math.floor((Date.now() / 1000 - (await json(NEWEST)).data.at(-1)) / 60)); if (!(minutes <= 240)) throw new Error("the server is behind"); return [minutes < 1 ? "under a minute" : minutes === 1 ? "1 minute" : `${minutes} minutes`]; } },
   // (Founded, as its page says: a group's country says nothing of where its machines stand. A third country has no picture of its own: the sentence then names none.)
   globe: { asks: "Where did mining groups start?", says: (part, whose) => `*${part}* made by groups founded in ${whose}`,
@@ -117,8 +117,8 @@ export const LINES = {
 };
 /** Its figures, for a picture drawn from them; `null` on a day without one. @param {string} app */
 export const figures = (app) => LINES[app].read?.();
-/** Its sentence with these figures, as HTML. @param {string} app @param {any[] | null | undefined} got */
-export function sentence(app, got) {
-  const { asks, says } = LINES[app], text = typeof says === "string" ? says : got ? says(...got) : LINES[app].else ?? asks;
+/** Its sentence with these figures, as HTML. @param {string} app @param {any[] | null | undefined} got @param {boolean} [top] on top of Home */
+export function sentence(app, got, top = false) {
+  const { asks, tells } = LINES[app], says = (top && tells) || LINES[app].says, text = typeof says === "string" ? says : got ? says(...got) : LINES[app].else ?? asks;
   return text.replace(/^\*(.+?)\*/, "<b>$1</b>").replace(/\*(.+?)\*/g, "<strong>$1</strong>").replace(/_(.+?)_/g, "<small>$1</small>");
 }

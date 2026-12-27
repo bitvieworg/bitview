@@ -1,6 +1,6 @@
 // @ts-check
 // The big place runs by itself, app after app, each for its turn (turn.js); a swipe comes at any time and begins the turn of the app it brings.
-import { BIG, enliven, pause, sharpen, sky, still } from "./page.js";
+import { BIG, enliven, pause, whole } from "./page.js";
 import { broad, night, say, turn, unload, wanted } from "./turn.js";
 
 /** @param {HTMLElement} big @param {HTMLElement} under the strip of pills and the button @param {MediaQueryList} reduced @param {Promise<any>} first what must be there before the pictures beside the one in front are asked for (a swipe asks for them at once) */
@@ -17,7 +17,7 @@ export function hero(big, under, reduced, first) {
     over = due = false;
     bring(front); if (!melts.length) around();
     now = turn(pic(front), BIG[front], {
-      pill: find("b", pills[front]),
+      pill: find("b", pills[front]), stands: first,
       over: () => { over = true; settle(); },
     });
     go();
@@ -31,7 +31,7 @@ export function hero(big, under, reduced, first) {
   /** The pictures one may come to next: here before they are asked for, but not while one gives way: it takes those frames. */
   const around = () => first.then(() => { for (const i of [after(front), front - 1]) bring(i); });
   /** Behind a phone's clock the page goes on as the picture begins, until its picture has passed under the clock: further down an iPhone shows this colour wherever it hasn't drawn the page yet. */
-  const behind = () => { document.documentElement.style.backgroundColor = atTop ? sky(BIG[front]) : ""; };
+  const behind = () => { const [day, night] = ["day", "night"].map((when) => scenes[front].style.getPropertyValue(`--${when}-sky`)); document.documentElement.style.backgroundColor = atTop ? `light-dark(${day}, ${night})` : ""; };
   const paused = () => wanted.is === "none";
   /** The keyboard is in it: it stands, so that Enter opens what one has read. (Asked of the page each time: an arrow that goes off under the keyboard tells nobody.) */
   const focused = () => big.querySelector(":focus-visible") !== null;
@@ -43,7 +43,7 @@ export function hero(big, under, reduced, first) {
     else if (due) { ready = false; begin(); draw(); }
     else if (over && !finger && !paused()) next();
   }
-  function bring(/** @type {number} */ i) { if (scenes[i] && !scenes[i].querySelector("picture")) pic(i).insertAdjacentHTML("afterbegin", still(BIG[i])); if (scenes[i]) enliven(pic(i)); }
+  function bring(/** @type {number} */ i) { if (scenes[i] && !scenes[i].querySelector("picture")) whole(pic(i)); if (scenes[i]) enliven(pic(i)); }
 
   /** By itself nothing travels: the one gives way where it stands. */
   const next = () => melt(after(front));
@@ -114,7 +114,7 @@ export function hero(big, under, reduced, first) {
   // (A finger that lands before it is up: now. Made with its first movement, the next picture came three frames after its words, and at once.)
   shows.addEventListener("touchstart", () => { clearTimeout(soon); if (!ready) { ready = true; draw(); } }, { passive: true });
   /** What is out of reach gives its memory back, its picture too: an open Duo held 60 MB more with every app that had passed. (Not one that still clears: it would be seen to jump.) */
-  const tidy = () => scenes.forEach((_, i) => { if (i !== front) unload(pic(i)); if (Math.abs(i - front) > 1 && i !== after(front)) pic(i).replaceChildren(); });
+  const tidy = () => scenes.forEach((_, i) => { if (i !== front) unload(pic(i)); if (Math.abs(i - front) > 1 && i !== after(front)) for (const it of pic(i).querySelectorAll("picture, .over")) it.remove(); });
   shows.addEventListener("scrollend", () => {
     if (melts.length) return;
     raise();
@@ -146,5 +146,5 @@ export function hero(big, under, reduced, first) {
   for (const it of [night, broad]) it.addEventListener("change", begin);
   new ResizeObserver(() => { if (shows.clientWidth !== width) (width = shows.clientWidth), (shows.scrollLeft = front * width); }).observe(shows);
   draw();
-  first.then(() => sharpen(pic(0), BIG[0]));
+  first.then(() => { if (pic(0).querySelector("picture")) whole(pic(0)); });
 }

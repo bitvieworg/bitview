@@ -1,7 +1,7 @@
 // Home and what hangs on the list of apps. Home is written here (website/index.html: its <style id="rows">, its <main> and the
 // lists at its end), whole before any script: the rows and the posters from home-rows.mjs, their sizes, colours and small copies
 // from home-pictures.mjs (it also draws the numbers of the ten opened most, home-top.json, behind what stands in front in their
-// pictures), the top from assets/home/page.js, each name from its app's own page, each line from lines.js with the
+// pictures), the top from home-big.mjs, each name from its app's own page, each line from lines.js with the
 // figures the server gives, read as a visitor's browser reads them (kept in home-figures.json, which --check writes the page
 // with), and the foot from foot.js. Checked: every page in the repository on it, every picture, title and film it asks for there
 // and none beside them; every Studio address any page links to (Studio's facts), every series of the server's in the Catalog and none that has gone, the pool logos' list
@@ -36,6 +36,7 @@ import { feesSince } from "../website/oops/fees.js";
 import { BLOCK_NAMES, FALLBACKS, REMAKE, launchOf, movedOf, pageAddress, pageFaces, sectionsOf, tags, withBlocks, withoutFallbacks } from "./page-blocks.mjs";
 import { everyApp } from "./home-index.mjs";
 import { postersIn } from "./home-pictures.mjs";
+import { BIG, PLACES, big, both, chosen, logo } from "./home-big.mjs";
 import { APPS, POSTERS, drawnOnce, proportions, rows } from "./home-rows.mjs";
 import { ROOM_PAGE, withPapers, withRoom } from "./exposed-room.mjs";
 import { LEGAL, withLegal } from "./legal.mjs";
@@ -81,7 +82,7 @@ const plain = (/** @type {string} */ text, /** @type {string} */ where) =>
 const escape = (/** @type {string} */ text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 // (Home's modules import as the browser does, from the site's root.)
 Bun.plugin({ name: "site", setup(build) { build.onResolve({ filter: /^\// }, ({ path }) => (path.startsWith(REPO) || !existsSync(join(SITE, path)) ? undefined : { path: join(SITE, path) })); } });
-const { BIG, big, both, called, logo, pins, PLACES, still } = /** @type {typeof import("../website/assets/home/page.js")} */ (await import(join(HOME, "page.js")));
+const { called, pins } = /** @type {typeof import("../website/assets/home/page.js")} */ (await import(join(HOME, "page.js")));
 const { GROUPS, foot } = /** @type {typeof import("../website/assets/home/foot.js")} */ (await import(join(HOME, "foot.js")));
 const { LINES, figures, sentence } = /** @type {typeof import("../website/assets/home/lines.js")} */ (await import(join(HOME, "lines.js")));
 /** An app's name, as its page's title has it, before " · Bitview"; Studio's, whose title is of all its places, as its launch tag does. (The Satoshi Trail stands on Home as Trail.) */
@@ -114,7 +115,8 @@ const said = existsSync(FIGURES) ? JSON.parse(readFileSync(FIGURES, "utf8")) : {
 /** The apps opened most on bitview.space, most first, as counted for the latest numbered release: written anew with the next one, never by the page. @type {string[]} */
 const ten = JSON.parse(readFileSync(join(REPO, "scripts", "home-top.json"), "utf8"));
 {
-  const missing = BIG.filter((app) => !APPS.includes(app)).map((app) => `home-rows.mjs: no ${app}, which page.js has in the big place`);
+  const missing = BIG.filter((app) => !APPS.includes(app)).map((app) => `home-rows.mjs: no ${app}, which home-big.mjs has in the big place`);
+  missing.push(...BIG.filter((app) => ten.includes(app)).map((app) => `home-big.mjs: ${app} opens Home and is among the ten right under it (home-top.json)`));
   missing.push(...ten.filter((app) => !APPS.includes(app)).map((app) => `scripts/home-top.json: no app ${app}`));
   for (const app of APPS) {
     if (!LINES[app]) missing.push(`lines.js: no line for ${app}`);
@@ -133,8 +135,8 @@ const ten = JSON.parse(readFileSync(join(REPO, "scripts", "home-top.json"), "utf
   const begins = readFileSync(join(REPO, "scripts", "home-begins.js"), "utf8"), above = BIG.filter((app) => app !== "any-second-now");
   const { css, html: all } = rows({ ten, above, begins, pins: pins(said.miners), named: onHome, view, title, wide, posters, said: (line) => sentence(line, said[line]), figures: (line) => said[line], wrong: (what) => void problems.push(what) });
   await posters.keep();
-  const top = big(Object.fromEntries(BIG.map((app) => [app, { name: onHome(app), title: (above.includes(app) ? drawnOnce(title(app), app) : title(app)).replace("<svg", `<svg style="--shape:${proportions(title(app)).ratio.toFixed(2)}"`), said: sentence(app, said[app]) }])));
-  const parts = /** @type {[RegExp, string][]} */ ([[/<style id="rows">[\s\S]*?<\/style>/, `<style id="rows">${css}</style>`], [/<header class="top">[\s\S]*?<\/header>/, `<header class="top">${logo("a")}</header>`], [/<main>[\s\S]*<\/main>/, `<main>\n${top}\n${all}\n${everyApp(APPS, onHome)}</main>`], [/<nav class="ends"[\s\S]*?<\/nav>/, foot()]]);
+  const top = big(Object.fromEntries(BIG.map((app) => [app, { name: onHome(app), title: (above.includes(app) ? drawnOnce(title(app), app) : title(app)).replace("<svg", `<svg style="--shape:${proportions(title(app)).ratio.toFixed(2)}"`), said: sentence(app, said[app], true) }])));
+  const parts = /** @type {[RegExp, string][]} */ ([[/<template id="first">[\s\S]*?<\/script>(\s*<noscript><style>[^<]*<\/style><\/noscript>)?/, chosen(readFileSync(join(REPO, "scripts", "home-day.js"), "utf8"))], [/<style id="rows">[\s\S]*?<\/style>/, `<style id="rows">${css}</style>`], [/<header class="top">[\s\S]*?<\/header>/, `<header class="top">${logo("a")}</header>`], [/<main>[\s\S]*<\/main>/, `<main>\n${top}\n${all}\n${everyApp(APPS, onHome)}</main>`], [/<nav class="ends"[\s\S]*?<\/nav>/, foot()]]);
   let now = html;
   for (const [place, text] of parts) {
     if (!place.test(now)) throw new Error(`No ${place} in ${PAGE}: is it Home?`);
@@ -149,7 +151,7 @@ const ten = JSON.parse(readFileSync(join(REPO, "scripts", "home-top.json"), "utf
   const names = (/** @type {string} */ text) => [...text.matchAll(/\/assets\/home\/((?:posters|films)\/[\w./-]+\.\w+)/g)].map(([, file]) => file), looks = (/** @type {string} */ app) => (both(app) ? ["-light", "-dark"] : [""]);
   const cards = [...html.matchAll(/<a class="p [\s\S]*?<\/a>/g)].flatMap(([card]) => { const [, was, all] = /data-view="([^"]+)" data-views="([^"]+)"/.exec(card) ?? [, "", ""]; return names(card).flatMap((file) => [file, ...all.split(" ").filter(Boolean).map((name) => file.replace(`/${was}-`, `/${name}-`))]); });
   const asked = new Set([...names(html), ...["home.css", "share.css"].flatMap((file) => names(readFileSync(join(HOME, file), "utf8"))), ...cards, ...APPS.map((app) => `titles/${app}.svg`), "titles/any-second-now-card.svg",
-    ...BIG.flatMap((app) => [...names(still(app)), ...(PLACES[app].film ? ["tall", "wide"].flatMap((shape) => looks(app).map((look) => `films/${app}-${shape}${look}.bin`)) : [])]),
+    ...BIG.filter((app) => PLACES[app].film).flatMap((app) => ["tall", "wide"].flatMap((shape) => looks(app).map((look) => `films/${app}-${shape}${look}.bin`))),
     // (What living.js lays on them.)
     "posters/studio-broad-lamps.webp", ...["end", "side", "under", "sky"].map((part) => `posters/miners-broad-${part}.webp`), ...["never-tall", "miners-broad", ...["dark", "light"].flatMap((look) => [`hourglass-tall-${look}`, `hourglass-tall-${look}-sharp`])].map((name) => `films/${name}.bin`)]);
   for (const file of asked) if (!existsSync(join(HOME, file))) problems.push(`Home asks for assets/home/${file}: no such file`);

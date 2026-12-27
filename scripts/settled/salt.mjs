@@ -32,7 +32,7 @@ export function scene(c) {
   for (let j = 1; j < 80; j++) for (let i = -40; i <= 40; i++) {
     const x = x1 + (i + (j & 1) * 0.5) * S, z = z1 + j * R;
     const a = project(x - full.r, 0, z), b = project(x + full.r, 0, z);
-    if (a.x < c.edge || b.x > c.w - c.edge) continue;
+    if (a.x < c.edge || b.x > c.w - c.edge || (c.bare && a.x < c.bare.x && a.y > c.bare.y)) continue; // bare: the ground left of it and under it stays empty, for words
     spots.push({ x, z });
   }
   spots.sort((a, b) => a.z - b.z || Math.abs(a.x) - Math.abs(b.x));
