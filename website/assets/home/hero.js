@@ -94,7 +94,8 @@ export function hero(big, under, reduced, first) {
       const clears = scene.classList.contains("clears"), beside = !clears && rests() && (i === after(front) || i === front - 1), ahead = beside && !ready;
       scene.classList.toggle("ahead", ahead);
       scene.classList.toggle("drawn", on.includes(i) || beside || clears);
-      if (!moves || !drawn) scene.style.setProperty("--off", String(ahead || clears ? 0 : i - at));
+      // (At rest too, under the curtain's own animation: where a scroll moves nothing, as in a WebKit without a window, the next picture stayed over this one.)
+      if (!moves || !drawn || rests()) scene.style.setProperty("--off", String(ahead || clears ? 0 : i - (moves && drawn ? front : at)));
     });
     on.forEach(bring);
     stage.classList.toggle("moves", moves);
