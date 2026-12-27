@@ -38,6 +38,8 @@ async function flaps() {
   const { show } = await import("./board.js"), figure = $('[data-line="rate"] b').textContent ?? "";
   for (const it of all(".board")) show(it, figure);
 }
+/** What moves on a card's picture; but one with its number in it stands still, and so does what is new: it moves in its own row. @param {HTMLElement} card */
+const moves = (card) => { if (!card.closest(".ten, #new")) enliven(card); };
 /** A card whose picture goes by its figures takes the one they ask for: before any was asked for just its name, else the other once it is whole. @param {HTMLElement} card */
 function look(card) {
   const { app = "", view: was } = card.dataset, name = view(app), old = /** @type {HTMLElement} */ (card.querySelector("picture:last-of-type, :scope > img:last-of-type"));
@@ -48,7 +50,7 @@ function look(card) {
   old.insertAdjacentHTML("afterend", as(old.outerHTML));
   const next = /** @type {HTMLElement} */ (old.nextElementSibling), img = next.querySelector("img") ?? next;
   img.style.visibility = "", img.classList.remove("in"); // (the other's: this one is yet to come)
-  img.addEventListener("load", () => { old.remove(); enliven(card); }, { once: true });
+  img.addEventListener("load", () => { old.remove(); moves(card); }, { once: true });
   img.addEventListener("error", () => next.remove(), { once: true });
 }
 /** Calendar's squares are drawn by the page, over its picture, from the days its caption is read from: on New Year's morning too the last row is the year's. Without them the picture stands. */
@@ -76,7 +78,7 @@ addEventListener("online", again);
 const comes = async (/** @type {HTMLElement} */ card) => {
   // (Its figures say which picture: they are waited for, a little, so that one is fetched and not two. Not on the first screen: there the one the page was written with comes at once.)
   if (card.dataset.views && stands) await Promise.race([told.get(card.dataset.app ?? ""), new Promise((done) => setTimeout(done, 1500))]);
-  const img = /** @type {HTMLImageElement} */ (card.querySelector("img")), there = () => img.complete && img.naturalWidth > 0, lives = () => { if (!card.closest(".ten")) enliven(card); if (card.matches(".calendar")) squares().catch(() => {}); }; // (a picture with its number in it stands still; days that can't be read are its caption's to tell)
+  const img = /** @type {HTMLImageElement} */ (card.querySelector("img")), there = () => img.complete && img.naturalWidth > 0, lives = () => { moves(card); if (card.matches(".calendar")) squares().catch(() => {}); }; // (days that can't be read are its caption's to tell)
   card.classList.add("on");
   if (card.querySelector(".board")) flaps();
   for (const it of /** @type {NodeListOf<HTMLImageElement>} */ (card.querySelectorAll("img"))) it.loading = "eager"; // (lazy until here: unseen, it would be fetched all the same)
