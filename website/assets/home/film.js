@@ -3,12 +3,10 @@
 import { over, rest } from "./living.js";
 /** The film of a picture has its name (films/NAME.bin). The picture's size and the film's part of it (x, y, width, height), both in the picture's points; `edge`: the film's own outline, where it isn't a box. @typedef {{ size: number[], box: number[], edge?: string }} Film */
 const SAND = { size: [800, 1200], box: [296, 384, 208, 304] };
-/** Never's is its water, from the row where it begins, as narrow as the streaks allow: they lie flat, so its width is made up on the screen. */
-const water = (/** @type {number} */ w, /** @type {number} */ h, /** @type {number} */ top) => ({ size: [w, h], box: [0, top, w, h - top] });
-/** @type {Record<string, Film>} */
+/** (Never's is its water, from the row where it begins, as narrow as the streaks allow: they lie flat, so its width is made up on the screen.) @type {Record<string, Film>} */
 const FILMS = {
   "hourglass-tall-light": SAND, "hourglass-tall-dark": SAND, "hourglass-tall-light-sharp": SAND, "hourglass-tall-dark-sharp": SAND,
-  "never-gap-tall": water(1040, 1612, 706), "never-gap": water(2072, 980, 430), "never-tall": water(960, 1440, 794),
+  "never-tall": { size: [960, 1440], box: [0, 794, 960, 646] },
 };
 
 /** @param {import("./living.js").Poster} poster @param {Film} [its] */

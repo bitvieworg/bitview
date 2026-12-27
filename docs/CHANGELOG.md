@@ -18,6 +18,8 @@ All notable changes to Bitview will be documented in this file.
 - A shared link to the blog, the API or Benchmarks is titled like the other pages': the page's name, then Bitview.
 - Bitview has a new home page. Every app has its own picture, with its figure of the moment, and a tapped picture grows
   until it is the page it opens. On a slow phone line the first picture is there in about a second, where it took three.
+- Home opens with Lost: the bitcoin nobody has moved in 15 years, as cases left on a baggage belt. Any second now's
+  eclipse stands alone there until the minutes since the last block are known; it showed a question mark.
 - Home starts with the ten apps opened most, numbered, and with the way back to your own last ones once you have opened
   three. Each card says its figure first, and water, sand, wind and boxes move on the pictures while you look at them.
 - Any second now and Explorer say so 5 seconds after the server stops answering. Any second now took a minute, and
