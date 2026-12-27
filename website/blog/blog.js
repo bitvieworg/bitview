@@ -51,8 +51,8 @@ function color(name, el = document.body) {
   return c;
 }
 
-/** An axis label: 3B, 3M, 2.5M, 400k, 35%, −5%, 1.25. @param {number} v @param {string} fmt */
-const axis = (v, fmt) => minus(fmt === "pct" ? `${+v.toFixed(1)}%` : fmt === "ratio" ? `${+v.toFixed(2)}` : Math.abs(v) >= 1e9 ? `${+(v / 1e9).toFixed(2)}B` : Math.abs(v) >= 1e6 ? `${+(v / 1e6).toFixed(2)}M` : Math.abs(v) >= 1e3 ? `${+(v / 1e3).toFixed(0)}k` : `${v}`);
+/** An axis label: 3B, 3M, 2.5M, 62.5k, 35%, −5%, 1.25. @param {number} v @param {string} fmt */
+const axis = (v, fmt) => minus(fmt === "pct" ? `${+v.toFixed(1)}%` : fmt === "ratio" ? `${+v.toFixed(2)}` : Math.abs(v) >= 1e9 ? `${+(v / 1e9).toFixed(2)}B` : Math.abs(v) >= 1e6 ? `${+(v / 1e6).toFixed(2)}M` : Math.abs(v) >= 1e3 ? `${+(v / 1e3).toFixed(2)}k` : `${+v.toPrecision(4)}`);
 /** The air over a chart's highest point, so its caption sits on its plot. */
 const HEAD = 12;
 const redraws = /** @type {(() => void)[]} */ ([]);

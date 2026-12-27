@@ -364,7 +364,7 @@ function read(file) {
     if (lead.attrs.from && from < lead.attrs.from) throw new Error(`it starts before the chart's from="${lead.attrs.from}"`);
     const v = written(said.text), size = Math.abs(v), days = (Date.parse(to) - Date.parse(from)) / 864e5;
     if (!v) throw new Error(`it writes no change (${said.text})`);
-    // (Short as the axis writes it, the unit kept: −834k BTC.)
+    // (Short, in whole thousands, the unit kept: −834k BTC.)
     const short = said.fmt.endsWith("btc") ? `${v < 0 ? "−" : "+"}${size >= 1e6 ? `${+(size / 1e6).toFixed(2)}M` : `${Math.round(size / 1e3)}k`} BTC` : said.text;
     note = { from, day: to, text: `${short} in ${days} day${days === 1 ? "" : "s"}` };
   } catch (error) {
