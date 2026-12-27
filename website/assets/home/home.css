@@ -121,7 +121,7 @@ body:has(header .held) .brand { opacity: var(--dimmed); }
 /* (How much of what doesn't fit an upright picture's place goes at its top: on a screen as broad as an open Duo the name lay over the picture's middle.) */
 .pic { --up: .14; }
 @media (min-aspect-ratio: 1.2) { .pic { --up: 0; } }
-/* (A phone on its side sees half of a wide picture: of these the half with what they show, the ball, the box, the disc and the dots.) */
+/* (A phone on its side sees half of a wide picture: of these the half with what they show, the box and the disc.) */
 @media (min-aspect-ratio: 1.2) and (height < 600px) { [data-app=satoshi] > .pic { --up: .4; } [data-app=any-second-now] > .pic { --up: .1; } }
 /* (The Earth stands clear of the logo, on a sky that is the page's own; the hills clear of their name.) */
 @media (max-aspect-ratio: 1.2) { [data-app=globe] > .pic { --up: 0; } .stage [data-app=globe] :is(img, video) { top: 28px; } }
@@ -371,7 +371,8 @@ body:has(header a:focus-visible) .big .brand { border-radius: var(--round); outl
 
 /* Any second now: the minutes in its disc, in its page's letters; the disc's middle and half its width are eclipse.html's, where the picture is drawn. (Over the film.) */
 @font-face { font-family: Jost; src: url("/assets/fonts/Jost-600.any-second-now.woff2") format("woff2"); font-weight: 600; }
-.disc { --r: calc(var(--d) * .32); position: absolute; z-index: 1; left: 50cqw; top: calc(var(--from) + var(--d) * .516); translate: -50% -50%; display: grid; justify-items: center; color: #f8f3e6; font: 600 calc(var(--r) * .19)/1.15 Jost, "Jost Fallback", var(--sans); white-space: nowrap; }
+.disc { --r: calc(var(--d) * .32); position: absolute; z-index: 1; left: 50cqw; top: calc(var(--from) + var(--d) * .516); translate: -50% -50%; display: grid; justify-items: center; color: #f8f3e6; font: 600 calc(var(--r) * .19)/1.15 Jost, "Jost Fallback", var(--sans); white-space: nowrap; transition: opacity var(--slow); }
+.disc:empty { opacity: 0; }
 .disc b { font-size: 4.4em; line-height: 1; font-variant-numeric: tabular-nums; }
 /* (On a screen as low as a closed Duo the name covers the disc's foot.) */
 @media (max-aspect-ratio: .75) and (height < 640px) { .stage .disc { font-size: calc(var(--r) * .16); translate: -50% -58%; } }

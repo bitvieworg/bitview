@@ -12,7 +12,7 @@ const upTo = (/** @type {Event} */ e, /** @type {string} */ s) => /** @type {HTM
 const first = Promise.withResolvers();
 let stands = false;
 first.promise.then(() => { stands = true; });
-const place = hero(big, under, reduced, first.promise);
+hero(big, under, reduced, first.promise);
 let above = true;
 new IntersectionObserver(([it]) => { above = it.isIntersecting; }).observe(under);
 
@@ -29,7 +29,6 @@ async function say(/** @type {string} */ app) {
     got.set(app, its ?? null);
     for (const it of all(`[data-drawn="${app}"]`)) draw(it);
     for (const it of all(`[data-views][data-app="${app}"]`)) look(it);
-    place.tell(app);
     if (app === "rate") await flaps();
     if (app === "calendar") await squares();
   } catch (error) { console.warn(`${app}: its figure couldn't be read`, error); }
