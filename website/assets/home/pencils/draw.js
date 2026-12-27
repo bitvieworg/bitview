@@ -1,12 +1,12 @@
 // @ts-check
-// The Blog's ten pencils on a share card (../share.js), each as long as it is told, put together from one drawing of them, the scene of Home's picture. They were drawn once at full length, in the sun
+// The Blog's pencils on a share card (../share.js), each as long as it is told with its day stamped in gold, put together from one drawing of ten, the scene of Home's picture. They were drawn once at full length, in the sun
 // and out of it, and so was the paper they stand on. A shorter pencil is the same one with its point moved down and its body cut; where one keeps the sun
 // off the paper or off another is worked out from where the sun and the eye stand, so every shadow is as long as what throws it.
 
 /** The scene, in its own lengths: a pencil's full length and its point's, its half width, how far apart they stand, the paper's bend up behind them, the eye, what it looks at, the height it sees, and the way to the sun with how far it spreads. */
 const FULL = 3.07, POINT = 0.78, HALF = 0.154, TIP = 0.012, APART = 0.345, BEND = [0.9, 1.2], EYE = [-3.44, -15, 3.6], TO = [0, 1.1], SEES = 19.2, SUN = [6, -3.6, 5], SPREAD = 0.02;
-/** Where the band sits, foot and top, and the shortest body that wears it; over how much, at most, the point's drawing gives way to the body's. */
-const BAND = [0.6, 0.695], WEARS = 0.56, FADE = 0.2;
+/** How many places the drawing has, how much of the full length the tallest is (its point clears Bitview's mark), the shortest any is, over how much the point's drawing gives way to the body's; and, in the drawing's pixels, how large a day is stamped and how high one may reach, under Bitview's mark. */
+const PLACES = 10, TALLEST = 0.945, LEAST = 0.04, FADE = 0.2, STAMP = 48, CEILING = 128;
 /** Where in a row its shade is read, in rows: the paper lies so flat to the eye that one is deep. */
 const DEPTHS = [-0.375, -0.125, 0.125, 0.375];
 
@@ -25,17 +25,20 @@ function past(x, y, z, long, i) {
 }
 const part = (/** @type {number} */ at) => (at < -0.5 ? 0 : at > 0.5 ? 1 : at + 0.5);
 
-/** Draws the pencils on `canvas`, one for each of `heights`, a part of the full length each, the `red`th of them red. @param {HTMLCanvasElement} canvas @param {number[]} heights @param {number} red */
-export async function draw(canvas, heights, red) {
-  const [lit, dim, sunny, shady] = await Promise.all(["lit", "dim", "paper-lit", "paper-dim"].map(async (name) => {
+/** A row of pencils: each a percent of the tallest, with its day; the `red`th red, held against the `against`th. @typedef {{ pencils: number[], days: string[], red: number, against: number }} Row */
+/** Draws a row on `canvas`, its last in the drawing's last place; fewer than six stand apart. @param {HTMLCanvasElement} canvas @param {Row} row */
+export async function draw(canvas, { pencils, days, red: redth, against }) {
+  const last = pencils.length - 1, apart = Math.max(1, Math.min(4, Math.floor((PLACES - 1) / last))), n = Math.max(PLACES, last + 1), placeOf = (/** @type {number} */ i) => n - 1 - (last - i) * apart, red = placeOf(redth), long = new Float64Array(n).fill(-9);
+  for (const [i, percent] of pencils.entries()) long[placeOf(i)] = Math.max((percent / 100) * TALLEST, LEAST) * FULL;
+  const [lit, dim, sunny, shady, bareSunny, bareShady] = await Promise.all(["lit", "dim", "paper-lit", "paper-dim", "clear-lit", "clear-dim"].map(async (name) => {
     const image = Object.assign(new Image(), { src: new URL(`${name}.webp`, import.meta.url).href });
     await image.decode();
     const { canvas: { width, height }, ...rest } = pixels(image);
     return { width, height, ...rest };
   }));
-  const { width: W, height: H } = lit, long = Float64Array.from(heights, (h) => Math.max(h, 0.04) * FULL), n = long.length;
-  // (The red one was drawn last: where another is red, the two are read from each other's place.)
-  const aside = Array.from(long, (_, i) => (i === red ? n - 1 - i : i === n - 1 ? red - i : 0) * APART);
+  const { width: W, height: H } = lit;
+  // (The red one was drawn last: where another is red, the two are read from each other's place; and those before the drawing's first from as many places on.)
+  const aside = Array.from(long, (_, i) => (i === red ? n - 1 - i : i === n - 1 ? red - i : i < n - PLACES ? n - PLACES : 0) * APART);
   // (The eye: straight ahead, up, and what a pixel is wide.)
   const far = Math.hypot(TO[0] - EYE[1], TO[1] - EYE[2]), ay = (TO[0] - EYE[1]) / far, az = (TO[1] - EYE[2]) / far, k = Math.tan((SEES * Math.PI) / 360) / (H / 2);
   canvas.width = W, canvas.height = H;
@@ -58,17 +61,18 @@ export async function draw(canvas, heights, red) {
       for (let col = 0; col < W; col++) sun[col] += one[col] / DEPTHS.length;
     }
     const front = (-HALF - EYE[1]) / ry, high = EYE[2] + front * rz;
-    // (Each pencil's point at full length is as far from the tip as this row is from its own; and how much of this row is still its body, drawn where it stands.)
-    const rows = Array.from(long, (l) => rowOf(high + FULL - l)), bodies = Array.from(long, (l) => {
-      // (The body's drawing has the band, the point's has the scallops down to its foot: they meet between the two, or at the band's top where the scallops reach down to it; under the band on a body too short for one.)
-      const foot = l - POINT - 0.03, end = l - POINT < WEARS ? Math.min(foot, BAND[0]) : Math.max(foot, BAND[1]);
-      return Math.min(1, Math.max(0, (end - high) / (l - POINT < WEARS ? FADE : Math.min(FADE, Math.max(0.01, end - BAND[1])))));
-    });
+    // (Each pencil's point at full length is as far from the tip as this row is from its own; and how much of this row is still its body, drawn where it stands: the point's drawing has the scallops down to its foot.)
+    const rows = Array.from(long, (l) => rowOf(high + FULL - l)), bodies = Array.from(long, (l) => Math.min(1, Math.max(0, (l - POINT - 0.03 - high) / FADE)));
     // (Which pencil a column is on is read at their middle, where their edges are seen.)
     for (let col = 0; col < W; col++) {
       const u = (col + 0.5 - W / 2) * k, at = (row * W + col) * 4;
       let r = shade(sunny.data[at], shady.data[at], sun[col]), g = shade(sunny.data[at + 1], shady.data[at + 1], sun[col]), b = shade(sunny.data[at + 2], shady.data[at + 2], sun[col]);
       const x = EYE[0] - (EYE[1] / ry) * u, i = Math.round(x / APART) + n - 1;
+      // (The paper was drawn beside ten tall ones, and without any: it is so much of the second as is missing of the ten there, the nearest first.)
+      let all = 0, gone = 0;
+      for (let j = n - PLACES; j < n; j++) { const near = 1 / (1 + (j - x / APART - n + 1) ** 2); all += near, gone += near * Math.min(1, Math.max(0, high - long[j] + 0.5)); }
+      const bare = gone / all, away = (/** @type {number} */ c) => shade(bareSunny.data[at + c], bareShady.data[at + c], sun[col]);
+      if (bare) r += (away(0) - r) * bare, g += (away(1) - g) * bare, b += (away(2) - b) * bare;
       if (i >= 0 && i < n && rows[i] >= 0 && high < long[i] + 0.05) {
         // (Its point is read as far up as it is drawn, and as far aside as that height stands from the middle of the eye.)
         const moved = (aside[i] * ry) / EYE[1], v2 = (H / 2 - rows[i] - 0.5) * k, side = ((u - moved) * (ay - v2 * az)) / ry / k + W / 2 - 0.5, up = Math.floor(rows[i]), left = Math.floor(side), down = rows[i] - up, right = side - left, p = (up * W + left) * 4, body = bodies[i];
@@ -87,6 +91,23 @@ export async function draw(canvas, heights, red) {
     }
   }
   context.putImageData(out, 0, 0);
+
+  // Each one's day is stamped along its body from its foot up, as a maker's name is; where the body is too short, it stands over the point, dark on the paper.
+  const font = `600 ${STAMP}px ${getComputedStyle(canvas).fontFamily}`;
+  await document.fonts.load(font);
+  Object.assign(context, { font, textBaseline: "middle", letterSpacing: "1px" });
+  /** Where on the canvas the front of a pencil is seen at a height. */
+  const seen = (/** @type {number} */ place, /** @type {number} */ z) => [W / 2 + (middle(place, n) - EYE[0]) / ((-HALF - EYE[1]) * ay + (z - EYE[2]) * az) / k, rowOf(z)];
+  for (const [i, day] of days.entries()) {
+    const place = placeOf(i), body = long[place] - POINT, foot = seen(place, 0.05), top = seen(place, Math.max(body + 0.07, 0.05)), tip = seen(place, long[place]), upright = seen(place, FULL), turn = Math.atan2(upright[1] - foot[1], upright[0] - foot[0]);
+    const [, words] = /** @type {RegExpExecArray} */ (/^(.+?)(?:,? \d{4})?$/.exec(day)), fits = (/** @type {string} */ said) => context.measureText(said).width < foot[1] - top[1];
+    const stamp = (/** @type {string} */ said, /** @type {number[]} */ [x, y], /** @type {string} */ colour) => { context.save(), context.translate(x, y), context.rotate(turn), (context.fillStyle = colour), context.fillText(said, 0, 2), context.restore(); };
+    // (One of the two that are compared keeps its year, over its point if it must; over another's a year would read as its height.)
+    const both = i === redth || i === against, inside = fits(day) ? day : fits(words) ? words : "", over = both ? day.slice(inside.length).replace(/^,? /, "") : inside ? "" : words;
+    if (over && tip[1] - 14 - context.measureText(over).width < CEILING) throw new Error(`the pencil of ${day} has no room for its day`);
+    stamp(inside, foot, i === redth ? "#ffedc8" : "#e9bd62");
+    stamp(over, [tip[0], tip[1] - 14], i === redth ? "#b8330c" : "#171310");
+  }
 }
 
 /** Where the way (ry, rz) from the eye meets the paper: how far along it, and there. Its floor, else its wall, else its bend. @param {number} ry @param {number} rz */

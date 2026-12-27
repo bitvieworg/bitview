@@ -37,9 +37,10 @@
 //                                                 one plain sentence, CARD characters at most after the figure. Its figure, and
 //                                                 what the claim holds it against, are two numbers the post writes with their
 //                                                 days (whenOf), of one series, or of one less another, or summed over as many
-//                                                 days. The card's ten pencils are that series evenly from one day to the other,
-//                                                 or over days="YYYY-MM-DD..YYYY-MM-DD" (a quiet day among its neighbours), as
-//                                                 tall as its values from zero, the figure's red. Whether the sentence says what
+//                                                 days. The card's pencils are that series on days evenly apart (daysOf),
+//                                                 from one day to the other or over days="YYYY-MM-DD..YYYY-MM-DD" (a quiet
+//                                                 day among its neighbours), as tall as its values from zero, each with
+//                                                 its day on it, the figure's red. Whether the sentence says what
 //                                                 the post says, no check can tell: give the card alone to a fresh reader,
 //                                                 then the title and summary, and ask if they say the same
 //   <ul class="updates"><li><time datetime="2026-12-14">Dec 14</time> What changed.</li></ul>   once updated, newest first
@@ -70,7 +71,7 @@ import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync, mkdirSync
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CHANGES, FORMATS, ID, ISO_DAY, LINES, changeOf, format, parseValueOf, sinceNow, written } from "../website/blog/format.js";
-import { dated, monthDay, monthYear } from "../modules/bitview-charts/dates.js";
+import { dated, monthDay, monthName, monthYear } from "../modules/bitview-charts/dates.js";
 import { NUMBER, xText } from "./post-format.mjs";
 import { withBlocks } from "./page-blocks.mjs";
 
@@ -107,8 +108,8 @@ const NAME = 28;
 const SHORT = 200;
 /** The longest a card's words run after its figure: three lines beside the pencils (share.css). */
 const CARD = 90;
-/** How many pencils a card has (assets/home/pencils/draw.js draws as many as it's given; ten were drawn). */
-const PENCILS = 10;
+/** How many pencils a card has beside its words (as many as were drawn, assets/home/pencils/draw.js), and how many with some under them, each this percent of the tallest at most. */
+const PENCILS = 10, MOST = 12, UNDER = 15;
 const SERIES_ID = new RegExp(`^${ID}$`);
 const DAY_ID = new RegExp(`^${ISO_DAY}$`);
 const ABOUT = "What's new or unusual on the Bitcoin chain, every number a live series.";
@@ -265,7 +266,7 @@ function readCard(card, others, published, wrong) {
   const wrote = new Set(numbers([...words, ...sentences].join(" "))), unwritten = numbers(`${between} ${after}`).filter((n) => !wrote.has(n));
   if (unwritten.length) wrong(`its card writes ${unwritten.join(", ")}, which its post doesn't`);
   if (line.length > CARD) wrong(`its card's line is ${line.length} characters; the card has room for ${CARD}: "${line}"`);
-  return { figure: texts[0], against: texts[1], format: figure.attrs.format, line, when, published, ids: of.ids, span: of.span, day, to: to.day, from, end, pencils: /** @type {number[]} */ ([]), red: 0 };
+  return { figure: texts[0], against: texts[1], format: figure.attrs.format, line, when, published, ids: of.ids, span: of.span, day, to: to.day, from, end, row: /** @type {import("../website/assets/home/pencils/draw.js").Row} */ ({ pencils: [], days: [], red: 0, against: 0 }) };
 }
 
 /** A post's X post, the one its own words went out in. @param {string} id */
@@ -486,17 +487,47 @@ for (const post of posts) {
     problems.push(`${post.path}: its figure's or its card's days: ${/** @type {Error} */ (error).message}`);
   }
 }
-/** A card's pencils: its series on PENCILS days, evenly over its stretch, each a percent of the tallest, from zero; and, for a post this run checks, its two numbers and which way they went. @param {Post} post */
+/**
+ * The days a card's pencils stand for, and what is written on each: the same number of days, months or years apart, whichever is
+ * written, from the one day it compares to the other and on through its stretch, as many as `most`: seventeen days divide by
+ * nothing but one and seventeen, and there the two stand alone. Months over a year, or where days leave fewer; in a month, the
+ * day the two have, or evenly between theirs. A day outside the card's own year says its year; of months, each year's first and the two.
+ * @param {Post["card"]} card @param {number} most @returns {{ day: string, words: string }[]}
+ */
+function daysOf({ day, to, from, end, published }, most) {
+  const [a, b] = [day, to].sort(), [first, last] = [a, b].map((d) => new Date(d)), monthOf = (/** @type {Date} */ d) => d.getUTCFullYear() * 12 + d.getUTCMonth(), gone = (Number(last) - Number(first)) / 864e5, months = monthOf(last) - monthOf(first);
+  /** @type {(gap: number, at: (n: number) => Date, say: (d: string, i: number, row: string[], step: number) => string) => { day: string, words: string }[]} `gap`: how many of a unit part the two; `at`: the day `n` of them after the first */
+  const evenly = (gap, at, say) => {
+    for (let step = 1; step <= gap; step++) {
+      if (gap % step) continue;
+      const row = Array.from({ length: gap / step + 2 * most }, (_, i) => at((i - most) * step).toJSON().slice(0, 10)).filter((d) => d >= from && d <= end);
+      if (row.length <= most) return row.map((d, i) => ({ day: d, words: say(d, i, row, step) }));
+    }
+    return [];
+  };
+  const year = (/** @type {string} */ d) => d.slice(0, 4);
+  const byDays = evenly(gone, (n) => new Date(Number(first) + n * 864e5), (d) => (year(d) === year(published) ? monthDay(d) : dated(d)));
+  const byMonths = evenly(months, (n) => {
+    const [y, m] = [first.getUTCFullYear(), first.getUTCMonth() + n], its = first.getUTCDate() + Math.round(((last.getUTCDate() - first.getUTCDate()) * n) / months);
+    return new Date(Date.UTC(y, m, Math.max(1, Math.min(its, new Date(Date.UTC(y, m + 1, 0)).getUTCDate()))));
+  }, (d, i, row, step) => (step % 12 === 0 ? year(d) : row.every((r) => year(r) === year(published)) || d !== day && d !== to && i && year(row[i - 1]) === year(d) ? monthName(d) : monthYear(d)));
+  return (Date.parse(end) - Date.parse(from)) / 864e5 > 366 || byMonths.length > byDays.length ? byMonths : byDays;
+}
+/** A card's pencils: its series on their days (daysOf), each a percent of the tallest, from zero; and, for a post this run checks, its two numbers and which way they went. @param {Post} post */
 async function pencilsOf(post) {
   const { card } = post, { ids, span, from, end } = card, first = /** @type {number} */ (days.get(from));
   const [all, less] = await Promise.all(ids.map((id) => get(id, first - span, /** @type {number} */ (days.get(end)) + 1).then(({ data }) => /** @type {number[]} */ (data))));
   const whole = less ? all.map((v, i) => v - less[i]) : all, data = span ? whole.slice(span).map((v, i) => v - whole[i]) : whole;
-  const picked = Array.from({ length: PENCILS }, (_, i) => Math.round((i * (data.length - 1)) / (PENCILS - 1))), top = Math.max(...picked.map((i) => data[i]));
+  const read = (/** @type {number} */ most) => daysOf(card, most).map((r) => ({ ...r, value: data[/** @type {number} */ (days.get(r.day)) - first] }));
+  // (Where hardly any stand evenly, eleven or twelve may: the first ones low enough to stand under the words.)
+  const beside = read(PENCILS), more = beside.length < 5 ? read(MOST) : [], low = (Math.max(...more.map((r) => r.value)) * UNDER) / 100;
+  const row = more.length > PENCILS && more.slice(0, -PENCILS).every((r) => r.value <= low) ? more : beside, picked = row.map((r) => /** @type {number} */ (days.get(r.day)) - first), top = Math.max(...picked.map((i) => data[i]));
   if (!picked.every((i) => data[i] >= 0) || !top) throw new Error(`${ids.join("-")} from ${from} to ${end} has a day without a value, or one below zero, where no pencil can stand: ${picked.map((i) => data[i]).join(", ")}`);
   const [figure, against] = [card.day, card.to].map((day) => /** @type {number} */ (days.get(day)) - first);
-  if (![figure, against].every((i) => picked.includes(i))) throw new Error(`its card's two days, ${card.day} and ${card.to}, aren't both a pencil's: ${picked.map((i) => dates[first + i]).join(", ")}`);
-  [card.pencils, card.red] = [picked.map((i) => Math.round((data[i] / top) * 100)), picked.indexOf(figure)];
+  if (![figure, against].every((i) => picked.includes(i))) throw new Error(`its card's two days, ${card.day} and ${card.to}, aren't both a pencil's: ${row.map((r) => r.day).join(", ")}`);
+  card.row = { pencils: picked.map((i) => Math.round((data[i] / top) * 100)), days: row.map((r) => r.words), red: picked.indexOf(figure), against: picked.indexOf(against) };
   if (!mine(post)) return;
+  if (row.length === 2) console.log(`${post.path}: its card has two pencils, ${card.day} and ${card.to} alone: no even step between them leaves ${PENCILS} or fewer (another day to hold it against would)`);
   for (const [i, text] of /** @type {[number, string][]} */ ([[figure, card.figure], [against, card.against]])) if (format(card.format)(data[i]) !== text) problems.push(`${post.path}: its card's ${text} should read "${format(card.format)(data[i])}"`);
   const way = /\b(up|down) from\b/.exec(card.line)?.[1];
   if (way && (way === "up") !== data[figure] > data[against]) problems.push(`${post.path}: its card says ${way} from ${card.against}, and it went the other way`);
@@ -618,13 +649,13 @@ const sinceLine = (p, written) => {
 /** The way back, last before the footer: the index, the one list, at this post's row. @param {{ slug: string }} p */
 const back = (p) => `<p class="back"><a href="/blog/#${p.slug}"><span aria-hidden="true">←</span> All posts</a></p>`;
 /** What a page's script does: draws it (`draw`), or, where its share card is made, lays a post's card over it, `as` its own ("post") or the Blog's, and is done (nobody sees what's under it). @param {Post} p @param {"post" | "blog"} as @param {string} draw */
-const drawnBy = ({ published, card: { figure, line, pencils, red } }, as, draw) => `const root = document.documentElement;
+const drawnBy = ({ published, card: { figure, line, row } }, as, draw) => `const root = document.documentElement;
       if ("card" in root.dataset) {
-        await (await import("/assets/home/share.js")).share("${as}", ${JSON.stringify({ figure, line, day: published, pencils, red }).replaceAll("<", "\\u003c")});
+        await (await import("/assets/home/share.js")).share("${as}", ${JSON.stringify({ figure, line, day: published, row }).replaceAll("<", "\\u003c")});
         delete root.dataset.drawing;
       } else await ${draw}();`;
 /** What a post's card shows, for who can't see it. @param {Post} p */
-const altOf = (p) => `${p.card.figure} ${p.card.line}. Beside it ${PENCILS} pencils, each as tall as that number on another day, the red one as tall as this`;
+const altOf = (p) => `${p.card.figure} ${p.card.line}. Beside it ${p.card.row.pencils.length} pencils, each as tall as that number on the day written on it, from ${p.card.row.days[0]} to ${p.card.row.days.at(-1)}, the red one as tall as this`;
 /** A post's share card: its folder's, made by the share-card pipeline (home.mjs --pictures, bitviewd on demand). @param {Post} p */
 const cardOf = (p) => `${ORIGIN}/assets/cards/blog/${p.slug}.jpg`;
 // (A card no post names goes; other files there, a Finder's .DS_Store say, aren't cards.)

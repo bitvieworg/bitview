@@ -24,7 +24,7 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:type" content="image/jpeg" />
-    <meta property="og:image:alt" content="480,000 BTC moved on Christmas 2025, quiet like most US holidays, after 765,000 BTC the day before. Beside it 10 pencils, each as tall as that number on another day, the red one as tall as this" />
+    <meta property="og:image:alt" content="480,000 BTC moved on Christmas 2025, quiet like most US holidays, after 765,000 BTC the day before. Beside it 10 pencils, each as tall as that number on the day written on it, from Dec 17, 2025 to Dec 26, 2025, the red one as tall as this" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta property="article:published_time" content="2026-12-23" />
     <meta property="article:modified_time" content="2026-12-23" />
@@ -679,7 +679,7 @@
       import { article } from "/blog/blog.js";
       const root = document.documentElement;
       if ("card" in root.dataset) {
-        await (await import("/assets/home/share.js")).share("post", {"figure":"480,000 BTC","line":"moved on Christmas 2025, quiet like most US holidays, after 765,000 BTC the day before","day":"2026-12-23","pencils":[100,94,96,80,60,83,91,87,54,88],"red":8});
+        await (await import("/assets/home/share.js")).share("post", {"figure":"480,000 BTC","line":"moved on Christmas 2025, quiet like most US holidays, after 765,000 BTC the day before","day":"2026-12-23","row":{"pencils":[100,94,96,80,60,83,91,87,54,88],"days":["Dec 17, 2025","Dec 18, 2025","Dec 19, 2025","Dec 20, 2025","Dec 21, 2025","Dec 22, 2025","Dec 23, 2025","Dec 24, 2025","Dec 25, 2025","Dec 26, 2025"],"red":8,"against":7}});
         delete root.dataset.drawing;
       } else await article();
     </script>

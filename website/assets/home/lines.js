@@ -44,7 +44,7 @@ export const plan = (years, which) => `$100 a week for ${years} years, much of i
 export const LINES = {
   price: { asks: "Is bitcoin cheap right now?", says: (p) => `Is ${p} cheap for a bitcoin?`, read: async () => [usd(await price())] },
   // (The shortest average of whole weeks no finished day closed under, as its page counts it. A price below it is of a day still open; once a day has closed there, it is a longer one, by the same count. The second, which picture: the ball over the water, or in it; the third, for its share card, how many weeks.)
-  never: { asks: "Does the price have a floor?", says: (far, stands) => `*${far}* ${stands === "sunk" ? "below" : "above"} a line it never closed below`,
+  never: { asks: "How long does never last?", says: (far, stands) => `*${far}* ${stands === "sunk" ? "below" : "above"} a line it never closed below`,
     read: async () => {
       const all = await days(), its = Float64Array.from(all.slice(all.findIndex((v) => v)), Number), before = its.slice(0, -1), today = new Date(Date.UTC(2009, 0, all.length)).toISOString().slice(0, 10), now = its[its.length - 1];
       const weeks = shortest(completed(today) ? its : before), far = weeks && now / standing(before, now, weeks).average - 1;

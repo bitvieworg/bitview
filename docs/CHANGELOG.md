@@ -35,6 +35,8 @@ All notable changes to Bitview will be documented in this file.
   until it is the page it opens. On a slow phone line the first picture is there in about a second, where it took three.
 - Home opens with Lost: the bitcoin nobody has moved in 15 years, as cases left on a baggage belt. Any second now's
   eclipse stands alone there until the minutes since the last block are known; it showed a question mark.
+- Never says at its asterisk which average its headline named before today's, until when and for how long, and the one
+  before that. The day today's average starts is in the rules now.
 - Home starts with the ten apps opened most, numbered, and with the way back to your own last ones once you have opened
   three. Each card says its figure first, and water, sand, wind and boxes move on the pictures while you look at them.
 - Any second now and Explorer say so 5 seconds after the server stops answering. Any second now took a minute, and

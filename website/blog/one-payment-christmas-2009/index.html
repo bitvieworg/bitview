@@ -24,7 +24,7 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:type" content="image/jpeg" />
-    <meta property="og:image:alt" content="1 payment was made in bitcoin on Christmas Day 2009, and 463,889 on Christmas Day 2025. Beside it 10 pencils, each as tall as that number on another day, the red one as tall as this" />
+    <meta property="og:image:alt" content="1 payment was made in bitcoin on Christmas Day 2009, and 463,889 on Christmas Day 2025. Beside it 9 pencils, each as tall as that number on the day written on it, from 2009 to 2025, the red one as tall as this" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta property="article:published_time" content="2026-12-24" />
     <meta property="article:modified_time" content="2026-12-24" />
@@ -678,7 +678,7 @@
       import { article } from "/blog/blog.js";
       const root = document.documentElement;
       if ("card" in root.dataset) {
-        await (await import("/assets/home/share.js")).share("post", {"figure":"1","line":"payment was made in bitcoin on Christmas Day 2009, and 463,889 on Christmas Day 2025","day":"2026-12-24","pencils":[0,1,8,20,70,63,66,43,77,100],"red":0});
+        await (await import("/assets/home/share.js")).share("post", {"figure":"1","line":"payment was made in bitcoin on Christmas Day 2009, and 463,889 on Christmas Day 2025","day":"2026-12-24","row":{"pencils":[0,1,10,34,43,46,39,100,87],"days":["2009","2011","2013","2015","2017","2019","2021","2023","2025"],"red":0,"against":8}});
         delete root.dataset.drawing;
       } else await article();
     </script>
