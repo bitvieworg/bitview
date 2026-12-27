@@ -7,8 +7,6 @@ import { PLACES, both, file, view } from "./page.js";
 /** How long a picture stands before its film, and where there is no film; how long a late film is waited for; how fast a turn ends when nothing more comes (ms). */
 export const PICTURE = 4000, RUSH = 300;
 const ALONE = 6000, PATIENCE = 2000;
-/** How long a poster that lives has (living.js), in ms: Never one round of its water and a little. @type {Record<string, number>} */
-const LIVES = { never: 10000 };
 /** Each film by its app, its seconds: one that can't be had is taken out. @type {Map<string, number>} */
 const films = new Map(Object.entries(PLACES).flatMap(([app, { film }]) => (film ? [/** @type {[string, number]} */ ([app, film])] : [])));
 /** What an app's film goes by: another light or another shape is another film. */
@@ -53,7 +51,7 @@ export function unload(pic) {
  * @returns {{ run: (is: boolean) => void, end: () => void }} it stands until it is run, and only then asks for its film: the picture's time is the film's to come in. What ended stands on its last frame
  */
 export function turn(pic, app, { picture = PICTURE, pill, over }) {
-  const has = filmed(app), heard = new AbortController(), whole = has ? picture + Number(films.get(view(app))) * 1000 : LIVES[app] ?? ALONE;
+  const has = filmed(app), heard = new AbortController(), whole = has ? picture + Number(films.get(view(app))) * 1000 : ALONE;
   const clock = (/** @type {number} */ ms) => new Animation(new KeyframeEffect(null, null, ms));
   const fill = pill ? pill.animate({ translate: ["-100%", "0"] }, { duration: whole, fill: "both" }) : clock(whole), first = has ? clock(picture) : null;
   let phase = /** @type {"picture" | "film" | "over"} */ ("picture"), runs = false, patience = 0, film = /** @type {HTMLVideoElement | null} */ (null);

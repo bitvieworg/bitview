@@ -1,6 +1,6 @@
 // @ts-check
 // The big place runs by itself, app after app, each for its turn (turn.js); a swipe comes at any time and begins the turn of the app it brings.
-import { BIG, enliven, pause, sky, still, turned } from "./page.js";
+import { BIG, enliven, pause, sharpen, sky, still } from "./page.js";
 import { broad, night, say, turn, unload, wanted } from "./turn.js";
 
 /** @param {HTMLElement} big @param {HTMLElement} under the strip of pills and the button @param {MediaQueryList} reduced @param {Promise<any>} first what must be there before the pictures beside the one in front are asked for (a swipe asks for them at once) */
@@ -140,8 +140,5 @@ export function hero(big, under, reduced, first) {
   for (const it of [night, broad]) it.addEventListener("change", begin);
   new ResizeObserver(() => { if (shows.clientWidth !== width) (width = shows.clientWidth), (shows.scrollLeft = front * width); }).observe(shows);
   draw();
-  return {
-    /** What an app's sentence says has come: its picture may be another one now. */
-    tell(/** @type {string} */ app) { const i = BIG.indexOf(app); if (i >= 0 && turned(pic(i), BIG[i])) { enliven(pic(i)); if (i === front) begin(); } },
-  };
+  first.then(() => sharpen(pic(0), BIG[0]));
 }

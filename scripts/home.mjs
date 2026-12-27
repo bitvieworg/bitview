@@ -133,7 +133,7 @@ const ten = JSON.parse(readFileSync(join(REPO, "scripts", "home-top.json"), "utf
   const begins = readFileSync(join(REPO, "scripts", "home-begins.js"), "utf8"), above = BIG.filter((app) => app !== "any-second-now");
   const { css, html: all } = rows({ ten, above, begins, pins: pins(said.miners), named: onHome, view, title, wide, posters, said: (line) => sentence(line, said[line]), figures: (line) => said[line], wrong: (what) => void problems.push(what) });
   await posters.keep();
-  const top = big(Object.fromEntries(BIG.map((app) => [app, { name: onHome(app), title: (above.includes(app) ? drawnOnce(title(app), app) : title(app)).replace("<svg", `<svg style="--shape:${proportions(title(app)).ratio.toFixed(2)}"`), said: sentence(app, said[app]) }])), view(BIG[0]));
+  const top = big(Object.fromEntries(BIG.map((app) => [app, { name: onHome(app), title: (above.includes(app) ? drawnOnce(title(app), app) : title(app)).replace("<svg", `<svg style="--shape:${proportions(title(app)).ratio.toFixed(2)}"`), said: sentence(app, said[app]) }])));
   const parts = /** @type {[RegExp, string][]} */ ([[/<style id="rows">[\s\S]*?<\/style>/, `<style id="rows">${css}</style>`], [/<header class="top">[\s\S]*?<\/header>/, `<header class="top">${logo("a")}</header>`], [/<main>[\s\S]*<\/main>/, `<main>\n${top}\n${all}\n${everyApp(APPS, onHome)}</main>`], [/<nav class="ends"[\s\S]*?<\/nav>/, foot()]]);
   let now = html;
   for (const [place, text] of parts) {
@@ -149,9 +149,9 @@ const ten = JSON.parse(readFileSync(join(REPO, "scripts", "home-top.json"), "utf
   const names = (/** @type {string} */ text) => [...text.matchAll(/\/assets\/home\/((?:posters|films)\/[\w./-]+\.\w+)/g)].map(([, file]) => file), looks = (/** @type {string} */ app) => (both(app) ? ["-light", "-dark"] : [""]);
   const cards = [...html.matchAll(/<a class="p [\s\S]*?<\/a>/g)].flatMap(([card]) => { const [, was, all] = /data-view="([^"]+)" data-views="([^"]+)"/.exec(card) ?? [, "", ""]; return names(card).flatMap((file) => [file, ...all.split(" ").filter(Boolean).map((name) => file.replace(`/${was}-`, `/${name}-`))]); });
   const asked = new Set([...names(html), ...["home.css", "share.css"].flatMap((file) => names(readFileSync(join(HOME, file), "utf8"))), ...cards, ...APPS.map((app) => `titles/${app}.svg`), "titles/any-second-now-card.svg",
-    ...BIG.flatMap((app) => [...(POSTERS[app].views ?? [app]).flatMap((name) => names(still(app, name))), ...(PLACES[app].film ? ["tall", "wide"].flatMap((shape) => looks(app).map((look) => `films/${app}-${shape}${look}.bin`)) : [])]),
+    ...BIG.flatMap((app) => [...names(still(app)), ...(PLACES[app].film ? ["tall", "wide"].flatMap((shape) => looks(app).map((look) => `films/${app}-${shape}${look}.bin`)) : [])]),
     // (What living.js lays on them.)
-    "posters/studio-broad-lamps.webp", ...["end", "side", "under", "sky"].map((part) => `posters/miners-broad-${part}.webp`), ...["never-tall", "never-gap", "never-gap-tall", "miners-broad", ...["dark", "light"].flatMap((look) => [`hourglass-tall-${look}`, `hourglass-tall-${look}-sharp`])].map((name) => `films/${name}.bin`)]);
+    "posters/studio-broad-lamps.webp", ...["end", "side", "under", "sky"].map((part) => `posters/miners-broad-${part}.webp`), ...["never-tall", "miners-broad", ...["dark", "light"].flatMap((look) => [`hourglass-tall-${look}`, `hourglass-tall-${look}-sharp`])].map((name) => `films/${name}.bin`)]);
   for (const file of asked) if (!existsSync(join(HOME, file))) problems.push(`Home asks for assets/home/${file}: no such file`);
   for (const folder of ["posters", "posters/small", "posters/ten", "titles", "films"]) for (const file of readdirSync(join(HOME, folder))) if (!["small", "ten"].includes(file) && !asked.has(`${folder}/${file}`)) problems.push(`assets/home/${folder}/${file}: no screen asks for it`);
 }
