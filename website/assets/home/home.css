@@ -17,6 +17,7 @@
   --line-says: var(--plain) 1rem/1.3125rem var(--sans);
   --head: 2rem;
   --say: var(--text);
+  --told: min(1.25rem, 5vw);
   --title: var(--strong) min(1.5rem, 5.7vw)/var(--head) var(--sans);
   --tight: -.01em;
   --tighter: -.02em;
@@ -69,7 +70,7 @@
   --ease: cubic-bezier(.23, 1, .32, 1);
 }
 /* (On a big window the big picture's words are half as large again.) */
-@media (width >= 1200px) and (height >= 700px) { :root { --art: 460px; --art-high: 144px; --words: 720px; --two-lines: 31rem; --say: var(--plain) 1.5rem/2rem var(--sans); --dot: 9px; --dot-front: 56px; --fig: 3.75rem; } }
+@media (width >= 1200px) and (height >= 700px) { :root { --art: 460px; --art-high: 144px; --words: 720px; --two-lines: 31rem; --say: var(--plain) 1.5rem/2rem var(--sans); --told: 1.75rem; --dot: 9px; --dot-front: 56px; --fig: 3.75rem; } }
 /* (On a low wide one the names are smaller, clear of the pictures beside them.) */
 @media (min-aspect-ratio: 1.2) and (height < 600px) { :root { --art: 250px; --art-high: 80px; --fig: 2.25rem; } }
 /* (On a short upright screen, the shut Duo, the picture keeps its place over the name before the row's lines get theirs.) */
@@ -152,7 +153,7 @@ body:has(header .held) .brand { opacity: var(--dimmed); }
 @media (min-aspect-ratio: 1.2) {
   .pic { mask: var(--fade-wide); mask-composite: intersect; }
   /* (Of one colour behind the words, with nothing drawn there: a corner of the page's ground was a cloud on it.) */
-  .scene:is([data-app=hourglass], [data-app=oops]) > .pic { mask: var(--fade-low); }
+  .scene:is([data-app=hourglass], [data-app=settled], [data-app=oops]) > .pic { mask: var(--fade-low); }
   .own .pic { mask: var(--dusk); }
   .own .pic::after { background: radial-gradient(farthest-side at 0 90%, var(--foot) 40%, color-mix(in srgb, var(--foot) 78%, transparent) 62%, transparent) 0 100% / min(46rem, 66%) 100% no-repeat, linear-gradient(transparent 60%, color-mix(in srgb, var(--foot) 78%, transparent) 78%, var(--foot) 92%); }
 }
@@ -189,6 +190,9 @@ body:has(header .held) .brand { opacity: var(--dimmed); }
 :is(footer, .under, .every) .held, .arrow.held { opacity: var(--dimmed); }
 /* (The figure beside its words, two lines of them: as high as the two lines alone, so the name stands where it stood.) */
 .show .value { grid-column: 1 / -1; display: flex; align-items: center; gap: .75rem; font: var(--say); max-width: var(--two-lines); height: 2lh; }
+/* (A sentence of its own, its figure bold in it: larger, in the same two lines.) */
+.show .told { display: block; align-content: center; font-size: var(--told); }
+.show .told :is(b, small) { display: inline; font-size: inherit; letter-spacing: 0; }
 .value { display: block; text-wrap: balance; font-variant-numeric: tabular-nums; }
 /* A window as low as a card on another site: the name gives way to its sentence, then the logo goes. (No height asked for here or below lies between a screen's two, with Safari's bar and without: nothing may change size when it goes.) */
 @media (height < 300px) { .show h2 svg { zoom: .55; } }
@@ -196,7 +200,8 @@ body:has(header .held) .brand { opacity: var(--dimmed); }
 
 /* A pill for each app, the one in front long and filling with its turn; and in the corner what holds it all. */
 .under { position: absolute; z-index: 1; inset: calc(var(--tall) + var(--dot) / 2 - var(--touch) / 2) 0 auto; display: flex; justify-content: space-between; padding: 0 var(--right) 0 var(--left); }
-.strip { display: flex; align-items: center; gap: var(--near); height: var(--touch); cursor: pointer; }
+/* (24 px for each pill: a finger gets the one it means, of ten too: those reach the button only under 340 px.) */
+.strip { display: flex; align-items: center; gap: calc(24px - var(--dot)); height: var(--touch); cursor: pointer; }
 .strip i { overflow: clip; width: var(--dot); height: var(--dot); border-radius: var(--dot); background: var(--faint); }
 .strip b { display: block; height: 100%; border-radius: inherit; background: var(--ink); translate: -100%; }
 .strip .front { width: var(--dot-front); }

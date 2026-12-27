@@ -1,5 +1,5 @@
 // @ts-check
-// Home: the sentences, the pictures as one comes to them, the arrows and keys, the way out and back; what runs by itself is hero.js's. What stands in the big place is page.js's; how it looks and moves is home.css's.
+// Home: the sentences, the pictures as one comes to them, the arrows and keys, the way out and back; what runs by itself is hero.js's. What stands in the big place is scripts/home-big.mjs's; how it looks and moves is home.css's.
 import { always, tab } from "./store.js";
 import { hero } from "./hero.js";
 import { BIG, draw, enliven, got, view } from "./page.js";
@@ -24,8 +24,8 @@ const tell = (/** @type {string} */ app) => { told.set(app, say(app)); };
 async function say(/** @type {string} */ app) {
   try {
     const { figures, sentence } = await import("./lines.js"); // (asked for with the first sentence: with its dozen modules it stood in the first picture's way)
-    const its = await figures(app), words = sentence(app, its);
-    for (const it of all(`[data-line="${app}"]`)) if (it.innerHTML !== words) it.innerHTML = words;
+    const its = await figures(app), words = [false, true].map((top) => sentence(app, its, top));
+    for (const it of all(`[data-line="${app}"]`)) { const now = words[Number(it.matches(".show *"))]; if (it.innerHTML !== now) it.innerHTML = now; }
     got.set(app, its ?? null);
     for (const it of all(`[data-drawn="${app}"]`)) draw(it);
     for (const it of all(`[data-views][data-app="${app}"]`)) look(it);
@@ -136,10 +136,12 @@ addEventListener("keydown", (e) => {
 // ── What the page is left with. ("Go back to" is written as the page is read: scripts/home-begins.js) ──
 
 const KEY = "opened", opened = () => (always.get(KEY) ?? "").split(",").filter((app) => app && document.querySelector(`main .p[data-app="${CSS.escape(app)}"]`));
+// (The app one saw last, on the day the page was opened: home-day.js begins after it. Not as the page goes: a tab left open, or swiped away on an iPhone, never said it.)
+document.addEventListener("visibilitychange", () => { if (document.hidden) always.set("seen", `${document.documentElement.dataset.day} ${$(".scene.front").dataset.app}`); });
 // (Of the page itself alone: a card on its way to its app lies over it in a copy of all it stood in, grow.js.)
 addEventListener("pagehide", () => {
   const page = $("body > main"), lines = [...all("[data-line]", page)];
-  tab.set("home-place", JSON.stringify({ top: scrollY, lines: lines.map((it) => it.dataset.line).join(), said: lines.map((it) => it.innerHTML), along: [...all(".shows, .row ul", page)].map((it) => it.scrollLeft), again: [...all("#again .p", page)].map((it) => it.dataset.app) }));
+  tab.set("home-place", JSON.stringify({ first: BIG[0], day: document.documentElement.dataset.day, top: scrollY, lines: lines.map((it) => it.dataset.line).join(), said: lines.map((it) => it.innerHTML), along: [...all(".shows, .row ul", page)].map((it) => it.scrollLeft), again: [...all("#again .p", page)].map((it) => it.dataset.app) }));
 });
 
 arrows(big, shows, 1);

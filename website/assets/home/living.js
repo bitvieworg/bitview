@@ -2,10 +2,12 @@
 // The big pictures live. `enliven(place)`, once for each: a place is what holds a picture, whatever its size and corners (a card's .p, the top's .pic), in the element that names the app (data-app).
 // One thing moves in each. Its first moment is the picture itself, so where nothing may move the picture stands and is whole.
 //   it moves while enough of it is on the screen, the page is seen, nobody asked for less movement or pressed Pause (pause) and, in the top, its turn runs (.pours, turn.js)
+import { wanted } from "./turn.js";
+
 const less = matchMedia("(prefers-reduced-motion: reduce)");
 /** @typedef {{ place: HTMLElement, img: HTMLImageElement, name: string, signal: AbortSignal, lives: (part: number, tell: (moves: boolean) => void) => void }} Poster `name`: its file's, without its width; `signal`: another picture has come, or another app */
 const film = () => import("./film.js"), MOVES = /** @type {Record<string, () => Promise<{ default: (it: Poster) => void }>>} */ ({ hourglass: film, never: film, miners: () => import("./harbour.js"), trail: () => import("./wind.js"), studio: () => import("./desk.js") });
-let paused = false;
+let paused = wanted.is === "none"; // (asked for before a reload too)
 const told = new EventTarget();
 /** The page's own Pause: everything stands where it is, or goes on. @param {boolean} is */
 export function pause(is) { paused = is; told.dispatchEvent(new Event("change")); }

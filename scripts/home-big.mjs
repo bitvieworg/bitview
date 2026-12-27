@@ -1,0 +1,47 @@
+// The big place on top of Home, as home.mjs writes it into index.html: which apps stand in it, in their order, and its HTML. home-day.js turns it to the day's app as the page is read; hero.js moves it.
+/** An app's place: `sky` the colour its picture begins with and `foot` the one it ends in, by day and by night where it has a picture for each;
+ * `glow` its light on the page under it; `film` how many seconds its film runs; `shapes` which of its posters stand on which screen (`posters/NAME-SHAPE.webp`), where it isn't as the others' (`SHAPES`). */
+/** @typedef {{ sky?: string[], foot: string[], glow: string[], film?: number, shapes?: [media: string, shape: string, sharp?: string][] }} Place */
+const WIDE = "(min-aspect-ratio: 1.2)", SHARP = "(min-width: 600px) and (min-resolution: 2dppx)";
+/** Upright or wide, and twice as sharp on a large upright screen with the points for it (a tablet, a phone unfolded). @type {[media: string, shape: string, sharp?: string][]} */
+const SHAPES = [[WIDE, "wide"], [SHARP, "tall", "-sharp"], ["", "tall"]];
+/** (Where there is no sharper one.) @type {[media: string, shape: string][]} */
+const PLAIN = [[WIDE, "wide"], ["", "tall"]];
+/** The round: each day opens Home with one of them, the next day with the one before it (home-day.js), so none has one alike in colour beside it, the last and the first neither: the warm and the plain stand between the blue and the green. None of the ten that stand right under it (home-top.json);
+ * nor one with a single pale picture, which would stand bright on a dark phone (Size); nor Globe nor Gain and loss, whose pictures go by the day's figure; nor Never, which is there for fun. @type {Record<string, Place>} */
+export const PLACES = {
+  lost: { foot: ["#e6dfd0", "#0c0a09"], glow: ["#cfc4ae", "#3a332c"] },
+  oops: { foot: ["#9dbbb0", "#12241f"], glow: ["#9dbbb0", "#1f4a3e"] },
+  "any-second-now": { sky: ["#2b1514"], foot: ["#08070b"], glow: ["#f2cf9c", "#6b3d17"], film: 8 },
+  tide: { sky: ["#6fb7be", "#1f4656"], foot: ["#d8d5cc", "#3b424a"], glow: ["#bdc7c4", "#344047"], shapes: PLAIN },
+  satoshi: { foot: ["#f3f4f6", "#07080a"], glow: ["#d8d3c8", "#4a4034"], film: 8 },
+  settled: { foot: ["#f0c4bc", "#3e1a32"], glow: ["#e2ada2", "#48333f"], shapes: PLAIN },
+  hourglass: { sky: ["#2a6cbf", "#1a2234"], foot: ["#d9e7fb", "#1a2235"], glow: ["#9cc4f5", "#2b3f70"], shapes: SHAPES.slice(1) },
+};
+export const BIG = Object.keys(PLACES);
+const grounds = (/** @type {string} */ app, where = "foot") => /** @type {string[]} */ (/** @type {any} */ (PLACES[app])[where] ?? PLACES[app].foot);
+const dark = (/** @type {string} */ hex) => [1, 3, 5].reduce((sum, i, k) => sum + parseInt(hex.slice(i, i + 2), 16) * [0.21, 0.72, 0.07][k], 0) < 128;
+/** It has a picture for day and one for night. */
+export const both = (/** @type {string} */ app) => grounds(app).length > 1;
+/** Its foot is dark by day too: the words on it are white. */
+const own = (/** @type {string} */ app) => (dark(grounds(app)[0]) ? " own" : "");
+
+/** An app's big picture, in every shape and light, for the browser to take the screen's. `first`: the light one the page opens with (`posters/NAME-first-SHAPE.webp`: whole and framed as the picture itself, 7 to 22 KB, at quality 30 or, Tide's pebbles, 18; never an AVIF, which an iPhone in Lockdown Mode doesn't show). */
+function still(/** @type {string} */ app, first = false) {
+  const looks = !both(app) ? [["", ""]] : [["(prefers-color-scheme: dark)", "-dark"], ["", "-light"]];
+  const all = (PLACES[app].shapes ?? SHAPES).filter(([, , sharp]) => !first || !sharp).flatMap(([room, shape, sharp = ""]) => looks.map(([light, look]) => ({ media: [room, light].filter(Boolean).join(" and "), src: `/assets/home/posters/${app}${first ? "-first" : ""}-${shape}${look}${sharp}.webp` }))), last = all.pop();
+  return `<picture${first ? ` data-app="${app}"` : ""}>${all.map(({ media, src }) => `<source media="${media}" srcset="${src}">`).join("")}<img src="${last?.src}" alt="" draggable="false"${first ? ' fetchpriority="high"' : ""}></picture>`;
+}
+
+export const logo = (tag = "span") => `<${tag} class="brand"${tag === "a" ? ' href="/" aria-label="Bitview"' : ""}><img src="/assets/logo/logo.svg" alt="">Bitview</${tag}><p>Bitcoin’s numbers, drawn</p>`;
+const OPENS = '<span class="opens"><svg viewBox="0 0 10 18" aria-hidden="true"><path d="M1.5 1.5 8.5 9l-7 7.5"/></svg></span>';
+/** (Each has the logo on it, black or white, whichever its sky asks for: all in one place, so a swipe turns its ink with the picture under it. Its picture waits in a template, where a browser asks for none, for hero.js, each a turn ahead. Without scripts the first opens.) */
+const scene = (/** @type {string} */ app, /** @type {number} */ i) => `<div class="scene${own(app)}" data-app="${app}"${PLACES[app].film ? ` data-film="${PLACES[app].film}"` : ""} style="--i: ${i}; --glow: light-dark(${PLACES[app].glow}); ${["day", "night"].map((when, k) => { const top = grounds(app, "sky").at(k) ?? grounds(app, "sky")[0]; return `--${when}: ${grounds(app).at(k) ?? grounds(app)[0]}; --${when}-sky: ${top}; --${when}-on: ${dark(top) ? "#fff" : "#0c0d10"}`; }).join("; ")}"><div class="pic"><template>${still(app)}</template>${i ? "" : `<noscript>${still(app, true)}</noscript>`}${app === "any-second-now" ? '<p class="disc" data-drawn="any-second-now"></p>' : ""}</div><div class="top">${logo()}</div></div>`;
+/** What stands in the head: the light pictures, and which of them opens Home; without scripts the first. @param {string} day home-day.js */
+export const chosen = (day) => `<template id="first">${BIG.map((app) => still(app, true)).join("")}</template>\n    <script>\n${day}</script>\n    <noscript><style>.shows { display: flex !important; } .stage > :first-child { display: block !important; opacity: 1; }</style></noscript>`;
+/** A figure stands large beside its words, two lines of them on a phone; with none before the words, or more words than that, it's a sentence. */
+const told = (/** @type {string} */ said) => (/^<b>.*<\/b>.{0,40}$/.test(said) ? "" : " told");
+/** @param {Record<string, { name: string, title: string, said: string }>} its each app's name, that as a drawing, and its sentence */
+export const big = (its) => `<div class="big"><div class="top" aria-hidden="true">${logo()}</div><div class="stage" style="--last: ${BIG.length - 1}" aria-hidden="true">${BIG.map((app, i) => scene(app, i)).join("")}</div><script>begin(document.querySelector(".stage"));</script><section class="shows" style="display: none" aria-label="Apps">${BIG.map((app) => `<article class="show${own(app)}" data-app="${app}"><a class="lead" href="/${app}/" data-opens="${app}"><h2 aria-label="${its[app].name}">${its[app].title}</h2>${OPENS}<p class="value${told(its[app].said)}" data-line="${app}">${its[app].said}</p></a></article>`).join("")}</section></div>
+<div class="under"><p class="strip" aria-hidden="true">${BIG.map((_, i) => `<i${i ? "" : ' class="front"'}><b></b></i>`).join("")}</p><button class="runs" aria-label="Pause"><svg viewBox="0 0 18 18" aria-hidden="true"><path class="pause" d="M5.5 2.5v13M12.5 2.5v13"/><path class="play" d="M4.5 2.2 15.5 9 4.5 15.8Z"/></svg></button></div>
+<script>speak(document.querySelector(".shows"), document.querySelector(".under"));</script>`;

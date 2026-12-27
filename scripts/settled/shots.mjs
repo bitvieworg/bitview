@@ -29,9 +29,10 @@ export const shapes = {
   phone: { front: { up: 0.54, dash: 0 }, media: "(max-width: 500px)", w: 402, h: 683, top: 240, dpr: 3, eye: 26.6, pitch: 0.225, fov: 0.8699, cy: 0.569, x0: -3, z0: 50, x1: 6, z1: 48, isle: { x: 20, z: 232 } },
   duo: { front: { up: 0.45, dash: 16 }, media: "all", w: 669, h: 765, top: 315, eye: 26, pitch: 0.185, fov: 0.9129, cy: 0.5735, x0: -8, z0: 51.5, x1: 4, z1: 54, isle: { x: 22, z: 203 } },
 };
-/** For Home and the share card (posters/settled-NAME), no word drawn in, each with bare ground where its words go: under the tall one, over the card's. */
+/** For Home and the share card (posters/settled-NAME), no word drawn in, each with bare ground where its words go: under the tall one, over the card's, left of the top's. */
 const posters = {
   tall: { w: 480, h: 720, dpr: 2, eye: 21, pitch: 0.17, fov: 0.9, cy: 0.225, x0: -3, z0: 50, x1: 6, z1: 48, isle: { x: 20, z: 218 } },
+  top: { w: 1280, h: 720, dpr: 1.25, eye: 20, pitch: 0.15, fov: 0.64, cx: 0.71, cy: 0.372, x0: 3, z0: 67, x1: 0, z1: 70, bare: { x: 580, y: 246 }, isle: { x: 26, z: 219 } }, // the first screen of Home, its words at the lower left
   wide: { w: 1200, h: 630, dpr: 1.5, eye: 12, pitch: 0.1, fov: 0.6305, cy: 0.682, x0: 3, z0: 50, x1: 0, z1: 62, isle: { x: -24, z: 162 } },
 };
 const coat = { coat: "#1d3557", legs: "#14213d" }; // dark in both themes: the salt behind is white in both
@@ -48,7 +49,10 @@ for (const [s, shape] of Object.entries(shapes)) for (const [t, theme] of Object
   shots[`now-${s}-${t}`] = { ...first(theme, shape, NOW, FILLING && drawn.added / B), quality };
   shots[`next-${s}-${t}`] = { ...first(theme, shape, THEN, 0), quality };
 }
-for (const [t, theme] of Object.entries(themes)) shots[`settled-tall-${t}`] = first(theme, posters.tall, NOW, 0);
+for (const [t, theme] of Object.entries(themes)) {
+  shots[`settled-tall-${t}`] = first(theme, posters.tall, NOW, 0);
+  shots[`settled-wide-${t}`] = first(theme, posters.top, NOW, 0);
+}
 shots["settled-wide"] = first(themes.light, posters.wide, NOW, 0);
 
 // Further down: each picture drawn for a phone, for the open Duo and tablets, and for what is wider than high.
