@@ -30,7 +30,7 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:type" content="image/jpeg" />
-    <meta property="og:image:alt" content="Never: the shortest weekly average Bitcoin has never closed a day below, how far the price is from it now, and the daily price over every weekly average up to it, each ending at its first close under, the title holder's line stepping down through them" />
+    <meta property="og:image:alt" content="Never: a black ball hanging over an orange sea, and how far Bitcoin is from the line it has never closed below" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/svg+xml" href="/assets/favicon/favicon.svg" />
     <link rel="preload" href="/assets/fonts/Fraunces.never.woff2" as="font" type="font/woff2" crossorigin />
@@ -390,6 +390,11 @@
         --orange: light-dark(oklch(62% 0.19 44), oklch(70% 0.18 50));
         /* (Small orange words: on the light paper the line's orange reads 3.7:1, this 5.2:1.) */
         --orange-text: light-dark(oklch(53% 0.16 42), var(--orange));
+      }
+
+      /* Its share card (scripts/home.mjs sets data-card): its picture on Home, with today's gap (assets/home/share.js). */
+      [data-card] {
+        --card: own; --card-dated: yes;
       }
 
       * {
@@ -1142,6 +1147,7 @@
       const lows = shortest(days.close, days.low);
       $("lows").textContent = lows === N ? `If a day's lowest price counted instead of its close, the answer would be the same.` : `If a day's lowest price counted instead of its close, the answer would be ${lows} weeks.`;
       document.body.classList.add("ready");
+      if ("card" in document.documentElement.dataset) await (await import("/assets/home/share.js")).share("never");
       // (The hold's chart is under the first screen: drawn once that is on it, or the first draw waits 20 ms for it on a slow phone.)
       requestAnimationFrame(() => setTimeout(() => (drawHold(), document.documentElement.removeAttribute("data-drawing"))));
       // (A canvas keeps the letters it was drawn in: a face that comes after the charts has them drawn again.)

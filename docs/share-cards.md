@@ -14,10 +14,30 @@ A page's card mode is that card's only definition.
   a picture a feed keeps isn't live (numbers that change only with a release or a new sponsor, as on API and Sponsors, carry none). No word may sit under the mark, nor in X's title band (`BAND`, the bottom left).
   `--card` and `--card-*` are the card's own names: a page's panel colour is `--surface`, never one of them, or card mode
   would take it over.
+- **Pages with a picture on Home** (Never, Miners, Blog, Exposed, Bottoms, Growth, Midlines, Pendulum, Stack, Gain and loss, Studio's first page). Their card is that picture:
+  `website/assets/home/share.js` lays Home's poster, its lettering, one of Home's figures (Stack: the figure its page opens with) and a line over the page, and `share.css` names the poster and says where each
+  lies. `posters/NAME-wide.webp` is the scene drawn again for a wide frame, the thing on one side and quiet room for the words on the other (Exposed's and Studio's is Home's own, `-broad`). Where the day picks the
+  picture (Never's ball in the water, Gain and loss's hill and crater), `share.js` names it (`view`) and `share.css` has each. Figure and
+  line read as one sentence, and one about money says what has happened, never what will. The page's
+  script asks for it only under `data-card`, so a visitor never loads it. Another page joins with a row in each file, the
+  call in its script, `--card: own` and `own` in `cards.json`. Studio's desk has the dark room over it
+  drawn out for the words (`--slice`, `--drawn`). A page of the same app that is still shot as it opens (a
+  mining pool's) says `--card: crop`.
+- **Blog posts.** The same scene, its ten pencils as tall as numbers of the post's. A post makes one claim, in its title and
+  summary, and its card says that one: its figure is the red pencil, wherever it stands in the row; what the claim holds it against
+  is another; the rest are the same series evenly between the two, or over the days the card states (a quiet day among its
+  neighbours), all from zero. Never from a chart's first day: over years a thing can rise while its post says how it fell. It's
+  written once, as the post's `<p class="card">`; `scripts/blog.mjs` refuses one whose two numbers the post doesn't write with
+  those days, or whose "up from", "down from" or "the most since" isn't so, reads the ten values and writes them into the page.
+  Whether the sentence says what the post says only a reader can tell: the card alone first, then title and summary.
+  `assets/home/pencils/draw.js` puts the pencils together from four drawings, shadows worked out, so a new post needs no picture
+  made. The card is dated the post's day (`--card-dated: 2026-12-25`), not the day it is made, asks no server for anything, and has
+  no name on it; the Blog's own is its newest post's, with "Blog".
 - **Studio.** The definition is `studio.card(url, { width, height, type, quality, date })`. It routes the address through
   Studio's own router, waits for the chart to draw and for the live price, and returns the picture. It leaves no
-  thumbnail, preview or history behind. It draws the same mark from `card.js`. `home.mjs` makes `studio.jpg` by calling it,
-  so the release card and the live card are the same code. The minimal card page (the bake-off's G) is deferred: it needs
+  thumbnail, preview or history behind. It draws the same mark from `card.js`. Every chart's address has its own card this way.
+  Only `/studio/` is Home's picture (`studio.jpg`), with how many charts Studio has, laid by `finish`
+  (`share.js` as above). A chart shows `studio.jpg` when its own card can't be made. The minimal card page (the bake-off's G) is deferred: it needs
   Studio's chart building split out of `app.js` first, so nothing here plans around it.
 
 ## Release (today)

@@ -27,6 +27,12 @@
 .bitview-word {
   --side: 16px;
 }
+/* Its share card (scripts/home.mjs sets data-card): its picture on Home, with the week's largest groups (assets/home/share.js); a pool's page
+   is still shot as it opens. */
+[data-card] {
+  --card: own; --card-dated: yes;
+  &:has(main.pool) { --card: crop; }
+}
 @font-face {
   font-family: "Bricolage Grotesque";
   src: url(/miners/fonts/BricolageGrotesque-ExtraBold.miners.woff2) format("woff2");

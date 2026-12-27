@@ -1,25 +1,31 @@
 // @ts-check
 // What the big place on top of Home shows, in its order, and the HTML of it. scripts/home.mjs writes it into the page, so it is there before any script; hero.js brings each next picture.
 /** An app's place: `sky` the colour its picture begins with and `foot` the one it ends in, by day and by night where it has a picture for each;
- * `glow` its light on the page under it; `film` how many seconds its film runs; `views` it has a picture for each of several answers: which, by the last of what was read for its sentence (one not named here is called as that itself);
+ * `glow` its light on the page under it; `film` how many seconds its film runs; `says` what stands under its name where the picture itself shows the figure;
  * `shapes` which of its posters stand on which screen (`posters/NAME-SHAPE.webp`), where it isn't as the others' (`SHAPES`). */
-/** @typedef {{ sky?: string[], foot: string[], glow: string[], film?: number, views?: Record<string, string>, shapes?: [media: string, shape: string, sharp?: string][] }} Place */
-const WIDE = "(min-aspect-ratio: 1.2)", SHARP = "(min-width: 600px) and (min-resolution: 2dppx)", DRAWN = /** @type {[string, string][]} */ ([[WIDE, "broad"], ["", "square"]]);
+/** @typedef {{ sky?: string[], foot: string[], glow: string[], film?: number, says?: string, shapes?: [media: string, shape: string, sharp?: string][] }} Place */
+const WIDE = "(min-aspect-ratio: 1.2)", SHARP = "(min-width: 600px) and (min-resolution: 2dppx)";
 /** Upright or wide, and twice as sharp on a large upright screen with the points for it (a tablet, a phone unfolded). @type {[media: string, shape: string, sharp?: string][]} */
 const SHAPES = [[WIDE, "wide"], [SHARP, "tall", "-sharp"], ["", "tall"]];
-/** @type {Record<string, Place>} */
+/** (No two alike in colour one after the other. None of the ten that stand right under it (scripts/home-top.json); nor Globe nor Gain and loss, each large in the rows. The first opens the page: its picture is as light as it can be and still
+ * be whole, a WebP of 1600 points across, or 804, at quality 30; never an AVIF, which an iPhone in Lockdown Mode doesn't show.) @type {Record<string, Place>} */
 export const PLACES = {
-  trail: { sky: ["#a0d8eb", "#3b1746"], foot: ["#002f38", "#040124"], glow: ["#8cc4bb", "#7a3052"], shapes: DRAWN },
-  exposed: { sky: ["#1f6794"], foot: ["#020f26"], glow: ["#5bb8df", "#0f4d7a"], shapes: DRAWN },
-  satoshi: { foot: ["#f3f4f6", "#07080a"], glow: ["#d8d3c8", "#4a4034"], film: 8 },
-  never: { sky: ["#3a1204"], foot: ["#150602"], glow: ["#f0a25c", "#7a2a08"], views: {}, shapes: [["(min-width: 440px)", "gap"], ["", "gap-tall"]] },
-  "any-second-now": { sky: ["#2b1514"], foot: ["#08070b"], glow: ["#f2cf9c", "#6b3d17"], film: 8 },
+  never: { sky: ["#3a1204"], foot: ["#150602"], glow: ["#f0a25c", "#7a2a08"], shapes: [["(min-width: 440px)", "gap"], ["", "gap-tall"]] },
   hourglass: { sky: ["#2a6cbf", "#1a2234"], foot: ["#d9e7fb", "#1a2235"], glow: ["#9cc4f5", "#2b3f70"], shapes: SHAPES.slice(1) },
-  globe: { sky: ["#ffffff", "#000000"], foot: ["#eaf5f7", "#02090d"], glow: ["#8fd0dc", "#1a6d8c"], film: 8, views: { China: "globe-china", America: "globe-america" } },
-  "gain-loss": { sky: ["#05060a"], foot: ["#1b1a19"], glow: ["#cfc8bf", "#4b463f"], views: {}, shapes: DRAWN },
+  "any-second-now": { sky: ["#2b1514"], foot: ["#08070b"], glow: ["#f2cf9c", "#6b3d17"], film: 8, says: "A new block comes about every 10 minutes" },
   oops: { foot: ["#9dbbb0", "#12241f"], glow: ["#9dbbb0", "#1f4a3e"] },
+  satoshi: { foot: ["#f3f4f6", "#07080a"], glow: ["#d8d3c8", "#4a4034"], film: 8 },
+  lost: { foot: ["#e6dfd0", "#0c0a09"], glow: ["#cfc4ae", "#3a332c"] },
 };
 export const BIG = Object.keys(PLACES);
+/** Those with a picture for each of several answers: which, by the last of what was read for its sentence (one not named here is called as that itself). @type {Record<string, Record<string, string>>} */
+const VIEWS = { never: {}, globe: { China: "globe-china", America: "globe-america" }, "gain-loss": {} };
+
+/** What moves on a picture (its own modules) is asked for with the first one that could, never with the page: it stood in the first picture's way. */
+const lives = (/** @type {(it: typeof import("./living.js")) => unknown} */ then) => import("./living.js").then(then).catch((error) => console.warn("The pictures stand still:", error));
+export const enliven = (/** @type {HTMLElement} */ place) => lives((it) => it.enliven(place));
+/** The page's Pause: what moves in the rows stands too. */
+export const pause = (/** @type {boolean} */ is) => lives((it) => it.pause(is));
 
 /** What was read for an app's sentence, for the picture that goes by it (home.js). @type {Map<string, any[] | null>} */
 export const got = new Map();
@@ -36,10 +42,10 @@ export const own = (/** @type {string} */ app) => dark(grounds(app)[0]);
 /** It has a picture for day and one for night. */
 export const both = (/** @type {string} */ app) => grounds(app).length > 1;
 /** What an app's picture is called on a day with these figures; without any, as its app. @param {string} app @param {any[] | null | undefined} its */
-export const called = (app, its) => { const { views } = PLACES[app]; return views && its ? views[its.at(-1)] ?? its.at(-1) : app; };
+export const called = (app, its) => { const views = VIEWS[app]; return views && its ? views[its.at(-1)] ?? its.at(-1) : app; };
 /** The name of an app's picture and film, on its card and in the big place. The build wrote on the card which there are (`data-views`) and which one stands (`data-view`): it goes on standing until the figures are known, and where theirs isn't drawn yet. */
 export function view(/** @type {string} */ app) {
-  const card = PLACES[app]?.views && /** @type {HTMLElement} */ (document.querySelector(`.p[data-app="${app}"]`)).dataset;
+  const card = VIEWS[app] && /** @type {HTMLElement} */ (document.querySelector(`.p[data-app="${app}"]`)).dataset;
   if (!card) return app;
   const name = got.has(app) ? called(app, got.get(app)) : "";
   return card.views?.split(" ").includes(name) ? name : card.view ?? app;
@@ -47,20 +53,15 @@ export function view(/** @type {string} */ app) {
 
 /** The minutes in the eclipse, as its page has them. (Not known yet: what everyone asks.) */
 const counted = () => { const [, n = "?", unit = ""] = String(got.get("any-second-now")?.[0] ?? "").match(/(\d+|minute)(.*)/) ?? []; return n === "?" ? "<b>?</b>" : `${n === "minute" ? "<span>under</span>" : ""}<b>${n === "minute" ? 1 : n}</b><span>min since the</span><span>last block</span>`; };
-/** What lies on an app's picture. (Trail's flag stands where its card's does, which the page is written with.) @type {Record<string, () => string>} */
-const LIVE = {
-  trail: () => /** @type {HTMLElement} */ (globalThis.document?.querySelector(".p .flag"))?.outerHTML ?? "",
-  "any-second-now": () => `<p class="disc" data-drawn="any-second-now">${counted()}</p>`,
-  // (No film: its page's own falling sand, laid on its picture's neck.)
-  hourglass: () => '<i class="sand"><img src="/hourglass/falling.webp" alt=""></i>',
-};
+/** The three groups that made the most of the week's bitcoin, each in its stack's colour: name and share, the largest first. @param {any[] | null | undefined} its */
+export const pins = (its) => (its?.[2] ?? []).map((/** @type {[string, string]} */ [name, part]) => `<i>${name}<b>${part}</b></i>`).join("");
 /** A figure has come: what is drawn from it. */
-export const draw = (/** @type {HTMLElement} */ it) => { if (it.dataset.drawn === "trail") it.style.cssText = got.get("trail")?.at(-1); else it.innerHTML = counted(); };
+export const draw = (/** @type {HTMLElement} */ it) => { const app = it.dataset.drawn; if (app === "trail") it.style.cssText = got.get("trail")?.at(-1); else it.innerHTML = app === "miners" ? pins(got.get("miners")) : counted(); };
 /** An app's big picture, in every shape and light, for the browser to take the screen's. */
-export function still(/** @type {string} */ app, { first = false, name = view(app), on = LIVE[app]?.() ?? "" } = {}) {
+export function still(/** @type {string} */ app, name = view(app), first = false) {
   const looks = !both(app) ? [["", ""]] : [["(prefers-color-scheme: dark)", "-dark"], ["", "-light"]];
   const all = (PLACES[app].shapes ?? SHAPES).flatMap(([room, shape, sharp = ""]) => looks.map(([light, look]) => ({ media: [room, light].filter(Boolean).join(" and "), src: `/assets/home/posters/${name}-${shape}${look}${sharp}.webp` }))), last = all.pop();
-  return `<picture data-view="${name}">${all.map(({ media, src }) => `<source media="${media}" srcset="${file(src)}">`).join("")}<img src="${file(last?.src ?? "")}" alt="" draggable="false"${first ? ' fetchpriority="high"' : ""}></picture>${on}`;
+  return `<picture data-view="${name}">${all.map(({ media, src }) => `<source media="${media}" srcset="${file(src)}">`).join("")}<img src="${file(last?.src ?? "")}" alt="" draggable="false"${first ? ' fetchpriority="high"' : ""}></picture>${app === "any-second-now" ? `<p class="disc" data-drawn="any-second-now">${counted()}</p>` : ""}`;
 }
 /** The picture there gives way to the one its app's sentence now asks for, once that one is here. @param {HTMLElement} pic @param {string} app @returns {boolean} whether it does */
 export function turned(pic, app) {
@@ -74,8 +75,7 @@ export function turned(pic, app) {
 export const logo = (tag = "span") => `<${tag} class="brand"${tag === "a" ? ' href="/" aria-label="Bitview"' : ""}><img src="/assets/logo/logo.svg" alt="">Bitview</${tag}><p>Bitcoin’s numbers, drawn</p>`;
 const OPENS = '<span class="opens"><svg viewBox="0 0 10 18" aria-hidden="true"><path d="M1.5 1.5 8.5 9l-7 7.5"/></svg></span>';
 /** (Each has the logo on it, black or white, whichever its sky asks for: all in one place, so a swipe turns its ink with the picture under it. The first one's picture is here; hero.js brings the others, each a turn ahead.) */
-const scene = (/** @type {string} */ app, /** @type {number} */ i, on = "") => `<div class="scene${i ? "" : " front drawn"}${own(app) ? " own" : ""}" data-app="${app}" style="--i: ${i}; --glow: light-dark(${PLACES[app].glow}); ${["day", "night"].map((when, k) => { const top = grounds(app, "sky").at(k) ?? grounds(app, "sky")[0]; return `--${when}: ${grounds(app).at(k) ?? grounds(app)[0]}; --${when}-sky: ${top}; --${when}-on: ${dark(top) ? "#fff" : "#0c0d10"}`; }).join("; ")}"><div class="pic">${i ? "" : still(app, { first: true, on })}</div><div class="top">${logo()}</div></div>`;
-/** @param {Record<string, { name: string, title: string, said: string }>} its each app's name, that as a drawing, and its sentence @param {string} on what lies on the first one's picture */
-export const big = (its, on) => `<div class="big"><div class="top" aria-hidden="true">${logo()}</div><div class="stage" style="--last: ${BIG.length - 1}" aria-hidden="true">${BIG.map((app, i) => scene(app, i, on)).join("")}</div><section class="shows" aria-label="Apps">${BIG.map((app) => `<article class="show${own(app) ? " own" : ""}" data-app="${app}"><a class="lead" href="/${app}/" data-opens="${app}"><h2 aria-label="${its[app].name}">${its[app].title}</h2>${OPENS}<p class="value" data-line="${app}">${its[app].said}</p></a></article>`).join("")}</section></div>
-<div class="under${own(BIG[0]) ? " own" : ""}"><p class="strip" aria-hidden="true">${BIG.map((_, i) => `<i${i ? "" : ' class="front"'}><b></b></i>`).join("")}</p><button class="runs" aria-label="Pause"><svg viewBox="0 0 18 18" aria-hidden="true"><path class="pause" d="M5.5 2.5v13M12.5 2.5v13"/><path class="play" d="M4.5 2.2 15.5 9 4.5 15.8Z"/></svg></button></div>
-<div id="again"></div>`;
+const scene = (/** @type {string} */ app, /** @type {number} */ i, /** @type {string} */ opening) => `<div class="scene${i ? "" : " front drawn"}${own(app) ? " own" : ""}" data-app="${app}" style="--i: ${i}; --glow: light-dark(${PLACES[app].glow}); ${["day", "night"].map((when, k) => { const top = grounds(app, "sky").at(k) ?? grounds(app, "sky")[0]; return `--${when}: ${grounds(app).at(k) ?? grounds(app)[0]}; --${when}-sky: ${top}; --${when}-on: ${dark(top) ? "#fff" : "#0c0d10"}`; }).join("; ")}"><div class="pic">${i ? "" : still(app, opening, true)}</div><div class="top">${logo()}</div></div>`;
+/** @param {Record<string, { name: string, title: string, said: string }>} its each app's name, that as a drawing, and its sentence @param {string} opening the first one's picture, by its last known figures */
+export const big = (its, opening) => `<div class="big"><div class="top" aria-hidden="true">${logo()}</div><div class="stage" style="--last: ${BIG.length - 1}" aria-hidden="true">${BIG.map((app, i) => scene(app, i, opening)).join("")}</div><section class="shows" aria-label="Apps">${BIG.map((app) => `<article class="show${own(app) ? " own" : ""}" data-app="${app}"><a class="lead" href="/${app}/" data-opens="${app}"><h2 aria-label="${its[app].name}">${its[app].title}</h2>${OPENS}<p class="value"${PLACES[app].says ? "" : ` data-line="${app}"`}>${PLACES[app].says ?? its[app].said}</p></a></article>`).join("")}</section></div>
+<div class="under${own(BIG[0]) ? " own" : ""}"><p class="strip" aria-hidden="true">${BIG.map((_, i) => `<i${i ? "" : ' class="front"'}><b></b></i>`).join("")}</p><button class="runs" aria-label="Pause"><svg viewBox="0 0 18 18" aria-hidden="true"><path class="pause" d="M5.5 2.5v13M12.5 2.5v13"/><path class="play" d="M4.5 2.2 15.5 9 4.5 15.8Z"/></svg></button></div>`;

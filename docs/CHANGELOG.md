@@ -28,10 +28,13 @@ All notable changes to Bitview will be documented in this file.
 - On an iPhone, swiping back from an app shows Home under the finger at once. It was a bare colored ground for a moment.
 - The page about the Rust crates, `/brk/`, is gone. Its address opens `/dev/`, which names the crates to start from.
 - A shared link to Any second now no longer shows how long it had been since the last block when its picture was made.
-- A shared link to Miners no longer shows the blocks of the hour its picture was made in, but the share of each pool.
+- A shared link to Miners no longer shows the blocks of the hour its picture was made in, but how much of the week's new
+  bitcoin the largest mining groups made.
 - A shared link to the blog, the API or Benchmarks is titled like the other pages': the page's name, then Bitview.
 - Bitview has a new home page. Every app has its own picture, with its figure of the moment, and a tapped picture grows
   until it is the page it opens. On a slow phone line the first picture is there in about a second, where it took three.
+- Home starts with the ten apps opened most, numbered, and with the way back to your own last ones once you have opened
+  three. Each card says its figure first, and water, sand, wind and boxes move on the pictures while you look at them.
 - Any second now and Explorer say so 5 seconds after the server stops answering. Any second now took a minute, and
   Explorer up to 20 seconds.
 - Explorer's search no longer says a real transaction or address doesn't exist when the server fails or you are offline.
