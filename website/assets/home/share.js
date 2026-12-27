@@ -27,7 +27,7 @@ const CARDS = {
   midlines: async () => { const got = await figures("midlines"); if (!got) return null; const [far, side = "off"] = got[0] === "right on" ? ["0.0%"] : got[0].split(" "); return { lead: "Bitcoin is", figure: far, line: `${side} ${got[1] === "the middle price paid" ? "the middle price people paid for it" : "the price it has stayed closest to"}` }; },
   pendulum: async () => { const got = await figures("pendulum"); return got && { figure: `${got[0]}/100`, line: "is the mood of Bitcoin’s market: 0\u00a0for\u00a0fear, 100\u00a0for\u00a0hope" }; },
   // (The page's own opening plan, not Home's plain one: who came for another figure than the page's large one trusted it less. With what went in, so that it says no more than what happened. "Mostly when bitcoin was low" is its rule: more than half of the four years' dollars, 54% on 26 December 2026, bought on 24 days that closed at or under one of Bedrock's floors, about half off the record before or more.)
-  stack: async (plan) => { const { worth, spent } = /** @type {Plan} */ (plan); return { lead: "$100 a week into bitcoin for four years, much of it kept for big drops, is now worth", figure: worth, line: `${spent} went in` }; },
+  stack: async (plan) => { const { worth, spent } = /** @type {Plan} */ (plan); return { lead: "$100 a week for four years, much of it held back for bitcoin’s big drops, is now worth", figure: worth, line: `${spent} went in` }; },
   // (Counted in its own list of charts, which it makes from what the server has.)
   studio: async () => ({ figure: (await (await import("/studio/app.js")).loadPresets()).length.toLocaleString("en-US"), line: "Bitcoin charts\nready to open, or make your own" }),
   // (The newest post's.)
