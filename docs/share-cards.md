@@ -14,7 +14,7 @@ A page's card mode is that card's only definition.
   a picture a feed keeps isn't live (numbers that change only with a release or a new sponsor, as on API and Sponsors, carry none). No word may sit under the mark, nor in X's title band (`BAND`, the bottom left).
   `--card` and `--card-*` are the card's own names: a page's panel colour is `--surface`, never one of them, or card mode
   would take it over.
-- **Pages with a picture on Home** (Never, Miners, Blog, Exposed, Bottoms, Growth, Midlines, Pendulum, Stack, Gain and loss, Studio's first page). Their card is that picture:
+- **Pages with a picture on Home** (Never, Miners, Blog, Exposed, Bottoms, Growth, Midlines, Pendulum, Stack, Gain and loss, Settled, Studio's first page). Their card is that picture:
   `website/assets/home/share.js` lays Home's poster, its lettering, one of Home's figures (Stack: the figure its page opens with) and a line over the page, and `share.css` names the poster and says where each
   lies. `posters/NAME-wide.webp` is the scene drawn again for a wide frame, the thing on one side and quiet room for the words on the other (Exposed's and Studio's is Home's own, `-broad`). Where the day picks the
   picture (Never's ball in the water, Gain and loss's hill and crater), `share.js` names it (`view`) and `share.css` has each. Figure and

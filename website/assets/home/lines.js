@@ -13,6 +13,7 @@ import { percent as rounded } from "/distribution/shares.js";
 import { completed } from "/assets/days.js";
 import { usualFee } from "/assets/fee.js";
 import { COUNTRIES, countryOf } from "/assets/pools/places.js";
+import { trillions } from "/settled/words.js";
 
 const whole = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }), usd = (/** @type {number} */ v, places = 0) => "$" + (places ? v.toFixed(places) : whole.format(v)), percent = (/** @type {number} */ part, places = 0) => (part * 100).toFixed(places) + "%";
 /** What was got, and when: one ask for every sentence that needs it. What moves by the second is asked for anew each minute, all else each hour. @type {Map<string, { got: Promise<any>, since: number }>} */
@@ -30,7 +31,7 @@ const price = async () => sure((await json("/api/v1/prices")).USD, "price");
 /** What stood on the last day, for every sentence at once. */
 const DAY = "circulating_supply,unmined_supply,supply_in_profit_share,exposed_supply_share,mobile_pendulum_index,age_over_15y_supply,lth_supply,bedrock_mobile_capital_floor_p95";
 /** What stands at the last block. */
-const TIP = "realized_profit_sum_24h,realized_loss_sum_24h,patoshi_supply";
+const TIP = "realized_profit_sum_24h,realized_loss_sum_24h,patoshi_supply,transfer_volume_cumulative_usd";
 const last = (/** @type {string} */ index, /** @type {string} */ all) => async (/** @type {string} */ id) => sure((await json(`/api/series/bulk?index=${index}&start=-1&series=${all}`))[all.split(",").indexOf(id)].data.at(-1), id);
 const day = last("day1", DAY), tip = last("height", TIP);
 /** Every day's last price from 1 January 2009, null before the first; the day still open is the last. (Calendar's squares are drawn from them too.) */
@@ -88,6 +89,8 @@ export const LINES = {
       return first === COUNTRIES.CN || first === COUNTRIES.US ? [percent(most / all), first === COUNTRIES.US ? "America" : first] : null;
     } },
   satoshi: { asks: "Did Satoshi leave a fortune?", says: (left) => `*${left}* bitcoin, likely Satoshi’s`, read: async () => [`${((await tip("patoshi_supply")) / 1e6).toFixed(2)}_ million_`] },
+  // (Never the total alone: most of it is change, or money going round.)
+  settled: { asks: "How much has bitcoin settled?", says: (all) => `*${all.replace(/\s(.*)/, "_ $1_")}* settled, most of it straight back to the sender`, read: async () => [trillions(await tip("transfer_volume_cumulative_usd"))] },
   hourglass: { asks: "How much bitcoin is still to come?", says: (part) => `*${part}* of all bitcoin is still to come`, read: async () => { const made = await day("circulating_supply"); return [percent(1 - made / (made + (await day("unmined_supply"))))]; } },
   calendar: { asks: "What did bitcoin cost on any day?", says: (far) => (far ? `*${far}* below its record price` : "*0%* below its record price"), read: async () => { const all = (await days()).map(Number), under = 1 - all[all.length - 1] / Math.max(...all); return [under < 0.005 ? "" : percent(under)]; } },
   // (April 26, 2016: 0.0001 bitcoin sent for a fee of 291.24. Long over: nothing to read.)
