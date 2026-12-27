@@ -60,6 +60,11 @@ const dataAt = args.indexOf("--data"), DATA = dataAt >= 0 ? args[dataAt + 1] : P
 if (!/^https?:\/\//.test(DATA ?? "")) throw new Error(`--data ${DATA ?? ""}: not a server's address`);
 const SERVER = args.find((arg, i) => !arg.startsWith("--") && !["--only", "--data"].includes(args[i - 1])) ?? "http://127.0.0.1:3110";
 
+/** Pages that had another name first (handlers.rs, MOVED). @type {Record<string, string>} */
+const WAS = { pendulum: "compass" };
+/** What git says in the repository. @param {string[]} args */
+const git = (...args) => { const { exitCode, stdout, stderr } = Bun.spawnSync(["git", ...args], { cwd: REPO }); if (exitCode !== 0) throw new Error(`git ${args[0]}: ${stderr}`); return String(stdout).trim(); };
+
 let html = readFileSync(PAGE, "utf8");
 /** How long a shot waits for its page to say drawn, and for one that threw to say it anyway (from its load). */
 const DRAW_LIMIT = 60_000, DRAW_GRACE = 5_000;
@@ -123,6 +128,18 @@ const ten = JSON.parse(readFileSync(join(REPO, "scripts", "home-top.json"), "utf
     else if (!asks(app).endsWith("?")) missing.push(`lines.js: ${app}'s question ("asks") is no question: "${asks(app)}"`);
     if (LINES[app]?.read && !(app in said)) missing.push(`lines.js: ${app}'s figures were never read: is ${SERVER} up?`);
     if (!existsSync(join(HOME, "titles", `${app}.svg`))) missing.push(`titles/${app}.svg: no such file`);
+  }
+  // When each came, held against the history: within a day of its page's first commit, whatever it was called then. A new look doesn't make an app new.
+  if (git("rev-parse", "--is-shallow-repository") === "true") problems.push("home-rows.mjs, `came`: unchecked, this checkout has no history (git fetch --unshallow)");
+  else {
+    const first = /** @type {Record<string, number>} */ ({}), DAY = 864e5; let at = 0;
+    // (Newest first, so what stays is the oldest. The site stood in showcases/ before.)
+    for (const line of git("log", "--no-renames", "--diff-filter=A", "--format=@%ct", "--name-only", "--", "website/*/index.html", "showcases/*/index.html").split("\n")) if (line[0] === "@") at = Number(line.slice(1)) * 1000; else if (line) first[line.split("/")[1]] = at;
+    for (const app of APPS) {
+      const { came } = POSTERS[app], when = Date.parse(came), was = first[WAS[app] ?? app];
+      if (!/^\d{4}-\d\d-\d\dT\d\d:\d\dZ$/.test(came ?? "") || Number.isNaN(when)) missing.push(`home-rows.mjs: ${app} has no day it came (POSTERS, \`came: "2026-12-27T13:24Z"\`)`);
+      else if (Math.abs(when - (was ?? Date.now())) > DAY) missing.push(`home-rows.mjs: ${app} came ${came}, but its page's first commit is of ${new Date(was ?? Date.now()).toISOString().slice(0, 16)}Z (had it another name? add that to WAS in home.mjs)`);
+    }
   }
   if (missing.length) throw new Error(`Home can't be written:\n  - ${missing.join("\n  - ")}`);
   const posters = await postersIn(HOME, check, (what) => void problems.push(what)), title = (/** @type {string} */ app) => readFileSync(join(HOME, "titles", `${app}.svg`), "utf8").trim();
@@ -356,10 +373,10 @@ if (!pictures && !icons) {
 // ── Every app on it ──
 
 // (An app: a folder of the repository's with a page, its name not starting with "_", an unlisted one's.)
-const git = Bun.spawnSync(["git", "ls-files", "--cached", "--others", "--exclude-standard", "*/index.html"], { cwd: SITE });
-if (git.exitCode !== 0) problems.push(`git ls-files failed (${new TextDecoder().decode(git.stderr).trim()}): the apps on Home unchecked`);
+const filed = Bun.spawnSync(["git", "ls-files", "--cached", "--others", "--exclude-standard", "*/index.html"], { cwd: SITE });
+if (filed.exitCode !== 0) problems.push(`git ls-files failed (${new TextDecoder().decode(filed.stderr).trim()}): the apps on Home unchecked`);
 // (Every page git knows or would take, new ones not yet committed included, but one deleted and not yet committed as such.)
-const pages = new TextDecoder().decode(git.stdout).split("\n").filter((file) => file && existsSync(join(SITE, file)));
+const pages = new TextDecoder().decode(filed.stdout).split("\n").filter((file) => file && existsSync(join(SITE, file)));
 
 /** Each block replaced whole between its markers, exactly one of each in its file.
  * @param {string} marker

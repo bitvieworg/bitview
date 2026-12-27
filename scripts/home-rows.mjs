@@ -5,45 +5,48 @@ import { FLAG } from "../website/assets/home/flag.js";
 
 /** @typedef {[left: number, top: number, right: number, bottom: number]} Box parts of a picture's width and height */
 /** @typedef {"tall" | "square" | "broad" | "wide"} Shape */
-/** @typedef {{ see: Partial<Record<Shape, Box>>, ink?: "day" | "pale" | "mud", views?: string[], only?: Shape, lies?: boolean }} Poster
+/** @typedef {{ came: string, see: Partial<Record<Shape, Box>>, ink?: "day" | "pale" | "mud", views?: string[], only?: Shape, lies?: boolean, news?: { see?: Partial<Record<Shape, Box>>, least?: number, over?: "name" | "figure" | "words" | "nothing" } }} Poster
+ * `came`: when its page first came, under whatever name or address (its first commit, to the minute, UTC): the ten that came last stand in "New on Bitview" by it. A new look changes nothing here, and home.mjs holds it against the history.
  * `see`: what must be seen of its picture, for each shape it is drawn in (`posters/NAME-SHAPE.webp`, or `-dark` and `-light` of it; a drawing is an `.svg`). `ink`, the words on it: white, but `day` black by day,
  * `pale` always black, `mud` Bottoms' own. `views`: it has a picture for each of several answers (page.js's `called`), the first until one is known.
- * `only`: the one shape its card takes. `lies`: the page behind it begins with this very picture, and home.css says where it lies there (`.NAME-lies`). */
+ * `only`: the one shape its card takes. `lies`: the page behind it begins with this very picture, and home.css says where it lies there (`.NAME-lies`).
+ * `news`: for its lying card in "New on Bitview". `see`: what must be seen there, where that is another picture (the wide one of the big place). `least`: how much of the card's width the picture must cover at least, where it stands on one colour, which goes on.
+ * `over`: the highest of its words that the picture stands over, where the nearest fit isn't the best: `name` (and so all of them), `figure`, `words` under that, or `nothing`: it stands beside them all, down to the card's foot, and they keep to HALF. */
 
 /** @type {Record<string, Poster>} */
 export const POSTERS = {
-  growth: { see: { tall: [0.02, 0.07, 0.96, 0.79], broad: [0.17, 0.08, 0.9, 0.74] } },
-  midlines: { see: { tall: [0.2, 0.07, 0.6, 0.63] } },
-  never: { see: { tall: [0.16, 0.07, 0.84, 0.6] }, views: ["never", "sunk"] },
-  bottoms: { see: { tall: [0.26, 0.22, 0.8, 0.65] }, ink: "mud" },
-  pendulum: { see: { tall: [0.08, 0, 0.9, 0.63], broad: [0.21, 0, 0.82, 0.76] }, ink: "pale" },
-  bedrock: { see: { tall: [0.02, 0.14, 0.82, 0.45] } },
-  explorer: { see: { tall: [0.15, 0.2, 0.7, 0.52] } },
-  // (Its wide one is 126 KB.)
-  tide: { see: { tall: [0.35, 0.2, 0.65, 0.66] }, ink: "day" },
-  size: { see: { tall: [0.03, 0, 0.95, 0.71], square: [0.28, 0, 0.71, 0.5] }, ink: "pale" },
-  rate: { see: { tall: [0.037, 0.055, 0.962, 0.457] } },
-  stack: { see: { tall: [0.03, 0.13, 0.97, 0.68], square: [0.19, 0.04, 0.81, 0.6], broad: [0.44, 0.19, 0.93, 0.82] } },
-  oracle: { see: { tall: [0.13, 0.06, 0.88, 0.71], square: [0.25, 0.04, 0.74, 0.66] } },
-  miners: { see: { tall: [0, 0.02, 0.95, 0.7], broad: [0.06, 0.03, 0.83, 0.57] } },
-  "any-second-now": { see: { tall: [0.14, 0.07, 0.86, 0.6], wide: [0.55, 0.06, 0.9, 0.7] } },
-  globe: { see: { tall: [0.15, 0, 0.95, 0.7], wide: [0.24, 0.02, 0.92, 0.86] }, views: ["globe-china", "globe-america", "globe"] },
-  satoshi: { see: { tall: [0.22, 0.07, 0.75, 0.54], wide: [0.56, 0.05, 0.84, 0.7] }, ink: "day" },
-  settled: { see: { tall: [0.09, 0.07, 0.975, 0.565] }, ink: "day" },
-  hourglass: { see: { tall: [0.326, 0.065, 0.674, 0.651] }, ink: "day", lies: true },
-  calendar: { see: { tall: [0.05, 0.02, 0.95, 0.735], wide: [0.49, 0.04, 0.965, 0.92] } },
-  oops: { see: { tall: [0.15, 0, 0.97, 0.59] }, ink: "day" },
-  lost: { see: { tall: [0.06, 0.06, 0.94, 0.64] }, ink: "day" },
-  patina: { see: { tall: [0.3, 0.1, 0.7, 0.7], wide: [0.5, 0.1, 0.87, 0.8] }, ink: "day" },
-  exposed: { see: { tall: [0.12, 0.12, 0.9, 0.775], square: [0.27, 0.118, 0.75, 0.708], broad: [0.53, 0.26, 0.87, 0.88] } },
-  trail: { see: { tall: [0.02, 0.02, 0.98, 0.76], broad: [0.14, 0.04, 0.9, 0.76] } },
-  distribution: { see: { tall: [0.05, 0.07, 1, 0.66], square: [0.05, 0.05, 1, 0.56], broad: [0.05, 0.07, 1, 0.6] }, ink: "day" },
-  "gain-loss": { see: { tall: [0.22, 0.01, 0.98, 0.72], broad: [0.29, 0.09, 0.83, 0.63] }, views: ["loss", "loss-far", "even", "gain", "gain-far"] },
+  growth: { came: "2026-12-01T17:44Z", see: { tall: [0.02, 0.07, 0.96, 0.79], broad: [0.17, 0.08, 0.9, 0.74] } },
+  midlines: { came: "2026-11-29T20:03Z", see: { tall: [0.2, 0.07, 0.6, 0.63] } },
+  never: { came: "2026-11-28T23:04Z", see: { tall: [0.16, 0.07, 0.84, 0.6] }, views: ["never", "sunk"] },
+  bottoms: { came: "2026-11-27T01:07Z", see: { tall: [0.26, 0.22, 0.8, 0.65] }, ink: "mud" },
+  pendulum: { came: "2026-10-29T10:41Z", see: { tall: [0.08, 0, 0.9, 0.63], broad: [0.21, 0, 0.82, 0.76] }, ink: "pale" },
+  bedrock: { came: "2026-10-02T19:42Z", see: { tall: [0.02, 0.14, 0.82, 0.45] } },
+  explorer: { came: "2026-09-24T08:47Z", see: { tall: [0.15, 0.2, 0.7, 0.52] } },
+  // (Not its wide one in its own row: that is 126 KB.)
+  tide: { came: "2026-12-25T20:57Z", see: { tall: [0.35, 0.2, 0.65, 0.66] }, ink: "day", news: { see: { wide: [0.1, 0.2, 0.85, 0.62] } } },
+  size: { came: "2026-12-24T10:10Z", see: { tall: [0.03, 0, 0.95, 0.71], square: [0.28, 0, 0.71, 0.5] }, ink: "pale" },
+  rate: { came: "2026-12-01T20:37Z", see: { tall: [0.037, 0.055, 0.962, 0.457] } },
+  stack: { came: "2026-10-29T08:55Z", see: { tall: [0.03, 0.13, 0.97, 0.68], square: [0.19, 0.04, 0.81, 0.6], broad: [0.44, 0.19, 0.93, 0.82] } },
+  oracle: { came: "2026-10-24T20:21Z", see: { tall: [0.13, 0.06, 0.88, 0.71], square: [0.25, 0.04, 0.74, 0.66] } },
+  miners: { came: "2026-11-10T13:34Z", see: { tall: [0, 0.02, 0.95, 0.7], broad: [0.06, 0.03, 0.83, 0.57] } },
+  "any-second-now": { came: "2026-12-24T14:22Z", see: { tall: [0.14, 0.07, 0.86, 0.6], wide: [0.55, 0.06, 0.9, 0.7] }, news: { over: "nothing" } },
+  globe: { came: "2026-10-20T20:51Z", see: { tall: [0.15, 0, 0.95, 0.7], wide: [0.24, 0.02, 0.92, 0.86] }, views: ["globe-china", "globe-america", "globe"] },
+  satoshi: { came: "2026-12-24T15:36Z", see: { tall: [0.22, 0.07, 0.75, 0.54], wide: [0.56, 0.05, 0.84, 0.7] }, ink: "day" },
+  settled: { came: "2026-12-27T13:24Z", see: { tall: [0.09, 0.07, 0.975, 0.565] }, ink: "day", news: { see: { wide: [0.51, 0.17, 0.87, 0.69] } } },
+  hourglass: { came: "2026-12-24T10:50Z", see: { tall: [0.326, 0.065, 0.674, 0.651] }, ink: "day", lies: true, news: { see: { wide: [0.57, 0.14, 0.75, 0.87] }, over: "figure" } },
+  calendar: { came: "2026-09-25T07:36Z", see: { tall: [0.05, 0.02, 0.95, 0.735], wide: [0.49, 0.04, 0.965, 0.92] } },
+  oops: { came: "2026-12-24T17:51Z", see: { tall: [0.15, 0, 0.97, 0.59] }, ink: "day", news: { see: { wide: [0.42, 0, 0.89, 0.83] }, least: 0.7 } },
+  lost: { came: "2026-12-25T16:59Z", see: { tall: [0.06, 0.06, 0.94, 0.64] }, ink: "day", news: { see: { wide: [0.45, 0.2, 0.8, 0.76] } } },
+  patina: { came: "2026-12-25T14:29Z", see: { tall: [0.3, 0.1, 0.7, 0.7], wide: [0.5, 0.1, 0.87, 0.8] }, ink: "day", news: { see: { wide: [0.5, 0.42, 0.87, 0.76] }, over: "name" } },
+  exposed: { came: "2026-12-05T00:25Z", see: { tall: [0.12, 0.12, 0.9, 0.775], square: [0.27, 0.118, 0.75, 0.708], broad: [0.53, 0.26, 0.87, 0.88] } },
+  trail: { came: "2026-09-24T08:47Z", see: { tall: [0.02, 0.02, 0.98, 0.76], broad: [0.14, 0.04, 0.9, 0.76] } },
+  distribution: { came: "2026-12-25T18:40Z", see: { tall: [0.05, 0.07, 1, 0.66], square: [0.05, 0.05, 1, 0.56], broad: [0.05, 0.07, 1, 0.6] }, ink: "day", news: { see: { tall: [0.03, 0.07, 0.55, 0.645] }, least: 0.4, over: "nothing" } },
+  "gain-loss": { came: "2026-12-24T18:11Z", see: { tall: [0.22, 0.01, 0.98, 0.72], broad: [0.29, 0.09, 0.83, 0.63] }, views: ["loss", "loss-far", "even", "gain", "gain-far"], news: { see: { broad: [0.45, 0.37, 0.84, 0.64] } } },
   // (The tray that fills its card best.)
-  vintages: { see: { tall: [0.02, 0.05, 0.98, 0.7], square: [0.1, 0.07, 0.91, 0.76] }, ink: "day", only: "square" },
-  studio: { see: { tall: [0, 0, 1, 0.5], broad: [0.02, 0.2, 1, 0.66] } },
-  catalog: { see: { tall: [0.02, 0, 1, 0.68], broad: [0.44, 0.07, 0.98, 0.51] }, ink: "pale" },
-  blog: { see: { tall: [0.03, 0.1, 0.97, 0.57], broad: [0.51, 0.07, 0.975, 0.71] }, ink: "pale" },
+  vintages: { came: "2026-12-23T19:45Z", see: { tall: [0.02, 0.05, 0.98, 0.7], square: [0.1, 0.07, 0.91, 0.76] }, ink: "day", only: "square" },
+  studio: { came: "2026-10-02T19:42Z", see: { tall: [0, 0, 1, 0.5], broad: [0.02, 0.2, 1, 0.66] } },
+  catalog: { came: "2026-11-01T13:45Z", see: { tall: [0.02, 0, 1, 0.68], broad: [0.44, 0.07, 0.98, 0.51] }, ink: "pale" },
+  blog: { came: "2026-12-12T18:05Z", see: { tall: [0.03, 0.1, 0.97, 0.57], broad: [0.51, 0.07, 0.975, 0.71] }, ink: "pale" },
 };
 /** Its name stands in its picture, in the eclipse: where that is, its middle and its width. @type {Partial<Record<Shape, [x: number, y: number, radius: number]>>} */
 const SUN = { tall: [0.5, 0.344, 0.32], wide: [0.72, 0.385, 0.149] };
@@ -76,6 +79,8 @@ export const ROWS = [
 /** Those over the page's whole width. */
 const WHOLE = new Set(ROWS.filter(({ kind }) => kind === "two" || kind === "pairs").map(({ apps }) => apps[0]));
 export const APPS = ROWS.flatMap(({ apps }) => apps);
+/** "New on Bitview": the ten that came last, newest first. (One without its day is home.mjs's to name.) */
+export const LATEST = APPS.toSorted((a, b) => (POSTERS[b].came ?? "").localeCompare(POSTERS[a].came ?? "")).slice(0, 10);
 
 /** The widths the page is laid out at: the room (px) it is reckoned for, its side and the gap between two cards, and for each kind of row how many cards the room shows and how high one is for its width.
  * `whole`: how high the one over the whole width is. `pairs`: the large card's and the small ones' part of the room, and the large one's height for its width.
@@ -89,6 +94,8 @@ const WIDTHS = [
 ];
 /** Beside a picture that fills the right of a lying card its words keep to this part of the width. @type {Record<string, number>} */
 const COLUMN = { globe: 0.31, "any-second-now": 0.27 };
+/** In "New on Bitview" a figure's part of its card's width, and that of words beside a picture that stands to its foot. */
+const FIG = 0.13, HALF = 0.58;
 /** Between what must be seen of a picture and the name (px). */
 const GAP = 10;
 /** What a picture may lose of what must be seen before it is said, as a part of its card's shorter side. (Not asked of one over the whole width, whose words stand beside it, nor of the ten, which give their number the room.) */
@@ -105,6 +112,8 @@ const BLACK = 0.008, MUD = light([6, 54, 60]);
 function sized(at) {
   const { room: page, side, gap } = at, room = page - side, large = /** @type {Record<string, [number, number]>} */ ({});
   let css = `:root{--gutter:${gap}px}`;
+  /** How large a card is in a row of one kind: as many as fill the room to its other side, or some more, the last cut by the screen's edge. @param {"tall" | "small" | "two" | "large" | "wide"} kind */
+  const cards = (kind) => { const [across, high] = at[kind], full = Number.isInteger(across), gaps = Math.ceil(across) - 1, w = (room - (full ? side : 0) - gaps * gap) / across; return { across, high, full, gaps, size: /** @type {[number, number]} */ ([w, w * high]) }; };
   for (const { kind, apps: [...apps] } of ROWS) {
     if (WHOLE.has(apps[0])) large[/** @type {string} */ (apps.shift())] = [page, page * at.whole];
     if (kind === "pairs") {
@@ -113,13 +122,12 @@ function sized(at) {
       for (const app of apps) large[app] = app === apps[0] ? [w, w * high] : [sw, sh];
       continue;
     }
-    // (As many as fill the room to its other side, or some more, the last cut by the screen's edge.)
-    const [across, high] = at[kind], full = Number.isInteger(across), gaps = Math.ceil(across) - 1, w = (room - (full ? side : 0) - gaps * gap) / across;
+    const { across, high, full, gaps, size } = cards(kind);
     css += `.${kind}{--poster:calc((${full ? "100vw - var(--left) - var(--right)" : "var(--room)"} - ${gaps}*var(--gutter))/${across});--shape:1/${high}}`;
-    for (const app of apps) large[app] = [w, w * high];
+    for (const app of apps) large[app] = size;
   }
   css += `.whole .p{--shape:1/${at.whole}}`;
-  return { css, large };
+  return { css, large, fresh: cards("wide").size };
 }
 
 /** A drawn name's proportions: how wide for its height, and what of it hangs under its letters' foot, as a part of its width. */
@@ -166,7 +174,9 @@ export function rows({ ten, above, begins, pins, named, said, view, figures, tit
     }
     return count;
   }
-  /** @typedef {{ name: number, near: number, high: number, right: number, css: string }} Foot */
+  /** How wide a figure stands at 1 px: its unit is set at .46 of it. */
+  const across = (/** @type {string} */ figure) => figure.split(/(<small>.*?<\/small>)/).reduce((sum, part) => sum + wide(part.replace(/<.*?>/g, ""), true) * (part.startsWith("<small>") ? 0.46 : 1), 0) * 1.04;
+  /** @typedef {{ name: number, near: number, high: number, right: number, beside?: Record<string, [left: number, foot: number]>, css: string }} Foot `beside`: where the picture may stand right of its words, by the highest it then stands over (`over` in POSTERS), from which side and down to where; else right of them all */
   /** How a card of w by h speaks: its name in its own size, as wide as it likes up to fifteen hundredths of the card's height; its figure as large as this card lets it, beside its words where they then take two lines at most, over them where
    * the card is narrow. (Nothing is levelled between cards. Of a small card's width the figure has 22 hundredths: at 30 it was read before the name, at 20 it was too thin.)
    * @param {string} app @param {number} w @param {number} h @param {typeof WIDTHS[number]} at @returns {Foot} */
@@ -177,8 +187,7 @@ export function rows({ ten, above, begins, pins, named, said, view, figures, tit
     const name = Math.min(room * (w > 1.25 * h ? 0.6 : 1), ratio * 0.15 * h, ratio * (w >= 900 ? 110 : 72)) / ratio, size = column ? clamp(13, room / 8.8, 17) : whole ? (w < 900 || app === "miners" ? 18 : 22) : clamp(13, 3 + 0.066 * w, 17);
     let fig = 0, beside = false, em = 0;
     if (figure) {
-      // (Its unit is set at .46 of it.)
-      em = figure.split(/(<small>.*?<\/small>)/).reduce((sum, part) => sum + wide(part.replace(/<.*?>/g, ""), true) * (part.startsWith("<small>") ? 0.46 : 1), 0) * 1.04;
+      em = across(figure);
       const large = w > 280 ? Math.min(0.16 * w, whole ? 64 : 56) : 0;
       beside = large > 0 && lines(rest, size, room - em * large - 12) <= 2;
       fig = beside ? large : Math.min((whole ? 0.3 : 0.22) * w, whole ? 72 : 60, room / em);
@@ -191,6 +200,15 @@ export function rows({ ten, above, begins, pins, named, said, view, figures, tit
       css: `${column ? `;--column:${(column * 100).toFixed(0)}cqw` : ""};--name-high:${share(name)};--fig:${share(fig)};--size:${share(size, 13)}${beside ? ";--as:flex" : ""}`,
     };
   }
+  /** How a card of "New on Bitview" speaks: its name, under it its figure, as large in all ten, and under that what it is. Its picture stands over all of them, or right of the name and over the figure, or right of both and over the words, or, where it is set so (`over`), right of all.
+   * @param {string} app @param {number} w @param {number} h @returns {Foot} */
+  function fresh(app, w, h) {
+    const edge = clamp(14, 0.06 * w, 20), under = clamp(12, 0.055 * w, 24), { over } = POSTERS[app].news ?? {}, half = over === "nothing", room = (half ? HALF * w : w - edge) - edge, { ratio } = proportions(title(app)), [, figure = "", rest] = /** @type {RegExpExecArray} */ (/^(?:<b>(.*?)<\/b>)? ?(.*)$/.exec(said(app)));
+    const name = Math.min(0.13 * h, (0.6 * (w - 2 * edge)) / ratio), fig = FIG * w, size = clamp(13, 0.048 * w, 17), words = lines(rest, size, room) * size * 1.25, high = (figure ? fig * 1.02 + 2 : 0) + words, long = across(figure) * fig;
+    if (long > room) wrong(`${app}'s figure (${figure}) is wider than its card in "New on Bitview" (home-rows.mjs, FIG)`);
+    const share = (/** @type {number} */ v) => `${((v / w) * 100).toFixed(3)}cqw`, right = edge + ratio * name;
+    return { name, near: clamp(8, 0.054 * w, 16), high, right: 0, beside: { figure: [right, h - under - high], words: [Math.max(right, edge + long), h - under - words], ...(half && { nothing: [HALF * w - 2 * GAP, h] }) }, css: `;--name-high:${share(name)};--fig:${share(fig)};--size:clamp(13px,4.8cqw,17px)${half ? `;--column:${(HALF * 100).toFixed(0)}cqw` : ""}` };
+  }
   /** The name's right edge and how high the words stand, as home.css sets them; without a foot, its name alone. @param {string} app @param {number} w @param {number} h @param {{ side?: number, foot?: Foot }} [how] */
   function words(app, w, h, { side = 0, foot } = {}) {
     const edge = clamp(14, 0.06 * w, 20), left = side || edge, under = clamp(12, 0.055 * w, 24), { ratio, under: hangs } = proportions(title(app));
@@ -200,30 +218,33 @@ export function rows({ ten, above, begins, pins, named, said, view, figures, tit
   }
   /**
    * Which of an app's pictures, how large and where, in a card of w by h: all that must be seen stands clear of the name, over it or to its right, never cut at a side, as large as that allows, and of two that do it alike the
-   * lighter file; the picture always covers the whole width. Under the picture, and over it (`sky`: that much at least, px), its ground goes on in its own colour.
+   * lighter file; the picture covers the whole width or, where `news` has a `least`, at least that part of it. Under the picture, and over it (`sky`: that much at least, px), its ground goes on in its own colour.
    * @param {string} app @param {number} w @param {number} h @param {{ side?: number, foot?: Foot, only?: Shape, sky?: number }} how
    */
   function lay(app, w, h, { side, foot, only, sky = 0 }) {
+    const news = foot?.beside && POSTERS[app].news, loose = news?.least;
     let best = { cost: Infinity, shape: /** @type {Shape} */ ("tall"), x: 0, y: 0, wide: 0, high: 0, out: 0, veil: 1 };
     const { right, high } = words(app, w, h, { side, foot });
-    for (const [key, [x0, y0, x1, y1]] of Object.entries(POSTERS[app].see)) {
+    for (const [key, [x0, y0, x1, y1]] of Object.entries(news?.see ?? POSTERS[app].see)) {
       const shape = /** @type {Shape} */ (key), file = drawn(app, shape).night;
       if (only ? shape !== only : posters.of(file).small) continue; // (one that is there small alone is for "Go back to")
       const { width: W, height: H, bytes } = posters.of(file);
-      for (const [beside, fx, fy] of [[false, 0, h - high - GAP], [true, right + GAP, h - 8]].map((it) => /** @type {[boolean, number, number]} */ (it))) {
+      for (const [over, [fx, fy]] of Object.entries({ name: [0, h - high - GAP], ...Object.fromEntries(Object.entries(foot?.beside ?? { nothing: [right, h - 8] }).map(([over, [x, y]]) => [over, [x + GAP, y]])) })) {
+        if (over !== (news?.over ?? over)) continue;
         if (w - fx < 0.3 * w) continue;
         const air = 0.035 * w, left = fx + (x0 > 0 || fx ? air : 0), end = w - (x1 < 1 ? air : 0), top = sky || (y0 > 0 ? air : 0);
         // (Calendar's wide sheet keeps a rim at its right.)
-        const fits = Math.min((end - left) / ((x1 - x0) * W), (fy - top) / ((y1 - y0) * H)), least = w / W, s = Math.max(least, Math.min(fits, Math.max(least, (h - sky) / H)));
-        const middle = (left + end) / 2 - ((x0 + x1) / 2) * W * s, x = W * s < w ? middle : clamp(w - W * s - (app === "calendar" && shape === "wide" ? air : 0), middle, 0);
+        const fits = Math.min((end - left) / ((x1 - x0) * W), (fy - top) / ((y1 - y0) * H)), least = (w / W) * (loose ?? 1), s = Math.max(least, Math.min(fits, foot?.beside && fx ? fits : Math.max(least, (h - sky) / H)));
+        const middle = (left + end) / 2 - ((x0 + x1) / 2) * W * s, x = W * s < w || loose ? middle : clamp(w - W * s - (app === "calendar" && shape === "wide" ? air : 0), middle, 0);
         let y = Math.min((top + fy) / 2 - ((y0 + y1) / 2) * H * s, top - y0 * H * s + 0.5 * Math.max(0, fy - top - (y1 - y0) * H * s));
         y = Math.max(clamp(Math.min(top - y0 * H * s, sky), y, sky), Math.min(h - H * s, fy - y1 * H * s, sky));
         const out = Math.max(0, left - (x + x0 * W * s)) + Math.max(0, x + x1 * W * s - end) + Math.max(0, top - (y + y0 * H * s)) * 0.5 + Math.max(0, y + y1 * H * s - fy);
         const empty = Math.max(0, h - high - (y + H * s)) + Math.max(0, h - (y + H * s)) * 0.15;
         const cost = (8 * Math.max(0, out - 1)) / Math.min(w, h) + bytes / 3e5 + (1 - Math.min(1, s / fits)) + (2 * empty) / h - (0.25 * (x1 - x0) * (y1 - y0) * W * H * s * s) / (w * h);
-        if (cost < best.cost) best = { cost, shape, x, y, wide: W * s, high: H * s, out, veil: beside ? (right + 3 * GAP) / w : 1 };
+        if (cost < best.cost) best = { cost, shape, x, y, wide: W * s, high: H * s, out, veil: fx ? (fx + 2 * GAP) / w : 1 };
       }
     }
+    if (best.cost === Infinity) throw new Error(`${app} has no picture for a card of ${Math.round(w)} by ${Math.round(h)} (home-rows.mjs, POSTERS)`);
     return best;
   }
   /** A picture's own ground where it ends, or begins: taken toward black until white words read on it (5 to 1), or toward white under dark ones (8 to 1). @param {number[]} colour @param {number} ink how light the words are */
@@ -243,17 +264,18 @@ export function rows({ ten, above, begins, pins, named, said, view, figures, tit
       const [a, b] = [[day ?? night, dark ?? (ink === "day" ? BLACK : 1)], [night, dark ?? 1]].map((it) => { const [file, ink] = /** @type {[string, number]} */ (it), own = ground(posters.of(file)[end], ink); return hex(ink > 0.5 && DEEPER[app] ? own.map((v) => Math.floor(Math.round(v) * DEEPER[app])) : own); });
       return a === b ? a : `light-dark(${a},${b})`;
     };
-    let foot = pair("foot"), sky = pair("top"), sun = "";
+    // (What stands loose on one colour goes on in that: at its top Oops?'s paper is white.)
+    let foot = pair("foot"), sky = how.foot?.beside && POSTERS[app].news?.least ? foot : pair("top"), sun = "";
     if (app === "any-second-now") {
-      // (In a card that lies, the sun in its middle, as large as the card allows.)
-      if (w > 1.25 * h) (W = (0.34 * h) / 0.149), (H = (W * 9) / 16), (x = 0.5 * w - 0.72 * W), (y = 0.48 * h - 0.385 * H), (out = 0), (foot = sky = "#08070b");
+      // (In a card that lies, the sun in its middle, as large as the card allows; among the new ones at its right.)
+      if (w > 1.25 * h) (W = ((how.foot?.beside ? 0.31 : 0.34) * h) / 0.149), (H = (W * 9) / 16), (x = (how.foot?.beside ? 0.95 * w - 0.31 * h : 0.5 * w) - 0.72 * W), (y = 0.48 * h - 0.385 * H), (out = 0), (veil = how.foot?.beside ? HALF : 1), (foot = sky = "#08070b");
       const [cx, cy, r] = /** @type {[number, number, number]} */ (SUN[shape]);
       sun = `;--sx:${f4((x + cx * W) / w)};--sy:${f4((y + cy * H) / h)};--sw:${f4((1.42 * r * W) / w)}`;
     }
     // (The Earth to the right of its name: space goes on.)
     if (app === "globe" && shape === "wide") { const [x0, , x1] = /** @type {Box} */ (POSTERS.globe.see.wide); (x = Math.min(Math.max(x, words(app, w, h, how).right + GAP - x0 * W), w - 8 - x1 * W)), (out = 0); }
-    if (!how.side && !how.sky && out > CUT * Math.min(w, h)) wrong(`${app}'s picture in a card of ${Math.round(w)} by ${Math.round(h)}: ${Math.round(out)} px of what must be seen (home-rows.mjs, POSTERS) are cut or under its name`);
-    const css = `--x:${f4(x / w)};--y:${f4(y / h)};--w:${f4(W / w)};--h:${f4(H / h)};--foot:${foot};--sky:${sky}${y + H < h - 1 ? ";--to:15%" : ""}${y > 1 ? ";--from:12%" : ""}${x > 1 ? ";--start:10%" : ""}${x + W < w - 1 ? `;--end:${app === "calendar" ? 3 : 14}%` : ""}${veil < 1 ? `;--veil:${veil.toFixed(3)}` : ""}${sun}`;
+    if (!how.side && !how.sky && out > CUT * Math.min(w, h)) wrong(`${app}'s picture in a card of ${Math.round(w)} by ${Math.round(h)}: ${Math.round(out)} px of what must be seen (home-rows.mjs, POSTERS${how.foot?.beside ? `: \`news\`, its card in "New on Bitview"` : ""}) are cut or under its name`);
+    const css = `--x:${f4(x / w)};--y:${f4(y / h)};--w:${f4(W / w)};--h:${f4(H / h)};--foot:${foot};--sky:${sky}${y + H < h - 1 ? ";--to:15%" : ""}${y > 1 ? ";--from:12%" : ""}${x > 1 ? `;--start:10%` : ""}${x + W < w - 1 ? `;--end:${app === "calendar" ? 3 : 14}%` : ""}${veil < 1 ? `;--veil:${veil.toFixed(3)}` : ""}${sun}`;
     return { css, shape, part: W, lies: { x: x / w, y: y / h, w: W / w, h: H / h } };
   }
   /** Which of its places the flag stands at, by the cut that stands (flag.js). */
@@ -261,15 +283,23 @@ export function rows({ ten, above, begins, pins, named, said, view, figures, tit
 
   /** Each app's shape at each width, and how much of the page that picture takes. @type {Record<string, { shape: Shape, part: number }[]>} */
   const stands = Object.fromEntries(APPS.map((app) => [app, []]));
-  let css = "";
+  /** The same of those in "New on Bitview". @type {typeof stands} */
+  const news = Object.fromEntries(LATEST.map((app) => [app, []]));
+  // (What its card in its own row sets and this one needn't.)
+  let css = "#new .p{--to:0%;--from:0%;--start:0%;--end:0%;--veil:1;--column:100cqw;--as:block}";
   for (const at of WIDTHS) {
-    const { css: own, large } = sized(at);
+    const { css: own, large, fresh: lying } = sized(at);
     css += `@media${at.media}{${own}`;
     for (const app of APPS) {
       // (Over the whole width its words begin at the page's side.)
       const how = foot(app, ...large[app], at), { css: lies, shape, part } = placed(app, ...large[app], { side: WHOLE.has(app) ? at.side : 0, foot: how });
       stands[app].push({ shape, part: part / at.room });
       css += `.row .${app}{${lies}${how.css}}${app === "trail" ? `.row .trail .flag{${flagged(shape)}}` : ""}`;
+    }
+    for (const app of LATEST) {
+      const how = fresh(app, ...lying), { css: lies, shape, part } = placed(app, ...lying, { foot: how });
+      news[app].push({ shape, part: part / at.room });
+      css += `#new .${app}{${lies}${how.css}}`;
     }
     css += "}";
   }
@@ -284,9 +314,9 @@ export function rows({ ten, above, begins, pins, named, said, view, figures, tit
     return posters.numbers(app, i + 1, { place, at, ink });
   });
 
-  /** @param {string} app */
-  function card(app) {
-    const { views } = POSTERS[app], its = stands[app], shapes = its.map(({ shape }) => shape), count = (/** @type {Shape} */ shape) => shapes.filter((one) => one === shape).length;
+  /** @param {string} app @param {typeof stands} [where] */
+  function card(app, where = stands) {
+    const { views } = POSTERS[app], its = where[app], shapes = its.map(({ shape }) => shape), count = (/** @type {Shape} */ shape) => shapes.filter((one) => one === shape).length;
     const most = shapes.reduce((a, b) => (count(b) > count(a) ? b : a)), kinds = [...new Set(shapes)].sort((a, b) => Number(a === most) - Number(b === most)), sizes = its.map(({ part }, i) => `${WIDTHS[i].media} ${(part * 100).toFixed(0)}vw`).join(", "), LIGHT = "(prefers-color-scheme:light)";
     // (The commonest shape comes last: its picture for day names no width, and a browser takes the first that fits.)
     const sources = kinds.flatMap((shape) => {
@@ -302,7 +332,7 @@ export function rows({ ten, above, begins, pins, named, said, view, figures, tit
     }
     const tiny = [night, day].map((file) => file && posters.of(file).tiny);
     return `${link(app)}${tiny[0] ? `<i class="t" style="--t:url(${tiny[0]})${tiny[1] ? `;--tl:url(${tiny[1]})` : ""}"></i>` : ""}${sources ? `<picture>${sources}${img}</picture>` : img}${over(app)}`
-      + `${signed(app, above.includes(app) ? drawnAgain : drawnOnce, `<span class="n" data-line="${app}">${said(app)}</span>${app === "miners" ? `<span class="pins" data-drawn="miners">${pins}</span>` : ""}`)}</a>`;
+      + `${signed(app, where === news || above.includes(app) ? drawnAgain : drawnOnce, `<span class="n" data-line="${app}">${said(app)}</span>${app === "miners" ? `<span class="pins" data-drawn="miners">${pins}</span>` : ""}`)}</a>`;
   }
   /** The link a card is. @param {string} app */
   function link(app) {
@@ -330,9 +360,10 @@ export function rows({ ten, above, begins, pins, named, said, view, figures, tit
   const again = `<div id="again"></div><template id="small">${APPS.map((app) => small(app, posters.small)).join("")}</template><script>${begins}</script>`;
   // (Where they are opened most stands in its name: so it's true on anybody's own server too.)
   const most = `  <section class="row ten" id="ten"><h2>Most opened on bitview.space</h2><ul>${ten.map((app, i) => small(app, posters.light, i + 1)).join("")}</ul></section>`;
+  const newest = `  <section class="row wide" id="new"><h2>New on Bitview</h2><ul>${LATEST.map((app) => `<li>${card(app, news)}</li>`).join("")}</ul></section>`;
   const all = ROWS.map(({ id, name, kind, apps }) => {
     const [first, ...rest] = apps, items = kind === "pairs" ? [[rest[0]], ...Array.from({ length: Math.ceil((rest.length - 1) / 2) }, (_, i) => rest.slice(2 * i + 1, 2 * i + 3))] : (kind === "two" ? rest : apps).map((app) => [app]);
-    return `  <section class="row ${kind}" id="${id}"><h2>${name ?? `<span data-line="price">${said("price")}</span>`}</h2>${WHOLE.has(first) ? `<div class="whole">${card(first)}</div>` : ""}<ul>${items.map((its) => `<li>${its.map(card).join("")}</li>`).join("")}</ul></section>`;
+    return `  <section class="row ${kind}" id="${id}"><h2>${name ?? `<span data-line="price">${said("price")}</span>`}</h2>${WHOLE.has(first) ? `<div class="whole">${card(first)}</div>` : ""}<ul>${items.map((its) => `<li>${its.map((app) => card(app)).join("")}</li>`).join("")}</ul></section>`;
   });
-  return { css, html: [again, most, ...all].join("\n") };
+  return { css, html: [again, most, newest, ...all].join("\n") };
 }

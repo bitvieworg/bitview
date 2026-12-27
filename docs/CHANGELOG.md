@@ -30,6 +30,8 @@ All notable changes to Bitview will be documented in this file.
   heap for each trillion, and how much of it reached a different address at least. The rest is or may be change.
 - Home starts with the ten apps opened most, numbered, and with the way back to your own last ones once you have opened
   three. Each card says its figure first, and water, sand, wind and boxes move on the pictures while you look at them.
+- Home shows the ten newest apps, newest first, each with its picture and its figure, large. For whoever comes back they
+  stand right under the way back to their own.
 - Any second now and Explorer say so 5 seconds after the server stops answering. Any second now took a minute, and
   Explorer up to 20 seconds.
 - Explorer's search no longer says a real transaction or address doesn't exist when the server fails or you are offline.
