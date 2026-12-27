@@ -1,4 +1,6 @@
 // The big place on top of Home, as home.mjs writes it into index.html: which apps stand in it, in their order, and its HTML. home-day.js turns it to the day's app as the page is read; hero.js moves it.
+import { POSTERS } from "./home-rows.mjs";
+
 /** An app's place: `sky` the colour its picture begins with and `foot` the one it ends in, by day and by night where it has a picture for each;
  * `glow` its light on the page under it; `film` how many seconds its film runs; `shapes` which of its posters stand on which screen (`posters/NAME-SHAPE.webp`), where it isn't as the others' (`SHAPES`). */
 /** @typedef {{ sky?: string[], foot: string[], glow: string[], film?: number, shapes?: [media: string, shape: string, sharp?: string][] }} Place */
@@ -16,7 +18,7 @@ export const PLACES = {
   tide: { sky: ["#6fb7be", "#1f4656"], foot: ["#d8d5cc", "#3b424a"], glow: ["#bdc7c4", "#344047"], shapes: PLAIN },
   satoshi: { foot: ["#f3f4f6", "#07080a"], glow: ["#d8d3c8", "#4a4034"], film: 8 },
   settled: { foot: ["#f0c4bc", "#3e1a32"], glow: ["#e2ada2", "#48333f"], shapes: PLAIN },
-  hourglass: { sky: ["#2a6cbf", "#1a2234"], foot: ["#d9e7fb", "#1a2235"], glow: ["#9cc4f5", "#2b3f70"], shapes: SHAPES.slice(1) },
+  hourglass: { sky: ["#5b92a8", "#34492f"], foot: ["#c4a987", "#503114"], glow: ["#c6c6be", "#544327"] },
 };
 export const BIG = Object.keys(PLACES);
 const grounds = (/** @type {string} */ app, where = "foot") => /** @type {string[]} */ (/** @type {any} */ (PLACES[app])[where] ?? PLACES[app].foot);
@@ -42,6 +44,6 @@ export const chosen = (day) => `<template id="first">${BIG.map((app) => still(ap
 /** A figure stands large beside its words, two lines of them on a phone; with none before the words, or more words than that, it's a sentence. */
 const told = (/** @type {string} */ said) => (/^<b>.*<\/b>.{0,40}$/.test(said) ? "" : " told");
 /** @param {Record<string, { name: string, title: string, said: string }>} its each app's name, that as a drawing, and its sentence */
-export const big = (its) => `<div class="big"><div class="top" aria-hidden="true">${logo()}</div><div class="stage" style="--last: ${BIG.length - 1}" aria-hidden="true">${BIG.map((app, i) => scene(app, i)).join("")}</div><script>begin(document.querySelector(".stage"));</script><section class="shows" style="display: none" aria-label="Apps">${BIG.map((app) => `<article class="show${own(app)}" data-app="${app}"><a class="lead" href="/${app}/" data-opens="${app}"><h2 aria-label="${its[app].name}">${its[app].title}</h2>${OPENS}<p class="value${told(its[app].said)}" data-line="${app}">${its[app].said}</p></a></article>`).join("")}</section></div>
+export const big = (its) => `<div class="big"><div class="top" aria-hidden="true">${logo()}</div><div class="stage" style="--last: ${BIG.length - 1}" aria-hidden="true">${BIG.map((app, i) => scene(app, i)).join("")}</div><script>begin(document.querySelector(".stage"));</script><section class="shows" style="display: none" aria-label="Apps">${BIG.map((app) => `<article class="show${own(app)}" data-app="${app}"><a class="lead" href="/${app}/"${POSTERS[app].lies ? ` data-lies="${app}"` : ""} data-opens="${app}"><h2 aria-label="${its[app].name}">${its[app].title}</h2>${OPENS}<p class="value${told(its[app].said)}" data-line="${app}">${its[app].said}</p></a></article>`).join("")}</section></div>
 <div class="under"><p class="strip" aria-hidden="true">${BIG.map((_, i) => `<i${i ? "" : ' class="front"'}><b></b></i>`).join("")}</p><button class="runs" aria-label="Pause"><svg viewBox="0 0 18 18" aria-hidden="true"><path class="pause" d="M5.5 2.5v13M12.5 2.5v13"/><path class="play" d="M4.5 2.2 15.5 9 4.5 15.8Z"/></svg></button></div>
 <script>speak(document.querySelector(".shows"), document.querySelector(".under"));</script>`;
