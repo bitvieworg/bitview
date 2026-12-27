@@ -8,7 +8,7 @@ export function hero(big, under, reduced, first) {
   const find = (/** @type {string} */ s, from = big) => /** @type {HTMLElement} */ (from.querySelector(s)), shows = find(".shows"), stage = find(".stage"), button = find(".runs", under), strip = find(".strip", under);
   const scenes = /** @type {NodeListOf<HTMLElement>} */ (stage.querySelectorAll(".scene")), pills = /** @type {NodeListOf<HTMLElement>} */ (under.querySelectorAll(".strip i")), last = BIG.length - 1;
   const pic = (/** @type {number} */ i) => find(".pic", scenes[i]), after = (/** @type {number} */ i) => (i === last ? 0 : i + 1);
-  let width = shows.clientWidth, front = -1, seen = true, atTop = true, finger = false, over = false, focused = false, now = /** @type {ReturnType<typeof turn> | null} */ (null), ready = false, melts = /** @type {Animation[]} */ ([]), due = false, soon = 0;
+  let width = shows.clientWidth, front = -1, seen = true, atTop = true, finger = false, over = false, asked = -1, now = /** @type {ReturnType<typeof turn> | null} */ (null), ready = false, melts = /** @type {Animation[]} */ ([]), due = false, soon = 0;
   /** Whether the scroll itself draws the curtain; where it doesn't, each step of it says where a scene stands. */
   const drawn = CSS.supports("animation-timeline: --swipe");
 
@@ -18,7 +18,7 @@ export function hero(big, under, reduced, first) {
     bring(front); if (!melts.length) around();
     now = turn(pic(front), BIG[front], {
       pill: find("b", pills[front]),
-      over: () => { over = true; if (due) return; if (stands()) go(); else if (!finger) next(); },
+      over: () => { over = true; settle(); },
     });
     go();
     raise();
@@ -32,14 +32,22 @@ export function hero(big, under, reduced, first) {
   const around = () => first.then(() => { for (const i of [after(front), front - 1]) bring(i); });
   /** Behind a phone's clock the page goes on as the picture begins, until its picture has passed under the clock: further down an iPhone shows this colour wherever it hasn't drawn the page yet. */
   const behind = () => { document.documentElement.style.backgroundColor = atTop ? sky(BIG[front]) : ""; };
-  /** Nothing moves, and nothing will by itself. */
-  const stands = () => wanted.is === "none" || (over && wanted.is === "one");
-  const go = () => { behind(); say(button, !stands()); now?.run(!stands() && seen && !focused && !melts.length && !document.hidden); };
+  const paused = () => wanted.is === "none";
+  /** The keyboard is in it: it stands, so that Enter opens what one has read. (Asked of the page each time: an arrow that goes off under the keyboard tells nobody.) */
+  const focused = () => big.querySelector(":focus-visible") !== null;
+  const go = () => { behind(); say(button, !paused()); now?.run(!paused() && seen && !focused() && !melts.length && !document.hidden); };
+  /** What waits for the end of a swipe, of a melt or of a touch is asked for again at each of them: the app whose pill was pressed, the turn of the one a swipe has brought, and the next once a turn is up. */
+  function settle() {
+    if (melts.length || !rests()) return;
+    if (asked >= 0) melt(asked);
+    else if (due) { ready = false; begin(); draw(); }
+    else if (over && !finger && !paused()) next();
+  }
   function bring(/** @type {number} */ i) { if (scenes[i] && !scenes[i].querySelector("picture")) pic(i).insertAdjacentHTML("afterbegin", still(BIG[i])); if (scenes[i]) enliven(pic(i)); }
 
   /** By itself nothing travels: the one gives way where it stands. */
   const next = () => melt(after(front));
-  /** Asked for, the one beside comes by a glide, as under a finger; any other melts in: a glide over all between would be a rush. */
+  /** Asked for, the one beside comes by a glide, as under a finger; any other melts in: a glide over all between would be a rush (and so does one that had to wait, `settle`). */
   function show(/** @type {number} */ i) {
     if (Math.abs(i - front) === 1 && !reduced.matches) return shows.scrollTo({ left: i * width, behavior: "smooth" });
     melt(i);
@@ -55,7 +63,7 @@ export function hero(big, under, reduced, first) {
     const old = scenes[front], from = front, out = shows.animate({ opacity: [1, 0] }, { duration: 220, easing: "ease-in", fill: "forwards" });
     melts = [out];
     await Promise.allSettled([out.finished, pic(i).querySelector("img")?.decode()]);
-    if (!finger && front === from) {
+    if (!finger && front === from && rests() && (asked < 0 || asked === i)) {
       old.classList.add("clears"); // (over the others, wherever the swipe under it now stands)
       shows.scrollTo({ left: i * width, behavior: "instant" });
       draw();
@@ -67,6 +75,7 @@ export function hero(big, under, reduced, first) {
     } else out.cancel();
     melts = [];
     go();
+    settle();
     // (One thing after another: together they took three frames.)
     for (const then of [tidy, around, raise]) { await new Promise((done) => setTimeout(done, 250)); if (!melts.length) then(); }
   }
@@ -75,6 +84,7 @@ export function hero(big, under, reduced, first) {
     const i = Math.min(last, Math.max(0, Math.round(shows.scrollLeft / width))); // (the width it was last laid at: a turn of the screen changes no app)
     if (i === front) return;
     front = i;
+    if (i === asked) asked = -1;
     behind();
     scenes.forEach((scene, k) => scene.classList.toggle("front", k === i));
     pills.forEach((pill, k) => pill.classList.toggle("front", k === i));
@@ -107,31 +117,27 @@ export function hero(big, under, reduced, first) {
   const tidy = () => scenes.forEach((_, i) => { if (i !== front) unload(pic(i)); if (Math.abs(i - front) > 1 && i !== after(front)) pic(i).replaceChildren(); });
   shows.addEventListener("scrollend", () => {
     if (melts.length) return;
-    if (due) { ready = false; begin(); draw(); }
-    else raise();
+    raise();
     tidy();
-    if (over && !finger) begin(); // (a glide stopped by a finger, and gone back: the same app once more)
+    settle();
   });
   // Nothing turns by itself while a finger is on the page.
   for (const kind of ["touchstart", "touchend", "touchcancel"]) addEventListener(kind, (e) => {
     finger = /** @type {TouchEvent} */ (e).touches.length > 0;
     for (const it of melts) it.finish();
-    if (!finger && over && !stands() && rests()) next();
+    if (finger) asked = -1; else settle();
   }, { passive: true });
 
-  // The keyboard is in it: it stands, so that Enter opens what one has read.
-  for (const kind of ["focusin", "focusout"]) big.addEventListener(kind, (e) => { focused = kind === "focusin" && /** @type {Element} */ (e.target).matches(":focus-visible"); go(); });
+  for (const kind of ["focusin", "focusout"]) big.addEventListener(kind, go);
   /** The strip is one button, as high as a finger: a press goes to the app of the nearest pill. (For a mouse and a finger alone: the keyboard has the arrows.) */
   strip.addEventListener("click", ({ clientX }) => {
     const far = [...pills].map((pill) => { const { left, right } = pill.getBoundingClientRect(); return Math.abs(clientX - (left + right) / 2); }), i = far.indexOf(Math.min(...far));
-    if (i !== front) show(i);
+    if (i === front) return;
+    asked = i;
+    if (!melts.length && rests()) show(i); else for (const it of melts) it.finish();
   });
-  button.addEventListener("click", () => { wanted.is = stands() ? "all" : "none"; go(); pause(wanted.is === "none"); if (over && !stands()) next(); });
-  // Whoever has touched the top leads it from then on: what they bring plays once, and nothing comes after it until they press Play.
-  // (An arrow key too: home.js makes it a click on an arrow, wherever the keyboard stands.)
-  for (const kind of ["pointerdown", "wheel", "click"]) for (const it of [big, strip]) it.addEventListener(kind, (/** @type {any} */ e) => {
-    if (wanted.is === "all" && (kind !== "wheel" || Math.abs(e.deltaX) > Math.abs(e.deltaY))) { wanted.is = "one"; go(); }
-  }, { passive: true });
+  big.addEventListener("click", () => { asked = -1; }); // (an arrow pressed after a pill)
+  button.addEventListener("click", () => { wanted.is = paused() ? "all" : "none"; go(); pause(paused()); settle(); });
   new IntersectionObserver((all) => { const part = all[all.length - 1].intersectionRatio; seen = part >= 0.4; atTop = part >= 0.75; go(); }, { threshold: [0.4, 0.75] }).observe(big);
   document.addEventListener("visibilitychange", go);
   // (A film in a page the browser keeps is emptied, and lay black over its picture: it is put away, and the turn begins anew.)
