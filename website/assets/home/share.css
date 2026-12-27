@@ -152,6 +152,23 @@ body > :not(#share-card) {
   --at: 0 -45px; --words: #eafff2; --face: Inter; --left: 60px; --room: 560px;
   --name: 44px; --tall: 96px; --lead: 160px; --leads: 148px; --figure: 304px; --large: 150px; --small: 42px; --line: 456px; --lines: 48px;
 }
+/* The hill and the crater above; the words in the shadow before them, the line beside what X covers, its first
+   words level with the figure. */
+#share-card.gain-loss {
+  --poster: url("/assets/home/posters/loss-broad.webp");
+  --at: -40px -230px; --wide: 1290px; --words: #fff; --face: Jost; --left: 60px; --room: 620px;
+  --name: 288px; --tall: 70px; --figure: 367px; --large: 116px; --small: 42px; --line: 428px; --lines: 154px;
+  font-weight: 500;
+
+  &.loss-far { --poster: url("/assets/home/posters/loss-far-broad.webp"); }
+  &.even { --poster: url("/assets/home/posters/even-broad.webp"); }
+  &.gain { --poster: url("/assets/home/posters/gain-broad.webp"); }
+  &.gain-far { --poster: url("/assets/home/posters/gain-far-broad.webp"); }
+  /* (Its lettering in the green and the red the page has for words on the dark.) */
+  .art path:first-child { fill: #82c991 !important; }
+  .art path:last-child { fill: #f27f6d !important; }
+  p { left: 716px; width: 424px; }
+}
 /* The desk's lights and knobs under the words, the dark room above them drawn out. */
 #share-card.studio {
   --poster: url("/assets/home/posters/studio-broad.webp");

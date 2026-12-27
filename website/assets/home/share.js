@@ -2,12 +2,13 @@
 // A page's share card made from its picture on Home: the picture, its name in Home's lettering, one figure and a line that says
 // what it is. The same files and the same figures as Home's (posters/, titles/, lines.js), a blog post's pencils drawn to its numbers (pencils/); how each lies is share.css. Loaded only
 // where a card is made (data-card, docs/share-cards.md): a visitor's page never asks for it.
+import { dollars } from "/gain-loss/words.js";
 import { figures } from "./lines.js";
 import look from "./share.css" with { type: "css" };
 
 /**
- * What a card says: its figure and, where they have one, the line under it, which goes on from it as one sentence, and words over it (`lead`), which it ends or goes on, its name where it isn't its page's title (none: ""), its pencils' heights, and which is red, where its picture is drawn to them, and the day its figure is of where that isn't today; `sunk`: the day asks for its other picture.
- * @typedef {{ figure: string, line?: string, lead?: string, name?: string, pencils?: number[], red?: number, day?: string, sunk?: boolean }} Said
+ * What a card says: its figure and, where they have one, the line under it, which goes on from it as one sentence, and words over it (`lead`), which it ends or goes on, its name where it isn't its page's title (none: ""), its pencils' heights, and which is red, where its picture is drawn to them, the day its figure is of where that isn't today, and which of its pictures that day asks for where it has several (`view`, a class for share.css).
+ * @typedef {{ figure: string, line?: string, lead?: string, name?: string, pencils?: number[], red?: number, day?: string, view?: string }} Said
  * What a post says on it (scripts/blog.mjs, from its file): its figure, which is the red pencil's, and its line as written, its day, and its pencils, each a percent of the tallest, the `red`th its figure's.
  * @typedef {{ figure: string, line: string, day: string, pencils: number[], red: number }} Post
  * What Stack's plan came to, as its page opens (stack/index.html).
@@ -17,7 +18,7 @@ import look from "./share.css" with { type: "css" };
 const CARDS = {
   // (A day still open can stand under the line: Home's other picture, the ball in the water, is that day's.)
   // (Its name begins a sentence whatever stands under it: over the figure alone, readers read "never 14.1% above".)
-  never: async () => { const got = await figures("never"); return got && { lead: `has a day ended below Bitcoin’s ${got[2]}-\u2060week average price.`, figure: got[0], line: got[1] === "sunk" ? "below it so far today" : "above it today", sunk: got[1] === "sunk" }; },
+  never: async () => { const got = await figures("never"); return got && { lead: `has a day ended below Bitcoin’s ${got[2]}-\u2060week average price.`, figure: got[0], line: got[1] === "sunk" ? "below it so far today" : "above it today", view: got[1] === "sunk" ? "sunk" : "" }; },
   miners: async () => { const got = await figures("miners"); return got && { figure: got[1], line: `of the week’s new bitcoin came from ${got[0]}` }; },
   exposed: async () => { const got = await figures("exposed"); return got && { figure: got[0], line: "of all bitcoin could be stolen by a future quantum computer" }; },
   // (The first line's worst miss, its score on the page: at one of the lows, nearer at the others, so "a crash low". Said as how far off, not how close: that read as a signal to buy on.)
@@ -28,6 +29,8 @@ const CARDS = {
   pendulum: async () => { const got = await figures("pendulum"); return got && { figure: `${got[0]}/100`, line: "is the mood of Bitcoin’s market: 0\u00a0for\u00a0fear, 100\u00a0for\u00a0hope" }; },
   // (The page's own opening plan, not Home's plain one: who came for another figure than the page's large one trusted it less. With what went in, so that it says no more than what happened. "Mostly when bitcoin was low" is its rule: more than half of the four years' dollars, 54% on 26 December 2026, bought on 24 days that closed at or under one of Bedrock's floors, about half off the record before or more.)
   stack: async (plan) => { const { worth, spent } = /** @type {Plan} */ (plan); return { lead: "$100 a week for four years, much of it held back for bitcoin’s big drops, is now worth", figure: worth, line: `${spent} went in` }; },
+  // (The larger of the two leads, and the hill and the crater are drawn to them.)
+  "gain-loss": async () => { const got = await figures("gain-loss"); if (!got) return null; const [gained, lost, view] = got, [more, less] = [{ sum: gained, way: "gained" }, { sum: lost, way: "lost" }].sort((a, b) => b.sum - a.sum); return { figure: dollars(more.sum), line: `${more.way} in a day by bitcoins that moved. Others ${less.way} ${dollars(less.sum)}`, view }; },
   // (Counted in its own list of charts, which it makes from what the server has.)
   studio: async () => ({ figure: (await (await import("/studio/app.js")).loadPresets()).length.toLocaleString("en-US"), line: "Bitcoin charts\nready to open, or make your own" }),
   // (The newest post's.)
@@ -45,7 +48,7 @@ export async function share(app, own) {
   if (!said) throw new Error(`${app}: no figure today for its card`);
   document.adoptedStyleSheets.push(look);
   const card = document.createElement("div"), part = (/** @type {string} */ tag, /** @type {string} */ words) => Object.assign(document.createElement(tag), { textContent: words });
-  card.id = "share-card", card.className = app, card.classList.toggle("sunk", !!said.sunk);
+  card.id = "share-card", card.className = `${app} ${said.view ?? ""}`;
   const called = said.name ?? document.title.replace(/ · Bitview$/, "");
   if (called) {
     card.innerHTML = await (await fetch(`/assets/home/titles/${app}.svg`)).text();
