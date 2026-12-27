@@ -32,6 +32,8 @@
   --line: light-dark(rgb(17 18 22 / 0.3), rgb(242 240 236 / 0.3));
 }
 @media (prefers-color-scheme: dark) { :root { --thin: 30; } }
+/* The index's share card (scripts/home.mjs sets data-card): its picture on Home, with the newest post's figure (assets/home/share.js). */
+[data-card]:has(.index) { --card: own; --card-dated: yes; }
 * { box-sizing: border-box; }
 html { background: var(--paper); }
 body { margin: 0; background: var(--paper); color: var(--text); font: calc(380 - var(--thin)) 18px/1.62 var(--serif); font-optical-sizing: auto; -webkit-text-size-adjust: none; }

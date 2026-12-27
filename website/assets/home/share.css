@@ -1,0 +1,68 @@
+/* How each card made from Home's picture lies (share.js): the picture whole, its words where it leaves room, none in the bottom left, where X
+   lays the page's title. In a card's own px, 1200 by 630. */
+body > :not(#share) {
+  visibility: hidden;
+}
+#share {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  background: var(--poster) var(--at) / var(--wide) auto no-repeat;
+  color: var(--words);
+  font: 600 var(--small) / 1.12 var(--face);
+  letter-spacing: -0.01em;
+
+  > * {
+    position: absolute;
+    left: var(--left);
+    width: var(--room);
+    margin: 0;
+  }
+  .art {
+    top: var(--name);
+    width: auto;
+    height: var(--tall);
+  }
+  strong {
+    top: var(--figure);
+    height: var(--large);
+    align-content: end;
+    font-size: var(--large);
+    font-weight: inherit;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    text-indent: var(--hang, 0);
+    white-space: nowrap;
+  }
+  p {
+    top: var(--line);
+    height: var(--lines);
+    text-wrap: balance;
+  }
+}
+/* The words over the shadow the pencils throw. */
+#share.blog {
+  --at: 100% 0; --wide: 1280px; --words: #171310; --face: var(--head); --left: 60px; --room: 500px;
+  --name: 54px; --tall: 106px; --figure: 166px; --large: 172px; --small: 48px; --line: 345px; --lines: 162px;
+}
+/* The ball to the left; the name in the sky and the figure on the water, at the height it hangs over. */
+#share.never {
+  --at: 100% -30px; --wide: 1800px; --words: #fbf0de; --face: var(--serif); --left: 726px; --room: 414px;
+  --name: 112px; --tall: 100px; --figure: 274px; --large: 156px; --hang: -6px; --small: 48px; --line: 430px; --lines: 162px;
+}
+/* The three stacks to the left. Right of the crane the picture is sky and sea alone, even from side to side: its last sixth is drawn out to
+   the card's edge, which leaves the words room without a word on the harbour. */
+#share.miners {
+  --words: #fff; --face: "Bricolage Grotesque"; --left: 742px; --room: 398px;
+  --name: 112px; --tall: 84px; --figure: 212px; --large: 190px; --hang: -8px; --small: 46px; --line: 424px; --lines: 164px;
+  background: none;
+  font-weight: 800;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 0 -60px;
+    width: auto;
+    border-image: var(--poster) 0 360 0 0 fill / 0 472px 0 0 stretch;
+  }
+}

@@ -14,6 +14,11 @@ A page's card mode is that card's only definition.
   a picture a feed keeps isn't live (numbers that change only with a release or a new sponsor, as on API and Sponsors, carry none). No word may sit under the mark, nor in X's title band (`BAND`, the bottom left).
   `--card` and `--card-*` are the card's own names: a page's panel colour is `--surface`, never one of them, or card mode
   would take it over.
+- **Pages with a picture on Home** (Never, Miners, Blog). Their card is that picture: `website/assets/home/share.js` lays Home's
+  poster, its lettering, one of Home's figures and a line over the page, and `share.css` says where each lies. The page's
+  script asks for it only under `data-card`, so a visitor never loads it. Another page joins with a row in each file, the
+  call in its script, `--card: own` and `own` in `cards.json`. A page of the same app that is still shot as it opens (a
+  mining pool's) says `--card: crop`.
 - **Studio.** The definition is `studio.card(url, { width, height, type, quality, date })`. It routes the address through
   Studio's own router, waits for the chart to draw and for the live price, and returns the picture. It leaves no
   thumbnail, preview or history behind. It draws the same mark from `card.js`. `home.mjs` makes `studio.jpg` by calling it,

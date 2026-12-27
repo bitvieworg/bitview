@@ -766,7 +766,7 @@ for (const href of folders.map((name) => `/${name}/`)) {
 
 for (const file of new Bun.Glob("**/*.{html,css,js}").scanSync(SITE)) {
   const text = readFileSync(join(SITE, file), "utf8");
-  for (const [use] of text.matchAll(/--card:(?!\s*own\b)[^;}"\n]*|var\(--card\s*[,)]/g))
+  for (const [use] of text.matchAll(/--card:(?!\s*(?:own|crop)\b)[^;}"\n]*|var\(--card\s*[,)]/g))
     problems.push(`${file}: ${use.trim()} uses --card, card mode's flag; give the page's own value another name (--surface)`);
 }
 

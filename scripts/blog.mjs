@@ -626,7 +626,7 @@ const stream = posts.flatMap((p, i) => {
 const indexPath = "website/blog/index.html";
 put(indexPath, `<!doctype html>
 <html lang="en" data-drawing data-modules-first data-no-sections>
-  ${head({ title: "Blog", description: ABOUT, url: `${ORIGIN}/blog/`, type: "website", image: `${ORIGIN}/assets/cards/blog.jpg`, alt: "Bitview's blog: what the chain did, and what it did since" })}
+  ${head({ title: "Blog", description: ABOUT, url: `${ORIGIN}/blog/`, type: "website", image: `${ORIGIN}/assets/cards/blog.jpg`, alt: "Blog: a row of pencils, the last one red, and the figure of the newest post" })}
   <body>
     <div class="page index">
       ${masthead(true)}
@@ -640,6 +640,7 @@ ${stream.map((li) => `          ${li}\n`).join("")}        </ul>
     <!-- word --><!-- /word -->
     <script type="module">
       import { index } from "/blog/blog.js";
+      if ("card" in document.documentElement.dataset) await (await import("/assets/home/share.js")).share("blog");
       await index();
     </script>
   </body>

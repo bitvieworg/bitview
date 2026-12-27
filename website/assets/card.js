@@ -91,7 +91,7 @@ const frames = () => new Promise((done) => requestAnimationFrame(() => requestAn
  * styles its own card under `[data-card]` and says so with `--card: own` there: Bitview's mark goes in its top right
  * corner, dated where the page says its numbers change (`--card-dated: yes`), and each word that breaks CARD is named
  * in `broken` (its element, its size, where; or its name, `title`, missing as a headline); a canvas's words aren't
- * read (a canvas keeps none). Any other is shot as it is: `{}`.
+ * read (a canvas keeps none). Any other is shot as it is: `{}`, as is an address of an `own` app that says `--card: crop`.
  * @param {{ draws?: string, own?: boolean }} recipe @param {string} markup its name, its page's head's title before " · Bitview",
  * as marked up (its character references are read here, as a browser reads a title)
  * @returns {Promise<{ jpeg?: string, own?: boolean, broken?: string[] }>}
@@ -100,7 +100,9 @@ export async function finish(recipe, markup) {
   const title = new DOMParser().parseFromString(`<title>${markup}</title>`, "text/html").title;
   if (recipe.draws) return { jpeg: await /** @type {any} */ (globalThis)[recipe.draws].card(location.href, { date: today() }) };
   if (!recipe.own) return {};
-  if (getComputedStyle(document.documentElement).getPropertyValue("--card").trim() !== "own") return { own: false };
+  const mode = getComputedStyle(document.documentElement).getPropertyValue("--card").trim();
+  if (mode === "crop") return {};
+  if (mode !== "own") return { own: false };
   const { TEXT, HEADLINE, EDGE: [ex, ey], BAND: [bw, bh] } = CARD, k = CARD.WIDTH / innerWidth, H = innerHeight * k;
   // (Bitview's mark drawn first: no word may sit under it. Over all of it, on a canvas of its own as large as the card
   // is shot.)
@@ -144,6 +146,11 @@ export async function finish(recipe, markup) {
     range.selectNodeContents(text);
     const scale = e instanceof SVGGraphicsElement ? e.getScreenCTM()?.a ?? 1 : 1;
     look(e, range.getBoundingClientRect(), parseFloat(getComputedStyle(e).fontSize) * scale, what);
+  }
+  // (Its name in Home's lettering, a drawing labelled with it: as large as it stands.)
+  for (const e of document.body.querySelectorAll("svg[aria-label]")) {
+    const box = e.getBoundingClientRect();
+    if (e.ariaLabel === title && e.checkVisibility({ visibilityProperty: true })) look(e, box, box.height, title);
   }
   const measure = /** @type {OffscreenCanvasRenderingContext2D} */ (new OffscreenCanvas(1, 1).getContext("2d"));
   for (const e of document.body.querySelectorAll("*")) for (const side of ["::before", "::after"]) {
