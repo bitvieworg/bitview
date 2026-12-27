@@ -7,10 +7,10 @@ import { figures, plan } from "./lines.js";
 import look from "./share.css" with { type: "css" };
 
 /**
- * What a card says: its figure and, where they have one, the line under it, which goes on from it as one sentence, and words over it (`lead`), which it ends or goes on, its name where it isn't its page's title (none: ""), its pencils' heights, and which is red, where its picture is drawn to them, the day its figure is of where that isn't today, and which of its pictures that day asks for where it has several (`view`, a class for share.css).
- * @typedef {{ figure: string, line?: string, lead?: string, name?: string, pencils?: number[], red?: number, day?: string, view?: string }} Said
- * What a post says on it (scripts/blog.mjs, from its file): its figure, which is the red pencil's, and its line as written, its day, and its pencils, each a percent of the tallest, the `red`th its figure's.
- * @typedef {{ figure: string, line: string, day: string, pencils: number[], red: number }} Post
+ * What a card says: its figure and, where they have one, the line under it, which goes on from it as one sentence, and words over it (`lead`), which it ends or goes on, its name where it isn't its page's title (none: ""), its pencils where its picture is a row of them, the day its figure is of where that isn't today, and which of its pictures that day asks for where it has several (`view`, a class for share.css).
+ * @typedef {{ figure: string, line?: string, lead?: string, name?: string, row?: import("./pencils/draw.js").Row, day?: string, view?: string }} Said
+ * What a post says on it (scripts/blog.mjs, from its file): its figure, which is the red pencil's, and its line as written, its day, and its pencils.
+ * @typedef {{ figure: string, line: string, day: string, row: import("./pencils/draw.js").Row }} Post
  * What Stack's plan came to, as its page opens (stack/index.html).
  * @typedef {{ worth: string, spent: string }} Plan
  * What Bottoms' ranking of today came to, as its page ranks it: its first line's worst miss, a percent, and how many it ranked.
@@ -67,8 +67,8 @@ async function lay(app, own) {
   card.append(...lead, figure, ...line);
   document.body.append(card);
   // (A picture still coming isn't a page's to wait for; and the longest figures and lines are set smaller, to their room.)
-  const picture = async () => said.pencils
-    ? (await import("./pencils/draw.js")).draw(card.insertBefore(document.createElement("canvas"), card.firstChild), said.pencils.map((percent) => percent / 100), /** @type {number} */ (said.red))
+  const picture = async () => said.row
+    ? (await import("./pencils/draw.js")).draw(card.insertBefore(document.createElement("canvas"), card.firstChild), said.row)
     : Object.assign(new Image(), { src: /** @type {string} */ (/"(.+)"/.exec(getComputedStyle(card).getPropertyValue("--poster"))?.[1]) }).decode();
   await Promise.all([document.fonts.ready, picture()]);
   for (const [words, room] of /** @type {[HTMLElement, () => number][]} */ ([[figure, () => figure.clientWidth / figure.scrollWidth], ...[...lead, ...line].map((p) => [p, () => p.clientHeight / p.scrollHeight])]))

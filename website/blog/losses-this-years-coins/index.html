@@ -24,7 +24,7 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:type" content="image/jpeg" />
-    <meta property="og:image:alt" content="$57.0B in losses on bitcoin moved Dec 1 to 15, up from $27.8B in the two weeks to Feb 13. Beside it 10 pencils, each as tall as that number on another day, the red one as tall as this" />
+    <meta property="og:image:alt" content="$57.0B in losses on bitcoin moved Dec 1 to 15, up from $27.8B in the two weeks to Feb 13. Beside it 6 pencils, each as tall as that number on the day written on it, from Feb 13 to Dec 15, the red one as tall as this" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta property="article:published_time" content="2026-12-15" />
     <meta property="article:modified_time" content="2026-12-26" />
@@ -681,7 +681,7 @@
       import { article } from "/blog/blog.js";
       const root = document.documentElement;
       if ("card" in root.dataset) {
-        await (await import("/assets/home/share.js")).share("post", {"figure":"$57.0B","line":"in losses on bitcoin moved Dec 1 to 15, up from $27.8B in the two weeks to Feb 13","day":"2026-12-15","pencils":[49,15,12,9,16,11,8,7,16,100],"red":9});
+        await (await import("/assets/home/share.js")).share("post", {"figure":"$57.0B","line":"in losses on bitcoin moved Dec 1 to 15, up from $27.8B in the two weeks to Feb 13","day":"2026-12-15","row":{"pencils":[49,9,25,13,7,100],"days":["Feb 13","Apr 15","Jun 15","Aug 15","Oct 15","Dec 15"],"red":5,"against":0}});
         delete root.dataset.drawing;
       } else await article();
     </script>
