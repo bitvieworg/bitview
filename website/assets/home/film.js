@@ -19,11 +19,11 @@ export default function film(poster, its = FILMS[poster.name]) {
   // (Laid once the page rests: a browser stops the page for up to 0.2 s as a film begins.)
   // (Whole before it plays: it never stops for a slow line, nor asks again each time round. Asked for the first time it would move.)
   const whole = () => fetch(import.meta.resolve(`/assets/home/films/${poster.name}.bin`), /** @type {any} */ ({ priority: "low" })).then(async (r) => { if (!r.ok) throw new Error(`${poster.name}'s film: ${r.status}`); return new Blob([await r.arrayBuffer()], { type: "video/mp4" }); });
-  /** @type {Promise<Blob> | null} */ let bytes = null;
+  /** @type {Promise<Blob | null> | null} */ let bytes = null;
   async function play() {
     if (!shown) {
-      const all = await (bytes ??= whole()); await rest();
-      if (shown || !moves) return;
+      const all = await (bytes ??= whole().catch(() => (bytes = null))); await rest(); // (one that didn't come is asked for the next time it would move)
+      if (!all || shown || !moves) return;
       const it = document.createElement("video");
       it.muted = it.playsInline = it.loop = it.disableRemotePlayback = true; it.src = URL.createObjectURL(all); it.style.cssText = `object-fit:fill;opacity:0;transition:opacity .7s linear${its.edge ? `;clip-path:${its.edge}` : ""}`;
       it.requestVideoFrameCallback(() => { it.style.opacity = "1"; });
@@ -34,6 +34,7 @@ export default function film(poster, its = FILMS[poster.name]) {
   }
   function away() { if (shown) URL.revokeObjectURL(shown.src); frame?.remove(); shown = frame = null; }
   poster.lives(.15, (now) => { moves = now; now ? play() : shown?.pause(); });
+  poster.signal.addEventListener("abort", () => { if (shown) URL.revokeObjectURL(shown.src); }); // (else each round of the top kept one more film)
   // (A page the browser keeps has its films emptied, and they would lie black on their pictures.)
   addEventListener("pagehide", away, { signal: poster.signal }); addEventListener("pageshow", (e) => { if (e.persisted && moves) play(); }, { signal: poster.signal });
 }

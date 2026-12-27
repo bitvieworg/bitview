@@ -10,6 +10,7 @@ export default async function desk(poster) {
   const at = /** @type {Record<string, any>} */ (boards.studio)[poster.name];
   if (!at) return;
   const lamps = await sheet(`${poster.name}-lamps.webp`), [x, y, w] = at.box, scale = lamps.naturalWidth / w, half = lamps.naturalHeight / 2, p = at.plane, c = document.createElement("canvas"), g = /** @type {CanvasRenderingContext2D} */ (c.getContext("2d"));
+  if (poster.signal.aborted) return;
   c.width = Math.round(w * scale); c.height = Math.round(at.box[3] * scale); over(poster, at.size, at.box, c);
   const shown = Array.from({ length: CHANNELS }, (_, i) => level(0, i));
   let runs = 0, played = 0, last = 0;

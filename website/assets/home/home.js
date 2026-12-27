@@ -7,7 +7,6 @@ import { BIG, draw, enliven, got, view } from "./page.js";
 const $ = (/** @type {string} */ s) => /** @type {HTMLElement} */ (document.querySelector(s)), all = (/** @type {string} */ s, from = /** @type {ParentNode} */ (document)) => /** @type {NodeListOf<HTMLElement>} */ (from.querySelectorAll(s));
 const big = $(".big"), shows = $(".shows"), under = $(".under"), reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const upTo = (/** @type {Event} */ e, /** @type {string} */ s) => /** @type {HTMLElement | null} */ (/** @type {Element} */ (e.target).closest?.(s) ?? null);
-const left = /** @type {any} */ (globalThis).left;
 
 /** What the first screen shows has come: the top's next pictures and figures wait for it. */
 const first = Promise.withResolvers();

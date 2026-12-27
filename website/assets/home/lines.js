@@ -56,12 +56,12 @@ export const LINES = {
   // (Against the line the price stays closest to, whichever leads its page's ranking: the middle price, while it is that. The fourth, for its share card, how far to a tenth.)
   midlines: { asks: "Is the price above its trend?", says: (far, way, line) => `*${far}* ${way} ${line}`,
     read: async () => { const [{ row }] = ranking((await json("/midlines/ranking.json")).rows), all = await days(), middle = sure((await json(`/api/series/${row.id}/day1?start=-1`)).data.at(-1), row.id), far = Number(all.at(-1)) / middle - 1; return [percent(Math.abs(far), Math.abs(far) < .01 ? 1 : 0), far < 0 ? "below" : "above", row.id === HALVED ? "the middle price paid" : "the line it stays closest to", percent(Math.abs(far), 1)]; } },
-  // (The first of its page's ranking, by its worst miss of all, as the site's stored ranking has it. The second, for its share card, how many were ranked.)
+  // (The first of its page's ranking, by its worst miss of all, as the site's stored ranking has it.)
   bottoms: { asks: "What marks a crash’s low?", says: (miss) => `*${miss}* is how far even the best signal missed a crash low`,
-    read: async () => { const { ranked } = await json("/bottoms/ranking.json"); return [percent(sure(ranked[0].worst, "worst") / 100, 1), ranked.length]; } },
+    read: async () => { const { ranked } = await json("/bottoms/ranking.json"); return [percent(sure(ranked[0].worst, "worst") / 100, 1)]; } },
   // (No figure: one from it alone had every reader ask who says so.)
   // (Where its page's rock starts, a line that moves day by day: 307 of 5,143 days closed under that day's, to 27 December 2026. "A price" isn't true: most days closed under today's.)
-  bedrock: { asks: "Is bitcoin unusually cheap today?", says: (far) => (far ? `*${far}* above a line it rarely closed below` : "*$0* above a line it rarely closed below"),
+  bedrock: { asks: "Is bitcoin unusually cheap today?", says: (far) => (far ? `*${far}* above a line it rarely closed below` : "*Below* a line it rarely closed below"),
     read: async () => { const far = Math.round(await price()) - Math.round(await day("bedrock_mobile_capital_floor_p95")); return [far < 0 ? "" : usd(far)]; } },
   pendulum: { asks: "Is the market fearful or hopeful?", says: (at) => `*${at}_ of 100_* for mood, ${at === 50 ? "halfway" : `closer to ${at < 50 ? "fear" : "hope"}`}`, read: async () => [Math.round(await day("mobile_pendulum_index"))] },
   explorer: { asks: "When will my payment go through?", says: (cost) => `*${cost.replace("under ", "_under _")}* to send a payment`, read: async () => { const [fees, p] = await Promise.all([json("/api/v1/fees/precise"), price()]), cost = usualFee(fees) * p; return [cost < 0.005 ? "under $0.01" : usd(cost, 2)]; } },

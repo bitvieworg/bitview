@@ -37,8 +37,8 @@ export default function flag(poster) {
   poster.lives(.35, (now) => {
     cancelAnimationFrame(runs); last = 0;
     if (!now) return;
-    if (!laid) { laid = true; svg.append(fill); svg.style.overflow = "visible"; its.style.willChange = "transform"; draw(); /** @type {SVGElement} */ (cloth).style.fill = `url(#${id})`; } // (a layer of its own: else the picture under it is drawn again each frame)
+    if (!laid) { laid = true; svg.append(fill); svg.style.overflow = "visible"; svg.style.willChange = "transform"; draw(); /** @type {SVGElement} */ (cloth).style.fill = `url(#${id})`; } // (a layer of its own: else the picture under it is drawn again each frame; on the drawing, as page.js writes its flag's style anew each minute)
     runs = requestAnimationFrame(step);
   });
-  poster.signal.addEventListener("abort", () => { fill.remove(); its.style.willChange = ""; cloth.setAttribute("d", still); /** @type {SVGElement} */ (cloth).style.fill = ""; });
+  poster.signal.addEventListener("abort", () => { fill.remove(); svg.style.willChange = ""; cloth.setAttribute("d", still); /** @type {SVGElement} */ (cloth).style.fill = ""; });
 }

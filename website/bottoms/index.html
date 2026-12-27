@@ -2870,7 +2870,7 @@
         // (The closest lines' note goes by what's drawn, in `checked`.)
         else if (data.type === "got") data.layer !== "lines" && missed.got(data.layer) && miss();
         else if (data.type === "done") {
-          if ("card" in document.documentElement.dataset) await (await import("/assets/home/share.js")).share("bottoms");
+          if ("card" in document.documentElement.dataset) await (await import("/assets/home/share.js")).share("bottoms", { worst: ranked[0].worst, many: ranked.length });
           missed.done();
         }
         else fail(data.why);

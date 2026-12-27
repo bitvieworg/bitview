@@ -13,7 +13,9 @@ import look from "./share.css" with { type: "css" };
  * @typedef {{ figure: string, line: string, day: string, pencils: number[], red: number }} Post
  * What Stack's plan came to, as its page opens (stack/index.html).
  * @typedef {{ worth: string, spent: string }} Plan
- * @type {Record<string, (own?: Post | Plan) => Promise<Said | null | undefined>>}
+ * What Bottoms' ranking of today came to, as its page ranks it: its first line's worst miss, a percent, and how many it ranked.
+ * @typedef {{ worst: number, many: number }} Ranked
+ * @type {Record<string, (own?: Post | Plan | Ranked) => Promise<Said | null | undefined>>}
  */
 const CARDS = {
   // (A day still open can stand under the line: Home's other picture, the ball in the water, is that day's.)
@@ -22,7 +24,7 @@ const CARDS = {
   miners: async () => { const got = await figures("miners"); return got && { figure: got[1], line: `of the week’s new bitcoin came from ${got[0]}` }; },
   exposed: async () => { const got = await figures("exposed"); return got && { figure: got[0], line: "of all bitcoin could be stolen by a future quantum computer" }; },
   // (The first line's worst miss, its score on the page: at one of the lows, nearer at the others, so "a crash low". Said as how far off, not how close: that read as a signal to buy on.)
-  bottoms: async () => { const got = await figures("bottoms"); return got && { lead: `Even the best of ${got[1]} signals missed a Bitcoin crash low by`, figure: got[0] }; },
+  bottoms: async (own) => { const { worst, many } = /** @type {Ranked} */ (own); return { lead: `Even the best of ${many} signals missed a Bitcoin crash low by`, figure: `${worst.toFixed(1)}%` }; },
   // (What has been, between two years: a growth a year alone reads as a promise.)
   growth: async () => { const got = await figures("growth"), year = new Date().getUTCFullYear(); return got && { lead: `Bitcoin’s lows ${got[0].startsWith("-") ? "fell" : "rose"}`, figure: got[0].replace("-", ""), line: `a year from ${year - 4} to ${year}` }; },
   midlines: async () => { const got = await figures("midlines"); if (!got) return null; const [, way, line, far] = got; return { lead: "Bitcoin is", figure: far, line: `${far === "0.0%" ? "off" : way} ${line === "the middle price paid" ? "the middle price people paid for it" : "the price it has stayed closest to"}` }; },
@@ -31,10 +33,10 @@ const CARDS = {
   stack: async (own) => { const { worth, spent } = /** @type {Plan} */ (own); return { lead: `${plan("four", "bitcoin’s big")}, is now worth`, figure: worth, line: `${spent} went in` }; },
   // (The larger of the two leads, and the hill and the crater are drawn to them.)
   "gain-loss": async () => { const got = await figures("gain-loss"); if (!got) return null; const [gained, lost, view] = got, [more, less] = [{ sum: gained, way: "gained" }, { sum: lost, way: "lost" }].sort((a, b) => b.sum - a.sum); return { figure: dollars(more.sum), line: `${more.way} in a day by bitcoins that moved. Others ${less.way} ${dollars(less.sum)}`, view }; },
-  // (Counted in its own list of charts, which it makes from what the server has.)
-  studio: async () => ({ figure: (await (await import("/studio/app.js")).loadPresets()).length.toLocaleString("en-US"), line: "Bitcoin charts\nready to open, or make your own" }),
+  // (Counted by Studio in its own list of charts, which it makes from what the server has. Asked of its global: named here, its app would be in the import map of every page with a card.)
+  studio: async () => ({ figure: (await /** @type {any} */ (globalThis).studio.charts()).toLocaleString("en-US"), line: "Bitcoin charts\nready to open, or make your own" }),
   // (The newest post's.)
-  blog: async (post) => ({ ...(await CARDS.post(post)), name: "Blog" }),
+  blog: async (post) => ({ .../** @type {Said} */ (await CARDS.post(post)), name: "Blog" }),
   // (Its sentence's first word is its figure, whatever unit follows: "1.07M", "BTC hasn’t moved since 2009". And what it came from stays on one line.)
   post: async (post) => {
     const { figure, line, ...rest } = /** @type {Post} */ (post), [, first, words] = /** @type {RegExpExecArray} */ (/^(\S+) (.+)$/.exec(`${figure} ${line.replace(/(up|down) from /, "$1\u00a0from\u00a0")}`));
@@ -42,8 +44,12 @@ const CARDS = {
   },
 };
 
-/** The card of `app` laid over its page, which waits for it before it says it's drawn. @param {string} app @param {Post | Plan} [own] what the page gives it */
+/** The card of `app` laid over its page, which waits for it before it says it's drawn; one that can't be made says why there, so nobody waits for it. @param {string} app @param {Post | Plan | Ranked} [own] what the page gives it */
 export async function share(app, own) {
+  try { await lay(app, own); } catch (error) { document.documentElement.setAttribute("data-drawing", `its card: ${error instanceof Error ? error.message : error}`); throw error; }
+}
+/** @param {string} app @param {Post | Plan | Ranked} [own] */
+async function lay(app, own) {
   const said = await CARDS[app](own);
   if (!said) throw new Error(`${app}: no figure today for its card`);
   document.adoptedStyleSheets.push(look);
