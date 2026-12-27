@@ -56,11 +56,34 @@ body > :not(#share-card) {
     height: var(--leads);
   }
 }
-/* The words end above the shadow the pencils throw. */
+/* The newest post's pencils on the Blog's, each post's on its own, which has no name: its figure is larger, and its line follows it however
+   large it is. The words end above the shadow the pencils throw. */
+#share-card:is(.blog, .post) {
+  --words: #171310; --face: var(--head); --left: 60px; --room: 510px; --small: 44px; --lines: 150px;
+
+  canvas {
+    left: auto;
+    right: 0;
+    top: 0;
+    width: 1280px;
+  }
+}
 #share-card.blog {
-  --poster: url("/assets/home/posters/blog-broad.webp");
-  --at: 100% 0; --wide: 1280px; --words: #171310; --face: var(--head); --left: 60px; --room: 500px;
-  --name: 52px; --tall: 84px; --figure: 142px; --large: 156px; --small: 44px; --line: 304px; --lines: 150px;
+  --name: 52px; --tall: 84px; --figure: 142px; --large: 156px; --line: 304px;
+}
+#share-card.post {
+  --large: 216px;
+  padding: 58px 60px;
+
+  strong, p {
+    position: relative;
+    inset: auto;
+  }
+  strong {
+    display: block;
+    height: auto;
+    margin-bottom: 14px;
+  }
 }
 /* The ball to the left; the name in the sky, light as on Home, and the words in the ball's black on the bright band where sky meets water: on
    the orange above and below it neither black nor white reads well. (In the water the ball is small, and the sky dark further down.) */

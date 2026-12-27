@@ -1,16 +1,15 @@
 // @ts-check
 // A page's share card made from its picture on Home: the picture, its name in Home's lettering, one figure and a line that says
-// what it is. The same files and the same figures as Home's (posters/, titles/, lines.js); how each lies is share.css. Loaded only
+// what it is. The same files and the same figures as Home's (posters/, titles/, lines.js), a blog post's pencils drawn to its numbers (pencils/); how each lies is share.css. Loaded only
 // where a card is made (data-card, docs/share-cards.md): a visitor's page never asks for it.
-import { json } from "/assets/read.js";
 import { figures } from "./lines.js";
 import look from "./share.css" with { type: "css" };
 
 /**
- * What a card says: its figure, the line under it, which goes on from it as one sentence, and, where they have one, words over it that go on from its name (`lead`), its name where it isn't its page's title, and the day its figure is of where that isn't today; `sunk`: the day asks for its other picture.
- * @typedef {{ figure: string, line: string, lead?: string, name?: string, day?: string, sunk?: boolean }} Said
- * What a post says on it (scripts/blog.mjs, from its file): its figure and its line as written, and its day, which the figure is of.
- * @typedef {{ figure: string, line: string, day: string }} Post
+ * What a card says: its figure, the line under it, which goes on from it as one sentence, and, where they have one, words over it that go on from its name (`lead`), its name where it isn't its page's title (none: ""), its pencils' heights where its picture is drawn to them, and the day its figure is of where that isn't today; `sunk`: the day asks for its other picture.
+ * @typedef {{ figure: string, line: string, lead?: string, name?: string, pencils?: number[], day?: string, sunk?: boolean }} Said
+ * What a post says on it (scripts/blog.mjs, from its file): its figure, which is the red pencil's, and its line as written, its day, which the figure is of, and its pencils, each a percent of the tallest.
+ * @typedef {{ figure: string, line: string, day: string, pencils: number[] }} Post
  * What Stack's plan came to, as its page opens (stack/index.html).
  * @typedef {{ worth: string, spent: string }} Plan
  * @type {Record<string, (own?: Post | Plan) => Promise<Said | null | undefined>>}
@@ -31,30 +30,38 @@ const CARDS = {
   stack: async (plan) => { const { worth, spent } = /** @type {Plan} */ (plan); return { lead: "$100 a week for four years on the smart plan is now worth", figure: worth, line: `${spent} went in, much of it saved up for when bitcoin is low` }; },
   // (Counted in its own list of charts, which it makes from what the server has.)
   studio: async () => ({ figure: (await (await import("/studio/app.js")).loadPresets()).length.toLocaleString("en-US"), line: "Bitcoin charts\nready to open, or make your own" }),
-  // (A post's, on the Blog's the newest's. Its sentence's first word is its figure, whatever unit follows: "1.07M", "BTC hasn’t moved since 2009".)
-  blog: async (post) => {
-    const { figure, line, day } = /** @type {Post} */ (post), [, first, rest] = /** @type {RegExpExecArray} */ (/^(\S+) (.+)$/.exec(`${figure} ${line}`));
-    return { name: "Blog", figure: first, line: rest, day };
+  // (The newest post's.)
+  blog: async (post) => ({ ...(await CARDS.post(post)), name: "Blog" }),
+  // (Its sentence's first word is its figure, whatever unit follows: "1.07M", "BTC hasn’t moved since 2009". And what it came from stays on one line.)
+  post: async (post) => {
+    const { figure, line, ...rest } = /** @type {Post} */ (post), [, first, words] = /** @type {RegExpExecArray} */ (/^(\S+) (.+)$/.exec(`${figure} ${line.replace(/(up|down) from /, "$1\u00a0from\u00a0")}`));
+    return { ...rest, name: "", figure: first, line: words };
   },
 };
 
 /** The card of `app` laid over its page, which waits for it before it says it's drawn. @param {string} app @param {Post | Plan} [own] what the page gives it */
 export async function share(app, own) {
-  const [said, title] = await Promise.all([CARDS[app](own), fetch(`/assets/home/titles/${app}.svg`).then((r) => r.text())]);
+  const said = await CARDS[app](own);
   if (!said) throw new Error(`${app}: no figure today for its card`);
   document.adoptedStyleSheets.push(look);
   const card = document.createElement("div"), part = (/** @type {string} */ tag, /** @type {string} */ words) => Object.assign(document.createElement(tag), { textContent: words });
   card.id = "share-card", card.className = app, card.classList.toggle("sunk", !!said.sunk);
-  card.innerHTML = title;
-  // (Lettering, not words: its label is what a check of the card reads.)
-  const name = /** @type {SVGElement} */ (card.firstElementChild);
-  name.removeAttribute("aria-hidden"), name.setAttribute("aria-label", said.name ?? document.title.replace(/ · Bitview$/, ""));
+  const called = said.name ?? document.title.replace(/ · Bitview$/, "");
+  if (called) {
+    card.innerHTML = await (await fetch(`/assets/home/titles/${app}.svg`)).text();
+    // (Lettering, not words: its label is what a check of the card reads.)
+    const name = /** @type {SVGElement} */ (card.firstElementChild);
+    name.removeAttribute("aria-hidden"), name.setAttribute("aria-label", called);
+  }
   if (said.day) document.documentElement.style.setProperty("--card-dated", said.day);
   const figure = part("strong", said.figure), line = part("p", said.line), lead = said.lead ? [Object.assign(part("p", said.lead), { className: "lead" })] : [];
   card.append(...lead, figure, line);
   document.body.append(card);
   // (A picture still coming isn't a page's to wait for; and the longest figures and lines are set smaller, to their room.)
-  await Promise.all([document.fonts.ready, Object.assign(new Image(), { src: /** @type {string} */ (/"(.+)"/.exec(getComputedStyle(card).getPropertyValue("--poster"))?.[1]) }).decode()]);
+  const picture = async () => said.pencils
+    ? (await import("./pencils/draw.js")).draw(card.insertBefore(document.createElement("canvas"), card.firstChild), said.pencils.map((percent) => percent / 100))
+    : Object.assign(new Image(), { src: /** @type {string} */ (/"(.+)"/.exec(getComputedStyle(card).getPropertyValue("--poster"))?.[1]) }).decode();
+  await Promise.all([document.fonts.ready, picture()]);
   for (const [words, room] of /** @type {[HTMLElement, () => number][]} */ ([[figure, () => figure.clientWidth / figure.scrollWidth], ...[...lead, line].map((p) => [p, () => p.clientHeight / p.scrollHeight])]))
     for (let size = parseFloat(getComputedStyle(words).fontSize); room() < 1; ) words.style.fontSize = `${--size}px`;
 }

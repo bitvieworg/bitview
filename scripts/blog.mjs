@@ -31,12 +31,13 @@
 //                                                 line and it are its X post's text (post-format.mjs's xPost), SHORT
 //                                                 characters at most; it is also the description and the feed's
 //                                                 summary; every number in it, or in the title, is one its body writes
-//   <p class="card"><data …>70.3%</data> of all bitcoin …</p>   its words on its share card, and on the blog's while it is
-//                                                 the newest (assets/home/share.js): the figure that best makes someone
-//                                                 want to read it, one the post writes, and what follows it, as one
-//                                                 sentence in plain words, CARD characters at most after the figure. The
-//                                                 card is dated the post's day, so the figure is that day's: a value on
-//                                                 it, or a change up to it
+//   <p class="card"><data value-of="ID@its day" …>70.3%</data> of all bitcoin …, down from <data value-of="ID@2026-11-25" …>78.7%</data> on Nov 25</p>
+//                                                 its words on its share card, and on the blog's while it is the newest
+//                                                 (assets/home/share.js), one sentence in plain words, CARD characters at most
+//                                                 after the figure: the newest value of one of its charts, what it is, and
+//                                                 "up from" or "down from" what it was on an earlier day of that chart, and when
+//                                                 (whenOf). The card's ten pencils are that series over those days, evenly, as
+//                                                 tall as its values from zero, the last one red
 //   <ul class="updates"><li><time datetime="2026-12-14">Dec 14</time> What changed.</li></ul>   once updated, newest first
 //   <bitview-chart …>…</bitview-chart>            the lead chart, first, its claim its figure
 //   …the body: <p>, <h2> (each starts a part, its chart if any right after it), <bitview-chart>…
@@ -100,8 +101,10 @@ const CHART = ["series", "from", "format", "label", "names"];
 const NAME = 28;
 /** The longest a post's X text (its title, a blank line, its summary) runs: before X folds it behind "Show more" (its link after it). */
 const SHORT = 200;
-/** The longest a card's words run after its figure: three lines beside the pencils, at their full size (share.css). */
-const CARD = 64;
+/** The longest a card's words run after its figure: three lines beside the pencils (share.css). */
+const CARD = 80;
+/** How many pencils a card has (assets/home/pencils/draw.js draws as many as it's given; ten were drawn). */
+const PENCILS = 10;
 const SERIES_ID = new RegExp(`^${ID}$`);
 const DAY_ID = new RegExp(`^${ISO_DAY}$`);
 const ABOUT = "What's new or unusual on the Bitcoin chain, every number a live series.";
@@ -210,6 +213,32 @@ for (const b of charts) {
 }
 }
 
+/** How a card says a day, read on `published`: its year; its month, in its own year or with it; the day itself. A year's first and last day can say so. @param {string} day @param {string} published */
+const whenOf = (day, published) => {
+  const year = day.slice(0, 4), same = year === published.slice(0, 4), month = monthYear(day.slice(0, 7), true);
+  return [`on ${same ? monthDay(day) : dated(day)}`, `in ${same ? month.replace(` ${year}`, "") : month}`, ...(same ? [] : [`in ${year}`]), ...(day.endsWith("-01-01") ? [`at the start of ${year}`] : day.endsWith("-12-31") ? [`at the end of ${year}`] : [])];
+};
+/**
+ * A post's card: its words, the series its pencils are and the day the first one stands for; and what it says before
+ * that day's value (`said`). Figure, pencils and line are one thing: the red pencil is the figure, a chart's newest value,
+ * and the line says what the first one was, and when.
+ * @param {ElementRead} card @param {ElementRead[]} charts @param {string} published @param {(what: string) => void} wrong
+ */
+function readCard(card, charts, published, wrong) {
+  const [figure, first, ...more] = elements(card.inner, "*").list, between = figure && first ? card.inner.slice(figure.whole.length, card.inner.indexOf(first.whole, figure.whole.length)) : "";
+  const shape = `<p class="card"> is <data …>its figure</data> what it is, up from (or down from) <data …>what it was</data> and when`;
+  if (figure?.tag !== "data" || first?.tag !== "data" || more.length || !card.inner.startsWith(figure.whole)) return wrong(`its ${shape}`), null;
+  const [id, day] = (figure.attrs["value-of"] ?? "").split("@"), [firstId, from = ""] = (first.attrs["value-of"] ?? "").split("@"), chart = charts.find((c) => c.attrs.series?.split(" ").includes(id));
+  if (!chart || day !== published) return wrong(`its card's figure is ${figure.attrs["value-of"]}; it's the newest value of a chart of the post, on ${published} (its charts': ${charts.map((c) => c.attrs.series).join(" ")})`), null;
+  if (firstId !== id || first.attrs.format !== figure.attrs.format || !isDay(from) || from >= published || from < (chart.attrs.from ?? "")) return wrong(`its card's first value is ${first.attrs["value-of"]} (${first.attrs.format}); it's ${id}'s too, format="${figure.attrs.format}", on a day its chart shows${chart.attrs.from ? ` from ${chart.attrs.from}` : ""}, before ${published}`), null;
+  const way = written(plain(figure.inner)) < written(plain(first.inner)) ? "down from" : "up from", after = plain(card.inner.slice(card.inner.indexOf(first.whole, figure.whole.length) + first.whole.length)), whens = whenOf(from, published);
+  if (!between.endsWith(`${way} `)) wrong(`its card says "${plain(between).slice(-20)}" before ${plain(first.inner)}; it went ${way} it`);
+  if (!whens.some((when) => after === when || after.startsWith(`${when}, `))) wrong(`its card says "${after}" after ${plain(first.inner)}, which is ${from}'s: "${whens.join('", "')}"`);
+  const line = plain(card.inner.slice(figure.whole.length)).replaceAll("'", "’");
+  if (line.length > CARD) wrong(`its card's line is ${line.length} characters; the card has room for ${CARD}: "${line}"`);
+  return { said: plain(figure.whole + between), card: { figure: plain(figure.inner), line, day: published, id, from, pencils: /** @type {number[]} */ ([]) } };
+}
+
 /** A post's X post, the one its own words went out in. @param {string} id */
 const onX = (id) => `https://x.com/_bitview_/status/${id}`;
 /** Every number a text writes, as posts write one (post-format.mjs). @param {string} text */
@@ -278,14 +307,11 @@ function read(file) {
     const unsaid = numbers(text).filter((n) => !said.has(n));
     if (unsaid.length) wrong(`its ${where} writes ${unsaid.join(", ")}, which its body doesn't: a short version says what the post says`);
   }
-  // (Its card: its figure, one its charts or body write, then its line.)
-  const [shown] = elements(card.inner, "data").list, cardLine = shown && card.inner.startsWith(shown.whole) ? plain(card.inner.slice(shown.whole.length)).replaceAll("'", "’") : "";
-  if (!cardLine || elements(card.inner, "*").list.length > 1) return wrong(`its <p class="card"> isn't its figure, one <data>, then the words that follow it`), null;
-  if (cardLine.length > CARD) wrong(`its card's line is ${cardLine.length} characters; the card has room for ${CARD}: "${cardLine}"`);
-  const wrote = new Set(numbers(plain(post.map((b) => b.whole).join(" ")))), unwritten = numbers(plain(card.inner)).filter((n) => !wrote.has(n));
+  const charts = post.filter((b) => b.tag === "bitview-chart"), onCard = readCard(card, charts, published, wrong);
+  if (!onCard) return null;
+  const wrote = new Set(numbers(plain(post.map((b) => b.whole).join(" ")))), unwritten = numbers(onCard.said).filter((n) => !wrote.has(n));
   if (unwritten.length) wrong(`its card writes ${unwritten.join(", ")}, which the post doesn't: a card's figure is one of its post's`);
   if (!led) wrong("the post doesn't start with its lead <bitview-chart>");
-  const charts = post.filter((b) => b.tag === "bitview-chart");
   if (elements(html, "bitview-chart").list.length !== charts.length) wrong("a <bitview-chart> inside another element (a chart is a block of its own)");
   // (Its parts: the lead, then one per <h2>; at most one chart each, right after the <h2>, as the page sets it.)
   for (const [i, b] of post.entries()) if (i && b.tag === "bitview-chart" && post[i - 1].tag !== "h2") wrong(`the chart of ${b.attrs.series}: a chart comes right after its part's <h2> (one a part)`);
@@ -316,10 +342,8 @@ function read(file) {
   } catch (error) {
     wrong(`the lead chart's note "${lead.attrs.note}": ${/** @type {Error} */ (error).message}`);
   }
-  const cardOn = shown.attrs["value-of"] ?? "";
-  if (!cardOn.endsWith(`@${published}`) && !cardOn.endsWith(`..${published}`)) wrong(`its card's figure is ${cardOn}; the card is dated ${published}: a value on that day, or a change up to it`);
   return {
-    slug, path, todos, card: { figure: plain(shown.inner), line: cardLine, day: published }, datas, x: xId, title, published, summary: summary.inner, short, updates, updated: updates[0]?.date ?? published, blocks: post,
+    slug, path, todos, card: onCard.card, datas, x: xId, title, published, summary: summary.inner, short, updates, updated: updates[0]?.date ?? published, blocks: post,
     lead: { ...lead.attrs, id, name: lead.attrs.names?.split("|")[0] ?? "", then: NaN, thenText: claim.text, claim: lead.inner, note },
     minutes: Math.ceil(plain(post.map((b) => b.whole).join(" ")).split(" ").length / PACE),
   };
@@ -430,9 +454,17 @@ for (const post of posts) {
   if (!mine(post) && !wide) continue;
   try {
     post.lead.then = await at(post.lead.id, post.published);
+    if (mine(post) || post === posts[0]) post.card.pencils = await pencilsOf(post.card);
   } catch (error) {
-    problems.push(`${post.path}: the lead chart's claim: ${/** @type {Error} */ (error).message}`);
+    problems.push(`${post.path}: its figure's or its card's days: ${/** @type {Error} */ (error).message}`);
   }
+}
+/** A card's pencils: its series on PENCILS days, evenly from its first to its own, each a percent of the tallest, from zero. @param {Post["card"]} card */
+async function pencilsOf({ id, from, day }) {
+  const { data } = await get(id, days.get(from), /** @type {number} */ (days.get(day)) + 1);
+  const values = Array.from({ length: PENCILS }, (_, i) => data[Math.round((i * (data.length - 1)) / (PENCILS - 1))]), top = Math.max(...values);
+  if (!values.every((v) => v >= 0) || !top) throw new Error(`${id} from ${from} to ${day} has a day without a value, or one below zero, where no pencil can stand: ${values.join(", ")}`);
+  return values.map((v) => Math.round((v / top) * 100));
 }
 /** A post's numbers and charts, against the server. @param {Post} post */
 async function checked(post) {
@@ -546,10 +578,14 @@ const sinceLine = (p, written) => {
 };
 /** The way back, last before the footer: the index, the one list, at this post's row. @param {{ slug: string }} p */
 const back = (p) => `<p class="back"><a href="/blog/#${p.slug}"><span aria-hidden="true">←</span> All posts</a></p>`;
-/** What a page's script does first where its share card is made: a post's card laid over it. @param {Post} p */
-const carded = (p) => `if ("card" in document.documentElement.dataset) await (await import("/assets/home/share.js")).share("blog", ${JSON.stringify(p.card).replaceAll("<", "\\u003c")});`;
-/** What a page's share card shows, for who can't see it. @param {Post} p */
-const altOf = (p) => `Blog: a row of pencils, the last one red, and the words “${p.card.figure} ${p.card.line}”`;
+/** What a page's script does: draws it (`draw`), or, where its share card is made, lays a post's card over it, `as` its own ("post") or the Blog's, and is done (nobody sees what's under it). @param {Post} p @param {"post" | "blog"} as @param {string} draw */
+const drawnBy = ({ card: { figure, line, day, pencils } }, as, draw) => `const root = document.documentElement;
+      if ("card" in root.dataset) {
+        await (await import("/assets/home/share.js")).share("${as}", ${JSON.stringify({ figure, line, day, pencils }).replaceAll("<", "\\u003c")});
+        delete root.dataset.drawing;
+      } else await ${draw}();`;
+/** What a post's card shows, for who can't see it. @param {Post} p */
+const altOf = (p) => `${p.card.figure} ${p.card.line}. Beside it ${PENCILS} pencils, each as tall as its value from then to now, the last one red`;
 /** A post's share card: its folder's, made by the share-card pipeline (home.mjs --pictures, bitviewd on demand). @param {Post} p */
 const cardOf = (p) => `${ORIGIN}/assets/cards/blog/${p.slug}.jpg`;
 // (A card no post names goes; other files there, a Finder's .DS_Store say, aren't cards.)
@@ -602,8 +638,7 @@ ${parts.map((part) => `          <section class="part">${part.heading}${part.cha
     <!-- word --><!-- /word -->
     <script type="module">
       import { article } from "/blog/blog.js";
-      ${carded(p)}
-      await article();
+      ${drawnBy(p, "post", "article")}
     </script>${listed(p) ? `
     <noscript><!-- page-info-body --><!-- /page-info-body --></noscript>` : ""}
   </body>
@@ -648,7 +683,7 @@ const stream = posts.flatMap((p, i) => {
 const indexPath = "website/blog/index.html";
 put(indexPath, `<!doctype html>
 <html lang="en" data-drawing data-modules-first data-no-sections>
-  ${head({ title: "Blog", description: ABOUT, url: `${ORIGIN}/blog/`, type: "website", image: `${ORIGIN}/assets/cards/blog.jpg`, alt: altOf(posts[0]) })}
+  ${head({ title: "Blog", description: ABOUT, url: `${ORIGIN}/blog/`, type: "website", image: `${ORIGIN}/assets/cards/blog.jpg`, alt: `Blog: ${altOf(posts[0])}` })}
   <body>
     <div class="page index">
       ${masthead(true)}
@@ -662,8 +697,7 @@ ${stream.map((li) => `          ${li}\n`).join("")}        </ul>
     <!-- word --><!-- /word -->
     <script type="module">
       import { index } from "/blog/blog.js";
-      ${carded(posts[0])}
-      await index();
+      ${drawnBy(posts[0], "blog", "index")}
     </script>
   </body>
 </html>
