@@ -152,12 +152,12 @@
         h1 { font-size: min(38px, 3.6vw); }
         #foot p { font-size: 16px; }
       }
-      /* Its share card (scripts/home.mjs sets data-card): the page's name and how many are left at the left, the glass at the right. */
+      /* Its share card (scripts/home.mjs sets data-card): the page's name and how many are left at the left, the glass at the right, under Bitview's mark. */
       [data-card] {
-        --card: own; --card-dated: yes; --u: 6.4px;
-        header { width: 1700px; min-height: 0; height: 630px; padding: 0; }
+        --card: own; --card-dated: yes; --u: 6px;
+        header { top: 64px; width: 1700px; min-height: 0; height: 630px; padding: 0; }
         .brand, #turn, #exist, #pace, main, .sign { display: none; }
-        #foot { position: absolute; top: 96px; left: 60px; width: 560px; }
+        #foot { position: absolute; top: 32px; left: 60px; width: 560px; }
         h1 { font-size: 60px; }
         h1::before { content: "Hourglass"; display: block; margin-bottom: 24px; font-size: 110px; line-height: 1; }
       }

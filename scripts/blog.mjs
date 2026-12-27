@@ -31,6 +31,12 @@
 //                                                 line and it are its X post's text (post-format.mjs's xPost), SHORT
 //                                                 characters at most; it is also the description and the feed's
 //                                                 summary; every number in it, or in the title, is one its body writes
+//   <p class="card"><data …>70.3%</data> of all bitcoin …</p>   its words on the blog's share card while it is the newest
+//                                                 (assets/home/share.js): the figure that best makes someone want to
+//                                                 read it, one the post writes, and what follows it, as one sentence in
+//                                                 plain words, CARD characters at most after the figure. The figure is
+//                                                 read again as the card is made when it is a value on the post's own
+//                                                 day, so the words after it are ones that stay true as it moves
 //   <ul class="updates"><li><time datetime="2026-12-14">Dec 14</time> What changed.</li></ul>   once updated, newest first
 //   <bitview-chart …>…</bitview-chart>            the lead chart, first, its claim its figure
 //   …the body: <p>, <h2> (each starts a part, its chart if any right after it), <bitview-chart>…
@@ -94,6 +100,8 @@ const CHART = ["series", "from", "format", "label", "names"];
 const NAME = 28;
 /** The longest a post's X text (its title, a blank line, its summary) runs: before X folds it behind "Show more" (its link after it). */
 const SHORT = 200;
+/** The longest a card's words run after its figure: three lines beside the pencils, at their full size (share.css). */
+const CARD = 64;
 const SERIES_ID = new RegExp(`^${ID}$`);
 const DAY_ID = new RegExp(`^${ISO_DAY}$`);
 const ABOUT = "What's new or unusual on the Bitcoin chain, every number a live series.";
@@ -242,11 +250,12 @@ function read(file) {
   if (top.list.length !== 1 || article.tag !== "article" || top.rest.trim()) return wrong("the file isn't one <article> and nothing else"), null;
   const { "data-x": xId = "", ...odd } = article.attrs;
   if (Object.keys(odd).length || (article.attrs["data-x"] !== undefined && !/^\d+$/.test(xId))) wrong(`<article ${article.attributeList.map(([k, v]) => `${k}="${v}"`).join(" ")}>: an <article> takes data-x="<X id>" alone, its X post's`);
-  const { list: blocks, rest } = children(article.inner), [h1, time, summary, fourth] = blocks;
-  const list = fourth?.tag === "ul" && fourth.attrs.class === "updates" ? fourth : null;
+  const { list: blocks, rest } = children(article.inner), [h1, time, summary, card, fifth] = blocks;
+  const list = fifth?.tag === "ul" && fifth.attrs.class === "updates" ? fifth : null;
   if (rest.trim()) wrong(`text outside a block: "${rest.trim().slice(0, 60)}"`);
   if (h1?.tag !== "h1" || time?.tag !== "time" || time.attrs.class !== "published" || summary?.tag !== "p" || summary.attrs.class !== "summary")
     return wrong(`it doesn't start <h1>, <time class="published">, <p class="summary">`), null;
+  if (card?.tag !== "p" || card.attrs.class !== "card") return wrong(`no <p class="card"> after its summary: the one line written for the blog's share card, "<data …>its figure</data> and what follows it"`), null;
   const published = time.attrs.datetime ?? "", title = plain(h1.inner), short = plain(summary.inner);
   if (!/^[a-z0-9-]+$/.test(slug)) wrong(`its name "${slug}" isn't an address (a-z, 0-9, -)`);
   if (elements(h1.inner, "*").list.length) wrong("its <h1> is its title: text alone");
@@ -259,7 +268,7 @@ function read(file) {
   for (const d of dataElements)
     if (d.attributeList.map(([name]) => name).sort().join(" ") !== "format value-of" || TAG.test(d.inner)) wrong(`${d.whole}: a <data> is written <data value-of="…" format="…">its number</data>`);
   // (Its blocks, each a top-level element after the summary and any updates: the body, the lead chart first.)
-  const post = blocks.slice(list ? 4 : 3), lead = post[0], led = lead?.tag === "bitview-chart";
+  const post = blocks.slice(list ? 5 : 4), lead = post[0], led = lead?.tag === "bitview-chart";
   // (The title and summary are its X post: whole above its link, and nothing the body doesn't say. A number in either is
   // one the body after the lead chart writes, as written: the lead's claim repeats them, so it can't vouch for them.)
   const x = xText(title, short).length;
@@ -269,6 +278,12 @@ function read(file) {
     const unsaid = numbers(text).filter((n) => !said.has(n));
     if (unsaid.length) wrong(`its ${where} writes ${unsaid.join(", ")}, which its body doesn't: a short version says what the post says`);
   }
+  // (Its card: its figure, one its charts or body write, then its line.)
+  const [shown] = elements(card.inner, "data").list, cardLine = shown && card.inner.startsWith(shown.whole) ? plain(card.inner.slice(shown.whole.length)).replaceAll("'", "’") : "";
+  if (!cardLine || elements(card.inner, "*").list.length > 1) return wrong(`its <p class="card"> isn't its figure, one <data>, then the words that follow it`), null;
+  if (cardLine.length > CARD) wrong(`its card's line is ${cardLine.length} characters; the card has room for ${CARD}: "${cardLine}"`);
+  const wrote = new Set(numbers(plain(post.map((b) => b.whole).join(" ")))), unwritten = numbers(plain(card.inner)).filter((n) => !wrote.has(n));
+  if (unwritten.length) wrong(`its card writes ${unwritten.join(", ")}, which the post doesn't: a card's figure is one of its post's`);
   if (!led) wrong("the post doesn't start with its lead <bitview-chart>");
   const charts = post.filter((b) => b.tag === "bitview-chart");
   if (elements(html, "bitview-chart").list.length !== charts.length) wrong("a <bitview-chart> inside another element (a chart is a block of its own)");
@@ -301,8 +316,10 @@ function read(file) {
   } catch (error) {
     wrong(`the lead chart's note "${lead.attrs.note}": ${/** @type {Error} */ (error).message}`);
   }
+  // (Read again as the card is made: a value on the post's own day. One of another day, or between two, is what it was.)
+  const [, cardId = null] = new RegExp(`^(${ID})@${published}$`).exec(shown.attrs["value-of"] ?? "") ?? [];
   return {
-    slug, path, todos, datas, x: xId, title, published, summary: summary.inner, short, updates, updated: updates[0]?.date ?? published, blocks: post,
+    slug, path, todos, card: { figure: plain(shown.inner), line: cardLine, ...(cardId && { id: cardId, format: shown.attrs.format }) }, datas, x: xId, title, published, summary: summary.inner, short, updates, updated: updates[0]?.date ?? published, blocks: post,
     lead: { ...lead.attrs, id, name: lead.attrs.names?.split("|")[0] ?? "", then: NaN, thenText: claim.text, claim: lead.inner, note },
     minutes: Math.ceil(plain(post.map((b) => b.whole).join(" ")).split(" ").length / PACE),
   };
@@ -640,7 +657,7 @@ ${stream.map((li) => `          ${li}\n`).join("")}        </ul>
     <!-- word --><!-- /word -->
     <script type="module">
       import { index } from "/blog/blog.js";
-      if ("card" in document.documentElement.dataset) await (await import("/assets/home/share.js")).share("blog");
+      if ("card" in document.documentElement.dataset) await (await import("/assets/home/share.js")).share("blog", ${JSON.stringify(posts[0].card).replaceAll("<", "\\u003c")});
       await index();
     </script>
   </body>

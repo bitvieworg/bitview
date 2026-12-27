@@ -22,6 +22,7 @@
     "tide": { "url": "/tide/", "own": true },
     "oops": { "url": "/oops/", "own": true },
     "never": { "url": "/never/", "own": true },
+    "hourglass": { "url": "/hourglass/", "own": true },
     "miners": { "url": "/miners/", "own": true },
     "blog": { "url": "/blog/", "own": true },
     "stack": { "url": "/stack/", "own": true },

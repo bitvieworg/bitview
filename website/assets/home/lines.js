@@ -42,12 +42,12 @@ export const days = async () => /** @type {(number | null)[]} */ ((await json("/
 /** @type {Record<string, Line>} */
 export const LINES = {
   price: { asks: "Is bitcoin cheap right now?", says: (p) => `Is ${p} cheap for a bitcoin?`, read: async () => [usd(await price())] },
-  // (The shortest average of whole weeks no finished day closed under, as its page counts it. A price below it is of a day still open; once a day has closed there, it is a longer one, by the same count. The second, which picture: the ball over the water, or in it.)
+  // (The shortest average of whole weeks no finished day closed under, as its page counts it. A price below it is of a day still open; once a day has closed there, it is a longer one, by the same count. The second, which picture: the ball over the water, or in it; the third, for its share card, how many weeks.)
   never: { asks: "Does the price have a floor?", says: (far, stands) => (stands === "sunk" ? `Now *${far}* below a line no day has ever ended below` : `*${far}* above a line it never closed below`),
     read: async () => {
       const all = await days(), its = Float64Array.from(all.slice(all.findIndex((v) => v)), Number), before = its.slice(0, -1), today = new Date(Date.UTC(2009, 0, all.length)).toISOString().slice(0, 10), now = its[its.length - 1];
       const weeks = shortest(completed(today) ? its : before), far = weeks && now / standing(before, now, weeks).average - 1;
-      return weeks ? [percent(Math.abs(far), 1), far < 0 ? "sunk" : "never"] : null;
+      return weeks ? [percent(Math.abs(far), 1), far < 0 ? "sunk" : "never", weeks] : null;
     } },
   // (Its page's floor: the line that came closest to every crash's low, Bottoms' first; how much it grew a year over the last four.)
   growth: { asks: "How fast do bitcoin’s lows rise?", says: (part) => `Bitcoin’s floor has grown *${part}* a year`,

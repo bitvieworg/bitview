@@ -7,39 +7,45 @@ import { figures } from "./lines.js";
 import look from "./share.css" with { type: "css" };
 
 /**
- * What a card says: its figure, the line under it, and, where the day decides the picture, its poster.
- * @typedef {{ figure: string, line: string, poster?: string }} Said
- * @type {Record<string, () => Promise<Said | null | undefined>>}
+ * What a card says: its figure, the line under it, which goes on from it as one sentence, and, where they have one, words over it that go on from its name (`lead`) and the poster the day decides.
+ * @typedef {{ figure: string, line: string, lead?: string, poster?: string }} Said
+ * What a post says on it (scripts/blog.mjs, from its file): its figure as written, its line, and, for a figure of the post's own day, the series it is read from again.
+ * @typedef {{ figure: string, line: string, id?: string, format?: string }} Post
+ * @type {Record<string, (post?: Post) => Promise<Said | null | undefined>>}
  */
 const CARDS = {
   // (A day still open can stand under the line: Home's other picture, the ball in the water, is that day's.)
-  never: async () => { const got = await figures("never"); return got && { figure: got[0], line: `${got[1] === "sunk" ? "under" : "above"} the line Bitcoin has never closed below`, poster: `${got[1]}-gap` }; },
+  // (Its name begins a sentence whatever stands under it: over the figure alone, readers read "never 14.1% above".)
+  never: async () => { const got = await figures("never"); return got && { lead: `has a day ended below Bitcoin’s ${got[2]}-\u2060week average price.`, figure: got[0], line: got[1] === "sunk" ? "below it so far today" : "above it today", poster: `${got[1]}-gap` }; },
   miners: async () => { const got = await figures("miners"); return got && { figure: got[1], line: `of the week’s new bitcoin came from ${got[0]}` }; },
-  // (The newest post's figure as it is now, named as its chart names it, less how the chart lays its days out.)
-  blog: async () => {
-    const { format } = await import("/blog/format.js"), lead = document.querySelector(".lead"), { id = "", format: as = "" } = /** @type {HTMLElement} */ (lead?.querySelector(".since")).dataset;
-    const { data } = await json(`/api/series/${id}/day1?start=-2`), line = lead?.querySelector("figcaption")?.textContent?.replace(/,? (?:by day|for each day|read at|since)\b.*/, "").replaceAll("'", "’") ?? "";
-    return { figure: format(as)(data.findLast(Number.isFinite)), line };
+  // (The newest post's. Its sentence's first word is its figure, whatever unit follows: "1.07M", "BTC hasn’t moved since 2009".)
+  blog: async (post) => {
+    const { figure, line, id, format: as = "" } = /** @type {Post} */ (post);
+    const now = id && (await import("/blog/format.js")).format(as)((await json(`/api/series/${id}/day1?start=-2`)).data.findLast(Number.isFinite));
+    const [, first, rest] = /** @type {RegExpExecArray} */ (/^(\S+) (.+)$/.exec(`${now || figure} ${line}`));
+    return { figure: first, line: rest };
   },
 };
 
-/** The card of `app` laid over its page, which waits for it before it says it's drawn. @param {string} app */
-export async function share(app) {
-  const [said, title] = await Promise.all([CARDS[app](), fetch(`/assets/home/titles/${app}.svg`).then((r) => r.text())]);
+/** The card of `app` laid over its page, which waits for it before it says it's drawn. @param {string} app @param {Post} [post] */
+export async function share(app, post) {
+  const [said, title] = await Promise.all([CARDS[app](post), fetch(`/assets/home/titles/${app}.svg`).then((r) => r.text())]);
   if (!said) throw new Error(`${app}: no figure today for its card`);
   document.adoptedStyleSheets.push(look);
   const card = document.createElement("div"), part = (/** @type {string} */ tag, /** @type {string} */ words) => Object.assign(document.createElement(tag), { textContent: words });
-  card.id = "share", card.className = app;
-  card.style.setProperty("--poster", `url("/assets/home/posters/${said.poster ?? `${app}-broad`}.webp")`);
+  const poster = said.poster ?? `${app}-broad`;
+  card.id = "share", card.className = `${app} ${poster}`;
+  card.style.setProperty("--poster", `url("/assets/home/posters/${poster}.webp")`);
   card.innerHTML = title;
   // (Lettering, not words: its label is what a check of the card reads.)
   const name = /** @type {SVGElement} */ (card.firstElementChild);
   name.removeAttribute("aria-hidden"), name.setAttribute("aria-label", document.title.replace(/ · Bitview$/, ""));
-  const figure = part("strong", said.figure), line = part("p", said.line);
-  card.append(figure, line);
+  const figure = part("strong", said.figure), line = part("p", said.line), lead = part("p", said.lead ?? "");
+  lead.className = "lead";
+  card.append(lead, figure, line);
   document.body.append(card);
   // (A picture still coming isn't a page's to wait for; and the longest figures and lines are set smaller, to their room.)
   await Promise.all([document.fonts.ready, Object.assign(new Image(), { src: /** @type {string} */ (/"(.+)"/.exec(card.style.getPropertyValue("--poster"))?.[1]) }).decode()]);
-  for (const [words, room] of /** @type {[HTMLElement, () => number][]} */ ([[figure, () => figure.clientWidth / figure.scrollWidth], [line, () => line.clientHeight / line.scrollHeight]]))
+  for (const [words, room] of /** @type {[HTMLElement, () => number][]} */ ([[figure, () => figure.clientWidth / figure.scrollWidth], ...[lead, line].map((p) => [p, () => p.clientHeight / p.scrollHeight])]))
     for (let size = parseFloat(getComputedStyle(words).fontSize); room() < 1; ) words.style.fontSize = `${--size}px`;
 }

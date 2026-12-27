@@ -39,16 +39,23 @@ body > :not(#share) {
     height: var(--lines);
     text-wrap: balance;
   }
+  .lead {
+    top: var(--lead);
+    height: var(--leads);
+  }
 }
-/* The words over the shadow the pencils throw. */
+/* The words end above the shadow the pencils throw. */
 #share.blog {
   --at: 100% 0; --wide: 1280px; --words: #171310; --face: var(--head); --left: 60px; --room: 500px;
-  --name: 54px; --tall: 106px; --figure: 166px; --large: 172px; --small: 48px; --line: 345px; --lines: 162px;
+  --name: 52px; --tall: 84px; --figure: 142px; --large: 156px; --small: 44px; --line: 304px; --lines: 150px;
 }
-/* The ball to the left; the name in the sky and the figure on the water, at the height it hangs over. */
+/* The ball to the left; the name in the sky, light as on Home, and the words in the ball's black on the bright band where sky meets water: on
+   the orange above and below it neither black nor white reads well. (In the water the ball is small, and the sky dark further down.) */
 #share.never {
-  --at: 100% -30px; --wide: 1800px; --words: #fbf0de; --face: var(--serif); --left: 726px; --room: 414px;
-  --name: 112px; --tall: 100px; --figure: 274px; --large: 156px; --hang: -6px; --small: 48px; --line: 430px; --lines: 162px;
+  --at: -980px 0; --wide: 2280px; --words: #120400; --face: var(--serif); --left: 726px; --room: 414px;
+--name: 104px; --tall: 72px; --lead: 187px; --leads: 138px; --figure: 334px; --large: 150px; --hang: -6px; --small: 40px; --line: 488px; --lines: 48px;
+
+  &.sunk-gap { --at: -1030px -285px; --wide: 2754px; }
 }
 /* The three stacks to the left. Right of the crane the picture is sky and sea alone, even from side to side: its last sixth is drawn out to
    the card's edge, which leaves the words room without a word on the harbour. */
