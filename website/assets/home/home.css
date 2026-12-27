@@ -201,7 +201,7 @@ body:has(header .held) .brand { opacity: var(--dimmed); }
 /* A pill for each app, the one in front long and filling with its turn; and in the corner what holds it all. */
 .under { position: absolute; z-index: 1; inset: calc(var(--tall) + var(--dot) / 2 - var(--touch) / 2) 0 auto; display: flex; justify-content: space-between; padding: 0 var(--right) 0 var(--left); }
 /* (24 px for each pill: a finger gets the one it means, of ten too: those reach the button only under 340 px.) */
-.strip { display: flex; align-items: center; gap: calc(24px - var(--dot)); height: var(--touch); cursor: pointer; }
+.strip { --half: calc((24px - var(--dot)) / 2); display: flex; align-items: center; gap: calc(2 * var(--half)); height: var(--touch); margin: 0 calc(-1 * var(--half)); padding: 0 var(--half); cursor: pointer; }
 .strip i { overflow: clip; width: var(--dot); height: var(--dot); border-radius: var(--dot); background: var(--faint); }
 .strip b { display: block; height: 100%; border-radius: inherit; background: var(--ink); translate: -100%; }
 .strip .front { width: var(--dot-front); }
