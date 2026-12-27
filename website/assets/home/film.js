@@ -1,11 +1,12 @@
 // @ts-check
 // A film of the part that moves lies on its picture and begins with the very moment the picture shows; the rest is the picture's own. New frames of a picture: a line here and its file.
 import { over, rest } from "./living.js";
-/** The film of a picture has its name (films/NAME.bin). The picture's size and the film's part of it (x, y, width, height), both in the picture's points; `edge`: the film's own outline, where it isn't a box. @typedef {{ size: number[], box: number[], edge?: string }} Film */
-const SAND = { size: [800, 1200], box: [296, 384, 208, 304] };
+/** The film of a picture has its name (films/NAME.bin), or is `file`. The picture's size and the film's part of it (x, y, width, height), both in the picture's points; `edge`: the film's own outline, where it isn't a box. @typedef {{ size: number[], box: number[], file?: string, edge?: string }} Film */
+// (Hourglass's sand is its page's own film: Home's pictures are cut from the page's.)
+const tall = { size: [1060, 1129], box: [354.2, 54.8, 340.6, 787.1] }, wide = { size: [1600, 751], box: [917.7, 102.5, 267.9, 618.9] }, day = { file: "/hourglass/today-day.bin" }, night = { file: "/hourglass/today-night.bin" };
 /** (Never's is its water, from the row where it begins, as narrow as the streaks allow: they lie flat, so its width is made up on the screen.) @type {Record<string, Film>} */
 const FILMS = {
-  "hourglass-tall-light": SAND, "hourglass-tall-dark": SAND, "hourglass-tall-light-sharp": SAND, "hourglass-tall-dark-sharp": SAND,
+  "hourglass-tall-light": { ...tall, ...day }, "hourglass-tall-dark": { ...tall, ...night }, "hourglass-tall-light-sharp": { ...tall, ...day }, "hourglass-tall-dark-sharp": { ...tall, ...night }, "hourglass-wide-light": { ...wide, ...day }, "hourglass-wide-dark": { ...wide, ...night },
   "never-tall": { size: [960, 1440], box: [0, 794, 960, 646] },
 };
 
@@ -16,7 +17,7 @@ export default function film(poster, its = FILMS[poster.name]) {
   let moves = false, frame = /** @type {HTMLElement | null} */ (null);
   // (Laid once the page rests: a browser stops the page for up to 0.2 s as a film begins.)
   // (Whole before it plays: it never stops for a slow line, nor asks again each time round. Asked for the first time it would move.)
-  const whole = () => fetch(import.meta.resolve(`/assets/home/films/${poster.name}.bin`), /** @type {any} */ ({ priority: "low" })).then(async (r) => { if (!r.ok) throw new Error(`${poster.name}'s film: ${r.status}`); return new Blob([await r.arrayBuffer()], { type: "video/mp4" }); });
+  const whole = () => fetch(import.meta.resolve(its.file ?? `/assets/home/films/${poster.name}.bin`), /** @type {any} */ ({ priority: "low" })).then(async (r) => { if (!r.ok) throw new Error(`${poster.name}'s film: ${r.status}`); return new Blob([await r.arrayBuffer()], { type: "video/mp4" }); });
   /** @type {Promise<Blob | null> | null} */ let bytes = null;
   async function play() {
     if (!shown) {

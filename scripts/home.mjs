@@ -136,7 +136,9 @@ const ten = JSON.parse(readFileSync(join(REPO, "scripts", "home-top.json"), "utf
   const { css, html: all } = rows({ ten, above, begins, pins: pins(said.miners), named: onHome, view, title, wide, posters, said: (line) => sentence(line, said[line]), figures: (line) => said[line], wrong: (what) => void problems.push(what) });
   await posters.keep();
   const top = big(Object.fromEntries(BIG.map((app) => [app, { name: onHome(app), title: (above.includes(app) ? drawnOnce(title(app), app) : title(app)).replace("<svg", `<svg style="--shape:${proportions(title(app)).ratio.toFixed(2)}"`), said: sentence(app, said[app], true) }])));
-  const parts = /** @type {[RegExp, string][]} */ ([[/<template id="first">[\s\S]*?<\/script>(\s*<noscript><style>[^<]*<\/style><\/noscript>)?/, chosen(readFileSync(join(REPO, "scripts", "home-day.js"), "utf8"))], [/<style id="rows">[\s\S]*?<\/style>/, `<style id="rows">${css}</style>`], [/<header class="top">[\s\S]*?<\/header>/, `<header class="top">${logo("a")}</header>`], [/<main>[\s\S]*<\/main>/, `<main>\n${top}\n${all}\n${everyApp(APPS, onHome)}</main>`], [/<nav class="ends"[\s\S]*?<\/nav>/, foot()]]);
+  // (The picture a page begins with where its card grows into it, as the page has it, for grow.js to ask for ahead.)
+  const begin = APPS.filter((app) => POSTERS[app].lies).map((app) => `<template id="begins-${app}">${/<picture>[\s\S]*?<\/picture>/.exec(readFileSync(join(SITE, app, "index.html"), "utf8"))?.[0] ?? (problems.push(`/${app}/ begins with no <picture>, and its card grows into one (lies in home-rows.mjs)`), "")}</template>`).join("");
+  const parts = /** @type {[RegExp, string][]} */ ([[/<template id="first">[\s\S]*?<\/script>(\s*<noscript><style>[^<]*<\/style><\/noscript>)?/, chosen(readFileSync(join(REPO, "scripts", "home-day.js"), "utf8"))], [/<style id="rows">[\s\S]*?<\/style>/, `<style id="rows">${css}</style>`], [/<header class="top">[\s\S]*?<\/header>/, `<header class="top">${logo("a")}</header>`], [/<main>[\s\S]*<\/main>/, `<main>\n${top}\n${all}\n${everyApp(APPS, onHome)}${begin}</main>`], [/<nav class="ends"[\s\S]*?<\/nav>/, foot()]]);
   let now = html;
   for (const [place, text] of parts) {
     if (!place.test(now)) throw new Error(`No ${place} in ${PAGE}: is it Home?`);
@@ -153,7 +155,7 @@ const ten = JSON.parse(readFileSync(join(REPO, "scripts", "home-top.json"), "utf
   const asked = new Set([...names(html), ...["home.css", "share.css"].flatMap((file) => names(readFileSync(join(HOME, file), "utf8"))), ...cards, ...APPS.map((app) => `titles/${app}.svg`), "titles/any-second-now-card.svg",
     ...BIG.filter((app) => PLACES[app].film).flatMap((app) => ["tall", "wide"].flatMap((shape) => looks(app).map((look) => `films/${app}-${shape}${look}.bin`))),
     // (What living.js lays on them.)
-    "posters/studio-broad-lamps.webp", ...["end", "side", "under", "sky"].map((part) => `posters/miners-broad-${part}.webp`), ...["never-tall", "miners-broad", ...["dark", "light"].flatMap((look) => [`hourglass-tall-${look}`, `hourglass-tall-${look}-sharp`])].map((name) => `films/${name}.bin`)]);
+    "posters/studio-broad-lamps.webp", ...["end", "side", "under", "sky"].map((part) => `posters/miners-broad-${part}.webp`), ...["never-tall", "miners-broad"].map((name) => `films/${name}.bin`), ...["day", "night"].map((look) => `../../hourglass/today-${look}.bin`)]);
   for (const file of asked) if (!existsSync(join(HOME, file))) problems.push(`Home asks for assets/home/${file}: no such file`);
   for (const folder of ["posters", "posters/small", "posters/ten", "titles", "films"]) for (const file of readdirSync(join(HOME, folder))) if (!["small", "ten"].includes(file) && !asked.has(`${folder}/${file}`)) problems.push(`assets/home/${folder}/${file}: no screen asks for it`);
 }

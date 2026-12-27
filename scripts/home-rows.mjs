@@ -5,9 +5,9 @@ import { FLAG } from "../website/assets/home/flag.js";
 
 /** @typedef {[left: number, top: number, right: number, bottom: number]} Box parts of a picture's width and height */
 /** @typedef {"tall" | "square" | "broad" | "wide"} Shape */
-/** @typedef {{ see: Partial<Record<Shape, Box>>, ink?: "day" | "pale" | "mud" | "lit", views?: string[], only?: Shape, lies?: boolean }} Poster
+/** @typedef {{ see: Partial<Record<Shape, Box>>, ink?: "day" | "pale" | "mud", views?: string[], only?: Shape, lies?: boolean }} Poster
  * `see`: what must be seen of its picture, for each shape it is drawn in (`posters/NAME-SHAPE.webp`, or `-dark` and `-light` of it; a drawing is an `.svg`). `ink`, the words on it: white, but `day` black by day,
- * `pale` always black, `mud` Bottoms' own, `lit` white though it has a picture for day too. `views`: it has a picture for each of several answers (page.js's `called`), the first until one is known.
+ * `pale` always black, `mud` Bottoms' own. `views`: it has a picture for each of several answers (page.js's `called`), the first until one is known.
  * `only`: the one shape its card takes. `lies`: the page behind it begins with this very picture, and home.css says where it lies there (`.NAME-lies`). */
 
 /** @type {Record<string, Poster>} */
@@ -30,7 +30,7 @@ export const POSTERS = {
   globe: { see: { tall: [0.15, 0, 0.95, 0.7], wide: [0.24, 0.02, 0.92, 0.86] }, views: ["globe-china", "globe-america", "globe"] },
   satoshi: { see: { tall: [0.22, 0.07, 0.75, 0.54], wide: [0.56, 0.05, 0.84, 0.7] }, ink: "day" },
   settled: { see: { tall: [0.09, 0.07, 0.975, 0.565] }, ink: "day" },
-  hourglass: { see: { tall: [0.27, 0.05, 0.73, 0.71] }, ink: "lit", lies: true },
+  hourglass: { see: { tall: [0.326, 0.065, 0.674, 0.651] }, ink: "day", lies: true },
   calendar: { see: { tall: [0.05, 0.02, 0.95, 0.735], wide: [0.49, 0.04, 0.965, 0.92] } },
   oops: { see: { tall: [0.15, 0, 0.97, 0.59] }, ink: "day" },
   lost: { see: { tall: [0.06, 0.06, 0.94, 0.64] }, ink: "day" },
@@ -213,8 +213,8 @@ export function rows({ ten, above, begins, pins, named, said, view, figures, tit
       for (const [beside, fx, fy] of [[false, 0, h - high - GAP], [true, right + GAP, h - 8]].map((it) => /** @type {[boolean, number, number]} */ (it))) {
         if (w - fx < 0.3 * w) continue;
         const air = 0.035 * w, left = fx + (x0 > 0 || fx ? air : 0), end = w - (x1 < 1 ? air : 0), top = sky || (y0 > 0 ? air : 0);
-        // (Hourglass, a thin thing in much air, may leave its card's sides to its ground; Calendar's wide sheet keeps a rim at its right.)
-        const fits = Math.min((end - left) / ((x1 - x0) * W), (fy - top) / ((y1 - y0) * H)), least = (w / W) * (app === "hourglass" ? 0.72 : 1), s = Math.max(least, Math.min(fits, Math.max(least, (h - sky) / H)));
+        // (Calendar's wide sheet keeps a rim at its right.)
+        const fits = Math.min((end - left) / ((x1 - x0) * W), (fy - top) / ((y1 - y0) * H)), least = w / W, s = Math.max(least, Math.min(fits, Math.max(least, (h - sky) / H)));
         const middle = (left + end) / 2 - ((x0 + x1) / 2) * W * s, x = W * s < w ? middle : clamp(w - W * s - (app === "calendar" && shape === "wide" ? air : 0), middle, 0);
         let y = Math.min((top + fy) / 2 - ((y0 + y1) / 2) * H * s, top - y0 * H * s + 0.5 * Math.max(0, fy - top - (y1 - y0) * H * s));
         y = Math.max(clamp(Math.min(top - y0 * H * s, sky), y, sky), Math.min(h - H * s, fy - y1 * H * s, sky));

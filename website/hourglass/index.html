@@ -10,28 +10,26 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <!-- /launch -->
     <!-- modules -->
-    <link rel="modulepreload" fetchpriority="low" href="/hourglass/below.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/hourglass/chip.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/hourglass/chain.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/hourglass/number.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/hourglass/schedule.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/dates.js" />
     <link rel="modulepreload" fetchpriority="low" href="/assets/read.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/hourglass/words.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/hourglass/schedule.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/hourglass/number.js" />
     <!-- /modules -->
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="routes" content="listed" />
     <!-- (What the server writes for each address, the page's and each section's, from page-info.json.gz, which scripts/home.mjs writes from these and the page's headings.) -->
     <!-- page-info-head -->
     <title>Hourglass · Bitview</title>
-    <meta name="description" content="How many bitcoin exist, how many are still to come and when the next halving is, in an hourglass: turn it over and watch the sand run from 2009 to today." />
+    <meta name="description" content="How many bitcoin exist, how many are still to come and when the next halving is, in an hourglass: watch it fill from 2009 to today." />
     <link rel="canonical" href="https://bitview.space/hourglass/" />
     <meta property="og:url" content="https://bitview.space/hourglass/" />
     <meta property="og:title" content="Hourglass · Bitview" />
-    <meta property="og:description" content="How many bitcoin exist, how many are still to come and when the next halving is, in an hourglass: turn it over and watch the sand run from 2009 to today." />
+    <meta property="og:description" content="How many bitcoin exist, how many are still to come and when the next halving is, in an hourglass: watch it fill from 2009 to today." />
     <!-- /page-info-head -->
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#3178d0" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1a2235" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#5991a6" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#2f4229" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Bitview" />
     <meta property="og:image" content="https://bitview.space/assets/cards/hourglass.jpg" />
@@ -41,8 +39,8 @@
     <meta property="og:image:alt" content="Hourglass: orange sand, most of it fallen, a little still above" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/svg+xml" href="/assets/favicon/favicon.svg" />
-    <link rel="preload" as="image" fetchpriority="high" media="(prefers-color-scheme: light)" href="/hourglass/still-day.jpg" />
-    <link rel="preload" as="image" fetchpriority="high" media="(prefers-color-scheme: dark)" href="/hourglass/still-night.jpg" />
+    <link rel="preload" as="image" fetchpriority="high" media="(prefers-color-scheme: light)" href="/hourglass/today-day.webp" />
+    <link rel="preload" as="image" fetchpriority="high" media="(prefers-color-scheme: dark)" href="/hourglass/today-night.webp" />
     <style>
       /* craft rules */
       /* Written into every page by home.mjs: headings balance their lines and text pretties its last, so no one-word last
@@ -72,46 +70,44 @@
         --right: max(var(--side, 16px), env(safe-area-inset-right));
       }
       /* /craft rules */
-      :root { --u: max(0.91svh, 4.4px); /* (never so small that what's written in the glass can't be read: then it's taller than the screen) */ overflow-x: clip; --ground: light-dark(#3178d0, #1a2235); --edge: max(24px, 50vw - 280px); /* the words, all down the page */ background: var(--ground); color: #fff; font: 400 17px/1.45 -apple-system, system-ui, sans-serif; -webkit-text-size-adjust: 100%; --clock: 0px; }
+      :root { --ground: light-dark(#cdcdcb, #25292e); --wall: light-dark(#5991a6, #2f4229); --edge: max(24px, 50vw - 280px, env(safe-area-inset-left)); --end: max(24px, 50vw - 280px, env(safe-area-inset-right)); /* the words, all down the page */ overflow-x: clip; background: var(--wall); animation: past-the-glass steps(1) both; animation-timeline: scroll(); animation-range: 0 200px; color: light-dark(#16181b, #fff); font: 400 17px/1.45 -apple-system, system-ui, sans-serif; -webkit-text-size-adjust: 100%; --clock: 0px; }
       /* From the home screen the clock lies over the page, always. In Safari the inset comes and goes with its bar, so the logo and the button leave it. */
       @media (display-mode: standalone) { :root { --clock: env(safe-area-inset-top); } }
-      body { margin: 0; overflow-x: clip; }
-      header { position: relative; box-sizing: border-box; min-height: calc(var(--u) * 100 + 9svh); padding: calc(var(--u) * 88) var(--edge) calc(env(safe-area-inset-bottom) + 16px); background: url("/hourglass/still-day.jpg") top / auto calc(var(--u) * 100) no-repeat; } /* (the glass, and the words under it, however large) */
-      @media (prefers-color-scheme: dark) { header { background-image: url("/hourglass/still-night.jpg"); } }
-      /* A finger that sets off sideways has the glass; one that sets off up or down scrolls the page. */
-      #sand { position: absolute; inset: 0; width: 100%; height: calc(var(--u) * 100); touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: grab; }
-      #sand:not(.drawn) { opacity: 0; }
-      #sand:active { cursor: grabbing; }
-      .brand { position: absolute; z-index: 1; top: calc(14px + var(--clock)); left: 24px; display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; color: inherit; text-decoration: none; }
+      /* Behind its clock and its bar Safari on an iPhone shows the root's plain colour, or the body's where it has one, whatever lies over it: the wall's while the page stands at its top, the page's own further down, for its foot. So the page's own ground is drawn over the root, and never as a layer of its own: with one as tall as the page Safari leaves whole strips undrawn on the way back up. */
+      @keyframes past-the-glass { to { background-color: var(--ground); } }
+      body { position: relative; margin: 0; overflow-x: clip; }
+      body::before { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--ground); }
+      h1, h2, #year, .many, #necks b, #eras b { font-family: "HelveticaNeue-CondensedBlack", "Avenir Next Condensed", "Arial Narrow", sans-serif; font-weight: 900; }
+      /* The screen says how tall the glass is and where it stands; the photograph follows, as large as it must be: the glass is 43.7% of its height with its neck at 37.8%, and stands at 66% of its width. At its top the picture comes out of the wall's one colour (--melts), which is behind an iPhone's clock; the words end above it, and larger ones make the header longer. */
+      header { --at: 50vw; --glass: min(68svh, 120vw); --neck: 41.9svh; --melts: 60px; position: relative; display: grid; align-items: end; box-sizing: border-box; min-height: 100svh; padding: calc(var(--neck) + var(--glass) * 0.53) var(--end) max(20px, env(safe-area-inset-bottom)) var(--edge); color: light-dark(#000, #fff); background: linear-gradient(var(--wall) var(--melts), #0000 0); }
+      .photo { position: absolute; inset: 0 0 auto; height: calc(100lvh + 40px); /* (lvh: it goes on behind Safari's bar) */ overflow: clip; mask: linear-gradient(#0000, #000 var(--melts) calc(100% - 130px), #0000); }
+      .photo > div { --h: max(var(--glass) / 0.437, 75.4vw); position: absolute; top: calc(var(--neck) - 0.378 * var(--h)); left: var(--at); height: var(--h); aspect-ratio: 3154 / 2241; translate: -66% 0; }
+      .photo img { position: absolute; width: 100%; height: calc(100% * 2062 / 2241); }
+      /* Each film over its own place in the photograph, its edges melted into it. */
+      video { position: absolute; object-fit: fill; opacity: 0; transition: opacity 300ms ease; }
+      video.on { opacity: 1; }
+      .photo video { mask: linear-gradient(90deg, #0000, #000 6% 94%, #0000), linear-gradient(#0000, #000 3% 97%, #0000); mask-composite: intersect; }
+      .photo .now { left: calc(100% * 1809 / 3154); top: calc(100% * 301 / 2241); width: calc(100% * 528 / 3154); height: calc(100% * 1220 / 2241); }
+      #years { left: calc(100% * 1440 / 3154); top: calc(100% * 304 / 2241); width: calc(100% * 1280 / 3154); height: calc(100% * 1360 / 2241); }
+      .brand { position: absolute; z-index: 1; top: calc(4px + var(--clock)); left: max(24px, env(safe-area-inset-left)); min-height: 44px; display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; color: inherit; text-decoration: none; }
       .brand img { width: 20px; }
-      h1, h2, #foot.past h1, .down .many.many, #necks b, #eras b { font-family: "HelveticaNeue-CondensedBlack", "Avenir Next Condensed", "Arial Narrow", sans-serif; font-weight: 900; }
-      #foot { position: relative; pointer-events: none; transition: opacity 250ms ease; font-variant-numeric: tabular-nums; }
-      #exist:has(#out:empty) { visibility: hidden; }
-      h1 { margin: 0 0 6px; font-size: min(38px, 5.35svh, 9.5vw); line-height: 1.02; text-wrap: balance; }
-      #foot p { margin: 0; text-wrap: pretty; font-size: clamp(14px, 2.15svh, 17px); line-height: 1.3; }
-      #foot.past h1 { font-size: calc(var(--u) * 10); line-height: 0.9; }
-      #foot.past p { font-size: 20px; font-weight: 600; }
-      /* What is written in a glass, whose picture is a hundred --u high. The live glass refracts the same number itself. */
-      .up, .down { position: absolute; margin: 0; left: 0; right: 0; pointer-events: none; transition: opacity 250ms ease; }
-      .down { overflow: visible; top: calc(var(--u) * 67.4); left: calc(50% - var(--u) * 50); width: calc(var(--u) * 100); filter: drop-shadow(0 0 calc(var(--u) * 0.25) #f09a3e) drop-shadow(0 0 calc(var(--u) * 0.45) #f09a3e); } /* (the glow calms the grains round the letters) */
-      .down text { fill: #1d0800; text-anchor: middle; font: 700 27.5px -apple-system, system-ui, sans-serif; }
-      .down .many { font-size: 52px; }
-      #up span { position: absolute; clip-path: inset(50%); } /* (for a reader's voice: the eye gets the picture of it) */
-      .up { top: 0; }
-      .up canvas { display: block; margin: 0 auto; width: calc(var(--u) * 50); height: calc(var(--u) * 36); }
-      .drawn ~ #up { opacity: 0; }
-      /* The falling sand (thread.js), its top middle at the neck. */
-      .thread { position: absolute; top: calc(var(--u) * 45.4); left: calc(50% - var(--u) * 2); width: calc(var(--u) * 4); overflow: hidden; }
-      .thread img { display: block; max-width: none; width: calc(var(--u) * 120); height: calc(var(--u) * 34); animation: falls 0.5s steps(30) infinite; }
-      @keyframes falls { to { transform: translateX(-100%); } }
-      #fall { height: calc(var(--u) * 10.7); scale: 0.5 1; border-radius: 0 0 50% 50% / 0 0 calc(var(--u) * 0.8) calc(var(--u) * 0.8); pointer-events: none; }
-      #fall.held img { animation-play-state: paused; }
-      @media (prefers-reduced-motion: reduce) { .thread img { animation: none; } }
-      .corner { all: unset; position: absolute; z-index: 1; top: calc(6px + var(--clock)); right: 14px; padding: 8px 10px; max-width: calc(100% - 6.5em); cursor: pointer; font-size: 15px; line-height: 20px; font-weight: 600; display: flex; gap: 6px; align-items: center; }
+      .corner { all: unset; position: absolute; z-index: 1; top: calc(4px + var(--clock)); right: max(14px, env(safe-area-inset-right)); padding: 12px 10px; max-width: calc(100% - 9em); cursor: pointer; font-size: 15px; line-height: 20px; font-weight: 600; display: flex; gap: 6px; align-items: center; }
       .corner:focus-visible { outline: 2px solid; border-radius: 8px; }
-      #turn[hidden] { visibility: hidden; }
       .corner svg { width: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-      main { margin: 0 var(--edge); }
+      /* What is written in the glass, each number at its own sand; ten units are a millimetre of it. */
+      .figure { position: absolute; left: var(--at); top: var(--neck); width: calc(var(--glass) * 112 / 236); aspect-ratio: 112 / 236; translate: -50% -50%; overflow: visible; pointer-events: none; fill: currentColor; text-anchor: middle; font: 600 77px -apple-system, system-ui, sans-serif; letter-spacing: 0.01em; }
+      .figure:has(#exist:empty) { visibility: hidden; }
+      .many { font-size: 155px; font-variant-numeric: tabular-nums; letter-spacing: 0; }
+      #exist { font-size: 195px; }
+      #exist ~ text { text-anchor: start; }
+      .aloud, .filling .rest { position: absolute; clip-path: inset(50%); } /* (for a reader's voice: the eye has it in the glass, or the year in its place) */
+      #foot { position: relative; min-width: 0; }
+      h1 { margin: 0 0 6px; font-size: min(38px, 5.35svh, 9.5vw); line-height: 1.02; text-wrap: balance; }
+      #foot p { margin: 0; font-size: clamp(14px, 2.15svh, 17px); line-height: 1.3; text-wrap: pretty; }
+      #year { display: block; font-size: min(76px, 10.7svh, 19vw); line-height: 0.95; font-variant-numeric: tabular-nums; }
+      #foot #a-day { font-size: 20px; font-weight: 600; }
+      header:not(.filling) .then { display: none; }
+      main { margin: 0 var(--end) 0 var(--edge); }
       main section { margin-top: 72px; }
       main section:first-child { margin-top: calc(72px + 100lvh - 100svh); } /* (so that nothing of it stands cut in half under a phone's floating bar) */
       h2 { font-size: 38px; line-height: 1.02; margin: 0 0 12px; text-wrap: balance; }
@@ -119,47 +115,49 @@
       ol, ul { list-style: none; margin: 0; padding: 0; }
       #necks b, #eras b { display: block; font-size: 28px; line-height: 1.05; }
       #necks { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 24px 0; line-height: 1.3; text-wrap: balance; }
-      /* The neck of the glass above, a hundred --n high, and its falling sand; half as wide for half the bitcoin. */
-      #necks li { container-type: inline-size; }
-      #necks i { --n: calc(100cqw / 75); display: block; position: relative; aspect-ratio: 75 / 86; margin-bottom: 12px; background: url("/hourglass/neck-day.jpg") 0 calc(var(--n) * -14) / 100% auto; mask: linear-gradient(#0000, #000 8% 80%, #0000 97%), linear-gradient(90deg, #0000, #000 8% 92%, #0000); mask-composite: intersect; overflow: hidden; }
-      @media (prefers-color-scheme: dark) { #necks i { background-image: url("/hourglass/neck-night.jpg"); } }
-      #necks .thread { --u: calc(var(--n) * 3.4); top: calc(var(--n) * 35.4); height: 60%; scale: 0.5 1; }
-      #necks li + li .thread { scale: 0.25 1; }
+      /* The neck of the glass above, 300 x 322 points of the same photograph, and the same film over it; in the second one the stream alone, half as wide for half the bitcoin, over a strip of 60 x 160 that has it so. */
+      #necks i { display: block; position: relative; aspect-ratio: 300 / 322; margin-bottom: 12px; overflow: clip; }
+      #necks :is(img, video) { position: absolute; max-width: none; }
+      #necks img { left: calc(100% * -1935 / 300); top: calc(100% * -730 / 322); width: calc(100% * 3154 / 300); height: calc(100% * 2062 / 322); }
+      #necks .thin img { left: calc(100% * 120 / 300); top: calc(100% * 117 / 322); width: calc(100% * 60 / 300); height: calc(100% * 160 / 322); }
+      #necks video { left: calc(100% * -126 / 300); top: calc(100% * -429 / 322); width: calc(100% * 528 / 300); height: calc(100% * 1220 / 322); }
+      li + li .now { scale: 0.5 1; transform-origin: calc(100% * 276 / 528) 0; mask: linear-gradient(90deg, #0000 49.6%, #000 50.4% 54.2%, #0000 55%), linear-gradient(#0000 45.1%, #000 45.6% 57%, #0000 57.4%); mask-composite: intersect; }
       /* The heaps: each half the area of the one before, and 58% of its picture's width, the rest being its shadow. */
       #eras { container-type: inline-size; margin: 24px 0; font-size: 15px; line-height: 1.3; }
       #eras li { --first: clamp(60px, 100cqw - 11.9em, 330px); display: grid; grid-template-columns: var(--first) 1fr; gap: 24px; align-items: center; min-height: max(calc(var(--first) * var(--of) * 0.46), 54px); }
       #eras i { display: grid; place-content: center; place-items: center; height: 0; }
-      #eras img { grid-area: 1 / 1; width: calc(var(--first) * var(--of) / 0.58); max-width: none; }
+      #eras img { grid-area: 1 / 1; width: calc(var(--first) * var(--of) / 0.58); height: auto; max-width: none; }
       #eras .dotted { mask: radial-gradient(#000 50%, #0000 68%) 0 0 / 3px 3px; filter: brightness(1.2); clip-path: polygon(0 0, 51% 0, 80% 68%, 80% 100%, 0 100%); } /* (sand still to come: the same orange, a few grains of it, no shadow) */
-      /* The same glass when all of it is out, smaller. */
-      #the-last-bitcoin .glass { --u: clamp(4.4px, 1.3vw, 5.2px); position: relative; overflow: hidden; height: calc(var(--u) * 86); margin: 24px calc(var(--edge) * -1); mask: linear-gradient(#000 92%, #0000); }
-      #the-last-bitcoin .glass div { position: absolute; inset: calc(var(--u) * -3) 0 auto; height: calc(var(--u) * 100); background: url("/hourglass/end-day.jpg") center / auto 100% no-repeat; }
-      @media (prefers-color-scheme: dark) { #the-last-bitcoin .glass div { background-image: url("/hourglass/end-night.jpg"); } }
+      /* The same glass when all of it is out. The picture is a part of the photograph, 900 x 1230 of its points, the glass's middle at half of its width and its neck at 48.5% of its height. */
+      #the-last-bitcoin .glass { --side: min(100%, 440px); position: relative; width: var(--side); aspect-ratio: 900 / 1230; margin: 24px 0; overflow: clip; color: light-dark(#000, #fff); }
+      #the-last-bitcoin .glass img { display: block; width: 100%; height: 100%; }
+      #the-last-bitcoin .figure { left: 50%; top: 48.5%; width: calc(100% * 979 / 900 * 112 / 236); font-size: 82px; }
       #on { margin: 72px 0 0; font-size: 22px; line-height: 1.3; font-weight: 600; text-wrap: balance; }
       #on a { color: inherit; text-decoration: none; }
       #on a::after { content: "\00a0›"; }
       #read, #lost { margin-top: 24px; font-size: 15px; }
       #lost:empty { display: none; }
-      #lost button { font: inherit; font-weight: 600; color: inherit; background: #fff3; border: 0; border-radius: 22px; min-height: 44px; padding: 0 20px; cursor: pointer; }
+      #lost button { font: inherit; font-weight: 600; color: inherit; background: color-mix(in srgb, currentColor 16%, #0000); border: 0; border-radius: 22px; min-height: 44px; padding: 0 20px; cursor: pointer; }
       /* The name, from side to side: a drawing, so that it fits by itself. */
       .sign { display: block; box-sizing: border-box; width: 100%; margin-top: 72px; padding: 0 24px max(16px, env(safe-area-inset-bottom)); fill: currentColor; }
-      /* A phone on its side, the open Duo too: the words stand beside the glass, in the middle of the screen. (660: over the Duo's height without Safari's bar, 620, so the page doesn't turn into the other one as the bar goes. A small laptop's window is under 660 too, and keeps the wide one.) */
-      @media (orientation: landscape) and (max-height: 560px), (orientation: landscape) and (max-height: 660px) and (pointer: coarse) {
-        :root { --u: max(1svh, 4.4px); }
-        header { min-height: calc(var(--u) * 100); padding: 0; }
-        #foot { position: absolute; top: 50svh; left: 24px; translate: 0 -50%; width: calc(50vw - var(--u) * 24 - 24px); }
-        #necks { max-width: 440px; }
-        h1 { font-size: min(38px, 3.6vw); }
-        #foot p { font-size: 16px; }
+      /* On its side or wide: the words stand left, the glass right of the middle, on a low screen as high as fits. (9/10: no device's screen passes it as Safari's bar comes and goes; an upright foldable is 0.84 with it and 0.74 without.) */
+      @media (min-aspect-ratio: 9/10) {
+        header { --at: 64vw; --glass: max(min(74svh, 77.5vw), 33vw, min(100svh - 24px, 348px)); --neck: 49.3svh; --melts: 0px; padding: 60px 50vw max(20px, env(safe-area-inset-bottom)) max(24px, 64vw - 1.39 * var(--glass), env(safe-area-inset-left)); }
+        h1 { font-size: min(0.099 * var(--glass), 5.6vw); }
       }
-      /* Its share card (scripts/home.mjs sets data-card): the page's name and how many are left at the left, the glass at the right, under Bitview's mark. */
+      /* A phone on its side: what is written in the glass is larger for it. */
+      @media (min-aspect-ratio: 9/10) and (max-height: 470px) { .figure { font-size: 90px; } }
+      /* Its share card (scripts/home.mjs sets data-card): the page's name, its sentence and both numbers in words at the left, the glass alone at the right, under Bitview's mark. */
       [data-card] {
-        --card: own; --card-dated: yes; --u: 6px;
-        header { top: 64px; width: 1700px; min-height: 0; height: 630px; padding: 0; }
-        .brand, #turn, #exist, #pace, main, .sign { display: none; }
-        #foot { position: absolute; top: 32px; left: 60px; width: 560px; }
+        --card: own; --card-dated: yes;
+        header { --at: 900px; --glass: 496px; --neck: 352px; align-items: start; width: 1200px; height: 630px; min-height: 0; padding: 72px 0 0 60px; }
+        .photo { height: 630px; mask: none; }
+        .photo > div { --h: 1136px; }
+        .brand, #turn, #pace, .figure, main, .sign { display: none; }
+        #foot { width: 600px; }
         h1 { font-size: 60px; }
         h1::before { content: "Hourglass"; display: block; margin-bottom: 24px; font-size: 110px; line-height: 1; }
+        .aloud { clip-path: none; left: 60px; top: 404px; width: 560px; margin: 0; font: 600 36px/1.3 -apple-system, system-ui, sans-serif; text-wrap: balance; }
       }
     </style>
     <!-- place -->
@@ -335,32 +333,26 @@
     <!-- /place -->
   </head>
   <body>
-  <script>
-    // From its poster on Home, the same glass, that stands until this one is there, 150 ms at most. main.js waits for it: hidden, the glass has no size.
-    ((body) => {
-      if (document.documentElement.dataset.fromPoster === undefined) return;
-      body.style.display = "none";
-      const glass = new Image();
-      glass.src = matchMedia("(prefers-color-scheme: dark)").matches ? "/hourglass/still-night.jpg" : "/hourglass/still-day.jpg";
-      window.hourglassShown = Promise.race([glass.decode(), new Promise((done) => setTimeout(done, 150))]).catch(() => {}).finally(() => { body.style.display = ""; body.offsetHeight; scrollTo(0, scrollY + 1); scrollTo(0, scrollY - 1); });
-    })(document.body);
-  </script>
-  <header class="glass">
+  <header>
+  <div class="photo"><div>
+  <!-- (Decoded with the page's first painting: else an iPhone shows the page without its glass for 3 to 8 frames, right after Home's poster of it.) -->
+  <picture><source media="(prefers-color-scheme: dark)" srcset="/hourglass/today-night.webp"><img src="/hourglass/today-day.webp" width="3154" height="2062" fetchpriority="high" decoding="sync" alt="An hourglass of orange sand on a wooden table: most of it has fallen, a little is left above."></picture>
+  <video class="now" muted playsinline loop disableremoteplayback aria-hidden="true"></video>
+  <video id="years" muted playsinline disableremoteplayback aria-hidden="true"></video>
+  </div></div>
   <a class="brand" href="/"><img src="/assets/logo/logo.svg" alt="">Bitview</a>
-  <canvas id="sand" role="img" aria-label="An hourglass of orange sand: most of it has fallen, a little is left above."></canvas>
-  <p id="up" class="up"><canvas id="digits" aria-hidden="true"></canvas><span id="number"></span></p>
-  <div id="fall" class="thread"><img src="/hourglass/falling.webp" alt=""></div>
-  <svg id="exist" class="down" viewBox="0 0 1000 90"><text class="many" x="500" y="44" id="out"></text><text x="500" y="80">bitcoin exist today</text></svg>
-  <button id="turn" class="corner" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path/></svg><span id="act"></span></button>
-  <div id="foot"><h1 id="line">There can never be more than 21 million</h1><p id="pace">The flow halves about every four years, so the last 4% of all bitcoin takes until about 2140.</p></div>
+  <button id="turn" class="corner"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4l10 6-10 6z"/></svg><span id="act">See it fill from 2009</span></button>
+  <svg class="figure" viewBox="-560 -1180 1120 2360" aria-hidden="true"><g id="upper"><text class="many" y="-540" id="left"></text><text y="-438" id="to-come">bitcoin still to come</text></g><g id="lower"><text class="many" id="exist"></text><text id="of">bitcoin</text><text id="then"></text></g></svg>
+  <p class="aloud" id="aloud"></p>
+  <div id="foot"><div class="rest"><h1>There can never be more than 21 million</h1><p id="pace">The number of new bitcoin halves about every four years, so the last 4% takes until about 2140.</p></div><div class="then" aria-hidden="true"><b id="year"></b><p id="a-day"></p></div></div>
   </header>
   <main>
   <section id="next-halving">
   <h2>The next halving <span id="when">is around spring 2028</span></h2>
   <p>At a halving, the number of new bitcoin made each day is cut in half.</p>
   <ul id="necks">
-  <li><i><span class="thread"><img src="/hourglass/falling.webp" alt=""></span></i><b>About <span id="before">450</span></b>new bitcoin a day<br><span id="since">since April 2024</span></li>
-  <li><i><span class="thread"><img src="/hourglass/falling.webp" alt=""></span></i><b>About <span id="after">225</span></b>new bitcoin a day<br><span id="from">from spring 2028</span></li>
+  <li><i><picture><source media="(prefers-color-scheme: dark)" srcset="/hourglass/today-night.webp"><img src="/hourglass/today-day.webp" width="3154" height="2062" loading="lazy" alt=""></picture><video class="now" muted playsinline loop disableremoteplayback aria-hidden="true"></video></i><b>About <span id="before">450</span></b>new bitcoin a day<br><span id="since">since April 2024</span></li>
+  <li><i><picture><source media="(prefers-color-scheme: dark)" srcset="/hourglass/today-night.webp"><img src="/hourglass/today-day.webp" width="3154" height="2062" loading="lazy" alt=""></picture><picture class="thin"><source media="(prefers-color-scheme: dark)" srcset="/hourglass/thin-night.webp"><img src="/hourglass/thin-day.webp" width="60" height="160" loading="lazy" alt=""></picture><video class="now" muted playsinline loop disableremoteplayback aria-hidden="true"></video></i><b>About <span id="after">225</span></b>new bitcoin a day<br><span id="from">from spring 2028</span></li>
   </ul>
   <p>About every ten minutes a block of payments is recorded, and new bitcoin come with it. <span id="next">The halving comes at block 1,050,000, in spring 2028.</span></p>
   </section>
@@ -372,7 +364,7 @@
   <section id="the-last-bitcoin">
   <h2>Around 2140, the last bitcoin is made</h2>
   <p>Today, the miners, whose computers record the payments, earn new bitcoin and the fees people add to their payments. From 2140 on, only the fees are left.</p>
-  <div class="glass"><div><p class="up"><canvas id="none" role="img" aria-label="0 bitcoin still to come"></canvas></p><svg class="down" viewBox="0 0 1000 90"><text class="many" x="500" y="44" id="all">20,999,770</text><text x="500" y="80">bitcoin in 2140</text></svg></div></div>
+  <div class="glass"><picture><source media="(prefers-color-scheme: dark)" srcset="/hourglass/end-night.webp"><img src="/hourglass/end-day.webp" width="900" height="1230" loading="lazy" alt="The same hourglass around 2140: all of its sand has fallen, none is still to come"></picture><svg class="figure" viewBox="-560 -1180 1120 2360" role="img" aria-labelledby="all in-2140"><text class="many" y="-540">0</text><text y="-438">bitcoin still to come</text><g fill="#1d0800"><text class="many" y="950" id="all">20,999,770</text><text y="1052" id="in-2140">bitcoin in 2140</text></g></svg></div>
   <p>As things stand, that is <span id="gone">230</span> fewer than 21 million. Some were sent where nobody can ever spend them, others were due to a miner who never claimed them.</p>
   <p>Bitcoin whose owners can no longer reach them still count here.</p>
   </section>
@@ -382,6 +374,7 @@
   </main>
   <svg class="sign" viewBox="0 0 5213 1000" aria-hidden="true"><path d="M0 1000V0H453Q536 0 598 29Q659 58 692 113Q724 168 724 243Q724 300 704 348Q684 397 649 428Q614 459 570 475V481Q621 493 662 524Q703 555 726 604Q749 653 749 723Q749 821 708 882Q666 943 594 972Q522 1000 427 1000ZM181 844H430Q494 844 528 810Q563 776 563 704Q563 662 548 630Q534 599 503 582Q472 566 424 566H181ZM181 414H411Q455 414 483 397Q512 379 526 350Q541 321 541 281Q541 220 508 188Q475 156 418 156H181ZM885 1000V0H1067V1000ZM1462 1000V157H1179V0H1924V157H1643V1000ZM2259 1000 1956 0H2150L2335 638Q2341 660 2348 688Q2354 716 2360 743Q2366 770 2372 789H2379Q2382 778 2387 756Q2392 733 2399 703Q2405 673 2413 640L2598 0H2786L2481 1000ZM2883 1000V0H3066V1000ZM3246 1000V0H3933V156H3429V411H3875V569H3429V844H3942V1000ZM4239 1000 4006 0H4195L4321 585Q4328 628 4333 664Q4338 699 4342 724Q4345 749 4347 767H4356Q4357 754 4360 730Q4363 707 4367 680Q4372 653 4376 628Q4380 602 4382 585L4507 0H4727L4845 585Q4851 608 4856 640Q4860 671 4865 705Q4870 738 4874 767H4880Q4883 754 4887 732Q4890 711 4895 684Q4900 657 4905 631Q4910 605 4912 585L5042 0H5213L4975 1000H4770L4641 405Q4634 367 4628 332Q4622 296 4619 267Q4616 238 4613 222H4606Q4604 239 4600 274Q4595 309 4589 345Q4583 381 4579 405L4448 1000Z"/></svg>
   <noscript><!-- page-info-body --><!-- /page-info-body --></noscript>
-  <script type="module" src="/hourglass/main.js"></script>
+  <script type="module" src="/hourglass/glass.js"></script>
+  <script type="module" src="/hourglass/below.js"></script>
   </body>
 </html>

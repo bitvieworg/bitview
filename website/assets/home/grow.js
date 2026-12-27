@@ -1,6 +1,6 @@
 // @ts-check
 // A tapped picture grows from its place until it is the screen, and there the page it opens takes over; back, it shrinks to that place. One rule for every app:
-//   a page that begins with the card's own thing tells where it lies there, in home.css: `.NAME-lies > .poster`, NAME on the card as data-lies. It grows into exactly that, and the page comes in under it;
+//   a page that begins with the card's own thing tells where it lies there, in home.css: `.NAME-lies > .poster`, NAME on the card and on the top's link as data-lies. It grows into exactly that, and the page comes in under it;
 //   any other page: the whole picture, its own edges going on around it, and it stays until the page is there; then the one fades into the other (the browser's own change of page: home.css, and page-blocks.mjs in the page).
 // The page is asked for at once, and never an empty screen between them, on the way there or back.
 //   at rest  --tap--> growing --Escape, or a tap once it is there--> shrinking (the page isn't gone to)
@@ -8,7 +8,7 @@
 //   left     --back--> shrinking --a tap on it--> growing   --done, or another card's tap--> at rest
 //   left     --back by a swipe, the browser has slid the page off it already--> it fades where it is --> at rest
 const still = matchMedia("(prefers-reduced-motion: reduce)");
-const SETTLES = 480, FRAME = 1000 / 60, W0 = 2 * Math.PI / 350, GOES = 340, LEAD = 2 * FRAME, PRESSED = 40, LONG = 300, FADES = 160, STANDS = 5000;  // ms. Apple's spring of 350 without a bounce; by 480 it is within a point of its end, and by GOES near enough for the page to be gone to. LEAD: what the page does now an iPhone shows some 50 ms later, and a way begun at once is first seen well along; with this it is seen from its beginning. The picture is lifted unseen while the finger is still down, once that has lain PRESSED.
+const SETTLES = 480, FRAME = 1000 / 60, W0 = 2 * Math.PI / 350, GOES = 340, LEAD = 2 * FRAME, PRESSED = 40, LONG = 300, FADES = 160, STANDS = 5000, WAITS = 600;  // ms. Apple's spring of 350 without a bounce; by 480 it is within a point of its end, and by GOES near enough for the page to be gone to. LEAD: what the page does now an iPhone shows some 50 ms later, and a way begun at once is first seen well along; with this it is seen from its beginning. The picture is lifted unseen while the finger is still down, once that has lain PRESSED. WAITS: at most so long for the picture its page begins with.
 /** @typedef {{ at: number, speed: number }} Pace how far, 0 its place to 1 the screen, and how much further a ms */
 /** @typedef {{ card: HTMLAnchorElement, lifted: number, box: HTMLElement, parts: [HTMLElement, "transform" | "opacity", (p: number) => string][], from: Pace, to: number, since: number, runs: Animation[], pressed: number, back: boolean, lands: boolean, foot: string, y: number }} Lifted */
 /** @type {Lifted | null} */
@@ -41,6 +41,14 @@ function full(/** @type {HTMLElement} */ card) {
   if (!src || src === now) return;
   if (!fuller.has(src)) { const it = new Image(); it.src = src; fuller.set(src, it); }
   return fuller.get(src);
+}
+/** The picture its page begins with, asked for as the finger comes down: with it still on its way the page would show its words and no picture. @type {Map<string, HTMLImageElement | null>} */
+const begins = new Map();
+function ahead(/** @type {HTMLElement} */ card) {
+  const name = card.dataset.lies, from = /** @type {HTMLTemplateElement | null} */ (document.getElementById(`begins-${name}`));
+  if (!name || !from) return; // (a Home opened before a release may run the script of after it: its page may have none)
+  if (!begins.has(name)) begins.set(name, document.importNode(from.content, true).querySelector("img"));
+  return begins.get(name);
 }
 /** An element once more, with the names of all it stands in around it, so the page's rules dress it as they do the first. @param {Element} it @param {(copy: HTMLElement) => void} change */
 function again(it, change) {
@@ -84,7 +92,7 @@ function around({ top, foot, tiny }, [left, up, w, h, W, H]) {
 /** The poster lifted off the page, at its own place, not seen yet. @param {HTMLAnchorElement} card @returns {Lifted} */
 function lift(card) {
   // The frame is what cuts the picture: the card itself, or, in the top, the picture in front.
-  const frame = framed(card), img = /** @type {HTMLImageElement} */ (pictured(frame)), looks = getComputedStyle(frame), top = frame !== card, lands = card.dataset.lies !== undefined;
+  const frame = framed(card), img = /** @type {HTMLImageElement} */ (pictured(frame)), looks = getComputedStyle(frame), top = frame !== card, lands = card.dataset.lies !== undefined && img.naturalWidth < img.naturalHeight; // (the top's wide picture is another cut than the one home.css places)
   const box = document.createElement("div");
   box.className = "grow"; box.inert = true; box.style.opacity = ".001"; box.style.top = `${scrollY}px`;
   box.innerHTML = '<div class="dim"></div><div class="cut"><b></b><div class="lies"></div><i></i></div><div class="said"></div><div class="there"><i class="poster"></i></div>';
@@ -178,6 +186,7 @@ function stay() { if (gone) { gone = false; stop(); /** @type {any} */ (globalTh
 async function go(it) {
   const { since, card } = it;
   await new Promise((done) => setTimeout(done, since - performance.now() + GOES));
+  await Promise.race([ahead(card)?.decode().catch(() => {}), new Promise((done) => setTimeout(done, WAITS))]);
   // (By its link: after location.assign Safari 27.2 lost the page's measures on the way back, home.js.)
   if (now === it && it.to === 1 && it.since === since) { behind(it.foot); gone = goes = true; card.click(); goes = false; }
 }
@@ -224,7 +233,7 @@ addEventListener("pointerdown", (e) => {
   const card = /** @type {HTMLAnchorElement | null} */ (/** @type {Element} */ (e.target).closest?.("a:is(.p, .lead)[data-opens]")), img = card && pictured(framed(card));
   drop(); landed = [e.clientX, e.clientY];
   if (!e.isPrimary || now || still.matches || !card || !img?.naturalWidth) return;
-  full(card); edges(img);
+  full(card); edges(img); ahead(card);
   presses = setTimeout(() => { waits = lift(card); send(waits, 1); }, PRESSED);
 }, { passive: true });
 addEventListener("pointercancel", drop);  // (it scrolls)
