@@ -153,7 +153,7 @@ body:has(header .held) .brand { opacity: var(--dimmed); }
 @media (min-aspect-ratio: 1.2) {
   .pic { mask: var(--fade-wide); mask-composite: intersect; }
   /* (Of one colour behind the words, with nothing drawn there: a corner of the page's ground was a cloud on it.) */
-  .scene:is([data-app=hourglass], [data-app=settled], [data-app=oops]) > .pic { mask: var(--fade-low); }
+  .scene:is([data-app=settled], [data-app=oops]) > .pic { mask: var(--fade-low); }
   .own .pic { mask: var(--dusk); }
   .own .pic::after { background: radial-gradient(farthest-side at 0 90%, var(--foot) 40%, color-mix(in srgb, var(--foot) 78%, transparent) 62%, transparent) 0 100% / min(46rem, 66%) 100% no-repeat, linear-gradient(transparent 60%, color-mix(in srgb, var(--foot) 78%, transparent) 78%, var(--foot) 92%); }
 }
@@ -230,7 +230,7 @@ body:has(header .held) .brand { opacity: var(--dimmed); }
 /* A poster: the picture, and in it its app's name and one sentence with today's figure. Its place (--x --y --w --h) is reckoned in scripts/home-rows.mjs: what must be seen stands clear of the name, and round the picture its own colour goes on (--sky, --foot). */
 .p { position: relative; display: block; aspect-ratio: var(--shape); overflow: clip; container-type: size; border-radius: var(--round); color: #fff; background: linear-gradient(var(--sky, var(--foot)) calc(100% * (var(--y, 0) + var(--h, 1) / 2)), var(--foot) 0); transition: scale var(--slow) var(--ease); }
 .p::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 var(--hair) var(--edge); pointer-events: none; }
-.p:not(.day, .pale, .lit) { color-scheme: dark; }
+.p:not(.day, .pale) { color-scheme: dark; }
 .p.day { color: light-dark(#0c0d10, #fff); }
 .p.pale { color: #171310; }
 .p.mud { color: #06363c; }
@@ -254,7 +254,6 @@ body:has(header .held) .brand { opacity: var(--dimmed); }
 .n small, .value small { font-size: max(.46em, 13px); letter-spacing: 0; }
 /* (Behind the words the picture calms down into its own ground.) */
 .w::before { content: ""; position: absolute; z-index: -1; inset: -12px auto 0 0; width: calc(100% * var(--veil, 1)); background: linear-gradient(transparent, color-mix(in srgb, var(--foot) 60%, transparent) 30%, color-mix(in srgb, var(--foot) 92%, transparent) 75%); mask: linear-gradient(to right, #000 calc(100% - 100% * (1 - var(--veil, 1))), transparent); }
-.lit .w svg { color-scheme: dark; }
 .whole .w { padding-left: var(--left); }
 /* (Wide, Miners' stacks fill the left: its words stand over the open water.) */
 @media (min-width: 900px) { .whole .miners .w { left: 72%; padding-left: 0; } .whole .miners .w::before { content: none; } .whole .miners .w svg { --wide: calc(var(--r) * var(--name-high)); } }
@@ -352,11 +351,6 @@ body:has(header a:focus-visible) .big .brand { border-radius: var(--round); outl
 /* What lies on a picture of the top finds its place by that picture's width, --d, which fills its room by width or by height as `cover` does; --from is where the picture's top is. */
 .pic { container-type: size; }
 .disc { --d: max(100cqw, 100cqh * 2 / 3); --from: calc((100cqh - var(--d) * 1.5) * var(--up)); }
-/* (The whole glass, between the logo and the name, or beside them where there is room, as large as that leaves it: its ground is one colour, which goes on around it.) */
-[data-app=hourglass] > .pic { background: light-dark(#3078cf, #1a2234); }
-[data-app=hourglass] > .pic picture img { --from: 1.25rem; --middle: 50cqw; --d: min(100cqw, (100cqh - 11.25rem) / 1.07); }
-@media (min-aspect-ratio: 1.2) { [data-app=hourglass] > .pic picture img { --middle: 71cqw; --d: calc((100cqh - 6rem) / 1.07); } }
-[data-app=hourglass] > .pic picture img { inset: var(--from) auto auto calc(var(--middle) - var(--d) / 2); width: var(--d); height: auto; aspect-ratio: 2 / 3; mask: linear-gradient(90deg, #000 76%, transparent 97%); }
 /* (The receipt torn off under the logo's line, as large as there is room down to the name. Its ground is one colour, which goes on around it.) */
 [data-app=oops] > .pic { background: var(--foot); }
 @media (max-aspect-ratio: 1.2) {
@@ -468,6 +462,7 @@ html:has(.scene.clears){transition:background-color .9s cubic-bezier(.4,0,.5,1)}
 /* (and while a page gives way to another, with the grown picture: grow.js) */
 html[style*="--behind"]{background:var(--behind)!important;transition:none}
 
-/* Where the poster (2 wide, 3 high) lies on Hourglass's first screen, so that its glass is the page's glass: --u as in the page. */
-.hourglass-lies { --u: max(.91svh, 4.4px); }
-.hourglass-lies > .poster { position: absolute; width: calc(var(--u) * 89.6); height: calc(var(--u) * 134.4); left: calc(50% - var(--u) * 44.67); top: calc(var(--u) * -6.8); }
+/* Where the poster lies on Hourglass's first screen, so that its glass is the page's glass: where that stands, how tall it is and where its neck is are the page's own --at, --glass and --neck. */
+.hourglass-lies { --at: 50vw; --glass: min(68svh, 120vw); --neck: 41.9svh; }
+@media (min-aspect-ratio: 9/10) { .hourglass-lies { --at: 64vw; --glass: max(min(74svh, 77.5vw), 33vw, min(100svh - 24px, 348px)); --neck: 49.3svh; } }
+.hourglass-lies > .poster { position: absolute; width: calc(var(--glass) * 1.678); height: calc(var(--glass) * 1.787); left: calc(var(--at) - var(--glass) * .839); top: calc(var(--neck) - var(--glass) * .644); }

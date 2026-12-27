@@ -10,6 +10,9 @@ All notable changes to Bitview will be documented in this file.
 
 ### Website
 
+- Hourglass is a new glass, drawn like a photograph, with sand that falls grain by grain. "See it fill from 2009" shows all
+  the years in five seconds: how fast it went at first, how the neck closes by half at each halving, and how little moves
+  today. The glass can no longer be turned by hand.
 - The page about the Rust crates, `/brk/`, is gone. Its address opens `/dev/`, which names the crates to start from.
 - On an iPhone, swiping back from an app shows Home under the finger at once. It was a bare colored ground for a moment.
 - A shared link to Any second now no longer shows how long it had been since the last block when its picture was made.
