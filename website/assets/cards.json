@@ -6,7 +6,7 @@
   "quality": 60,
   "mark": "{ const mark = () => Boolean(document.documentElement) && ((document.documentElement.dataset.card = \"\"), true); mark() || new MutationObserver((_, seen) => mark() && seen.disconnect()).observe(document, { childList: true }); }",
   "pages": {
-    "studio": { "url": "/studio/presets/holders/age-bands/compare/realized-cap-share", "draws": "studio" },
+    "studio": { "url": "/studio/", "own": true, "draws": "studio" },
     "oracle": { "url": "/oracle/", "own": true },
     "rate": { "url": "/rate/", "own": true },
     "explorer": { "url": "/explorer/", "own": true },

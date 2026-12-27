@@ -983,7 +983,7 @@ async function makeCard(/** @type {string} */ port, /** @type {string} */ origin
     if (read.exceptionDetails) throw new Error(`its finish failed: ${thrownBy(read.exceptionDetails)}`);
     const { jpeg, own, broken = [] } = read.result.value;
     if (own === false) throw new Error("its page's card style isn't on (no --card: own under [data-card]), so it would be the plain crop: not made");
-    if ("draws" in recipe && !String(jpeg).startsWith("data:image/jpeg;base64,")) throw new Error(`wasn't drawn: it isn't a JPEG (${String(jpeg).slice(0, 32)})`);
+    if (!own && "draws" in recipe && !String(jpeg).startsWith("data:image/jpeg;base64,")) throw new Error(`wasn't drawn: it isn't a JPEG (${String(jpeg).slice(0, 32)})`);
     const data = jpeg ? jpeg.slice(jpeg.indexOf(",") + 1) : (await tab.send("Page.captureScreenshot", { format: "jpeg", quality: RECIPE.quality, clip: { x: 0, y: 0, width: RECIPE.width, height: RECIPE.height, scale: 1 / RECIPE.density } })).data;
     const file = join(SITE, "assets", "cards", `${name}.jpg`);
     mkdirSync(dirname(file), { recursive: true });

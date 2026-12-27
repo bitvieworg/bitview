@@ -87,19 +87,22 @@ const frames = () => new Promise((done) => requestAnimationFrame(() => requestAn
 
 /**
  * A drawn page (`drawn`) finished as its card, by its recipe in cards.json. One that `draws` its card hands it over
- * whole, drawn by its own code to these rules: that global's card(), a JPEG's data URL, as `{ jpeg }`. One that's `own`
+ * whole, drawn by its own code to these rules: that global's card(), a JPEG's data URL, as `{ jpeg }`. Its first page
+ * (`url`: Studio's, which is no chart) is its picture on Home instead (home/share.js), laid here: Studio's first load has no
+ * room for it. One that's `own`
  * styles its own card under `[data-card]` and says so with `--card: own` there: Bitview's mark goes in its top right
  * corner, dated where the page says its numbers change (`--card-dated: yes`), and each word that breaks CARD is named
  * in `broken` (its element, its size, where; or its name, `title`, missing as a headline); a canvas's words aren't
  * read (a canvas keeps none). Any other is shot as it is: `{}`, as is an address of an `own` app that says `--card: crop`.
- * @param {{ draws?: string, own?: boolean }} recipe @param {string} markup its name, its page's head's title before " · Bitview",
+ * @param {{ url: string, draws?: string, own?: boolean }} recipe @param {string} markup its name, its page's head's title before " · Bitview",
  * as marked up (its character references are read here, as a browser reads a title)
  * @returns {Promise<{ jpeg?: string, own?: boolean, broken?: string[] }>}
  */
 export async function finish(recipe, markup) {
   const title = new DOMParser().parseFromString(`<title>${markup}</title>`, "text/html").title;
-  if (recipe.draws) return { jpeg: await /** @type {any} */ (globalThis)[recipe.draws].card(location.href, { date: today() }) };
+  if (recipe.draws && location.pathname !== recipe.url) return { jpeg: await /** @type {any} */ (globalThis)[recipe.draws].card(location.href, { date: today() }) };
   if (!recipe.own) return {};
+  if (recipe.draws) await (await import("/assets/home/share.js")).share(recipe.draws);
   const mode = getComputedStyle(document.documentElement).getPropertyValue("--card").trim();
   if (mode === "crop") return {};
   if (mode !== "own") return { own: false };

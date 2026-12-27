@@ -1,9 +1,9 @@
 /* How each card made from Home's picture lies (share.js): the picture whole, its words where it leaves room, none in the bottom left, where X
    lays the page's title. In a card's own px, 1200 by 630. */
-body > :not(#share) {
+body > :not(#share-card) {
   visibility: hidden;
 }
-#share {
+#share-card {
   position: fixed;
   inset: 0;
   z-index: 1;
@@ -12,6 +12,15 @@ body > :not(#share) {
   font: 600 var(--small) / 1.12 var(--face);
   letter-spacing: -0.01em;
 
+  /* A picture too narrow for the card and its words: `--slice` of it, sky and sea alone, is drawn out to the card's edge (`--drawn`); the rest
+     keeps its shape. */
+  &::before {
+    content: "";
+    position: absolute;
+    inset: var(--out);
+    width: auto;
+    border-image: var(--poster) var(--slice) fill / var(--drawn) stretch;
+  }
   > * {
     position: absolute;
     left: var(--left);
@@ -45,31 +54,50 @@ body > :not(#share) {
   }
 }
 /* The words end above the shadow the pencils throw. */
-#share.blog {
+#share-card.blog {
   --at: 100% 0; --wide: 1280px; --words: #171310; --face: var(--head); --left: 60px; --room: 500px;
   --name: 52px; --tall: 84px; --figure: 142px; --large: 156px; --small: 44px; --line: 304px; --lines: 150px;
 }
 /* The ball to the left; the name in the sky, light as on Home, and the words in the ball's black on the bright band where sky meets water: on
    the orange above and below it neither black nor white reads well. (In the water the ball is small, and the sky dark further down.) */
-#share.never {
+#share-card.never {
   --at: -980px 0; --wide: 2280px; --words: #120400; --face: var(--serif); --left: 726px; --room: 414px;
---name: 104px; --tall: 72px; --lead: 187px; --leads: 138px; --figure: 334px; --large: 150px; --hang: -6px; --small: 40px; --line: 488px; --lines: 48px;
+  --name: 126px; --tall: 72px; --lead: 209px; --leads: 138px; --figure: 356px; --large: 150px; --hang: -6px; --small: 40px; --line: 510px; --lines: 48px;
 
   &.sunk-gap { --at: -1030px -285px; --wide: 2754px; }
 }
-/* The three stacks to the left. Right of the crane the picture is sky and sea alone, even from side to side: its last sixth is drawn out to
-   the card's edge, which leaves the words room without a word on the harbour. */
-#share.miners {
+/* The three stacks to the left; right of the crane, sky and sea drawn out for the words. */
+#share-card.miners {
   --words: #fff; --face: "Bricolage Grotesque"; --left: 742px; --room: 398px;
   --name: 112px; --tall: 84px; --figure: 212px; --large: 190px; --hang: -8px; --small: 46px; --line: 424px; --lines: 164px;
-  background: none;
+  --out: 0 0 0 -60px; --slice: 0 360 0 0; --drawn: 0 472px 0 0;
   font-weight: 800;
+}
+/* The iceberg whole, to the right. Its figure stands on the water, beside the ice that does; the line goes on under it. */
+#share-card.exposed {
+  --words: #031c3a; --face: Inter; --left: 60px; --room: 560px;
+  --name: 42px; --tall: 86px; --figure: 154px; --large: 142px; --small: 42px; --line: 336px; --lines: 154px;
+  --out: -8px 0 -29px 0; --slice: 0 0 0 400; --drawn: 0 0 0 478px;
 
-  &::before {
-    content: "";
-    position: absolute;
-    inset: 0 0 0 -60px;
-    width: auto;
-    border-image: var(--poster) 0 360 0 0 fill / 0 472px 0 0 stretch;
+  /* (Its lettering, light above Home's waterline and blue under it, in one dark colour: here it stands in the sky.) */
+  .art use { fill: currentColor !important; clip-path: none; }
+  strong { font-family: Unbounded; }
+  p { color: #fff; }
+}
+/* The desk's lights and knobs under the words, the dark room above them drawn out. */
+#share-card.studio {
+  --words: #fff; --ground: #04021a; --face: Inter; --left: 60px; --room: 360px;
+  --name: 44px; --tall: 96px; --figure: 152px; --large: 150px; --small: 42px; --line: 170px; --lines: 142px;
+  --out: 0 0 -320px 0; --slice: 60 0 0 0; --drawn: 200px 0 0 0;
+
+  /* (The half of its lettering that is a drawing still, its line heavy enough to be seen at 300 px.) */
+  .art use + use { fill: var(--ground); stroke-width: 34 !important; }
+  /* (Beside the figure, what it counts nearly as large: "8,401 Bitcoin charts", then the rest.) */
+  p {
+    left: 444px;
+    width: 696px;
+    white-space: pre-line;
+
+    &::first-line { font-size: 84px; }
   }
 }

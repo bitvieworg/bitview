@@ -1,4 +1,10 @@
 /* What the rest builds (see later.js), after the page's rules (see its first). */
+/* The share card of /studio/ itself: its picture on Home, with how many charts it has (assets/home/share.js, laid by card.js's `finish`). A chart's
+   address keeps its chart as its card, which studio.card() draws. */
+[data-card]:has(#share-card) {
+  --card: own; --card-dated: yes;
+}
+
 .chip {
   display: inline-flex;
   align-items: center;
