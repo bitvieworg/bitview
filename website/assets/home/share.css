@@ -64,7 +64,7 @@ body > :not(#share-card) {
   canvas {
     left: auto;
     right: 0;
-    top: 0;
+    top: -30px;
     width: 1280px;
   }
 }

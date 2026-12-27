@@ -24,7 +24,7 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:type" content="image/jpeg" />
-    <meta property="og:image:alt" content="5,107 transactions in 30 days likely mixed people’s coins, the most since 6,481 in April 2024. Beside it 10 pencils, each as tall as that number on another day, the red one as tall as this" />
+    <meta property="og:image:alt" content="5,107 transactions in 30 days likely mixed people’s coins, the most since 6,481 in April 2024. Beside it 9 pencils, each as tall as that number on the day written on it, from Apr 2024 to Dec 2026, the red one as tall as this" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta property="article:published_time" content="2026-12-20" />
     <meta property="article:modified_time" content="2026-12-20" />
@@ -679,7 +679,7 @@
       import { article } from "/blog/blog.js";
       const root = document.documentElement;
       if ("card" in root.dataset) {
-        await (await import("/assets/home/share.js")).share("post", {"figure":"5,107","line":"transactions in 30 days likely mixed people’s coins, the most since 6,481 in April 2024","day":"2026-12-20","pencils":[100,55,47,35,47,47,55,45,59,79],"red":9});
+        await (await import("/assets/home/share.js")).share("post", {"figure":"5,107","line":"transactions in 30 days likely mixed people’s coins, the most since 6,481 in April 2024","day":"2026-12-20","row":{"pencils":[100,45,37,44,47,47,56,55,79],"days":["Apr 2024","Aug","Dec","Apr 2025","Aug","Dec","Apr 2026","Aug","Dec 2026"],"red":8,"against":0}});
         delete root.dataset.drawing;
       } else await article();
     </script>

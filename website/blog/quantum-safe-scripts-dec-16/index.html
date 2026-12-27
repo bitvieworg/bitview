@@ -24,7 +24,7 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:type" content="image/jpeg" />
-    <meta property="og:image:alt" content="5,949 transactions used locks made to stop quantum computers, up from 105 on Dec 5. Beside it 10 pencils, each as tall as that number on another day, the red one as tall as this" />
+    <meta property="og:image:alt" content="5,949 transactions used locks made to stop quantum computers, up from 105 on Dec 5. Beside it 12 pencils, each as tall as that number on the day written on it, from Dec 5 to Dec 16, the red one as tall as this" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta property="article:published_time" content="2026-12-16" />
     <meta property="article:modified_time" content="2026-12-16" />
@@ -677,7 +677,7 @@
       import { article } from "/blog/blog.js";
       const root = document.documentElement;
       if ("card" in root.dataset) {
-        await (await import("/assets/home/share.js")).share("post", {"figure":"5,949","line":"transactions used locks made to stop quantum computers, up from 105 on Dec 5","day":"2026-12-16","pencils":[2,8,11,80,84,85,87,95,98,100],"red":9});
+        await (await import("/assets/home/share.js")).share("post", {"figure":"5,949","line":"transactions used locks made to stop quantum computers, up from 105 on Dec 5","day":"2026-12-16","row":{"pencils":[2,8,11,50,80,84,85,87,94,95,98,100],"days":["Dec 5","Dec 6","Dec 7","Dec 8","Dec 9","Dec 10","Dec 11","Dec 12","Dec 13","Dec 14","Dec 15","Dec 16"],"red":11,"against":0}});
         delete root.dataset.drawing;
       } else await article();
     </script>
