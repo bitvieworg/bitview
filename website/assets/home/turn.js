@@ -101,8 +101,8 @@ export function turn(pic, app, { picture = PICTURE, pill, over }) {
   };
 }
 /**
- * What runs here by itself, until the tab is closed: "all"; "one", once the top has been touched: the app one has come to, and none comes after it; "none": paused, as it begins for who asked for less movement.
- * @type {{ is: "all" | "one" | "none" }}
+ * What runs here by itself, until the tab is closed: "all", or "none": paused, as it begins for who asked for less movement.
+ * @type {{ is: "all" | "none" }}
  */
 export const wanted = {
   get is() { return /** @type {any} */ (tab.get("moves")) ?? (matchMedia("(prefers-reduced-motion: reduce)").matches ? "none" : "all"); },
