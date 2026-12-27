@@ -64,12 +64,16 @@ export function still(/** @type {string} */ app, first = false) {
   const all = (first ? FIRST : PLACES[app].shapes ?? SHAPES).flatMap(([room, shape, sharp = ""]) => looks.map(([light, look]) => ({ media: [room, light].filter(Boolean).join(" and "), src: `/assets/home/posters/${app}${first ? "-first" : ""}-${shape}${look}${sharp}.webp` }))), last = all.pop();
   return `<picture>${all.map(({ media, src }) => `<source media="${media}" srcset="${file(src)}">`).join("")}<img src="${file(last?.src ?? "")}" alt="" draggable="false"${first ? ' fetchpriority="high"' : ""}></picture>${app === "any-second-now" ? `<p class="disc" data-drawn="any-second-now">${counted()}</p>` : ""}`;
 }
-/** The light picture the page opened with gives way to the whole one, once that one is here. @param {HTMLElement} pic @param {string} app */
-export function sharpen(pic, app) {
-  const old = pic.querySelector("picture");
-  if (!old) return;
-  old.insertAdjacentHTML("afterend", still(app));
-  /** @type {HTMLElement} */ (old.nextElementSibling?.querySelector("img")).addEventListener("load", () => setTimeout(() => old.remove(), 400));
+/** The light picture the page opened with gives way to the whole one, once that one is here: until then it isn't in the page, where a tap would take it for the picture (grow.js). One that can't come leaves the light one. @param {HTMLElement} pic @param {string} app */
+export async function sharpen(pic, app) {
+  const old = pic.querySelector("picture"), box = document.createElement("div");
+  box.innerHTML = still(app);
+  const whole = /** @type {HTMLElement} */ (box.firstElementChild), img = /** @type {HTMLImageElement} */ (whole.querySelector("img"));
+  try { await img.decode(); } catch { return; }
+  old?.after(whole);
+  img.offsetWidth; // (Laid out unseen first, so it fades in.)
+  img.classList.add("in");
+  setTimeout(() => old?.remove(), 400);
 }
 
 export const logo = (tag = "span") => `<${tag} class="brand"${tag === "a" ? ' href="/" aria-label="Bitview"' : ""}><img src="/assets/logo/logo.svg" alt="">Bitview</${tag}><p>Bitcoin’s numbers, drawn</p>`;
