@@ -18,8 +18,9 @@ All notable changes to Bitview will be documented in this file.
 - A shared link to the blog, the API or Benchmarks is titled like the other pages': the page's name, then Bitview.
 - Bitview has a new home page. Every app has its own picture, with its figure of the moment, and a tapped picture grows
   until it is the page it opens. On a slow phone line the first picture is there in about a second, where it took three.
-- Home opens with Lost: the bitcoin nobody has moved in 15 years, as cases left on a baggage belt. Any second now's
-  eclipse stands alone there until the minutes since the last block are known; it showed a question mark.
+- Home opens with another app each day, the same one for everybody, and whoever comes back the same day begins after
+  the last one they saw. Any second now's eclipse stands alone there until the minutes since the last block are known;
+  it showed a question mark.
 - Never says at its asterisk which average its headline named before today's, until when and for how long, and the one
   before that. The day today's average starts is in the rules now.
 - Settled is a new page: all the dollars bitcoin has settled since 2009, as heaps of salt, a grain for each dollar and a
