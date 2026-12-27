@@ -139,10 +139,10 @@ const said = existsSync(FIGURES) ? JSON.parse(readFileSync(FIGURES, "utf8")) : {
     if (check) problems.push("index.html isn't what Home's lists say now: run bun scripts/home.mjs");
     else (writeFileSync(PAGE, now), (html = now), console.log(`index.html written: ${APPS.length} apps`));
   }
-  // Every file Home asks for is there: those the page and its style name, those a card puts in their place on another answer, and those a script names by itself. And nothing beside them that no visitor is ever sent.
+  // Every file Home asks for is there: those the page, its style and the share cards' name, those a card puts in their place on another answer, and those a script names by itself. And nothing beside them that no visitor is ever sent.
   const names = (/** @type {string} */ text) => [...text.matchAll(/\/assets\/home\/((?:posters|films)\/[\w./-]+\.\w+)/g)].map(([, file]) => file), looks = (/** @type {string} */ app) => (PLACES[app].foot.length > 1 ? ["-light", "-dark"] : [""]);
   const cards = [...html.matchAll(/<a class="p [\s\S]*?<\/a>/g)].flatMap(([card]) => { const [, was, all] = /data-view="([^"]+)" data-views="([^"]+)"/.exec(card) ?? [, "", ""]; return names(card).flatMap((file) => [file, ...all.split(" ").filter(Boolean).map((name) => file.replace(`/${was}-`, `/${name}-`))]); });
-  const asked = new Set([...names(html), ...names(readFileSync(join(HOME, "home.css"), "utf8")), ...cards, ...APPS.map((app) => `titles/${app}.svg`), "titles/any-second-now-card.svg",
+  const asked = new Set([...names(html), ...["home.css", "share.css"].flatMap((file) => names(readFileSync(join(HOME, file), "utf8"))), ...cards, ...APPS.map((app) => `titles/${app}.svg`), "titles/any-second-now-card.svg",
     ...BIG.flatMap((app) => { const { views = {}, film } = PLACES[app], all = POSTERS[app].views ?? [app]; return [...all.flatMap((name) => names(still(app, { name }))), ...(film ? (Object.values(views).length ? Object.values(views) : [app]).flatMap((name) => ["tall", "wide"].flatMap((shape) => looks(app).map((look) => `films/${name}-${shape}${look}.bin`))) : [])]; }),
     "posters/studio-broad-lamps.webp", ...["never-tall", "never-gap", "never-gap-tall"].map((name) => `films/${name}.bin`)]);
   for (const file of asked) if (!existsSync(join(HOME, file))) problems.push(`Home asks for assets/home/${file}: no such file`);

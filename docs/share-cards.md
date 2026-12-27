@@ -14,13 +14,14 @@ A page's card mode is that card's only definition.
   a picture a feed keeps isn't live (numbers that change only with a release or a new sponsor, as on API and Sponsors, carry none). No word may sit under the mark, nor in X's title band (`BAND`, the bottom left).
   `--card` and `--card-*` are the card's own names: a page's panel colour is `--surface`, never one of them, or card mode
   would take it over.
-- **Pages with a picture on Home** (Never, Miners, Blog, Exposed, Studio's first page). Their card is that picture: `website/assets/home/share.js` lays Home's
-  poster, its lettering, one of Home's figures and a line over the page, and `share.css` says where each lies. Figure and
-  line read as one sentence. The Blog's are its newest post's: the `<p class="card">` every post carries (`scripts/blog.mjs`
+- **Pages with a picture on Home** (Never, Miners, Blog, Exposed, Bottoms, Growth, Midlines, Pendulum, Stack, Studio's first page). Their card is that picture:
+  `website/assets/home/share.js` lays Home's poster, its lettering, one of Home's figures and a line over the page, and `share.css` names the poster and says where each
+  lies. `posters/NAME-wide.webp` is the scene drawn again for a wide frame, the thing on one side and quiet room for the words on the other (Home may take it too). Figure and
+  line read as one sentence, and one about money says what has happened, never what will. The Blog's are its newest post's: the `<p class="card">` every post carries (`scripts/blog.mjs`
   says how it is written, and refuses a post without one or with one too long for the card). The page's
   script asks for it only under `data-card`, so a visitor never loads it. Another page joins with a row in each file, the
-  call in its script, `--card: own` and `own` in `cards.json`. A picture too narrow for the words has a stretch of plain
-  sky or sea drawn out (`--slice`, `--drawn`). A page of the same app that is still shot as it opens (a
+  call in its script, `--card: own` and `own` in `cards.json`. Studio's desk has the dark room over it
+  drawn out for the words (`--slice`, `--drawn`). A page of the same app that is still shot as it opens (a
   mining pool's) says `--card: crop`.
 - **Studio.** The definition is `studio.card(url, { width, height, type, quality, date })`. It routes the address through
   Studio's own router, waits for the chart to draw and for the live price, and returns the picture. It leaves no

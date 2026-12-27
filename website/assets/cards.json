@@ -28,6 +28,8 @@
     "stack": { "url": "/stack/", "own": true },
     "pendulum": { "url": "/pendulum/", "own": true },
     "bedrock": { "url": "/bedrock/", "own": true },
+    "bottoms": { "url": "/bottoms/", "own": true },
+    "growth": { "url": "/growth/", "own": true },
     "midlines": { "url": "/midlines/", "own": true },
     "calendar": { "url": "/calendar/", "own": true },
     "exposed": { "url": "/exposed/", "own": true },

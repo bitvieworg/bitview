@@ -30,7 +30,7 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:type" content="image/jpeg" />
-    <meta property="og:image:alt" content="Bottoms: price lines drawn with Bitcoin's price since 2016, the three closest to its cycle bottoms in colour, and the ranking beside them" />
+    <meta property="og:image:alt" content="Bottoms: a gold weight let down almost to the sea floor, nearer than the lead ones around it, and how close the best of all signals came to Bitcoin's crash lows" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/svg+xml" href="/assets/favicon/favicon.svg" />
     <link rel="preload" href="/assets/fonts/Archivo.core.woff2" as="font" type="font/woff2" crossorigin />
@@ -2213,6 +2213,10 @@
           max-width: 38em;
         }
       }
+      /* Its share card (scripts/home.mjs sets data-card): its picture on Home, with how close the closest line came (assets/home/share.js). */
+      [data-card] {
+        --card: own; --card-dated: yes;
+      }
     </style>
     <!-- place -->
     <script>
@@ -2840,7 +2844,7 @@
         missed.say(against);
       };
       const broke = (/** @type {ErrorEvent} */ event) => fail(event.message || "its worker couldn't start");
-      const took = (/** @type {MessageEvent} */ { data }) => {
+      const took = async (/** @type {MessageEvent} */ { data }) => {
         if (data.type === "price") {
           close = data.close;
           $("from-year").textContent = String(dateOf(FROM).getUTCFullYear());
@@ -2865,7 +2869,10 @@
         else if (data.type === "missed") missed.missed(data.layer, data.why), miss();
         // (The closest lines' note goes by what's drawn, in `checked`.)
         else if (data.type === "got") data.layer !== "lines" && missed.got(data.layer) && miss();
-        else if (data.type === "done") missed.done();
+        else if (data.type === "done") {
+          if ("card" in document.documentElement.dataset) await (await import("/assets/home/share.js")).share("bottoms");
+          missed.done();
+        }
         else fail(data.why);
       };
       (worker.onerror = broke), (worker.onmessage = took);

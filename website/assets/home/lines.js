@@ -55,9 +55,9 @@ export const LINES = {
   // (Against the line the price stays closest to, whichever leads its page's ranking: the middle price, while it is that.)
   midlines: { asks: "Is the price above its trend?", says: (far, line) => `Bitcoin is *${far}* ${line}`,
     read: async () => { const [{ row }] = ranking((await json("/midlines/ranking.json")).rows), all = await days(), middle = sure((await json(`/api/series/${row.id}/day1?start=-1`)).data.at(-1), row.id), far = Number(all.at(-1)) / middle - 1; return [Math.abs(far) < 0.0005 ? "right on" : `${percent(Math.abs(far), 1)} ${far < 0 ? "below" : "above"}`, row.id === HALVED ? "the middle price paid" : "the line it stays closest to"]; } },
-  // (The first of its page's ranking, by its worst miss of all, as the site's stored ranking has it.)
+  // (The first of its page's ranking, by its worst miss of all, as the site's stored ranking has it. The third, for its share card, how many were ranked.)
   bottoms: { asks: "What marks a crash’s low?", says: (miss, lows) => `One signal got within *${miss}* of ${lows} crash lows`,
-    read: async () => { const { lows, ranked } = await json("/bottoms/ranking.json"); return [percent(sure(ranked[0].worst, "worst") / 100, 1), lows.length]; } },
+    read: async () => { const { lows, ranked } = await json("/bottoms/ranking.json"); return [percent(sure(ranked[0].worst, "worst") / 100, 1), lows.length, ranked.length]; } },
   // (No figure: one from it alone had every reader ask who says so.)
   // (Where its page's rock starts: under it, so few of the dollars paid for bitcoin are in profit that it has rarely happened.)
   bedrock: { asks: "Is bitcoin unusually cheap today?", says: (far) => (far ? `*${far}* above lows it rarely reaches` : "*At the lows* it rarely reaches"),
@@ -69,9 +69,9 @@ export const LINES = {
   size: { asks: "How big is one bitcoin?", says: "If *$10* is a pea, a bitcoin is an orange" },
   oracle: { asks: "What is one bitcoin worth?", says: (p) => `One bitcoin is worth *${p}*`, read: async () => [usd(await price())] },
   rate: { asks: "How much bitcoin is $100?", says: (much) => `$100 buys *${much}* bitcoin`, read: async () => [(100 / (await price())).toPrecision(3)] },
-  // (The plan its page opens with, bought plainly: a week apart from the day after this date four years ago, at each day's close, no fees.)
+  // (The plan its page opens with, bought plainly: a week apart from the day after this date four years ago, at each day's close, no fees. The second, for its share card, what went in.)
   stack: { asks: "What if you bought every week?", says: (now) => `$100 a week for 4 years: now *${now}*`,
-    read: async () => { const all = await days(), p = await price(), today = new Date(Date.UTC(2009, 0, all.length)), first = (new Date(today).setUTCFullYear(today.getUTCFullYear() - 4) - Date.UTC(2009, 0, 1)) / 86_400_000 + 1; let had = 0; for (let d = first; d < all.length; d += 7) had += 100 / sure(all[d], "price"); return [usd(had * p)]; } },
+    read: async () => { const all = await days(), p = await price(), today = new Date(Date.UTC(2009, 0, all.length)), first = (new Date(today).setUTCFullYear(today.getUTCFullYear() - 4) - Date.UTC(2009, 0, 1)) / 86_400_000 + 1; let had = 0, paid = 0; for (let d = first; d < all.length; d += 7) (paid += 100), (had += 100 / sure(all[d], "price")); return [usd(had * p), usd(paid)]; } },
   // (The fewest that have half of the week's blocks together, as its page lights them.)
   miners: { asks: "Who mines bitcoin?", says: (who, part) => `*${who}* made *${part}* of the week’s new bitcoin`,
     read: async () => { const { blockCount: all, pools } = await json("/api/v1/mining/pools/1w"), half = reach(pools.map((/** @type {{ slug: string, blockCount: number }} */ { slug, blockCount }) => ({ slug, blocks: blockCount })), all); return half ? [half.count === 1 ? "1 mining group" : `${half.count} mining groups`, percent(half.sum / all)] : null; } },

@@ -34,7 +34,7 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:type" content="image/jpeg" />
-    <meta property="og:image:alt" content="Stack: a plan buying bitcoin on a schedule, more when it's cheap, its worth and its chart beside the plain plan's" />
+    <meta property="og:image:alt" content="Stack: a stack of pancakes, and what $100 of bitcoin a week for four years is worth beside what went in" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/svg+xml" href="/assets/favicon/favicon.svg" />
     <style>
@@ -1664,22 +1664,9 @@
           }
         }
       }
-      /* Its share card (scripts/home.mjs sets data-card): the plan's sentence, what it is worth and its change over the
-         value chart, left-aligned under the corner; the plan, the breakdown, the Atlas and every control off. */
+      /* Its share card (scripts/home.mjs sets data-card): its picture on Home, with what its plan came to (assets/home/share.js). */
       [data-card] {
-        --card: own;
-        --card-dated: yes;
-        .top, .side, .corners, .coins, .versus, .keys, .spans, .card.smart, .card.today, .card.atlas, #failed { display: none; }
-        .page { padding: 32px 64px 0; }
-        .board { grid-template-columns: minmax(0, 1fr); height: 566px; margin: 0; }
-        .value { padding: 0; background: none; text-align: left; }
-        .value .sentence { justify-content: flex-start; margin: 0; font-size: 32px; }
-        .value::before { content: "Stack"; display: block; font-size: 72px; font-weight: 650; line-height: 1; letter-spacing: -0.03em; color: var(--ink, #fff); }
-        .value .worth { font-size: 96px; }
-        .value .change { font-size: 32px; }
-        /* (Alone, a gain doesn't say against what: the page's cards beside it are off.) */
-        .value .change::after { content: " on what went in"; color: var(--soft); font-weight: 400; }
-        .value .plot { margin-inline: -64px; }
+        --card: own; --card-dated: yes;
       }
     </style>
     <!-- place -->
@@ -3228,6 +3215,7 @@
           say(unusable);
           setTimeout(makeGridsIdle, 0);
           // (Drawn with both plans compared; without the smart plan's series, or when the price can't be read, it isn't: a page shot fails.)
+          if ("card" in document.documentElement.dataset) await (await import("/assets/home/share.js")).share("stack");
           if (comparable) requestAnimationFrame(() => document.documentElement.removeAttribute("data-drawing"));
         } catch (error) {
           $("sentence").textContent = "";

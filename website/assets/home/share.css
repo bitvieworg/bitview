@@ -7,7 +7,7 @@ body > :not(#share-card) {
   position: fixed;
   inset: 0;
   z-index: 1;
-  background: var(--poster) var(--at) / var(--wide) auto no-repeat;
+  background: var(--poster) var(--at, 0 -85px) / var(--wide, 100%) auto no-repeat;
   color: var(--words);
   font: 600 var(--small) / 1.12 var(--face);
   letter-spacing: -0.01em;
@@ -26,6 +26,9 @@ body > :not(#share-card) {
     left: var(--left);
     width: var(--room);
     margin: 0;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
   }
   .art {
     top: var(--name);
@@ -55,38 +58,81 @@ body > :not(#share-card) {
 }
 /* The words end above the shadow the pencils throw. */
 #share-card.blog {
+  --poster: url("/assets/home/posters/blog-broad.webp");
   --at: 100% 0; --wide: 1280px; --words: #171310; --face: var(--head); --left: 60px; --room: 500px;
   --name: 52px; --tall: 84px; --figure: 142px; --large: 156px; --small: 44px; --line: 304px; --lines: 150px;
 }
 /* The ball to the left; the name in the sky, light as on Home, and the words in the ball's black on the bright band where sky meets water: on
    the orange above and below it neither black nor white reads well. (In the water the ball is small, and the sky dark further down.) */
 #share-card.never {
+  --poster: url("/assets/home/posters/never-gap.webp");
   --at: -980px 0; --wide: 2280px; --words: #120400; --face: var(--serif); --left: 726px; --room: 414px;
   --name: 126px; --tall: 72px; --lead: 209px; --leads: 138px; --figure: 356px; --large: 150px; --hang: -6px; --small: 40px; --line: 510px; --lines: 48px;
 
-  &.sunk-gap { --at: -1030px -285px; --wide: 2754px; }
+  &.sunk { --poster: url("/assets/home/posters/sunk-gap.webp"); --at: -1030px -285px; --wide: 2754px; }
 }
-/* The three stacks to the left; right of the crane, sky and sea drawn out for the words. */
+/* The three stacks to the left, the words over the open sea. */
 #share-card.miners {
+  --poster: url("/assets/home/posters/miners-wide.webp");
   --words: #fff; --face: "Bricolage Grotesque"; --left: 742px; --room: 398px;
   --name: 112px; --tall: 84px; --figure: 212px; --large: 190px; --hang: -8px; --small: 46px; --line: 424px; --lines: 164px;
-  --out: 0 0 0 -60px; --slice: 0 360 0 0; --drawn: 0 472px 0 0;
   font-weight: 800;
 }
 /* The iceberg whole, to the right. Its figure stands on the water, beside the ice that does; the line goes on under it. */
 #share-card.exposed {
+  --poster: url("/assets/home/posters/exposed-wide.webp");
   --words: #031c3a; --face: Inter; --left: 60px; --room: 560px;
-  --name: 42px; --tall: 86px; --figure: 154px; --large: 142px; --small: 42px; --line: 336px; --lines: 154px;
-  --out: -8px 0 -29px 0; --slice: 0 0 0 400; --drawn: 0 0 0 478px;
+  --name: 42px; --tall: 86px; --figure: 140px; --large: 142px; --small: 44px; --line: 326px; --lines: 150px;
 
   /* (Its lettering, light above Home's waterline and blue under it, in one dark colour: here it stands in the sky.) */
   .art use { fill: currentColor !important; clip-path: none; }
   strong { font-family: Unbounded; }
   p { color: #fff; }
 }
+/* The gold weight and the lead ones to the left; the words in the water, above the sand. */
+#share-card.bottoms {
+  --poster: url("/assets/home/posters/bottoms-wide.webp");
+  --at: 0 -97px; --words: #fff; --face: Archivo; --left: 640px; --room: 500px;
+  --name: 106px; --tall: 66px; --lead: 188px; --leads: 46px; --figure: 226px; --large: 120px; --small: 38px; --line: 340px; --lines: 88px;
+
+  .art path { fill: currentColor !important; }
+  strong { font-weight: 800; }
+}
+/* The stairs to the right; the words in the sky. */
+#share-card.growth {
+  --poster: url("/assets/home/posters/growth-wide.webp");
+  --words: #fff6e4; --face: Inter; --left: 60px; --room: 470px;
+  --name: 52px; --tall: 104px; --lead: 200px; --leads: 56px; --figure: 244px; --large: 200px; --small: 46px; --line: 440px; --lines: 56px;
+
+  strong { font-family: var(--serif, Fraunces); font-weight: 700; }
+}
+/* The road to the left; the words over the dark land. */
+#share-card.midlines {
+  --poster: url("/assets/home/posters/midlines-wide.webp");
+  --words: #fff3d6; --face: Inter; --left: 712px; --room: 428px;
+  --name: 150px; --tall: 70px; --lead: 230px; --leads: 52px; --figure: 344px; --large: 106px; --small: 42px; --line: 456px; --lines: 98px;
+
+  /* (Tall and narrow, as its lettering is.) */
+  strong { font-family: "Martian Mono"; letter-spacing: -0.05em; transform: scaleY(1.45); transform-origin: bottom; }
+}
+/* The ball and its track to the right; the words on the sand. */
+#share-card.pendulum {
+  --poster: url("/assets/home/posters/pendulum-wide.webp");
+  --words: #1d1300; --face: Inter; --left: 60px; --room: 470px;
+  --name: 52px; --tall: 100px; --figure: 172px; --large: 176px; --small: 42px; --line: 362px; --lines: 144px;
+
+  strong { font-family: "Instrument Serif"; font-weight: 400; }
+}
+/* The pancakes to the right; the words on the green. */
+#share-card.stack {
+  --poster: url("/assets/home/posters/stack-wide.webp");
+  --at: 0 -45px; --words: #eafff2; --face: Inter; --left: 60px; --room: 560px;
+  --name: 52px; --tall: 96px; --lead: 180px; --leads: 100px; --figure: 284px; --large: 150px; --small: 42px; --line: 440px; --lines: 48px;
+}
 /* The desk's lights and knobs under the words, the dark room above them drawn out. */
 #share-card.studio {
-  --words: #fff; --ground: #04021a; --face: Inter; --left: 60px; --room: 360px;
+  --poster: url("/assets/home/posters/studio-broad.webp");
+  --wide: 0; --words: #fff; --ground: #04021a; --face: Inter; --left: 60px; --room: 360px;
   --name: 44px; --tall: 96px; --figure: 152px; --large: 150px; --small: 42px; --line: 170px; --lines: 142px;
   --out: 0 0 -320px 0; --slice: 60 0 0 0; --drawn: 200px 0 0 0;
 
