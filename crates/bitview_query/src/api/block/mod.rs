@@ -21,7 +21,7 @@ pub mod status;
 pub mod timestamp;
 pub mod txs;
 
-pub(crate) use payments::{Address, Coin};
+pub(crate) use payments::{Address, BlockColumns, Coin};
 pub use range::ResolvedBlocks;
 pub(crate) use range_v1::blocks_v1_identity;
 pub use range_v1::ResolvedBlocksV1;

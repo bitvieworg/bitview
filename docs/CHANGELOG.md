@@ -10,6 +10,14 @@ All notable changes to Bitview will be documented in this file.
 
 ### Breaking Changes
 
+#### API
+
+- `GET /api/txs/day/{date}` ranks its 150 `largest` by `sent_least`, a new field of each, no longer by `sent`. `sent` can
+  be mostly change, so the 150 were often not the day's largest payments (a known fault of v2026.12.5). `sent_least` is
+  a careful low figure, not a guarantee: what goes back to an address the payment spends from is left out, and if at most a
+  hundredth of what addresses receive goes back and two or more others get something, the largest share too, as it may be
+  the sender's change. The totals, the kinds and the sample are as before.
+
 #### Crates
 
 - `ComputePluginSet` requires `Traversable`, and `bitview::Extended` the same of its plugin: after each publication the runner
@@ -65,6 +73,8 @@ All notable changes to Bitview will be documented in this file.
 
 ### API
 
+- `GET /api/txs/day/{date}`: each of `largest` says whether one address got everything (`all_to_one_address`): the
+  sender may be moving their own bitcoin.
 - The descriptions of an address's whole transactions (`/api/address/{address}/txs`, `/txs/chain` and
   `/txs/chain/{after_txid}`) name the two smaller lists, `/txs/brief` and `/txs/summary`, and say what each leaves out:
   about 140 bytes a transaction, where a whole one can take tens of KB.
