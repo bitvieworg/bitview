@@ -2,11 +2,11 @@ use aide::axum::{ApiRouter, routing::get_with};
 use axum::{extract::Path, http::HeaderMap};
 use bitview_api::ReplacementNode;
 use bitview_primitives::Txid;
-use bitview_api::{BlockTemplate, MempoolBlockContent, MempoolBlockDiff, MempoolBlockHash, MempoolBlockIndex, MempoolInfo, MempoolTxSummary};
+use bitview_api::{BlockTemplate, MempoolBlockContent, MempoolBlockDiff, MempoolBlockHash, MempoolBlockIndex, MempoolInfo, MempoolQueuePayment, MempoolQueueStep, MempoolTxSummary, NumberOrTxid};
 use schemars::JsonSchema;
 use serde::Deserialize;
 
-use super::{mempool_block, mempool_txids};
+use super::{mempool_block, mempool_queue, mempool_txids};
 use crate::{
     AppState,
     api::tags,
@@ -28,6 +28,22 @@ struct MempoolBlockDiffParam {
     index: MempoolBlockIndex,
     /// The `hash` of the client's copy, from the block or a previous diff
     since: MempoolBlockHash,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct MempoolQueueDiffParam {
+    /// The `to` of the last step the client holds, or `behind`
+    #[schemars(example = &"behind")]
+    since: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct MempoolQueuePaymentParam {
+    /// The `to` of the last step the client holds
+    #[schemars(example = &"5d2c91e4-17")]
+    version: String,
+    /// The payment's number in that version, or its transaction ID
+    payment: NumberOrTxid,
 }
 
 pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
@@ -84,6 +100,27 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
         |op| op.id("get_mempool_block_diff").tag(tags::MEMPOOL).summary("Projected mempool block changes")
             .description("What changed in one of the next blocks projected from the mempool since the copy you hold, whose `hash` you pass as `since`. `order` is the new block in order: each entry is either `[start, count]`, the client's transactions `start..start + count` kept in order, or a transaction in the same light shape as the block's, to place there, replacing what was known of its txid. Walk `order` once to rebuild, replace the cached `stats` with the response's, and evict what was cached for the txids in `removed`. Use the response `hash` as the next `since`; with `If-None-Match` an unchanged block answers 304. A `since` this server doesn't hold (aged out, another server's, or from before a restart) is answered from no copy, with `since` `\"0\"`: every entry is new and `removed` is empty, so replace the copy and drop what was cached for txids not in `order`. If the block's answer had a `bitview-origin` header, several servers share this address: ask for the changes at the URL it names, the server that holds your copy.")
             .json_response::<MempoolBlockDiff>().not_modified().not_found(),
+    )).api_route("/api/mempool/queue", get_with(
+        async |headers: HeaderMap, _: Empty, RequestState(state): RequestState| {
+            mempool_queue::serve(state, &headers, String::new()).await
+        },
+        |op| op.id("get_mempool_queue").tag(tags::MEMPOOL).summary("Payments in the next seven blocks and who signed them")
+            .description("Every payment waiting in the next seven blocks, block by block, and everybody who signed one, as a list of one step from nothing: `GET /api/mempool/queue/diff/{since}` then gives the steps after it, a new one every 5 seconds, so ask for this once and follow. A payment is known by its number, not its ID: `GET /api/mempool/queue/{version}/{payment}` turns one into the other. A person is a key that signed: one in the script, or handed in beside it, for which a signature in the payment holds. Of a 2-of-3 those are the two who signed. No key or address is told, only what a picture of somebody needs: the last two bytes of what the key's own address carries, how old the address is that they signed for, and how many coins it still holds. The same two bytes are the same key or chance, never proof of the same person. One to two megabytes, a tenth of it or less where a proxy compresses it.")
+            .json_response::<Vec<MempoolQueueStep>>().not_modified(),
+    )).api_route("/api/mempool/queue/diff/{since}", get_with(
+        async |headers: HeaderMap, Path(path): Path<MempoolQueueDiffParam>, _: Empty, RequestState(state): RequestState| {
+            mempool_queue::serve(state, &headers, path.since).await
+        },
+        |op| op.id("get_mempool_queue_diff").tag(tags::MEMPOOL).summary("Changes to the payments in the next seven blocks")
+            .description("Every step after the one you hold, oldest first; pass its `to` as `since`. An empty list if there is none yet, with `304` for `If-None-Match`. There is a new one every 5 seconds, if anything changed. On mainnet something always does: no step for more than 30 seconds means that this server has lost its node or is behind the chain, and what you hold grows old. The last 60 are kept: for an older `since`, another server's or one from before a restart, the answer is the one step of `GET /api/mempool/queue`, which has no `from` and replaces all you hold. After each step compare its `sum` with yours: if they differ, ask for the whole again. `behind` as `since` gives all who wait behind the seventh block, those that look alike in one pile, as one step from nothing whose `to` begins with `behind`: go on with that. What follows `behind-` is the `to` of the queue at the same moment; after a block its steps may pause for some seconds while the queue's go on. If the answer had a `bitview-origin` header, several servers share this address: go on at the URL it names, as numbers and versions are one server's own.")
+            .json_response::<Vec<MempoolQueueStep>>().not_modified(),
+    )).api_route("/api/mempool/queue/{version}/{payment}", get_with(
+        async |headers: HeaderMap, Path(path): Path<MempoolQueuePaymentParam>, _: Empty, RequestState(state): RequestState| {
+            mempool_queue::serve_payment(state, &headers, path.version, path.payment).await
+        },
+        |op| op.id("get_mempool_queue_payment").tag(tags::MEMPOOL).summary("Payment by its number in the queue, or its ID")
+            .description("A payment of the queue by its `number` in the version you hold (the `to` of your last step), or by its transaction ID: both, to turn one into the other. Of a pile behind the seventh block only the one that came first is known. `404` if that version has no such payment, and once three newer ones are out: take the steps since, then ask with the number it has now.")
+            .json_response::<MempoolQueuePayment>().not_modified().not_found(),
     )).api_route("/api/block-template", get_with(
         async |headers: HeaderMap, _: Empty, RequestState(state): RequestState| {
             state.respond_built(&headers, state.mempool(), |q| q.block_template_json()).await

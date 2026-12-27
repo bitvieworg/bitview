@@ -124,10 +124,10 @@ each server its own reachable URL and set it:
 publicurl = "https://a.example.com"
 ```
 
-Each answer no cache keeps (the forming block's diffs among them, and errors) then names
+Each answer no cache keeps (the diffs of the forming block and of the mempool among them, and errors) then names
 its server in a `bitview-origin` header. An answer a cache keeps (`immutable`) names none:
 the copy would go on naming a server that has since left. The Bitview clients (and the pages
-they serve) send what follows to the named server, so the forming block's diffs come from
+they serve) send what follows to the named server, so such diffs come from
 the server that holds the client's copy. Users still configure only the shared URL.
 
 Set `publicurl` to the server's own address, on every server behind the shared URL. A server

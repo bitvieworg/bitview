@@ -145,6 +145,12 @@ impl AppState {
         Gate::reserving(&self.mempool_query, &self.mempool_txid_bodies)
     }
 
+    /// Its body is shared by all who ask, so only a large one is counted, once built.
+    #[cfg(feature = "full-api")]
+    pub fn mempool_queue(&self) -> Gate<'_> {
+        Gate::waiting(&self.mempool_query, &self.mempool_queue_bodies)
+    }
+
     #[cfg(feature = "full-api")]
     pub fn mempool_block(&self) -> Gate<'_> {
         Gate::reserving(&self.mempool_query, &self.mempool_block_bodies)

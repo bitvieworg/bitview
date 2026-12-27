@@ -73,6 +73,18 @@ All notable changes to Bitview will be documented in this file.
 
 ### API
 
+- `GET /api/mempool/queue`: every payment waiting in the next seven blocks and who signed it, for a picture that shows them
+  live. It knows a payment by its number, so it is small behind a proxy that compresses: 60 to 90 KB for the first answer, and
+  about 10 KB a minute for what changed since, `GET /api/mempool/queue/diff/{since}`. Bitview itself compresses nothing: one to
+  two megabytes, then about 50 KB a minute. `GET /api/mempool/queue/{version}/{payment}` turns a number into its transaction ID
+  and back.
+  - Of a payment it tells its block, fee, size, minute and kind of address, at which rate it is packed when another pays for
+    it, how much it sends at least (`sent_least`, by the rule told under Breaking Changes), and whether one address gets it all.
+  - A person is a key that signed. Neither key nor address is told, only two bytes that keep one person looking the same,
+    how old their address is and how many coins it still holds.
+  - A step says where each payment went that left: into which block, or replaced, or further back.
+  - `GET /api/mempool/queue/diff/behind` gives everybody behind the seventh block, payments that look alike in one pile with
+    how many there are, and then the changes in the same way: about 35 KB compressed for 110,000 payments, then 3 KB a minute.
 - `GET /api/txs/day/{date}`: each of `largest` says whether one address got everything (`all_to_one_address`): the
   sender may be moving their own bitcoin.
 - The descriptions of an address's whole transactions (`/api/address/{address}/txs`, `/txs/chain` and
