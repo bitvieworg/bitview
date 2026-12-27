@@ -15,7 +15,7 @@ A page's card mode is that card's only definition.
   `--card` and `--card-*` are the card's own names: a page's panel colour is `--surface`, never one of them, or card mode
   would take it over.
 - **Pages with a picture on Home** (Never, Miners, Blog, Exposed, Bottoms, Growth, Midlines, Pendulum, Stack, Studio's first page). Their card is that picture:
-  `website/assets/home/share.js` lays Home's poster, its lettering, one of Home's figures and a line over the page, and `share.css` names the poster and says where each
+  `website/assets/home/share.js` lays Home's poster, its lettering, one of Home's figures (Stack: the figure its page opens with) and a line over the page, and `share.css` names the poster and says where each
   lies. `posters/NAME-wide.webp` is the scene drawn again for a wide frame, the thing on one side and quiet room for the words on the other (Home may take it too). Figure and
   line read as one sentence, and one about money says what has happened, never what will. The Blog's are its newest post's: the `<p class="card">` every post carries (`scripts/blog.mjs`
   says how it is written, and refuses a post without one or with one too long for the card). The page's

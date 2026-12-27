@@ -92,8 +92,8 @@ body > :not(#share-card) {
 /* The gold weight and the lead ones to the left; the words in the water, above the sand. */
 #share-card.bottoms {
   --poster: url("/assets/home/posters/bottoms-wide.webp");
-  --at: 0 -97px; --words: #fff; --face: Archivo; --left: 640px; --room: 500px;
-  --name: 106px; --tall: 66px; --lead: 188px; --leads: 46px; --figure: 226px; --large: 120px; --small: 38px; --line: 340px; --lines: 88px;
+  --at: 0 0; --words: #fff; --face: Archivo; --left: 640px; --room: 500px;
+  --name: 120px; --tall: 66px; --figure: 192px; --large: 176px; --hang: -6px; --small: 40px; --line: 370px; --lines: 136px;
 
   .art path { fill: currentColor !important; }
   strong { font-weight: 800; }
@@ -127,7 +127,7 @@ body > :not(#share-card) {
 #share-card.stack {
   --poster: url("/assets/home/posters/stack-wide.webp");
   --at: 0 -45px; --words: #eafff2; --face: Inter; --left: 60px; --room: 560px;
-  --name: 52px; --tall: 96px; --lead: 180px; --leads: 100px; --figure: 284px; --large: 150px; --small: 42px; --line: 440px; --lines: 48px;
+  --name: 44px; --tall: 96px; --lead: 164px; --leads: 96px; --figure: 260px; --large: 150px; --small: 42px; --line: 414px; --lines: 96px;
 }
 /* The desk's lights and knobs under the words, the dark room above them drawn out. */
 #share-card.studio {

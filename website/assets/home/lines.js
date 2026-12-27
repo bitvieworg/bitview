@@ -69,9 +69,9 @@ export const LINES = {
   size: { asks: "How big is one bitcoin?", says: "If *$10* is a pea, a bitcoin is an orange" },
   oracle: { asks: "What is one bitcoin worth?", says: (p) => `One bitcoin is worth *${p}*`, read: async () => [usd(await price())] },
   rate: { asks: "How much bitcoin is $100?", says: (much) => `$100 buys *${much}* bitcoin`, read: async () => [(100 / (await price())).toPrecision(3)] },
-  // (The plan its page opens with, bought plainly: a week apart from the day after this date four years ago, at each day's close, no fees. The second, for its share card, what went in.)
+  // (The plan its page opens with, bought plainly: a week apart from the day after this date four years ago, at each day's close, no fees.)
   stack: { asks: "What if you bought every week?", says: (now) => `$100 a week for 4 years: now *${now}*`,
-    read: async () => { const all = await days(), p = await price(), today = new Date(Date.UTC(2009, 0, all.length)), first = (new Date(today).setUTCFullYear(today.getUTCFullYear() - 4) - Date.UTC(2009, 0, 1)) / 86_400_000 + 1; let had = 0, paid = 0; for (let d = first; d < all.length; d += 7) (paid += 100), (had += 100 / sure(all[d], "price")); return [usd(had * p), usd(paid)]; } },
+    read: async () => { const all = await days(), p = await price(), today = new Date(Date.UTC(2009, 0, all.length)), first = (new Date(today).setUTCFullYear(today.getUTCFullYear() - 4) - Date.UTC(2009, 0, 1)) / 86_400_000 + 1; let had = 0; for (let d = first; d < all.length; d += 7) had += 100 / sure(all[d], "price"); return [usd(had * p)]; } },
   // (The fewest that have half of the week's blocks together, as its page lights them.)
   miners: { asks: "Who mines bitcoin?", says: (who, part) => `*${who}* made *${part}* of the week’s new bitcoin`,
     read: async () => { const { blockCount: all, pools } = await json("/api/v1/mining/pools/1w"), half = reach(pools.map((/** @type {{ slug: string, blockCount: number }} */ { slug, blockCount }) => ({ slug, blocks: blockCount })), all); return half ? [half.count === 1 ? "1 mining group" : `${half.count} mining groups`, percent(half.sum / all)] : null; } },

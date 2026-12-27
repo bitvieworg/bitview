@@ -34,7 +34,7 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:type" content="image/jpeg" />
-    <meta property="og:image:alt" content="Stack: a stack of pancakes, and what $100 of bitcoin a week for four years is worth beside what went in" />
+    <meta property="og:image:alt" content="Stack: a stack of pancakes, and what $100 a week for four years on the smart plan is worth beside what went in" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/svg+xml" href="/assets/favicon/favicon.svg" />
     <style>
@@ -3215,7 +3215,7 @@
           say(unusable);
           setTimeout(makeGridsIdle, 0);
           // (Drawn with both plans compared; without the smart plan's series, or when the price can't be read, it isn't: a page shot fails.)
-          if ("card" in document.documentElement.dataset) await (await import("/assets/home/share.js")).share("stack");
+          if ("card" in document.documentElement.dataset) await (await import("/assets/home/share.js")).share("stack", { worth: usd(worthOf(lead, lead.to - lead.from)), spent: usd(lead.spent[lead.to - lead.from]) });
           if (comparable) requestAnimationFrame(() => document.documentElement.removeAttribute("data-drawing"));
         } catch (error) {
           $("sentence").textContent = "";
