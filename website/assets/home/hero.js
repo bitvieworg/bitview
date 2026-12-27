@@ -8,7 +8,7 @@ export function hero(big, under, reduced, first) {
   const find = (/** @type {string} */ s, from = big) => /** @type {HTMLElement} */ (from.querySelector(s)), shows = find(".shows"), stage = find(".stage"), button = find(".runs", under), strip = find(".strip", under);
   const scenes = /** @type {NodeListOf<HTMLElement>} */ (stage.querySelectorAll(".scene")), pills = /** @type {NodeListOf<HTMLElement>} */ (under.querySelectorAll(".strip i")), last = BIG.length - 1;
   const pic = (/** @type {number} */ i) => find(".pic", scenes[i]), after = (/** @type {number} */ i) => (i === last ? 0 : i + 1);
-  let width = shows.clientWidth, front = -1, seen = true, finger = false, over = false, focused = false, now = /** @type {ReturnType<typeof turn> | null} */ (null), ready = false, melts = /** @type {Animation[]} */ ([]), due = false, soon = 0;
+  let width = shows.clientWidth, front = -1, seen = true, atTop = true, finger = false, over = false, focused = false, now = /** @type {ReturnType<typeof turn> | null} */ (null), ready = false, melts = /** @type {Animation[]} */ ([]), due = false, soon = 0;
   /** Whether the scroll itself draws the curtain; where it doesn't, each step of it says where a scene stands. */
   const drawn = CSS.supports("animation-timeline: --swipe");
 
@@ -30,8 +30,8 @@ export function hero(big, under, reduced, first) {
   const raise = () => { clearTimeout(soon); soon = setTimeout(() => { if (!melts.length && rests() && !ready) { ready = true; draw(); } }, 350); };
   /** The pictures one may come to next: here before they are asked for, but not while one gives way: it takes those frames. */
   const around = () => first.then(() => { for (const i of [after(front), front - 1]) bring(i); });
-  /** Behind a phone's clock the page goes on as the picture begins. */
-  const behind = () => { document.documentElement.style.backgroundColor = seen ? sky(BIG[front]) : ""; };
+  /** Behind a phone's clock the page goes on as the picture begins, until its picture has passed under the clock: further down an iPhone shows this colour wherever it hasn't drawn the page yet. */
+  const behind = () => { document.documentElement.style.backgroundColor = atTop ? sky(BIG[front]) : ""; };
   /** Nothing moves, and nothing will by itself. */
   const stands = () => wanted.is === "none" || (over && wanted.is === "one");
   const go = () => { behind(); say(button, !stands()); now?.run(!stands() && seen && !focused && !melts.length && !document.hidden); };
@@ -132,7 +132,7 @@ export function hero(big, under, reduced, first) {
   for (const kind of ["pointerdown", "wheel", "click"]) for (const it of [big, strip]) it.addEventListener(kind, (/** @type {any} */ e) => {
     if (wanted.is === "all" && (kind !== "wheel" || Math.abs(e.deltaX) > Math.abs(e.deltaY))) { wanted.is = "one"; go(); }
   }, { passive: true });
-  new IntersectionObserver(([it]) => { seen = it.isIntersecting; go(); }, { threshold: 0.4 }).observe(big);
+  new IntersectionObserver((all) => { const part = all[all.length - 1].intersectionRatio; seen = part >= 0.4; atTop = part >= 0.75; go(); }, { threshold: [0.4, 0.75] }).observe(big);
   document.addEventListener("visibilitychange", go);
   // (A film in a page the browser keeps is emptied, and lay black over its picture: it is put away, and the turn begins anew.)
   addEventListener("pagehide", () => { now?.end(); unload(pic(front)); });
