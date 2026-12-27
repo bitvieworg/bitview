@@ -20,7 +20,7 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:type" content="image/jpeg" />
-    <meta property="og:image:alt" content="Blog: 70.3% of all bitcoin hasn’t moved in six months, down from 78.7% on Nov 25. Beside it 10 pencils, each as tall as its value from then to now, the last one red" />
+    <meta property="og:image:alt" content="Blog: 70.3% of all bitcoin hasn’t moved in six months, down from 78.7% on Nov 25. Beside it 10 pencils, each as tall as that number on another day, the red one as tall as this" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/svg+xml" href="/assets/favicon/favicon.svg" />
     <link rel="preload" href="/assets/fonts/Literata.blog.woff2" as="font" type="font/woff2" crossorigin />
@@ -708,7 +708,7 @@
       import { index } from "/blog/blog.js";
       const root = document.documentElement;
       if ("card" in root.dataset) {
-        await (await import("/assets/home/share.js")).share("blog", {"figure":"70.3%","line":"of all bitcoin hasn’t moved in six months, down from 78.7% on Nov 25","day":"2026-12-25","pencils":[100,100,100,98,95,93,92,90,90,89]});
+        await (await import("/assets/home/share.js")).share("blog", {"figure":"70.3%","line":"of all bitcoin hasn’t moved in six months, down from 78.7% on Nov 25","day":"2026-12-25","pencils":[100,100,100,98,95,93,92,90,90,89],"red":9});
         delete root.dataset.drawing;
       } else await index();
     </script>

@@ -22,13 +22,16 @@ A page's card mode is that card's only definition.
   call in its script, `--card: own` and `own` in `cards.json`. Studio's desk has the dark room over it
   drawn out for the words (`--slice`, `--drawn`). A page of the same app that is still shot as it opens (a
   mining pool's) says `--card: crop`.
-- **Blog posts.** The same scene, its ten pencils as tall as the post's own numbers. Figure, pencils and line are one thing: the
-  red pencil is the figure, the newest value of one of the post's charts on its day; the first is what the line says it came
-  from, and when; those between are the same series on days evenly between, all from zero. It's written once, as the post's
-  `<p class="card">`; `scripts/blog.mjs` holds it to that, reads the ten values and writes them into the page. `assets/home/pencils/draw.js`
-  puts the pencils together from four drawings, shadows worked out, so a new post needs no picture made. The card is dated the
-  post's day (`--card-dated: 2026-12-25`), not the day it is made, asks no server for anything, and has no name on it; the
-  Blog's own is its newest post's, with "Blog".
+- **Blog posts.** The same scene, its ten pencils as tall as numbers of the post's. A post makes one claim, in its title and
+  summary, and its card says that one: its figure is the red pencil, wherever it stands in the row; what the claim holds it against
+  is another; the rest are the same series evenly between the two, or over the days the card states (a quiet day among its
+  neighbours), all from zero. Never from a chart's first day: over years a thing can rise while its post says how it fell. It's
+  written once, as the post's `<p class="card">`; `scripts/blog.mjs` refuses one whose two numbers the post doesn't write with
+  those days, or whose "up from", "down from" or "the most since" isn't so, reads the ten values and writes them into the page.
+  Whether the sentence says what the post says only a reader can tell: the card alone first, then title and summary.
+  `assets/home/pencils/draw.js` puts the pencils together from four drawings, shadows worked out, so a new post needs no picture
+  made. The card is dated the post's day (`--card-dated: 2026-12-25`), not the day it is made, asks no server for anything, and has
+  no name on it; the Blog's own is its newest post's, with "Blog".
 - **Studio.** The definition is `studio.card(url, { width, height, type, quality, date })`. It routes the address through
   Studio's own router, waits for the chart to draw and for the live price, and returns the picture. It leaves no
   thumbnail, preview or history behind. It draws the same mark from `card.js`. Every chart's address has its own card this way.

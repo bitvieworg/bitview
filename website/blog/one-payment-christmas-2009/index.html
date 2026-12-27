@@ -24,7 +24,7 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:type" content="image/jpeg" />
-    <meta property="og:image:alt" content="1.07M BTC hasn’t moved since 2009, down from 1.62M BTC at the start of 2010. Beside it 10 pencils, each as tall as its value from then to now, the last one red" />
+    <meta property="og:image:alt" content="1 person sent bitcoin on Christmas Day 2009. The one in 2025 saw 463,889 payments. Beside it 10 pencils, each as tall as that number on another day, the red one as tall as this" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta property="article:published_time" content="2026-12-24" />
     <meta property="article:modified_time" content="2026-12-24" />
@@ -678,7 +678,7 @@
       import { article } from "/blog/blog.js";
       const root = document.documentElement;
       if ("card" in root.dataset) {
-        await (await import("/assets/home/share.js")).share("post", {"figure":"1.07M BTC","line":"hasn’t moved since 2009, down from 1.62M BTC at the start of 2010","day":"2026-12-24","pencils":[100,71,67,67,67,67,67,67,67,66]});
+        await (await import("/assets/home/share.js")).share("post", {"figure":"1","line":"person sent bitcoin on Christmas Day 2009. The one in 2025 saw 463,889 payments","day":"2026-12-24","pencils":[0,1,8,20,70,63,66,43,77,100],"red":0});
         delete root.dataset.drawing;
       } else await article();
     </script>

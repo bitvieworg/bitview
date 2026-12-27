@@ -25,8 +25,8 @@ function past(x, y, z, long, i) {
 }
 const part = (/** @type {number} */ at) => (at < -0.5 ? 0 : at > 0.5 ? 1 : at + 0.5);
 
-/** Draws the pencils on `canvas`, one for each of `heights`, a part of the full length each. @param {HTMLCanvasElement} canvas @param {number[]} heights */
-export async function draw(canvas, heights) {
+/** Draws the pencils on `canvas`, one for each of `heights`, a part of the full length each, the `red`th of them red. @param {HTMLCanvasElement} canvas @param {number[]} heights @param {number} red */
+export async function draw(canvas, heights, red) {
   const [lit, dim, sunny, shady] = await Promise.all(["lit", "dim", "paper-lit", "paper-dim"].map(async (name) => {
     const image = Object.assign(new Image(), { src: new URL(`${name}.webp`, import.meta.url).href });
     await image.decode();
@@ -34,6 +34,8 @@ export async function draw(canvas, heights) {
     return { width, height, ...rest };
   }));
   const { width: W, height: H } = lit, long = Float64Array.from(heights, (h) => Math.max(h, 0.04) * FULL), n = long.length;
+  // (The red one was drawn last: where another is red, the two are read from each other's place.)
+  const aside = Array.from(long, (_, i) => (i === red ? n - 1 - i : i === n - 1 ? red - i : 0) * APART);
   // (The eye: straight ahead, up, and what a pixel is wide.)
   const far = Math.hypot(TO[0] - EYE[1], TO[1] - EYE[2]), ay = (TO[0] - EYE[1]) / far, az = (TO[1] - EYE[2]) / far, k = Math.tan((SEES * Math.PI) / 360) / (H / 2);
   canvas.width = W, canvas.height = H;
@@ -69,13 +71,14 @@ export async function draw(canvas, heights) {
       const x = EYE[0] - (EYE[1] / ry) * u, i = Math.round(x / APART) + n - 1;
       if (i >= 0 && i < n && rows[i] >= 0 && high < long[i] + 0.05) {
         // (Its point is read as far up as it is drawn, and as far aside as that height stands from the middle of the eye.)
-        const v2 = (H / 2 - rows[i] - 0.5) * k, side = (u * (ay - v2 * az)) / ry / k + W / 2 - 0.5, up = Math.floor(rows[i]), left = Math.floor(side), down = rows[i] - up, right = side - left, p = (up * W + left) * 4, body = bodies[i];
-        let clear = read(lit.data, 3, at, p, W * 4, right, down, body);
-        if (high < 0.03) clear = Math.min(clear, lit.data[at + 3]);
+        const moved = (aside[i] * ry) / EYE[1], v2 = (H / 2 - rows[i] - 0.5) * k, side = ((u - moved) * (ay - v2 * az)) / ry / k + W / 2 - 0.5, up = Math.floor(rows[i]), left = Math.floor(side), down = rows[i] - up, right = side - left, p = (up * W + left) * 4, body = bodies[i];
+        const stands = col - moved / k, b0 = Math.floor(stands), over = stands - b0, q = (row * W + b0) * 4;
+        let clear = read(lit.data, 3, q, over, p, W * 4, right, down, body);
+        if (high < 0.03) clear = Math.min(clear, lit.data[q + 3]);
         if (clear > 0) {
-          const aside = x - middle(i, n), reached = i + 1 < n ? past(x, -Math.sqrt(Math.max(0, HALF * HALF - aside * aside)), high, long, i + 1) : 1;
+          const off = x - middle(i, n), reached = i + 1 < n ? past(x, -Math.sqrt(Math.max(0, HALF * HALF - off * off)), high, long, i + 1) : 1;
           for (let c = 0; c < 3; c++) {
-            const its = shade(read(lit.data, c, at, p, W * 4, right, down, body), read(dim.data, c, at, p, W * 4, right, down, body), reached);
+            const its = shade(read(lit.data, c, q, over, p, W * 4, right, down, body), read(dim.data, c, q, over, p, W * 4, right, down, body), reached);
             if (c === 0) r += ((its - r) * clear) / 255; else if (c === 1) g += ((its - g) * clear) / 255; else b += ((its - b) * clear) / 255;
           }
         }
@@ -99,11 +102,12 @@ function meets(ry, rz) {
   return [t, EYE[1] + t * ry, EYE[2] + t * rz];
 }
 
-/** One channel of a drawing: `body` of it from where the pixel is, the rest between the four pixels at `p`, where its point was drawn. @param {Uint8ClampedArray} from @param {number} c @param {number} at @param {number} p @param {number} line @param {number} right @param {number} down @param {number} body */
-function read(from, c, at, p, line, right, down, body) {
-  if (body === 1) return from[at + c];
+/** One channel of a drawing: `body` of it from where it stands, `over` past the pixel at `at`, the rest between the four pixels at `p`, where its point was drawn. @param {Uint8ClampedArray} from @param {number} c @param {number} at @param {number} over @param {number} p @param {number} line @param {number} right @param {number} down @param {number} body */
+function read(from, c, at, over, p, line, right, down, body) {
+  const its = from[at + c] * (1 - over) + from[at + 4 + c] * over;
+  if (body === 1) return its;
   const q = p + line, point = (from[p + c] * (1 - right) + from[p + 4 + c] * right) * (1 - down) + (from[q + c] * (1 - right) + from[q + 4 + c] * right) * down;
-  return point * (1 - body) + from[at + c] * body;
+  return point * (1 - body) + its * body;
 }
 
 /** A colour part-way out of the sun, in light. @param {number} lit @param {number} dim @param {number} sun */

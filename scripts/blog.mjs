@@ -33,11 +33,15 @@
 //                                                 summary; every number in it, or in the title, is one its body writes
 //   <p class="card"><data value-of="ID@its day" …>70.3%</data> of all bitcoin …, down from <data value-of="ID@2026-11-25" …>78.7%</data> on Nov 25</p>
 //                                                 its words on its share card, and on the blog's while it is the newest
-//                                                 (assets/home/share.js), one sentence in plain words, CARD characters at most
-//                                                 after the figure: the newest value of one of its charts, what it is, and
-//                                                 "up from" or "down from" what it was on an earlier day of that chart, and when
-//                                                 (whenOf). The card's ten pencils are that series over those days, evenly, as
-//                                                 tall as its values from zero, the last one red
+//                                                 (assets/home/share.js): the post's one claim, its title's and summary's, in
+//                                                 one plain sentence, CARD characters at most after the figure. Its figure, and
+//                                                 what the claim holds it against, are two numbers the post writes with their
+//                                                 days (whenOf), of one series, or of one less another, or summed over as many
+//                                                 days. The card's ten pencils are that series evenly from one day to the other,
+//                                                 or over days="YYYY-MM-DD..YYYY-MM-DD" (a quiet day among its neighbours), as
+//                                                 tall as its values from zero, the figure's red. Whether the sentence says what
+//                                                 the post says, no check can tell: give the card alone to a fresh reader,
+//                                                 then the title and summary, and ask if they say the same
 //   <ul class="updates"><li><time datetime="2026-12-14">Dec 14</time> What changed.</li></ul>   once updated, newest first
 //   <bitview-chart …>…</bitview-chart>            the lead chart, first, its claim its figure
 //   …the body: <p>, <h2> (each starts a part, its chart if any right after it), <bitview-chart>…
@@ -102,7 +106,7 @@ const NAME = 28;
 /** The longest a post's X text (its title, a blank line, its summary) runs: before X folds it behind "Show more" (its link after it). */
 const SHORT = 200;
 /** The longest a card's words run after its figure: three lines beside the pencils (share.css). */
-const CARD = 80;
+const CARD = 90;
 /** How many pencils a card has (assets/home/pencils/draw.js draws as many as it's given; ten were drawn). */
 const PENCILS = 10;
 const SERIES_ID = new RegExp(`^${ID}$`);
@@ -213,30 +217,55 @@ for (const b of charts) {
 }
 }
 
-/** How a card says a day, read on `published`: its year; its month, in its own year or with it; the day itself. A year's first and last day can say so. @param {string} day @param {string} published */
-const whenOf = (day, published) => {
-  const year = day.slice(0, 4), same = year === published.slice(0, 4), month = monthYear(day.slice(0, 7), true);
-  return [`on ${same ? monthDay(day) : dated(day)}`, `in ${same ? month.replace(` ${year}`, "") : month}`, ...(same ? [] : [`in ${year}`]), ...(day.endsWith("-01-01") ? [`at the start of ${year}`] : day.endsWith("-12-31") ? [`at the end of ${year}`] : [])];
-};
 /**
- * A post's card: its words, the series its pencils are and the day the first one stands for; and what it says before
- * that day's value (`said`). Figure, pencils and line are one thing: the red pencil is the figure, a chart's newest value,
- * and the line says what the first one was, and when.
- * @param {ElementRead} card @param {ElementRead[]} charts @param {string} published @param {(what: string) => void} wrong
+ * What a card's value-of names: a series at a day ("id@day"), or its change over the days up to one ("id@day..day"); a
+ * series less another's ("tx_count-block_count": the transactions that aren't a miner's reward).
+ * @param {string} spec @returns {{ ids: string[], day: string, span: number } | null}
  */
-function readCard(card, charts, published, wrong) {
-  const [figure, first, ...more] = elements(card.inner, "*").list, between = figure && first ? card.inner.slice(figure.whole.length, card.inner.indexOf(first.whole, figure.whole.length)) : "";
-  const shape = `<p class="card"> is <data …>its figure</data> what it is, up from (or down from) <data …>what it was</data> and when`;
-  if (figure?.tag !== "data" || first?.tag !== "data" || more.length || !card.inner.startsWith(figure.whole)) return wrong(`its ${shape}`), null;
-  const [id, day] = (figure.attrs["value-of"] ?? "").split("@"), [firstId, from = ""] = (first.attrs["value-of"] ?? "").split("@"), chart = charts.find((c) => c.attrs.series?.split(" ").includes(id));
-  if (!chart || day !== published) return wrong(`its card's figure is ${figure.attrs["value-of"]}; it's the newest value of a chart of the post, on ${published} (its charts': ${charts.map((c) => c.attrs.series).join(" ")})`), null;
-  if (firstId !== id || first.attrs.format !== figure.attrs.format || !isDay(from) || from >= published || from < (chart.attrs.from ?? "")) return wrong(`its card's first value is ${first.attrs["value-of"]} (${first.attrs.format}); it's ${id}'s too, format="${figure.attrs.format}", on a day its chart shows${chart.attrs.from ? ` from ${chart.attrs.from}` : ""}, before ${published}`), null;
-  const way = written(plain(figure.inner)) < written(plain(first.inner)) ? "down from" : "up from", after = plain(card.inner.slice(card.inner.indexOf(first.whole, figure.whole.length) + first.whole.length)), whens = whenOf(from, published);
-  if (!between.endsWith(`${way} `)) wrong(`its card says "${plain(between).slice(-20)}" before ${plain(first.inner)}; it went ${way} it`);
-  if (!whens.some((when) => after === when || after.startsWith(`${when}, `))) wrong(`its card says "${after}" after ${plain(first.inner)}, which is ${from}'s: "${whens.join('", "')}"`);
-  const line = plain(card.inner.slice(figure.whole.length)).replaceAll("'", "’");
+const cardValueOf = (spec) => {
+  const [, ids, from, to = from] = new RegExp(`^(${ID}(?:-${ID})?)@(${ISO_DAY})(?:\\.\\.(${ISO_DAY}))?$`).exec(spec) ?? [];
+  return isDay(from) && isDay(to) && from <= to ? { ids: ids.split("-"), day: to, span: (Date.parse(to) - Date.parse(from)) / 864e5 } : null;
+};
+/** How a card may say when a value was, read on `published`: its day, its month, a past year; or the days it's a sum over, or their last. @param {{ day: string, span: number }} value @param {string} published */
+const whenOf = ({ day, span }, published) => {
+  const year = day.slice(0, 4), same = year === published.slice(0, 4), month = monthYear(day.slice(0, 7), true);
+  if (span) {
+    const first = new Date(Date.parse(day) - (span - 1) * 864e5).toJSON().slice(0, 10);
+    return [`${monthDay(first)} to ${first.slice(0, 7) === day.slice(0, 7) ? Number(day.slice(8)) : monthDay(day)}`, `to ${monthDay(day)}`];
+  }
+  return [`on ${same ? monthDay(day) : dated(day)}`, `in ${same ? month.replace(` ${year}`, "") : month}`, ...(same ? [] : [`in ${year}`]), ...(day.endsWith("-12-25") ? [`on Christmas Day ${year}`, `on Christmas ${year}`] : [])];
+};
+/** A post's words sentence by sentence, as a card's are looked up in them: its months short, its "one" a 1. @param {string} text */
+const sentencesOf = (text) => text.replace(/\b(Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]+(?= \d)/g, "$1").replace(/\bone\b/gi, "1").toLowerCase().split(/(?<=[.!?]) +/);
+/**
+ * A post's card: its words, and what its pencils are. A post makes one claim, in its title and summary, and the card says
+ * that one: its figure, which is the red pencil, and what the line holds it against, each written in the post with its day.
+ * @param {ElementRead} card @param {ElementRead[]} others the post's other blocks @param {string} published @param {(what: string) => void} wrong
+ */
+function readCard(card, others, published, wrong) {
+  const found = elements(card.inner, "*").list, [figure, against] = found, values = found.map((d) => cardValueOf(d.attrs["value-of"] ?? ""));
+  const [of, to] = values, { class: _, days: stretch = "", ...odd } = card.attrs;
+  if (found.length !== 2 || found.some((d) => d.tag !== "data") || !card.inner.startsWith(figure.whole) || !of || !to || Object.keys(odd).length)
+    return wrong(`its <p class="card"> is <data …>its figure</data>, what it is, and <data …>what it is held against</data> with its day; its pencils are the days between the two, or days="YYYY-MM-DD..YYYY-MM-DD"`), null;
+  const [id, day] = [of.ids.join("-"), of.day], both = [of.day, to.day].sort(), [from, end] = stretch ? stretch.split("..") : both;
+  if (to.ids.join("-") !== id || to.span !== of.span || against.attrs.format !== figure.attrs.format || to.day === day) return wrong(`its card holds ${figure.attrs["value-of"]} (${figure.attrs.format}) against ${against.attrs["value-of"]} (${against.attrs.format}): the same series, over as many days, on two days`), null;
+  if (!isDay(from) || !isDay(end) || from > both[0] || end < both[1] || end > published) return wrong(`its card's days="${stretch}" aren't a stretch up to ${published} with ${both.join(" and ")} in it`), null;
+  const texts = found.map((d) => plain(d.inner)), at = card.inner.indexOf(against.whole, figure.whole.length), between = plain(card.inner.slice(figure.whole.length, at)), after = plain(card.inner.slice(at + against.whole.length));
+  const line = plain(card.inner.slice(figure.whole.length)).replaceAll("'", "’"), words = others.map((b) => plain(b.whole)), sentences = words.flatMap(sentencesOf), quoted = others.flatMap((b) => elements(b.whole, "data").list);
+  const next = (Date.parse(day) - Date.parse(to.day)) / 864e5 === 1 ? ["the day before"] : [], whens = [whenOf(of, published), [...whenOf(to, published), ...next]];
+  if (day !== published && !whens[0].some((when) => between.includes(when))) wrong(`its card doesn't say its figure is ${day}'s: "${whens[0].join('", "')}"`);
+  const when = whens[1].find((when) => `${between} ${after}`.includes(when));
+  if (!when) wrong(`its card doesn't say ${texts[1]} is ${to.day}'s: "${whens[1].join('", "')}"`);
+  // (In the post's words: the same number of the same day, or, where it's written plain, in one sentence with its day.)
+  for (const [i, d] of found.entries()) {
+    const reads = (/** @type {string} */ n) => { try { return format(d.attrs.format)(written(n)) === texts[i]; } catch { return false; } };
+    if (!quoted.some((q) => q.attrs["value-of"] === d.attrs["value-of"] && q.attrs.format === d.attrs.format) && !sentences.some((s) => whens[i].some((when) => s.includes(when.toLowerCase())) && numbers(s.toUpperCase()).some(reads)))
+      wrong(`its card writes ${texts[i]} of ${d.attrs["value-of"]?.split("@")[1]}, which its post doesn't: a card says what its post says, "${whens[i].join('", "')}"`);
+  }
+  const wrote = new Set(numbers([...words, ...sentences].join(" "))), unwritten = numbers(`${between} ${after}`).filter((n) => !wrote.has(n));
+  if (unwritten.length) wrong(`its card writes ${unwritten.join(", ")}, which its post doesn't`);
   if (line.length > CARD) wrong(`its card's line is ${line.length} characters; the card has room for ${CARD}: "${line}"`);
-  return { said: plain(figure.whole + between), card: { figure: plain(figure.inner), line, day: published, id, from, pencils: /** @type {number[]} */ ([]) } };
+  return { figure: texts[0], against: texts[1], format: figure.attrs.format, line, when, published, ids: of.ids, span: of.span, day, to: to.day, from, end, pencils: /** @type {number[]} */ ([]), red: 0 };
 }
 
 /** A post's X post, the one its own words went out in. @param {string} id */
@@ -293,7 +322,7 @@ function read(file) {
   const updates = list ? readUpdates(list, published, wrong) : [];
   // (Every number anywhere in it, title, summary and updates too, checked against the server later; its text as read.)
   const data = (/** @type {ElementRead} */ d) => ({ whole: d.whole, spec: d.attrs["value-of"] ?? "", fmt: d.attrs.format ?? "", text: unescape(d.inner) });
-  const dataElements = elements(html, "data").list, datas = dataElements.map(data);
+  const dataElements = elements(html, "data").list, others = blocks.filter((b) => b !== card), datas = others.flatMap((b) => elements(b.whole, "data").list).map(data);
   for (const d of dataElements)
     if (d.attributeList.map(([name]) => name).sort().join(" ") !== "format value-of" || TAG.test(d.inner)) wrong(`${d.whole}: a <data> is written <data value-of="…" format="…">its number</data>`);
   // (Its blocks, each a top-level element after the summary and any updates: the body, the lead chart first.)
@@ -307,10 +336,8 @@ function read(file) {
     const unsaid = numbers(text).filter((n) => !said.has(n));
     if (unsaid.length) wrong(`its ${where} writes ${unsaid.join(", ")}, which its body doesn't: a short version says what the post says`);
   }
-  const charts = post.filter((b) => b.tag === "bitview-chart"), onCard = readCard(card, charts, published, wrong);
+  const charts = post.filter((b) => b.tag === "bitview-chart"), onCard = readCard(card, others, published, wrong);
   if (!onCard) return null;
-  const wrote = new Set(numbers(plain(post.map((b) => b.whole).join(" ")))), unwritten = numbers(onCard.said).filter((n) => !wrote.has(n));
-  if (unwritten.length) wrong(`its card writes ${unwritten.join(", ")}, which the post doesn't: a card's figure is one of its post's`);
   if (!led) wrong("the post doesn't start with its lead <bitview-chart>");
   if (elements(html, "bitview-chart").list.length !== charts.length) wrong("a <bitview-chart> inside another element (a chart is a block of its own)");
   // (Its parts: the lead, then one per <h2>; at most one chart each, right after the <h2>, as the page sets it.)
@@ -343,7 +370,7 @@ function read(file) {
     wrong(`the lead chart's note "${lead.attrs.note}": ${/** @type {Error} */ (error).message}`);
   }
   return {
-    slug, path, todos, card: onCard.card, datas, x: xId, title, published, summary: summary.inner, short, updates, updated: updates[0]?.date ?? published, blocks: post,
+    slug, path, todos, card: onCard, datas, x: xId, title, published, summary: summary.inner, short, updates, updated: updates[0]?.date ?? published, blocks: post,
     lead: { ...lead.attrs, id, name: lead.attrs.names?.split("|")[0] ?? "", then: NaN, thenText: claim.text, claim: lead.inner, note },
     minutes: Math.ceil(plain(post.map((b) => b.whole).join(" ")).split(" ").length / PACE),
   };
@@ -454,17 +481,29 @@ for (const post of posts) {
   if (!mine(post) && !wide) continue;
   try {
     post.lead.then = await at(post.lead.id, post.published);
-    if (mine(post) || post === posts[0]) post.card.pencils = await pencilsOf(post.card);
+    if (mine(post) || post === posts[0]) await pencilsOf(post);
   } catch (error) {
     problems.push(`${post.path}: its figure's or its card's days: ${/** @type {Error} */ (error).message}`);
   }
 }
-/** A card's pencils: its series on PENCILS days, evenly from its first to its own, each a percent of the tallest, from zero. @param {Post["card"]} card */
-async function pencilsOf({ id, from, day }) {
-  const { data } = await get(id, days.get(from), /** @type {number} */ (days.get(day)) + 1);
-  const values = Array.from({ length: PENCILS }, (_, i) => data[Math.round((i * (data.length - 1)) / (PENCILS - 1))]), top = Math.max(...values);
-  if (!values.every((v) => v >= 0) || !top) throw new Error(`${id} from ${from} to ${day} has a day without a value, or one below zero, where no pencil can stand: ${values.join(", ")}`);
-  return values.map((v) => Math.round((v / top) * 100));
+/** A card's pencils: its series on PENCILS days, evenly over its stretch, each a percent of the tallest, from zero; and, for a post this run checks, its two numbers and which way they went. @param {Post} post */
+async function pencilsOf(post) {
+  const { card } = post, { ids, span, from, end } = card, first = /** @type {number} */ (days.get(from));
+  const [all, less] = await Promise.all(ids.map((id) => get(id, first - span, /** @type {number} */ (days.get(end)) + 1).then(({ data }) => /** @type {number[]} */ (data))));
+  const whole = less ? all.map((v, i) => v - less[i]) : all, data = span ? whole.slice(span).map((v, i) => v - whole[i]) : whole;
+  const picked = Array.from({ length: PENCILS }, (_, i) => Math.round((i * (data.length - 1)) / (PENCILS - 1))), top = Math.max(...picked.map((i) => data[i]));
+  if (!picked.every((i) => data[i] >= 0) || !top) throw new Error(`${ids.join("-")} from ${from} to ${end} has a day without a value, or one below zero, where no pencil can stand: ${picked.map((i) => data[i]).join(", ")}`);
+  const [figure, against] = [card.day, card.to].map((day) => /** @type {number} */ (days.get(day)) - first);
+  if (![figure, against].every((i) => picked.includes(i))) throw new Error(`its card's two days, ${card.day} and ${card.to}, aren't both a pencil's: ${picked.map((i) => dates[first + i]).join(", ")}`);
+  [card.pencils, card.red] = [picked.map((i) => Math.round((data[i] / top) * 100)), picked.indexOf(figure)];
+  if (!mine(post)) return;
+  for (const [i, text] of /** @type {[number, string][]} */ ([[figure, card.figure], [against, card.against]])) if (format(card.format)(data[i]) !== text) problems.push(`${post.path}: its card's ${text} should read "${format(card.format)(data[i])}"`);
+  const way = /\b(up|down) from\b/.exec(card.line)?.[1];
+  if (way && (way === "up") !== data[figure] > data[against]) problems.push(`${post.path}: its card says ${way} from ${card.against}, and it went the other way`);
+  if (card.line.includes("the most since")) {
+    const last = data.slice(0, figure).findLastIndex((v) => v > data[figure]), since = last < 0 ? [] : whenOf({ day: dates[first + last], span }, post.published);
+    if (!since.includes(card.when ?? "")) problems.push(`${post.path}: its card says the most since ${card.against} ${card.when}, and it was last higher ${since[0] ?? `before ${from}`}`);
+  }
 }
 /** A post's numbers and charts, against the server. @param {Post} post */
 async function checked(post) {
@@ -579,13 +618,13 @@ const sinceLine = (p, written) => {
 /** The way back, last before the footer: the index, the one list, at this post's row. @param {{ slug: string }} p */
 const back = (p) => `<p class="back"><a href="/blog/#${p.slug}"><span aria-hidden="true">←</span> All posts</a></p>`;
 /** What a page's script does: draws it (`draw`), or, where its share card is made, lays a post's card over it, `as` its own ("post") or the Blog's, and is done (nobody sees what's under it). @param {Post} p @param {"post" | "blog"} as @param {string} draw */
-const drawnBy = ({ card: { figure, line, day, pencils } }, as, draw) => `const root = document.documentElement;
+const drawnBy = ({ published, card: { figure, line, pencils, red } }, as, draw) => `const root = document.documentElement;
       if ("card" in root.dataset) {
-        await (await import("/assets/home/share.js")).share("${as}", ${JSON.stringify({ figure, line, day, pencils }).replaceAll("<", "\\u003c")});
+        await (await import("/assets/home/share.js")).share("${as}", ${JSON.stringify({ figure, line, day: published, pencils, red }).replaceAll("<", "\\u003c")});
         delete root.dataset.drawing;
       } else await ${draw}();`;
 /** What a post's card shows, for who can't see it. @param {Post} p */
-const altOf = (p) => `${p.card.figure} ${p.card.line}. Beside it ${PENCILS} pencils, each as tall as its value from then to now, the last one red`;
+const altOf = (p) => `${p.card.figure} ${p.card.line}. Beside it ${PENCILS} pencils, each as tall as that number on another day, the red one as tall as this`;
 /** A post's share card: its folder's, made by the share-card pipeline (home.mjs --pictures, bitviewd on demand). @param {Post} p */
 const cardOf = (p) => `${ORIGIN}/assets/cards/blog/${p.slug}.jpg`;
 // (A card no post names goes; other files there, a Finder's .DS_Store say, aren't cards.)

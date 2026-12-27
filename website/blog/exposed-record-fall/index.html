@@ -24,7 +24,7 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:type" content="image/jpeg" />
-    <meta property="og:image:alt" content="6.35M BTC could be stolen by a future quantum computer, down from 7.24M BTC on Dec 1. Beside it 10 pencils, each as tall as its value from then to now, the last one red" />
+    <meta property="og:image:alt" content="6.35M BTC could be stolen by a future quantum computer, down from 7.24M BTC on Dec 1. Beside it 10 pencils, each as tall as that number on another day, the red one as tall as this" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta property="article:published_time" content="2026-12-13" />
     <meta property="article:modified_time" content="2026-12-18" />
@@ -679,7 +679,7 @@
       import { article } from "/blog/blog.js";
       const root = document.documentElement;
       if ("card" in root.dataset) {
-        await (await import("/assets/home/share.js")).share("post", {"figure":"6.35M BTC","line":"could be stolen by a future quantum computer, down from 7.24M BTC on Dec 1","day":"2026-12-13","pencils":[100,100,100,99,95,95,94,92,88,88]});
+        await (await import("/assets/home/share.js")).share("post", {"figure":"6.35M BTC","line":"could be stolen by a future quantum computer, down from 7.24M BTC on Dec 1","day":"2026-12-13","pencils":[100,100,100,99,95,95,94,92,88,88],"red":9});
         delete root.dataset.drawing;
       } else await article();
     </script>
