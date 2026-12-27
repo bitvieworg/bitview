@@ -13,6 +13,7 @@
     <!-- modules -->
     <link rel="modulepreload" fetchpriority="low" href="/assets/read.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/dates.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/stack/plan.js" />
     <!-- /modules -->
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="routes" content="listed" />
@@ -1986,8 +1987,8 @@
       // @ts-check
       import { json } from "/assets/read.js";
       import { dated as written, monthYear } from "/modules/bitview-charts/dates.js";
+      import { DAY, FLOOR, FLOORS, OPENING, ORIGIN, RETAKE, SERIES, WAIT, buyDays, plainly, ruleOf, run, smartly, worthOf, yearsBefore, ymd } from "/stack/plan.js";
       const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
-      const DAY = 86_400_000, ORIGIN = Date.UTC(2009, 0, 1);
       const SVG = "http://www.w3.org/2000/svg";
       addEventListener("pointerdown", () => (document.documentElement.dataset.pointer = ""), { capture: true });
       // A shortcut isn't using keys, as browsers' own rings have it.
@@ -1995,12 +1996,9 @@
         if (!(event.metaKey || event.ctrlKey || event.altKey)) delete document.documentElement.dataset.pointer;
       }, { capture: true });
 
-      /** @typedef {"day" | "week" | "month"} Every */
+      /** @typedef {import("./plan.js").Every} Every */
+      /** @typedef {import("./plan.js").Run} Run */
 
-      const ymd = (/** @type {number} */ day) => {
-        const at = new Date(ORIGIN + day * DAY);
-        return [at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate()];
-      };
       const iso = (/** @type {number} */ day) => new Date(ORIGIN + day * DAY).toISOString().slice(0, 10);
       const dayOf = (/** @type {string} */ date) => Math.round((Date.parse(`${date}T00:00:00Z`) - ORIGIN) / DAY);
       const dated = (/** @type {number} */ day) => written(ORIGIN + day * DAY);
@@ -2012,11 +2010,6 @@
       const asMonths = (/** @type {number} */ day) => {
         const [y, m, d] = ymd(day);
         return y * 12 + m + (d - 1) / new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
-      };
-      /** 29 Feb: 28 Feb's. */
-      const yearsBefore = (/** @type {number} */ day, /** @type {number} */ years) => {
-        const [y, m, d] = ymd(day);
-        return (Date.UTC(y - years, m, Math.min(d, new Date(Date.UTC(y - years, m + 1, 0)).getUTCDate())) - ORIGIN) / DAY;
       };
       const lasting = (/** @type {number} */ months) => {
         const years = Math.floor(months / 12), rest = months % 12;
@@ -2055,109 +2048,15 @@
       let comparable = false;
       let first = 0, last = 0;
 
-      /** A shorter month: its last day. */
-      function* buyDays(/** @type {number} */ from, /** @type {Every} */ every) {
-        if (every !== "month") for (let day = from; ; day += every === "week" ? 7 : 1) yield day;
-        const [y, m, d] = ymd(from);
-        for (let k = 0; ; k++) yield (Date.UTC(y, m + k, Math.min(d, new Date(Date.UTC(y, m + k + 1, 0)).getUTCDate())) - ORIGIN) / DAY;
-      }
-
-      /** @typedef {{ from: number, to: number, every: Every, amount: number, spent: Float64Array, held: Float64Array, cash: Float64Array, buys: number }} Run */
-      /** @typedef {{ day: (d: number, saved: boolean) => void, put: number, coins: number, cash: number, buys: number }} Stepper */
-
-      /** @returns {Stepper} */
-      function plainly(/** @type {number} */ amount) {
-        return {
-          put: 0,
-          coins: 0,
-          cash: 0,
-          buys: 0,
-          day(d, saved) {
-            if (!saved) return;
-            this.put += amount;
-            this.coins += amount / price[d];
-            this.buys++;
-          },
-        };
-      }
-
+      /** What the smart plan does each day, once its series are in. @type {import("./plan.js").Rule} */
+      let rule;
       const Smart = (() => {
-        /** Highest to deepest: a close at or under one buys its share of the savings (the deepest it's under).
-         * @type {[string, number][]} */
-        const FLOORS = [["p95", 0.1], ["p98", 0.2], ["p99", 0.4], ["p99_5", 0.8], ["p99_9", 1]];
-        const young = "age_under_6m_mobile";
-        /** WAIT nothing, FLOOR a share of the savings, RETAKE all of them, DCA each saving as it comes. */
-        const WAIT = 0, FLOOR = 1, RETAKE = 2, DCA = 3;
-        let phase = new Uint8Array(), share = new Float64Array();
-        let high = new Float64Array(), highDay = new Int32Array(), began = new Int32Array();
-        let level = (/** @type {number} */ k, /** @type {number} */ d) => NaN;
-        let since = 0;
-
-        /** The plan's series, by `ask`. */
-        const read = (/** @type {(id: string) => Promise<{ start: number, data: (number | null)[] }>} */ ask) => Promise.all(
-          [...FLOORS.map(([p]) => `bedrock_mobile_supply_floor_${p}`), `${young}_capitalized_price`, `${young}_median_capitalized_price`].map(ask),
-        );
-        /** Once the prices are in. */
-        function prepare(/** @type {Awaited<ReturnType<typeof read>>} */ all) {
-          // The server publishes a series from the day it can say one (a floor, only once it has history to rank), so
-          // plans start once every one has begun. From then each is whole: a day missing would change the rule's answer.
-          since = Math.max(first, ...all.map((series) => series.start + series.data.findIndex((v) => v !== null)));
-          for (const series of all) {
-            if (series.start + series.data.length - 1 < last || series.data.slice(since - series.start).some((v) => v === null)) throw new Error("its series have days missing");
-          }
-          const at = (/** @type {number} */ k, /** @type {number} */ d) => /** @type {number} */ (all[k].data[d - all[k].start]);
-          const MEAN = FLOORS.length, MEDIAN = MEAN + 1;
-          phase = new Uint8Array(last + 1);
-          share = new Float64Array(last + 1);
-          high = new Float64Array(last + 1);
-          highDay = new Int32Array(last + 1);
-          began = new Int32Array(last + 1);
-          level = at;
-          let now = WAIT, top = 0, topDay = first;
-          for (let d = first; d <= last; d++) {
-            const p = price[d], record = d > first && p > top, was = now;
-            if (p > top) [top, topDay] = [p, d];
-            [high[d], highDay[d]] = [top, topDay];
-            if (record) now = WAIT;
-            else if (now === RETAKE) now = DCA;
-            else {
-              if (now === WAIT && d >= since && p <= at(0, d)) now = FLOOR;
-              if (now === FLOOR && p > Math.max(at(MEAN, d), at(MEDIAN, d))) now = RETAKE;
-            }
-            phase[d] = now;
-            began[d] = d === first || now !== was ? d : began[d - 1];
-            if (now === FLOOR) FLOORS.forEach(([, s], k) => p <= at(k, d) && (share[d] = s));
-          }
-        }
-
-        /** @returns {Stepper} */
-        function start(/** @type {Every} */ every, /** @type {number} */ amount) {
-          return {
-            put: 0,
-            coins: 0,
-            cash: 0,
-            buys: 0,
-            day(d, deposit) {
-              if (deposit) {
-                this.put += amount;
-                this.cash += amount;
-              }
-              const spend = Math.min(this.cash, phase[d] === FLOOR ? this.cash * share[d] : phase[d] === RETAKE ? this.cash : phase[d] === DCA && deposit ? amount : 0);
-              if (spend > 0) {
-                this.coins += spend / price[d];
-                this.cash -= spend;
-                this.buys++;
-              }
-            },
-          };
-        }
-
         /**
          * @param {{ cash: number, spend: number, amount: number, next: number, now: number }} plan
          * @returns {{ step: number, act: string, why: string, levels: [string, string, number][] }}
          */
         function today(d, plan) {
-          const p = price[d], line = Math.max(level(FLOORS.length, d), level(FLOORS.length + 1, d)), saved = usd(plan.cash);
+          const { began, high, highDay, level, phase } = rule, p = price[d], line = Math.max(level(FLOORS.length, d), level(FLOORS.length + 1, d)), saved = usd(plan.cash);
           const allTime = /** @type {[string, string, number]} */ (["Back to waiting", "if a day closes above the record", high[d]]);
           const allIn = /** @type {[string, string, number]} */ (["All in", "if a day closes above what young coins cost", line]);
           if (phase[d] === WAIT) {
@@ -2204,7 +2103,7 @@
           plan: "on the smart plan",
           fine: "The floors are the first five of Bedrock's seven, counted in coins: the prices at which a larger share of coins would be at a loss than at 95%, 98%, 99%, 99.5% and 99.9% of past blocks. Coins of an age that rarely moves count for less there (Coinflow's mobile weight). What young coins cost is their capitalized price, in which a coin that cost more weighs more, as an average and as a median. Every four-year smart plan begun on a month's first day in 2017 or later ended ahead of the plain plan. One begun earlier could end a little behind. A shorter one that ends in a bull run can end far behind, because its savings are still waiting for the next floor. All this is three cycles, seen in hindsight.",
         };
-        return { read, prepare, start, today, words, since: () => since };
+        return { today, words };
       })();
 
       $("steps").replaceChildren(...Smart.words.steps.map(([name, does]) => {
@@ -2213,21 +2112,6 @@
         return item;
       }));
 
-      function run(/** @type {number} */ from, /** @type {number} */ to, /** @type {Every} */ every, /** @type {number} */ amount, smartly = false) {
-        const n = to - from + 1, spent = new Float64Array(n), held = new Float64Array(n), cash = new Float64Array(n), days = buyDays(from, every);
-        const step = smartly ? Smart.start(every, amount) : plainly(amount);
-        let next = /** @type {number} */ (days.next().value);
-        for (let i = 0; i < n; i++) {
-          const saved = from + i === next;
-          step.day(from + i, saved);
-          if (saved) next = /** @type {number} */ (days.next().value);
-          spent[i] = step.put;
-          held[i] = step.coins;
-          cash[i] = step.cash;
-        }
-        return /** @type {Run} */ ({ from, to, every, amount, spent, held, cash, buys: step.buys });
-      }
-      const worthOf = (/** @type {Run} */ r, /** @type {number} */ i) => r.held[i] * price[r.from + i] + r.cash[i];
       const costOf = (/** @type {Run} */ r, /** @type {number} */ i) => (r.held[i] > 0 ? (r.spent[i] - r.cash[i]) / r.held[i] : NaN);
       /** Money-weighted. Null under a year (a few weeks' luck would look like a fortune); NaN past the range searched. */
       function yearlyOf(/** @type {Run} */ r, /** @type {number} */ i) {
@@ -2267,7 +2151,7 @@
         while (firstOf(start + cols + 1) - 1 <= last) cols++;
         const rows = cols, [cells, smartCells, edges] = [0, 1, 2].map(() => new Float64Array(cols * rows).fill(NaN));
         for (let s = 0; s < cols; s++) {
-          const from = firstOf(start + s), days = buyDays(from, every), plain = plainly(1), smarter = comparable ? Smart.start(every, 1) : null;
+          const from = firstOf(start + s), days = buyDays(from, every), plain = plainly(price, 1), smarter = comparable ? smartly(price, 1, rule) : null;
           let next = /** @type {number} */ (days.next().value), day = from;
           for (let d = 1; s + d <= cols; d++) {
             const end = firstOf(start + s + d) - 1;
@@ -2346,9 +2230,7 @@
 
       /** Linear for the value; log for the cost, as the price and a coin's cost span cents to tens of thousands of dollars. */
       const LOG = { value: false, cost: true };
-      const state = { amount: 100, every: /** @type {Every} */ ("week"), from: 0, to: 0, logs: { ...LOG }, view: /** @type {"value" | "cost"} */ ("value"), atlas: /** @type {"returns" | "edge"} */ ("returns") };
-      /** What a bare address opens on: the amount and schedule here, the last `years` years to the last day. */
-      const OPENING = { amount: state.amount, every: state.every, years: 4 };
+      const state = { amount: OPENING.amount, every: OPENING.every, from: 0, to: 0, logs: { ...LOG }, view: /** @type {"value" | "cost"} */ ("value"), atlas: /** @type {"returns" | "edge"} */ ("returns") };
       const logged = () => state.logs[state.view];
       /** @type {Run} */
       let plan;
@@ -2523,8 +2405,8 @@
       });
 
       function update() {
-        plan = run(state.from, state.to, state.every, state.amount);
-        smart = comparable ? run(state.from, state.to, state.every, state.amount, true) : null;
+        plan = run(price, state.from, state.to, state.every, state.amount);
+        smart = comparable ? run(price, state.from, state.to, state.every, state.amount, rule) : null;
         [lead, base] = smart ? [smart, plan] : [plan, null];
         writeAddress();
         fillForm();
@@ -2541,7 +2423,7 @@
         const open = last >= Math.floor((Date.now() - ORIGIN) / DAY), d = open ? last - 1 : last, from = state.from;
         let cash = 0, spend = 0;
         if (from <= d) {
-          const run1 = run(from, d, state.every, state.amount, true), n = d - from;
+          const run1 = run(price, from, d, state.every, state.amount, rule), n = d - from;
           spend = (run1.held[n] - (n ? run1.held[n - 1] : 0)) * price[d];
           cash = run1.cash[n] + spend;
         }
@@ -3181,7 +3063,7 @@
           const read = async (/** @type {string} */ id, /** @type {AbortSignal | undefined} */ signal = undefined) =>
             /** @type {{ start: number, data: (number | null)[] }} */ (await json(`/api/series/${id}/day1`, { signal }));
           // The smart plan's series only for it: a stalled answer never holds the plain calculator.
-          const signal = AbortSignal.timeout(8000), smart = Smart.read((id) => read(id, signal));
+          const signal = AbortSignal.timeout(8000), smart = Promise.all(SERIES.map((id) => read(id, signal)));
           smart.catch(() => {}); // (said below)
           const prices = await read("price");
           const data = prices.data, start = prices.start;
@@ -3191,10 +3073,10 @@
           last = start + data.length - 1;
           price = new Float64Array(last + 1);
           for (let day = first; day <= last; day++) price[day] = /** @type {number} */ (data[day - start]);
-          const why = await smart.then(Smart.prepare).then(() => "", (error) => (signal.aborted ? "Its series didn't answer in time." : error instanceof Error ? error.message : "Its series couldn't be read."));
+          const why = await smart.then((all) => { rule = ruleOf(price, first, last, all); }).then(() => "", (error) => (signal.aborted ? "Its series didn't answer in time." : error instanceof Error ? error.message : "Its series couldn't be read."));
           comparable = !why;
           // One first day for the whole page: every plan on it has both to compare.
-          if (comparable) first = Smart.since();
+          if (comparable) first = rule.since;
           $("smart-fine").textContent = Smart.words.fine;
           if (!comparable) {
             $("verdict").textContent = `Unavailable. ${why}`;

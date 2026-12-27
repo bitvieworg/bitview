@@ -2,8 +2,7 @@
 // Home: the sentences, the pictures as one comes to them, the arrows and keys, the way out and back; what runs by itself is hero.js's. What stands in the big place is page.js's; how it looks and moves is home.css's.
 import { always, tab } from "./store.js";
 import { hero } from "./hero.js";
-import { BIG, draw, got, view } from "./page.js";
-import { enliven } from "./living.js";
+import { BIG, draw, enliven, got, view } from "./page.js";
 
 const $ = (/** @type {string} */ s) => /** @type {HTMLElement} */ (document.querySelector(s)), all = (/** @type {string} */ s, from = /** @type {ParentNode} */ (document)) => /** @type {NodeListOf<HTMLElement>} */ (from.querySelectorAll(s));
 const big = $(".big"), shows = $(".shows"), under = $(".under"), reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -26,8 +25,8 @@ const tell = (/** @type {string} */ app) => { told.set(app, say(app)); };
 async function say(/** @type {string} */ app) {
   try {
     const { figures, sentence } = await import("./lines.js"); // (asked for with the first sentence: with its dozen modules it stood in the first picture's way)
-    const its = await figures(app), card = sentence(app, its), top = sentence(app, its, true);
-    for (const it of all(`[data-line="${app}"]`)) { const words = it.matches(".value") ? top : card; if (it.innerHTML !== words) it.innerHTML = words; }
+    const its = await figures(app), words = sentence(app, its);
+    for (const it of all(`[data-line="${app}"]`)) if (it.innerHTML !== words) it.innerHTML = words;
     got.set(app, its ?? null);
     for (const it of all(`[data-drawn="${app}"]`)) draw(it);
     for (const it of all(`[data-views][data-app="${app}"]`)) look(it);
@@ -46,7 +45,7 @@ function look(card) {
   const { app = "", view: was } = card.dataset, name = view(app), old = /** @type {HTMLElement} */ (card.querySelector("picture:last-of-type, :scope > img:last-of-type"));
   if (name === was) return;
   const as = (/** @type {string} */ text) => text.replace(new RegExp(`/${was}([^/?]*\\.webp)(\\?[^\\s",]*)?`, "g"), `/${name}$1`); // (its file, never a folder; and a version that was the other's)
-  card.dataset.view = name, card.dataset.again = as(card.dataset.again ?? "");
+  card.dataset.view = name;
   if (!card.matches(".on")) return void (old.outerHTML = as(old.outerHTML));
   old.insertAdjacentHTML("afterend", as(old.outerHTML));
   const next = /** @type {HTMLElement} */ (old.nextElementSibling), img = next.querySelector("img") ?? next;
@@ -64,7 +63,7 @@ async function squares() {
     squared.set(card, [closes, currentSrc]);
     card.querySelector(".over")?.remove();
     const canvas = document.createElement("canvas");
-    over({ place: card, img, name: "calendar", lives() {} }, [w, h], [0, 0, w, h], canvas);
+    over({ img }, [w, h], [0, 0, w, h], canvas);
     drawn(canvas, closes, w < h ? "tall" : "wide");
   }
 }
@@ -79,10 +78,10 @@ addEventListener("online", again);
 const comes = async (/** @type {HTMLElement} */ card) => {
   // (Its figures say which picture: they are waited for, a little, so that one is fetched and not two. Not on the first screen: there the one the page was written with comes at once.)
   if (card.dataset.views && stands) await Promise.race([told.get(card.dataset.app ?? ""), new Promise((done) => setTimeout(done, 1500))]);
-  const img = /** @type {HTMLImageElement} */ (card.querySelector("img")), there = () => img.complete && img.naturalWidth > 0, lives = () => { enliven(card); if (card.matches(".calendar")) squares().catch(() => {}); }; // (days that can't be read are its caption's to tell)
+  const img = /** @type {HTMLImageElement} */ (card.querySelector("img")), there = () => img.complete && img.naturalWidth > 0, lives = () => { if (!card.closest(".ten")) enliven(card); if (card.matches(".calendar")) squares().catch(() => {}); }; // (a picture with its number in it stands still; days that can't be read are its caption's to tell)
   card.classList.add("on");
   if (card.querySelector(".board")) flaps();
-  img.loading = "eager"; // (lazy until here: unseen, it would be fetched all the same)
+  for (const it of /** @type {NodeListOf<HTMLImageElement>} */ (card.querySelectorAll("img"))) it.loading = "eager"; // (lazy until here: unseen, it would be fetched all the same)
   img.addEventListener("error", () => { img.style.visibility = "hidden"; }); // (or its broken frame lay over the tiny copy)
   img.addEventListener("load", () => { img.style.visibility = ""; lives(); });
   if (there()) lives();
@@ -91,8 +90,10 @@ const comes = async (/** @type {HTMLElement} */ card) => {
 const near = new IntersectionObserver(async (rows) => {
   const come = rows.filter((it) => it.isIntersecting).map((it) => it.target), cards = come.flatMap((row) => [...all(".p", row)]), shown = cards.filter((it) => it.getBoundingClientRect().left < innerWidth);
   for (const row of come) if (near.unobserve(row), row.querySelector("h2 [data-line]")) told.has("price") || tell("price");
-  for (const some of [shown, cards.filter((it) => !shown.includes(it))]) {
-    for (const { dataset: { app = "" } } of some) told.has(app) || tell(app);
+  // (What shows of the uppermost first, alone: beside it the next row's large picture kept it waiting for 0.7 s on a slow line.)
+  const upper = shown.filter((it) => come[0].contains(it));
+  for (const some of [upper, shown.filter((it) => !upper.includes(it)), cards.filter((it) => !shown.includes(it))]) {
+    for (const it of some) { const { app = "", views } = it.dataset; if (views || it.querySelector("[data-line], [data-drawn]")) told.has(app) || tell(app); }
     await Promise.all(some.map(comes));
     first.resolve(null);
   }
@@ -134,26 +135,17 @@ addEventListener("keydown", (e) => {
   e.preventDefault();
 });
 
-// ── "Go back to": the apps last opened from here, newest first, once they fill a phone's row; but none that stands right beside it, in the big picture one comes to or in the next row. Written when one comes to the page, never when one comes back to it: it stands as it was left ──
+// ── What the page is left with. ("Go back to" is written as the page is read: scripts/home-begins.js) ──
 
 const KEY = "opened", opened = () => (always.get(KEY) ?? "").split(",").filter((app) => app && document.querySelector(`main .p[data-app="${CSS.escape(app)}"]`));
-/** An app's poster once more, small: its upright picture and its name. */
-function small(/** @type {string} */ app) {
-  const card = /** @type {HTMLElement} */ ($(`main .row:not(#again *) .p[data-app="${app}"]`).cloneNode(true)), [night, day] = (card.dataset.again ?? "").split(" ");
-  card.classList.remove("held"), card.removeAttribute("style"), card.querySelector(".t")?.remove(), card.querySelector(".n")?.remove(), card.querySelector(".over")?.remove();
-  /** @type {Element} */ (card.querySelector("picture, :scope > img")).outerHTML = day ? `<picture><source media="(prefers-color-scheme: light)" srcset="${day}"><img src="${night}" alt="" draggable="false"></picture>` : `<img src="${night}" alt="" draggable="false">`;
-  return `<li>${card.outerHTML}</li>`;
-}
-const beside = new Set([...all(".scene.front, #again + .row .p")].map((it) => it.dataset.app)), back = opened().filter((app) => !beside.has(app)).slice(0, 8);
-if (!left && back.length > 2) $("#again").innerHTML = `<section class="row small-again"><h2>Go back to</h2><ul>${back.map(small).join("")}</ul></section>`;
 // (Of the page itself alone: a card on its way to its app lies over it in a copy of all it stood in, grow.js.)
 addEventListener("pagehide", () => {
   const page = $("body > main"), lines = [...all("[data-line]", page)];
-  tab.set("home-place", JSON.stringify({ top: scrollY, lines: lines.map((it) => it.dataset.line).join(), said: lines.map((it) => it.innerHTML), along: [...all(".shows, .row ul", page)].map((it) => it.scrollLeft), again: $("#again").innerHTML.replace(/<button.*?<\/button>/g, "") }));
+  tab.set("home-place", JSON.stringify({ top: scrollY, lines: lines.map((it) => it.dataset.line).join(), said: lines.map((it) => it.innerHTML), along: [...all(".shows, .row ul", page)].map((it) => it.scrollLeft), again: [...all("#again .p", page)].map((it) => it.dataset.app) }));
 });
 
 arrows(big, shows, 1);
-/** @type {HTMLImageElement} */ (document.querySelector(".scene.front .pic img")).decode().catch(() => {}).then(() => { tell(BIG[0]); dress(); return first.promise; }).then(() => BIG.forEach((app) => told.has(app) || tell(app)));
+/** @type {HTMLImageElement} */ (document.querySelector(".scene.front .pic img")).decode().catch(() => {}).then(() => { dress(); return first.promise; }).then(() => BIG.forEach((app) => told.has(app) || tell(app))); // (its figure stands as last known: read anew only now, its modules kept the first row waiting)
 
 // ── A press answers in the next frame, and lets go when the finger turns out to swipe (the browser then cancels it) ──
 

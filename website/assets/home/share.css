@@ -88,11 +88,11 @@ body > :not(#share-card) {
 /* The ball to the left; the name in the sky, light as on Home, and the words in the ball's black on the bright band where sky meets water: on
    the orange above and below it neither black nor white reads well. (In the water the ball is small, and the sky dark further down.) */
 #share-card.never {
-  --poster: url("/assets/home/posters/never-gap.webp");
+  --poster: url("/assets/home/posters/never-wide.webp");
   --at: -980px 0; --wide: 2280px; --words: #120400; --face: var(--serif); --left: 726px; --room: 414px;
   --name: 126px; --tall: 72px; --lead: 209px; --leads: 138px; --figure: 356px; --large: 150px; --hang: -6px; --small: 40px; --line: 510px; --lines: 48px;
 
-  &.sunk { --poster: url("/assets/home/posters/sunk-gap.webp"); --at: -1030px -285px; --wide: 2754px; }
+  &.sunk { --poster: url("/assets/home/posters/sunk-wide.webp"); --at: -1030px -285px; --wide: 2754px; }
 }
 /* The three stacks to the left, the words over the open sea. */
 #share-card.miners {
@@ -103,7 +103,7 @@ body > :not(#share-card) {
 }
 /* The iceberg whole, to the right. Its figure stands on the water, beside the ice that does; the line goes on under it. */
 #share-card.exposed {
-  --poster: url("/assets/home/posters/exposed-wide.webp");
+  --poster: url("/assets/home/posters/exposed-broad.webp");
   --words: #031c3a; --face: Inter; --left: 60px; --room: 560px;
   --name: 42px; --tall: 86px; --figure: 140px; --large: 142px; --small: 44px; --line: 326px; --lines: 150px;
 

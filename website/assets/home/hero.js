@@ -1,7 +1,6 @@
 // @ts-check
 // The big place runs by itself, app after app, each for its turn (turn.js); a swipe comes at any time and begins the turn of the app it brings.
-import { BIG, sky, still, turned } from "./page.js";
-import { enliven } from "./living.js";
+import { BIG, enliven, pause, sky, still, turned } from "./page.js";
 import { broad, night, say, turn, unload, wanted } from "./turn.js";
 
 /** @param {HTMLElement} big @param {HTMLElement} under the strip of pills and the button @param {MediaQueryList} reduced @param {Promise<any>} first what must be there before the pictures beside the one in front are asked for (a swipe asks for them at once) */
@@ -126,7 +125,7 @@ export function hero(big, under, reduced, first) {
     const far = [...pills].map((pill) => { const { left, right } = pill.getBoundingClientRect(); return Math.abs(clientX - (left + right) / 2); }), i = far.indexOf(Math.min(...far));
     if (i !== front) show(i);
   });
-  button.addEventListener("click", () => { wanted.is = stands() ? "all" : "none"; go(); if (over && !stands()) next(); });
+  button.addEventListener("click", () => { wanted.is = stands() ? "all" : "none"; go(); pause(wanted.is === "none"); if (over && !stands()) next(); });
   // Whoever has touched the top leads it from then on: what they bring plays once, and nothing comes after it until they press Play.
   // (An arrow key too: home.js makes it a click on an arrow, wherever the keyboard stands.)
   for (const kind of ["pointerdown", "wheel", "click"]) for (const it of [big, strip]) it.addEventListener(kind, (/** @type {any} */ e) => {

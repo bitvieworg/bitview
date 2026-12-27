@@ -1,6 +1,6 @@
 // @ts-check
 // Studio's mixing desk: thirty channels, thirty months. The fader stands where the price stood that month, and its lamps play the same month's payments, day after day, a lamp for each 48,000.
-import { canvas, sheet } from "./living.js";
+import { over, sheet } from "./living.js";
 import boards from "./desk.json" with { type: "json" };
 const DAY = 1100, CHANNELS = 30;  // DAY: how long one plays, ms
 const level = (/** @type {number} */ day, /** @type {number} */ i) => boards.days.charCodeAt((day % 30) * CHANNELS + i) - 65;
@@ -9,7 +9,8 @@ const level = (/** @type {number} */ day, /** @type {number} */ i) => boards.day
 export default async function desk(poster) {
   const at = /** @type {Record<string, any>} */ (boards.studio)[poster.name];
   if (!at) return;
-  const lamps = await sheet(`${poster.name}-lamps.webp`), [x, y, w] = at.box, scale = lamps.naturalWidth / w, half = lamps.naturalHeight / 2, p = at.plane, g = canvas(poster, at.size, at.box, scale);
+  const lamps = await sheet(`${poster.name}-lamps.webp`), [x, y, w] = at.box, scale = lamps.naturalWidth / w, half = lamps.naturalHeight / 2, p = at.plane, c = document.createElement("canvas"), g = /** @type {CanvasRenderingContext2D} */ (c.getContext("2d"));
+  c.width = Math.round(w * scale); c.height = Math.round(at.box[3] * scale); over(poster, at.size, at.box, c);
   const shown = Array.from({ length: CHANNELS }, (_, i) => level(0, i));
   let runs = 0, played = 0, last = 0;
   /** Channel i's lamp k in the canvas, between the lamps at the halves. @param {number} i @param {number} k @returns {[number, number]} */

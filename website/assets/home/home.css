@@ -45,6 +45,7 @@
   --peek: 72px;
   --tall: max(var(--least), 100svh - var(--dot) - var(--apart) - var(--head) - var(--by) - var(--peek));
   --words: 540px;
+  --fig: min(2.75rem, 11vw);
   --two-lines: 22.5rem;
   --art: 306px;
   --art-high: 96px;
@@ -68,9 +69,9 @@
   --ease: cubic-bezier(.23, 1, .32, 1);
 }
 /* (On a big window the big picture's words are half as large again.) */
-@media (width >= 1200px) and (height >= 700px) { :root { --art: 460px; --art-high: 144px; --words: 720px; --two-lines: 31rem; --say: var(--plain) 1.5rem/2rem var(--sans); --dot: 9px; --dot-front: 56px; } }
+@media (width >= 1200px) and (height >= 700px) { :root { --art: 460px; --art-high: 144px; --words: 720px; --two-lines: 31rem; --say: var(--plain) 1.5rem/2rem var(--sans); --dot: 9px; --dot-front: 56px; --fig: 3.75rem; } }
 /* (On a low wide one the names are smaller, clear of the pictures beside them.) */
-@media (min-aspect-ratio: 1.2) and (height < 600px) { :root { --art: 250px; --art-high: 80px; } }
+@media (min-aspect-ratio: 1.2) and (height < 600px) { :root { --art: 250px; --art-high: 80px; --fig: 2.25rem; } }
 /* (On a short upright screen, the shut Duo, the picture keeps its place over the name before the row's lines get theirs.) */
 @media (orientation: portrait) { :root { --least: max(min(28rem - 188px, 100svh), min(82vw, 56svh, 20rem)); } }
 /* (The six groups' names: read at one glance down the page.) */
@@ -187,9 +188,9 @@ body:has(header .held) .brand { opacity: var(--dimmed); }
 .opens svg { height: calc(var(--touch) * .36); translate: 6%; }
 .held .opens { scale: var(--pressed); }
 :is(footer, .under, .every) .held, .arrow.held { opacity: var(--dimmed); }
-.show .value { grid-column: 1 / -1; font: var(--say); max-width: var(--two-lines); min-height: 2lh; }
+/* (The figure beside its words, two lines of them: as high as the two lines alone, so the name stands where it stood.) */
+.show .value { grid-column: 1 / -1; display: flex; align-items: center; gap: .75rem; font: var(--say); max-width: var(--two-lines); height: 2lh; }
 .value { display: block; text-wrap: balance; font-variant-numeric: tabular-nums; }
-.value b { font-weight: var(--strong); }
 /* A window as low as a card on another site: the name gives way to its sentence, then the logo goes. (No height asked for here or below lies between a screen's two, with Safari's bar and without: nothing may change size when it goes.) */
 @media (height < 300px) { .show h2 svg { zoom: .55; } }
 @media (height < 200px) { .top { display: none; } }
@@ -208,7 +209,7 @@ body:has(header .held) .brand { opacity: var(--dimmed); }
 
 /* A row: its name, and its apps side by side. How wide a poster is, and how high for that, is `--poster` and `--shape`: scripts/home-rows.mjs reckons both for each width of the page, so that the next one is always cut. */
 .row { --above: var(--between); --room: calc(100vw - env(safe-area-inset-right) - var(--left)); position: relative; padding-top: var(--above); }
-#again .row, #again:empty + .row { --above: calc(var(--dot) + var(--apart)); }
+#again .row, #again:empty ~ .row:nth-child(1 of .row) { --above: calc(var(--dot) + var(--apart)); }
 .row h2 { padding: 0 var(--right) var(--by) var(--left); font: var(--title); letter-spacing: var(--tight); text-wrap: balance; font-variant-numeric: tabular-nums; }
 .row ul { display: flex; gap: var(--gutter); overflow-x: auto; overscroll-behavior-x: contain; margin-top: calc(-2 * var(--ring)); padding: calc(2 * var(--ring)) var(--right) 0 var(--left); scroll-padding: 0 var(--right) 0 var(--left); scroll-snap-type: x mandatory; scrollbar-width: none; }
 .row li { flex: none; width: var(--poster); scroll-snap-align: start; }
@@ -223,7 +224,7 @@ body:has(header .held) .brand { opacity: var(--dimmed); }
 .whole .p::after { content: none; }
 
 /* A poster: the picture, and in it its app's name and one sentence with today's figure. Its place (--x --y --w --h) is reckoned in scripts/home-rows.mjs: what must be seen stands clear of the name, and round the picture its own colour goes on (--sky, --foot). */
-.p { position: relative; display: block; aspect-ratio: var(--shape); overflow: clip; container-type: size; border-radius: var(--round); color: #fff; background: linear-gradient(var(--sky, var(--foot)) 50%, var(--foot) 50%); transition: scale var(--slow) var(--ease); }
+.p { position: relative; display: block; aspect-ratio: var(--shape); overflow: clip; container-type: size; border-radius: var(--round); color: #fff; background: linear-gradient(var(--sky, var(--foot)) calc(100% * (var(--y, 0) + var(--h, 1) / 2)), var(--foot) 0); transition: scale var(--slow) var(--ease); }
 .p::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 var(--hair) var(--edge); pointer-events: none; }
 .p:not(.day, .pale, .lit) { color-scheme: dark; }
 .p.day { color: light-dark(#0c0d10, #fff); }
@@ -234,28 +235,49 @@ body:has(header .held) .brand { opacity: var(--dimmed); }
 /* (The picture itself at 16 points across, inside the page: its place is never empty.) */
 .t { background: var(--t) 50% / 100% 100%; }
 @media (prefers-color-scheme: light) { .t { background-image: var(--tl, var(--t)); } }
-@media (scripting: enabled) { .p:not(.on) :is(img, .board, .flag) { display: none; } }
+@media (scripting: enabled) { .p:not(.on) :is(img, .board, .flag, .rank) { display: none; } }
 /* (On a layer of its own: as the grown card goes, Safari draws what lay under it anew, and its flaps stood empty for a frame, each time.) */
 .board { will-change: transform; }
-/* (Every sentence ends as far above the poster's foot, its name right over it; and a name stands as far from the right side as from the left.) */
-.w { --edge: clamp(14px, 6cqw, 20px); position: absolute; z-index: 0; inset: auto 0 0; display: grid; gap: clamp(10px, 5.4cqw, 18px); justify-items: start; padding: 0 var(--edge) clamp(12px, 5.5cqw, 24px); }
-/* (From the foot of its letters: what hangs under them, a p or a g, moves no sentence.) */
-.w svg { --most: 100%; --wide: calc(var(--name, 1) * min(var(--most), var(--r) * 15cqh, var(--r) * 110px)); display: block; width: var(--wide); margin-bottom: calc(-1 * var(--under, 0) * var(--wide)); height: auto; stroke: none; }
-@container (aspect-ratio > 5/4) { .w svg { --most: 60%; } }
-.n { margin-right: calc(10px - var(--edge)); font-size: clamp(13px, 4.6cqw, 18px); line-height: 1.25; text-wrap: balance; }
-.n b { font-weight: var(--strong); }
+/* The words of a poster: its name in its own letters and size, then the figure, then what the figure is. How large the figure is and whether its words stand under it or beside it is each poster's own (scripts/home-rows.mjs), in shares of it. */
+.w { --edge: clamp(14px, 6cqw, 20px); position: absolute; z-index: 0; inset: auto 0 0; display: grid; justify-items: start; padding: 0 var(--edge) clamp(12px, 5.5cqw, 24px); }
+/* (From the foot of its letters: what hangs under them, a p or a g, moves no figure.) */
+/* (Beside a picture that fills the right of a wide card the words keep to the left: --column, scripts/home-rows.mjs.) */
+.w > :is(svg, .n) { max-width: calc(var(--column, 100cqw) - var(--edge)); }
+.w svg { --wide: min(100%, var(--r) * var(--name-high)); display: block; width: var(--wide); margin-bottom: calc(clamp(8px, 5.4cqw, 16px) - var(--under, 0) * var(--wide)); height: auto; stroke: none; }
+.n { display: var(--as, block); align-items: center; gap: 12px; margin-right: calc(10px - var(--edge)); font-size: var(--size); line-height: 1.25; text-wrap: balance; font-variant-numeric: tabular-nums; }
+.n b, .value b { display: block; font-size: var(--fig); line-height: 1.02; margin-bottom: 2px; font-weight: var(--strong); letter-spacing: -.025em; white-space: nowrap; }
+.n strong { font-weight: var(--strong); }
+.n small, .value small { font-size: max(.46em, 13px); letter-spacing: 0; }
 /* (Behind the words the picture calms down into its own ground.) */
 .w::before { content: ""; position: absolute; z-index: -1; inset: -12px auto 0 0; width: calc(100% * var(--veil, 1)); background: linear-gradient(transparent, color-mix(in srgb, var(--foot) 60%, transparent) 30%, color-mix(in srgb, var(--foot) 92%, transparent) 75%); mask: linear-gradient(to right, #000 calc(100% - 100% * (1 - var(--veil, 1))), transparent); }
-.gain-loss .w::before { inset-block-start: -32px; }
 .lit .w svg { color-scheme: dark; }
 .whole .w { padding-left: var(--left); }
-.gain-loss svg path { fill: currentColor !important; }
-:is(.exposed, .studio) svg use { fill: currentColor !important; stroke: none !important; clip-path: none; }
-.studio svg rect { display: none; }
+/* (Wide, Miners' stacks fill the left: its words stand over the open water.) */
+@media (min-width: 900px) { .whole .miners .w { left: 72%; padding-left: 0; } .whole .miners .w::before { content: none; } .whole .miners .w svg { --wide: calc(var(--r) * var(--name-high)); } }
+/* (By the drawing's own name: Chromium finds nothing of the card in a copy of it.) */
+:is(#name-exposed, #name-studio) use { fill: currentColor !important; stroke: none !important; clip-path: none; }
+#name-studio rect { display: none; }
 /* Any second now: its name stands in the eclipse, as on its page. */
 .p .sun { position: absolute; left: calc(100% * var(--sx)); top: calc(100% * var(--sy)); width: calc(100% * var(--sw)); height: auto; translate: -50% -50%; stroke: none; }
 /* Those to go back to: small, with their name alone. */
-#again .n, #again .w::before { display: none; }
+.small-again .w::before { display: none; }
+.small-again .w svg { --wide: min(100%, var(--r) * 15cqh); max-width: none; margin-bottom: 0; }
+/* The first ten: each number stands in its picture's own space, behind what is in front there (scripts/home-pictures.mjs), where scripts/home-rows.mjs puts it (--nx --ny --nh). */
+.ten { --shape: 2/3; --poster: max(136px, min((var(--room) - 40px) / 2.35, 212px)); }
+.ten .w::before { display: none; }
+.ten .w svg { --wide: min(100%, var(--r) * 13cqh); max-width: none; margin-bottom: 0; }
+.rank img { position: absolute; left: var(--nx); top: var(--ny); height: var(--nh); }
+/* (Trail's picture is pale by day: its number has an ink for each.) */
+@media (prefers-color-scheme: light) { .rank img:not(:last-child) { display: none; } }
+@media (prefers-color-scheme: dark) { .rank img + img { display: none; } }
+/* Miners' three largest groups under its words, each with a square in its stack's colour. (On the picture two of the three stacks are narrower than a name on a phone.) */
+.pins { display: flex; flex-wrap: wrap; gap: 2px 14px; padding-top: 8px; font: var(--plain) var(--pin, 13px)/1.4 var(--sans); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pins i { font-style: normal; }
+.pins i::before { content: ""; display: inline-block; width: .7em; height: .7em; margin-right: .4em; border-radius: 2px; background: var(--stack); }
+.pins b { margin-left: .35em; font-weight: var(--strong); }
+.pins i:nth-child(1) { --stack: #e8691d; } .pins i:nth-child(2) { --stack: #2fa35c; } .pins i:nth-child(3) { --stack: #7584ee; }
+/* Rate's figure is on its board: under the name it is only heard. */
+.rate .n b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* An arrow at each side, for a mouse: the whole margin is its button, so it covers no word and can't be missed. */
 .arrow { display: none; }
@@ -272,6 +294,8 @@ body:has(header .held) .brand { opacity: var(--dimmed); }
   .row > .arrow { bottom: 0; height: calc(100% - var(--above) - var(--title-high, var(--head)) - var(--by)); }
   /* (Under its arrows a row fades by itself, whatever ground it is on. Only a cut card is ever there: the first and the last stop at the margin.) */
   .row ul { mask: var(--cut); }
+  /* (Under a picture over the whole width, only as high as its posters.) */
+  .pairs:has(.whole) > .arrow { height: calc(var(--poster) * var(--hi)); }
   .arrow svg { height: calc(var(--touch) * .6); transition: stroke-width var(--quick) var(--ease); }
   /* (On the page's own ground, so it reads on whatever poster is cut under it.) */
   .row > .arrow svg { width: calc(var(--touch) * .8); height: calc(var(--touch) * .8); padding: calc(var(--touch) * .2); border-radius: var(--disc); background: var(--ground); }
@@ -279,20 +303,19 @@ body:has(header .held) .brand { opacity: var(--dimmed); }
   .arrow:disabled { visibility: hidden; }
 }
 
-/* Every app from A to Z: a letter in grey, then each name with its question, all in one face. As large as "Any second now" has room on one line in the narrowest column; every row is as high, but where a mouse's wider margins (640 to 715px) or larger text put a name or its question on two lines. Read down its columns; no letter is parted from its apps. */
-.every { --of: 1; --name: 2.125rem; padding: var(--between) var(--right) 0 var(--left); }
+/* Every app from A to Z: a letter in grey, then its apps' names, nothing else, each a thumb high. Two columns on the narrowest phone: "Any second now" and its letter have room there. Read down the columns; no letter is parted from its apps. */
+.every { --of: 2; --name: 1.1875rem; padding: var(--between) var(--right) 0 var(--left); }
 /* (Which letters begin a column, for each number of them, is reckoned as the page is written.) */
-@media (640px <= width < 1100px) { .every { --of: 2; } [data-begins~="2"] { break-before: column; } }
-@media (1100px <= width < 1400px) { .every { --of: 3; } [data-begins~="3"] { break-before: column; } }
-@media (width >= 1400px) { .every { --of: 4; } [data-begins~="4"] { break-before: column; } }
+@media (width < 600px) { [data-begins~="2"] { break-before: column; } }
+@media (width >= 600px) { .every { --of: 3; --name: 1.375rem; } }
+@media (600px <= width < 900px) { [data-begins~="3"] { break-before: column; } }
+@media (900px <= width < 1200px) { .every { --of: 4; } [data-begins~="4"] { break-before: column; } }
+@media (width >= 1200px) { .every { --of: 6; } [data-begins~="6"] { break-before: column; } }
 .every h2 { padding-bottom: var(--by); font: var(--title); letter-spacing: var(--tight); }
-.letters { columns: var(--of); column-gap: var(--apart); }
-.letters section { display: grid; grid-template-columns: 2.75rem minmax(0, 1fr); align-items: first baseline; break-inside: avoid; padding-bottom: var(--apart); }
-.letters :is(h3, strong) { font: var(--plain) var(--name)/1.15 var(--sans); letter-spacing: var(--tighter); overflow-wrap: anywhere; }
+.letters { columns: var(--of); column-gap: var(--by); }
+.letters section { display: grid; align-items: start; grid-template-columns: 1.625rem minmax(0, 1fr); break-inside: avoid; padding-bottom: calc(var(--touch) * .35); }
+.letters :is(h3, a) { display: flex; align-items: center; min-height: var(--touch); font: var(--plain) var(--name)/1.15 var(--sans); letter-spacing: var(--tight); }
 .letters h3 { color: color-mix(in srgb, var(--ink) 46%, transparent); }
-.letters a { display: block; padding: var(--by) 0 var(--near); }
-.letters :is(strong, span) { display: block; }
-.letters span { margin-top: 3px; font: var(--line-says); }
 
 /* The end: the names of all that isn't an app, quiet and in groups, then the page's own name, the only large thing here. */
 footer { position: relative; background: var(--ground); padding: calc(2 * var(--between)) var(--right) var(--between) var(--left); }
@@ -322,14 +345,13 @@ header a:focus-visible { outline: none; }
 body:has(header a:focus-visible) .big .brand { border-radius: var(--round); outline: var(--ring) solid var(--ink); outline-offset: var(--ring); }
 .arrow:focus-visible { outline-offset: calc(-2 * var(--ring)); }
 
-/* Hourglass's sand: a strip of thirty pictures the browser slides by itself while the app has its turn. Its place is a share of the picture's width, --d, which fills its room by width or by height
-   as `cover` does; --from is where the picture's top is. (The shares: the neck, the heap's tip and the strip's width as posters/draw.js has them.) */
+/* What lies on a picture of the top finds its place by that picture's width, --d, which fills its room by width or by height as `cover` does; --from is where the picture's top is. */
 .pic { container-type: size; }
 .disc { --d: max(100cqw, 100cqh * 2 / 3); --from: calc((100cqh - var(--d) * 1.5) * var(--up)); }
 /* (The whole glass, between the logo and the name, or beside them where there is room, as large as that leaves it: its ground is one colour, which goes on around it.) */
 [data-app=hourglass] > .pic { background: light-dark(#3078cf, #1a2234); }
-[data-app=hourglass] > .pic :is(picture img, .sand) { --from: 1.25rem; --middle: 50cqw; --d: min(100cqw, (100cqh - 11.25rem) / 1.07); }
-@media (min-aspect-ratio: 1.2) { [data-app=hourglass] > .pic :is(picture img, .sand) { --middle: 71cqw; --d: calc((100cqh - 6rem) / 1.07); } }
+[data-app=hourglass] > .pic picture img { --from: 1.25rem; --middle: 50cqw; --d: min(100cqw, (100cqh - 11.25rem) / 1.07); }
+@media (min-aspect-ratio: 1.2) { [data-app=hourglass] > .pic picture img { --middle: 71cqw; --d: calc((100cqh - 6rem) / 1.07); } }
 [data-app=hourglass] > .pic picture img { inset: var(--from) auto auto calc(var(--middle) - var(--d) / 2); width: var(--d); height: auto; aspect-ratio: 2 / 3; mask: linear-gradient(90deg, #000 76%, transparent 97%); }
 /* (The receipt torn off under the logo's line, as large as there is room down to the name. Its ground is one colour, which goes on around it.) */
 [data-app=oops] > .pic { background: var(--foot); }
@@ -337,10 +359,6 @@ body:has(header a:focus-visible) .big .brand { border-radius: var(--round); outl
   [data-app=oops] > .pic picture img { --d: clamp(78cqw, (100cqh - 13rem) / .76, 100cqw); --torn: calc(var(--d) * .1125); inset: calc(3.125rem - var(--torn)) 0 auto auto; width: var(--d); height: auto; aspect-ratio: 2 / 3;
     mask: linear-gradient(90deg, transparent, #000 14%), conic-gradient(from 135deg at top, #000 90deg, transparent 0) 100% var(--torn) / 8px 4px repeat-x, linear-gradient(#000 0 0) 0 calc(var(--torn) + 4px) no-repeat; mask-composite: intersect, add; }
 }
-.sand { position: absolute; left: var(--middle); top: calc(var(--from) + var(--d) * .57726); width: calc(var(--d) * .0164); height: calc(var(--d) * .13268); translate: -50%; overflow: hidden; }
-.pic .sand img { inset: 0 auto auto 0; width: 3000%; height: auto; aspect-ratio: 1680 / 476; max-width: none; animation: falls .5s steps(30) infinite paused; }
-.pic.pours .sand img { animation-play-state: running; }
-@keyframes falls { to { translate: -100%; } }
 @media (min-aspect-ratio: 1.2) {
   .disc { --d: max(100cqw, 100cqh * 16 / 9); --from: calc((100cqh - var(--d) * 9 / 16) * var(--up)); }
 }

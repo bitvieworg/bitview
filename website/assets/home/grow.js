@@ -89,7 +89,7 @@ function lift(card) {
   box.className = "grow"; box.inert = true; box.style.opacity = ".001"; box.style.top = `${scrollY}px`;
   box.innerHTML = '<div class="dim"></div><div class="cut"><b></b><div class="lies"></div><i></i></div><div class="said"></div><div class="there"><i class="poster"></i></div>';
   const [dim, cut, said, there] = /** @type {HTMLElement[]} */ ([...box.children]), [above, pic, veil] = /** @type {HTMLElement[]} */ ([...cut.children]), c = card.getBoundingClientRect(), f = frame.getBoundingClientRect(), w = card.offsetWidth, h = card.offsetHeight;
-  if (!top) said.append(again(card, (it) => { it.querySelectorAll("img, .t, .over, .board, .flag").forEach((x) => x.remove()); it.style.cssText = `position:absolute;top:0;left:0;width:${w}px;height:${h}px;max-width:none;scale:none`; })); // (pressed, as the card is, its copy would be made smaller twice)
+  if (!top) said.append(again(card, (it) => { it.querySelectorAll("img:not(.rank img), .t, .over, .board, .flag").forEach((x) => x.remove()); it.style.cssText = `position:absolute;top:0;left:0;width:${w}px;height:${h}px;max-width:none;scale:none`; })); // (pressed, as the card is, its copy would be made smaller twice)
   document.body.append(box);
   // Where all of it is: the frame (f), the card (c), the picture as it lies in the frame, and the screen (o), W by H; up: how far that begins above the page's top edge.
   if (lands) there.classList.add(`${card.dataset.lies}-lies`);
@@ -246,6 +246,7 @@ let comes;
 // (Back by a swipe has no transition: WebKit and Chromium leave it out where they have moved the page themselves. Under the finger lay Home as it was left, this picture.)
 addEventListener("pagereveal", (e) => { slid = !e.viewTransition; if (!now || now.lands) return skip(e.viewTransition); comes = e.viewTransition?.finished; });
 addEventListener("pageshow", (e) => {
+  if (e.persisted) gone = false;
   if (!now || !e.persisted) return;
   now.runs.forEach((r) => r.cancel()); now.runs = []; now.from = { at: 1, speed: 0 };
   if (still.matches) return rest();

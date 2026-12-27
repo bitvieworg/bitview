@@ -3,7 +3,7 @@
 // what it is. The same files and the same figures as Home's (posters/, titles/, lines.js), a blog post's pencils drawn to its numbers (pencils/); how each lies is share.css. Loaded only
 // where a card is made (data-card, docs/share-cards.md): a visitor's page never asks for it.
 import { dollars } from "/gain-loss/words.js";
-import { figures } from "./lines.js";
+import { figures, plan } from "./lines.js";
 import look from "./share.css" with { type: "css" };
 
 /**
@@ -22,13 +22,13 @@ const CARDS = {
   miners: async () => { const got = await figures("miners"); return got && { figure: got[1], line: `of the week’s new bitcoin came from ${got[0]}` }; },
   exposed: async () => { const got = await figures("exposed"); return got && { figure: got[0], line: "of all bitcoin could be stolen by a future quantum computer" }; },
   // (The first line's worst miss, its score on the page: at one of the lows, nearer at the others, so "a crash low". Said as how far off, not how close: that read as a signal to buy on.)
-  bottoms: async () => { const got = await figures("bottoms"); return got && { lead: `Even the best of ${got[2]} signals missed a Bitcoin crash low by`, figure: got[0] }; },
+  bottoms: async () => { const got = await figures("bottoms"); return got && { lead: `Even the best of ${got[1]} signals missed a Bitcoin crash low by`, figure: got[0] }; },
   // (What has been, between two years: a growth a year alone reads as a promise.)
   growth: async () => { const got = await figures("growth"), year = new Date().getUTCFullYear(); return got && { lead: `Bitcoin’s lows ${got[0].startsWith("-") ? "fell" : "rose"}`, figure: got[0].replace("-", ""), line: `a year from ${year - 4} to ${year}` }; },
-  midlines: async () => { const got = await figures("midlines"); if (!got) return null; const [far, side = "off"] = got[0] === "right on" ? ["0.0%"] : got[0].split(" "); return { lead: "Bitcoin is", figure: far, line: `${side} ${got[1] === "the middle price paid" ? "the middle price people paid for it" : "the price it has stayed closest to"}` }; },
+  midlines: async () => { const got = await figures("midlines"); if (!got) return null; const [, way, line, far] = got; return { lead: "Bitcoin is", figure: far, line: `${far === "0.0%" ? "off" : way} ${line === "the middle price paid" ? "the middle price people paid for it" : "the price it has stayed closest to"}` }; },
   pendulum: async () => { const got = await figures("pendulum"); return got && { figure: `${got[0]}/100`, line: "is the mood of Bitcoin’s market: 0\u00a0for\u00a0fear, 100\u00a0for\u00a0hope" }; },
   // (The page's own opening plan, not Home's plain one: who came for another figure than the page's large one trusted it less. With what went in, so that it says no more than what happened. "Mostly when bitcoin was low" is its rule: more than half of the four years' dollars, 54% on 26 December 2026, bought on 24 days that closed at or under one of Bedrock's floors, about half off the record before or more.)
-  stack: async (plan) => { const { worth, spent } = /** @type {Plan} */ (plan); return { lead: "$100 a week for four years, much of it held back for bitcoin’s big drops, is now worth", figure: worth, line: `${spent} went in` }; },
+  stack: async (own) => { const { worth, spent } = /** @type {Plan} */ (own); return { lead: `${plan("four", "bitcoin’s big")}, is now worth`, figure: worth, line: `${spent} went in` }; },
   // (The larger of the two leads, and the hill and the crater are drawn to them.)
   "gain-loss": async () => { const got = await figures("gain-loss"); if (!got) return null; const [gained, lost, view] = got, [more, less] = [{ sum: gained, way: "gained" }, { sum: lost, way: "lost" }].sort((a, b) => b.sum - a.sum); return { figure: dollars(more.sum), line: `${more.way} in a day by bitcoins that moved. Others ${less.way} ${dollars(less.sum)}`, view }; },
   // (Counted in its own list of charts, which it makes from what the server has.)

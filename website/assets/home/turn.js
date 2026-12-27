@@ -9,8 +9,8 @@ export const PICTURE = 4000, RUSH = 300;
 const ALONE = 6000, PATIENCE = 2000;
 /** How long a poster that lives has (living.js), in ms: Never one round of its water and a little. @type {Record<string, number>} */
 const LIVES = { never: 10000 };
-/** Each film by its picture's name (`view`), its seconds: one that can't be had is taken out. @type {Map<string, number>} */
-const films = new Map(Object.entries(PLACES).flatMap(([app, { film, views }]) => (film ? (views ? Object.values(views) : [app]).map((name) => /** @type {[string, number]} */ ([name, film])) : [])));
+/** Each film by its app, its seconds: one that can't be had is taken out. @type {Map<string, number>} */
+const films = new Map(Object.entries(PLACES).flatMap(([app, { film }]) => (film ? [/** @type {[string, number]} */ ([app, film])] : [])));
 /** What an app's film goes by: another light or another shape is another film. */
 export const night = matchMedia("(prefers-color-scheme: dark)"), broad = matchMedia("(min-aspect-ratio: 1.2)");
 /** (Who saves data gets pictures; so does a phone saving its battery, which refuses the first film.) */
