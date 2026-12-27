@@ -233,6 +233,7 @@ addEventListener("keydown", (e) => {
 
 /** The last 24 hours first, from a few figures, then all days under them; an address that names a day or a part shows it once all are there. Nothing on the first screen can be pressed before that. */
 async function start() {
+  if ("card" in document.documentElement.dataset) { await (await import("/assets/home/share.js")).share("gain-loss"); document.documentElement.removeAttribute("data-drawing"); return; }
   const asked = location.pathname + location.search !== "/gain-loss/", live = newest(), says = (/** @type {string} */ words, failed = false) => { $(waits() ? "h1" : ".below p").textContent = words; for (const b of again) b.hidden = !failed; };
   document.documentElement.dataset.drawing = ""; pick.inert = week.inert = true; ground(); says("Reading every day since 2010…");
   try {

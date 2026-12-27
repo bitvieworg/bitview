@@ -30,7 +30,7 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:type" content="image/jpeg" />
-    <meta property="og:image:alt" content="Midlines: how far Bitcoin is from the line its price has stayed closest to since 2017, and that gap day by day" />
+    <meta property="og:image:alt" content="Midlines: a car's lights weaving about the middle line of a road at night, and how far Bitcoin is from the middle price people paid" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/svg+xml" href="/assets/favicon/favicon.svg" />
     <link rel="preload" href="/assets/fonts/InterVariable.first.woff2" as="font" type="font/woff2" crossorigin />
@@ -584,20 +584,9 @@
         #every-line > .field { flex: 1; height: auto; min-height: 0; }
       }
 
-      /* Its share card (scripts/home.mjs sets data-card): its name, today's gap in large type and the gap itself since 2017
-         across the card; the zoom, the brand, the price's pane, the tags and the small print off. */
+      /* Its share card (scripts/home.mjs sets data-card): its picture on Home, with how far the price is from the middle price (assets/home/share.js). */
       [data-card] {
-        --card: own;
-        --card-dated: yes;
-        .hero { grid-template: "bar" auto "answer" auto "chart" minmax(0, 1fr) / 1fr; height: 630px; padding: 0 0 24px; }
-        .brand, .spans { display: none; }
-        .bar { padding: 48px 0 0 60px; }
-        .app { margin: 0; padding: 0; border: 0; font-size: 64px; }
-        .answer { display: block; padding: 24px 60px 0; }
-        .lead { font-size: 34px; line-height: 1.25; }
-        .big { font-size: 112px; }
-        .what { max-width: none; min-height: 0; margin: 8px 0 0; font-size: 34px; line-height: 1.25; }
-        .hero .chart { margin: 20px 52px 0 0; }
+        --card: own; --card-dated: yes;
       }
     </style>
     <script>

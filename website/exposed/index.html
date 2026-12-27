@@ -39,7 +39,7 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:type" content="image/jpeg" />
-    <meta property="og:image:alt" content="Exposed: the bitcoin whose public key is already on the chain, first in line if a quantum computer, or a new shortcut for ordinary ones, breaks its signatures, by kind" />
+    <meta property="og:image:alt" content="Exposed: an iceberg, the part above the water the share of all bitcoin a future quantum computer could steal" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/svg+xml" href="/assets/favicon/favicon.svg" />
     <link rel="preload" href="/assets/fonts/InterVariable.first.woff2" as="font" type="font/woff2" crossorigin />
@@ -1150,24 +1150,9 @@
         .first { display: contents; }
         .top .sea { grid-area: sea; height: clamp(264px, 100svh - 330px, 420px); }
       }
-      /* Its share card (scripts/home.mjs sets data-card): its name, the figure and what it means over the sea of exposed and
-         hidden coins, large enough to read in a feed (the chart's words too, labelSize); the rest off. */
+      /* Its share card (scripts/home.mjs sets data-card): its picture on Home, with today's share (assets/home/share.js). */
       [data-card] {
-        --card: own;
-        --card-dated: yes;
-        /* (Named by id where the page gives one a display of its own, which a :not() list can't outrank.) */
-        header, #block, #hue, .herokey, .data, .after, .check, main > :not(.top) { display: none; }
-        main { max-width: none; padding: 40px 60px 0; }
-        .top { display: block; }
-        h1 { font-size: 64px; }
-        .big { margin-top: 20px; font-size: 100px; }
-        .share { min-height: 0; max-width: none; margin-top: 16px; font-size: 32px; line-height: 1.2; }
-        /* (The change under the sentence plain text, nothing on a card is clicked.) */
-        .share a { text-decoration: none; }
-        .share .down { display: none; }
-        .ways { font-size: 32px; line-height: 40px; }
-        .first { display: block; min-height: 0; }
-        .top .sea { margin-top: 24px; height: 200px; }
+        --card: own; --card-dated: yes;
       }
       /* The tracked charts' rows and lists. */
       .chain { height: 130px; margin-top: 4px; overflow: visible; user-select: none; -webkit-user-select: none; }
@@ -1446,7 +1431,7 @@
         <div class="lede">
           <div class="title"><h1 id="top">Exposed</h1><p id="block" class="room"><span id="blocksays">&nbsp;</span><span data-room="Sep 00, 0000, 00:00 UTC · block 000,000"></span></p></div>
           <p class="big" id="big">&nbsp;</p>
-          <p class="share room"><span id="share">&nbsp;</span><span><b data-room="00.0%"></b><span data-room=" of all bitcoin, $000B, is "></span><b class="x" data-room="exposed"></b><span data-room=" to a future quantum computer. "></span><a><span><span data-room="0.00M fewer BTC exposed than 30 days ago, "></span><span class="rank"><span data-room="the biggest 30-&NoBreak;day fall since 0000"></span><span class="down" data-room="&nbsp;↓"></span></span></span></a></span></p>
+          <p class="share room"><span id="share">&nbsp;</span><span><b data-room="00.0%"></b><span data-room=" of all bitcoin, $000B, is "></span><b class="x" data-room="exposed"></b><span data-room=" to a future quantum computer. "></span><a><span><span data-room="0.00M fewer BTC exposed than 30 days ago, "></span><span class="rank"><span data-room="the biggest 30-&NoBreak;day fall since 0000"></span><span data-room="&nbsp;↓"></span></span></span></a></span></p>
         </div>
         <div class="sea" id="sea"><div class="plot" id="env" role="img" aria-label="Every bitcoin week by week since January 2009: the bitcoin whose key or script is on the chain above the line, by kind of address, and the hidden rest below it"></div><p class="ways" aria-hidden="true"><span class="way-of">exposed</span><span class="way-of">hidden</span></p></div>
         <p class="hue" id="hue" aria-hidden="true">&nbsp;</p>
@@ -2015,10 +2000,7 @@
       /** Where a drawing's horizon sits, in px from its top. @param {string} id @param {number} line */
       const horizon = (id, line) => $(id).style.setProperty("--line", `${line}px`);
       /** Type a size smaller on a phone. @param {Element} el */
-      // (Its share card's at 33, its bands' names one smaller: 32 of the card's 1200 px, read in a feed at 506 wide;
-      // scripts/home.mjs sets data-card.)
-      const onCard = document.documentElement.hasAttribute("data-card");
-      const labelSize = (el) => (onCard ? 33 : el.clientWidth < 600 ? 11 : 13);
+      const labelSize = (el) => (el.clientWidth < 600 ? 11 : 13);
 
       const UP = /** @type {const} */ (["p2pkh", "p2sh", "p2wpkh", "p2wsh", "p2pk", "p2ms", "p2tr"]), DOWN = /** @type {const} */ (["p2pkh", "p2sh", "p2wpkh", "p2wsh", "unknown"]);
       /** The page's colours as the browser resolves them now, for canvas: asked at each drawing, so a theme needs no look of its own. */
@@ -2242,8 +2224,8 @@
        * sentence, then which way the count is going, a link to where it went. `rank`: since when a change was as
        * large, where the days since 2009 were read, said without the comma it follows "ago" with. @param {string} [rank] */
       let heroRank = "";
-      // (The arrow tied to the word before it; a card has no use for it.)
-      const GO_DOWN = `<span class="down">&nbsp;↓</span>`;
+      // (The arrow tied to the word before it.)
+      const GO_DOWN = "&nbsp;↓";
       const heroWrite = (rank = heroRank) => {
         heroRank = rank;
         $("big").innerHTML = `${btc.format(exposed[last])}<small> BTC</small>`;
@@ -2270,7 +2252,7 @@
       yoursWrite();
       /** A chart in the page's look: its words in the page's face and greys, its ground the paper. @param {HTMLElement} box @param {Record<string, string>} look @param {object} [options] */
       const pageChart = (box, look, options = {}) =>
-        createChart(box, { theme: { background: "var(--paper)", text: look.soft, grid: "transparent", font: `500 ${labelSize(box)}px Inter, sans-serif`, label: `500 ${labelSize(box) - 1}px Inter, sans-serif`, crosshair: look.soft, across: look.soft, cased: true, badge: look.ink, separator: "transparent", active: look.ink }, embedded: true, ahead: false, ...(onCard && { timeHeight: 0 }), ...options });
+        createChart(box, { theme: { background: "var(--paper)", text: look.soft, grid: "transparent", font: `500 ${labelSize(box)}px Inter, sans-serif`, label: `500 ${labelSize(box) - 1}px Inter, sans-serif`, crosshair: look.soft, across: look.soft, cased: true, badge: look.ink, separator: "transparent", active: look.ink }, embedded: true, ahead: false, ...options });
       /** A past drawn small: no value axis, its whole always in view (fixed: a hand reads it, none moves it). A line with its
        * latest point dotted, or bars from zero; a dashed level; `tag`, words over a bar or the line's point; `dates`, its time axis.
        * @param {HTMLElement} box @param {Record<string, string>} look
@@ -2323,7 +2305,7 @@
           read(null), $(seaId).classList.toggle("both", up.length > 0 && down.length > 0);
           const c = (chart = pageChart(box, look, { axis: wayWidth(), axisLeast: wayWidth() }));
           c.setTimes(Float64Array.from(h.date, (iso) => Date.parse(iso) / 1000));
-          const pane = c.addPane({ scale: { mode: "linear", top: (marked ? room + 22 : room) / H, bottom: 0, bounds: unit === "pct" ? [-1, 1] : undefined }, format: (v, step) => (none || onCard || (!v && !step) ? "" : unit === "pct" ? `${step ? Math.round(Math.abs(v) * 1e3) / 10 : Math.round(Math.abs(v) * 1e4) / 100}%` : compact(Math.abs(v))) });
+          const pane = c.addPane({ scale: { mode: "linear", top: (marked ? room + 22 : room) / H, bottom: 0, bounds: unit === "pct" ? [-1, 1] : undefined }, format: (v, step) => (none || (!v && !step) ? "" : unit === "pct" ? `${step ? Math.round(Math.abs(v) * 1e3) / 10 : Math.round(Math.abs(v) * 1e4) / 100}%` : compact(Math.abs(v))) });
           // The sea under the line, in the plot alone: the chart's ground is opaque (the library's), so a page wash beside it
           // would frame the plot as a pale box; the horizon alone runs past its edges.
           const sea = pane.addBand({ upper: zero, to: "foot", color: look.sea });
@@ -3903,7 +3885,11 @@
         land(patRead9, "patsec", patInit, "The pattern's blocks"), ...late];
       // (Built once every section has landed, so a reload's place is kept till the page is as the reader left it.)
       // (An answer whose section failed says so, its room kept: the section says why.)
-      Promise.all(landing).then(() => (boardSays(), requestAnimationFrame(() => document.documentElement.removeAttribute("data-drawing"))));
+      Promise.all(landing).then(async () => {
+        boardSays();
+        if ("card" in document.documentElement.dataset) await (await import("/assets/home/share.js")).share("exposed");
+        requestAnimationFrame(() => document.documentElement.removeAttribute("data-drawing"));
+      });
     </script>
     <noscript><!-- page-info-body --><!-- /page-info-body --></noscript>
   </body>

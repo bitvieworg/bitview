@@ -8946,16 +8946,13 @@ async function cardOf(url, options) {
 const studio = Object.freeze({
   /**
    * Studio's share card of the chart at `url` (a /studio/presets/ address, or one carrying #chart= or #c=), as a data
-   * URL: the chart opened through Studio's own routing, drawn, the live price moved in where it shows one, then drawn
-   * again at the card's size by card.js. Resolves only with that chart drawn; rejects with why for an address that
-   * isn't a chart's or a link that can't be read. It leaves no trace: no history step, address, toast, write to
-   * storage, thumbnail or preview kept aside; the page goes on showing that chart. Cards asked for at once are made in
-   * turn. The traps, each closed:
-   * - Asked during the first load: it waits for Studio's own start, which would otherwise put its chart over this one.
-   * - A tab out of sight draws no frames: nothing here waits on one (the chart is built at once there, see buildSoon,
-   *   settle and morph, and the card is drawn straight to its canvas).
-   * - A page brought back from the back-forward cache shows an old chart that ready() takes at once: a card always
-   *   opens its own chart first, and waits for that one.
+   * URL: the chart opened through Studio's own routing and drawn, the live price moved in, then drawn again at the
+   * card's size by card.js. Rejects with why for an address that isn't a chart's or a link that can't be read. It
+   * leaves no history step, toast, write to storage or thumbnail; the page goes on showing that chart. Cards asked for
+   * at once are made in turn. The traps, each closed:
+   * - Asked during the first load: it waits for Studio's own start, which would put its chart over this one.
+   * - A tab out of sight draws no frames: nothing here waits on one (see buildSoon, settle and morph).
+   * - A page back from the back-forward cache shows an old chart that ready() takes at once: a card opens its own first.
    * @param {string} url @param {{ width?: number, height?: number, type?: string, quality?: number, date?: string }} [options]
    * 1200×630, a JPEG at 0.9, by default; `date`, the day its numbers were read, in Bitview's mark
    * @returns {Promise<string>}
@@ -8965,6 +8962,8 @@ const studio = Object.freeze({
     cards = made.catch(() => {});
     return made;
   },
+  /** How many are ready to open. */
+  charts: async () => (await loadPresets()).length,
   async open(/** @type {object | string} */ sketch) {
     // (A start still under way would put its own chart over this one.)
     await Promise.all([starting, loadRest()]);

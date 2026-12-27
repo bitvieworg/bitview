@@ -14,9 +14,6 @@ import { stringsIn } from "./strings.js";
 import { drawLimits, drawOwn, prose, sorted, watchOwn } from "./figures.js";
 import { $, SIZE, apart, dollars, make, ord, said } from "./parts.js";
 
-/** The share card (scripts/home.mjs sets data-card): the gap alone, its scale's words read at a feed's size. */
-const CARD = document.documentElement.dataset.card !== undefined;
-
 /** The page, from what its worker says (`early`: what it said before this module was in). @param {Worker} worker @param {Event[]} early */
 export function start(worker, early) {
   let close = new Float64Array(0), last = 0, board = /** @type {import("./study.js").Board | null} */ (null), placed = /** @type {import("./study.js").Placed[]} */ ([]);
@@ -71,8 +68,8 @@ export function start(worker, early) {
     const room = () => { const { scale, height } = gaps.pane, words = Math.min(0.4, (2 * SIZE + 22) / height), under = gap?.gap.under ?? true; (scale.top = under ? 0.06 : words), (scale.bottom = under ? words : 0.06); };
     hero = heroChart(box, {
       // (Room from the start for the widest tag to come, "Middle $88.8k": about 7 of its font's sizes and the tag's 16 px,
-      // in the axis's steps of 4. The plot would narrow as the line comes after the price. The card has no such tags.)
-      close, shown: FROM, font: CARD ? FONT.replace(`${SIZE}px`, "32px") : FONT, axisLeast: CARD ? undefined : 4 * Math.ceil((7 * SIZE + 16) / 4), look: { top: 0.06, bottom: 0.05 }, crowd: () => null, spans: $("spans"), span: (v) => ({ from: last - Number(v), to: last }), tell: (r) => (view = r.view),
+      // in the axis's steps of 4. The plot would narrow as the line comes after the price.)
+      close, shown: FROM, font: FONT, axisLeast: 4 * Math.ceil((7 * SIZE + 16) / 4), look: { top: 0.06, bottom: 0.05 }, crowd: () => null, spans: $("spans"), span: (v) => ({ from: last - Number(v), to: last }), tell: (r) => (view = r.view),
       drawn({ pane, tone }) {
         for (const [p, s] of own.splice(0)) p.remove(s);
         const add = (/** @type {any} */ p, /** @type {any} */ s) => (own.push([p, s]), p.add(s));
@@ -83,15 +80,13 @@ export function start(worker, early) {
         if (!gaps.pane || !gap) return;
         const { ratio } = gap.gap;
         add(gaps.pane, gap.shape(tone));
-        if (CARD) return;
         room();
         add(gaps.pane, gapNames(gap.gap, tone, () => day, () => inset())), tags.push(dayTags(() => [{ v: ratio[day], words: gapTag(ratio[day]), colour: tone("ink") }])), add(gaps.pane, tags[1]);
       },
     });
-    const { chart } = hero, pane = (gaps.pane = chart.addPane({ share: 0.86, scale: { mode: "log", inside: true, top: 0.06, bottom: CARD ? 0.1 : 0.27 }, format: () => "" }));
-    // (0%, and the doublings and halvings; over a short gap or on the card, none above.)
-    pane.setFormat(() => "", (/** @type {number[]} */ values) => values.map((v) => (Math.abs(v - 1) < 1e-9 ? "0%" : !Number.isInteger(Math.log2(v)) || (v > 1 && (CARD || pane.height < 170)) ? "" : `${v > 1 ? "+" : "−"}${Math.round(Math.abs(v - 1) * 100)}%`)));
-    if (CARD) return void ((chart.timeHeight = 0), (hero.pane.share = 0), hero.drawn());
+    const { chart } = hero, pane = (gaps.pane = chart.addPane({ share: 0.86, scale: { mode: "log", inside: true, top: 0.06, bottom: 0.27 }, format: () => "" }));
+    // (0%, and the doublings and halvings; over a short gap, none above.)
+    pane.setFormat(() => "", (/** @type {number[]} */ values) => values.map((v) => (Math.abs(v - 1) < 1e-9 ? "0%" : !Number.isInteger(Math.log2(v)) || (v > 1 && pane.height < 170) ? "" : `${v > 1 ? "+" : "−"}${Math.round(Math.abs(v - 1) * 100)}%`)));
     chart.onLayout(room);
     hero.drawn(), (inset = readable(hero, box, { last, whole: () => view === "all", told: (d) => ((day = d), tags.forEach((t) => t.changed()), tell()), label: "The day read" }));
   }
@@ -248,7 +243,11 @@ export function start(worker, early) {
       if (data.layer === "crowd") painted.then(own);
     },
     // (Drawn once every part is in or said: the place a reload or a Back puts back is one on the whole page.)
-    done: () => void painted.then(() => (priced(), missed.done())),
+    async done() {
+      await painted, priced();
+      if ("card" in document.documentElement.dataset) await (await import("/assets/home/share.js")).share("midlines");
+      missed.done();
+    },
     failed: (data) => fail(data.why),
   };
   const took = (/** @type {Event} */ event) => (event instanceof MessageEvent ? take[event.data.type](event.data) : fail(/** @type {ErrorEvent} */ (event).message || "its worker couldn't start"));

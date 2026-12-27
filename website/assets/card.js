@@ -87,28 +87,32 @@ const frames = () => new Promise((done) => requestAnimationFrame(() => requestAn
 
 /**
  * A drawn page (`drawn`) finished as its card, by its recipe in cards.json. One that `draws` its card hands it over
- * whole, drawn by its own code to these rules: that global's card(), a JPEG's data URL, as `{ jpeg }`. One that's `own`
- * styles its own card under `[data-card]` and says so with `--card: own` there: Bitview's mark goes in its top right
- * corner, dated where the page says its numbers change (`--card-dated: yes`), and each word that breaks CARD is named
- * in `broken` (its element, its size, where; or its name, `title`, missing as a headline); a canvas's words aren't
- * read (a canvas keeps none). Any other is shot as it is: `{}`.
- * @param {{ draws?: string, own?: boolean }} recipe @param {string} markup its name, its page's head's title before " · Bitview",
+ * whole, drawn by its own code to these rules: that global's card(), a JPEG's data URL, as `{ jpeg }`. Its first page
+ * (`url`: Studio's, which is no chart) is its picture on Home instead (home/share.js), laid here: Studio's first load has no
+ * room for it. One that styles its own card under `[data-card]` says so with `--card: own` there (an app that's `own` must):
+ * Bitview's mark goes in its top right corner, dated where the page says its numbers change (`--card-dated: yes`) or are one
+ * day's (`--card-dated: 2026-12-25`), and each word that breaks CARD is named in `broken` (its element, its size, where; or an
+ * app's name, `title`, missing as a headline: a blog post's card bears none); a canvas's words aren't
+ * read (a canvas keeps none). Any other is shot as it is: `{}`, as is an address of an `own` app that says `--card: crop`.
+ * @param {{ url: string, draws?: string, own?: boolean }} recipe @param {string} markup its name, its page's head's title before " · Bitview",
  * as marked up (its character references are read here, as a browser reads a title)
  * @returns {Promise<{ jpeg?: string, own?: boolean, broken?: string[] }>}
  */
 export async function finish(recipe, markup) {
   const title = new DOMParser().parseFromString(`<title>${markup}</title>`, "text/html").title;
-  if (recipe.draws) return { jpeg: await /** @type {any} */ (globalThis)[recipe.draws].card(location.href, { date: today() }) };
-  if (!recipe.own) return {};
-  if (getComputedStyle(document.documentElement).getPropertyValue("--card").trim() !== "own") return { own: false };
+  if (recipe.draws && location.pathname !== recipe.url) return { jpeg: await /** @type {any} */ (globalThis)[recipe.draws].card(location.href, { date: today() }) };
+  if (recipe.draws) await (await import("/assets/home/share.js")).share(recipe.draws);
+  const style = getComputedStyle(document.documentElement), mode = style.getPropertyValue("--card").trim();
+  if (mode === "crop" || !mode && !recipe.own) return {};
+  if (mode !== "own") return { own: false };
   const { TEXT, HEADLINE, EDGE: [ex, ey], BAND: [bw, bh] } = CARD, k = CARD.WIDTH / innerWidth, H = innerHeight * k;
   // (Bitview's mark drawn first: no word may sit under it. Over all of it, on a canvas of its own as large as the card
   // is shot.)
   const canvas = document.createElement("canvas");
   canvas.width = CARD.WIDTH * RECIPE.density, canvas.height = H * RECIPE.density;
   Object.assign(canvas.style, { position: "fixed", inset: 0, width: "100vw", height: "100vh", zIndex: 2147483647, pointerEvents: "none" });
-  const stamped = getComputedStyle(document.documentElement).getPropertyValue("--card-dated").trim() === "yes";
-  const mark = await drawMark(/** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d")), RECIPE.density, stamped ? today() : undefined);
+  const day = style.getPropertyValue("--card-dated").trim();
+  const mark = await drawMark(/** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d")), RECIPE.density, day === "yes" ? today() : day && dated(day));
   /** @type {(e: Element) => string} */
   const name = (e) => e.id ? "#" + e.id : e.tagName.toLowerCase() + (e.classList.length ? "." + [...e.classList].join(".") : "") + (e.parentElement && !e.id ? " in " + name(e.parentElement) : "");
   const named = new RegExp("(?<!\\w)" + /** @type {any} */ (RegExp).escape(title) + "(?!\\w)", "i"), /** @type {string[]} */ broken = [];
@@ -145,6 +149,11 @@ export async function finish(recipe, markup) {
     const scale = e instanceof SVGGraphicsElement ? e.getScreenCTM()?.a ?? 1 : 1;
     look(e, range.getBoundingClientRect(), parseFloat(getComputedStyle(e).fontSize) * scale, what);
   }
+  // (Its name in Home's lettering, a drawing labelled with it: as large as it stands.)
+  for (const e of document.body.querySelectorAll("svg[aria-label]")) {
+    const box = e.getBoundingClientRect();
+    if (e.ariaLabel === title && e.checkVisibility({ visibilityProperty: true })) look(e, box, box.height, title);
+  }
   const measure = /** @type {OffscreenCanvasRenderingContext2D} */ (new OffscreenCanvas(1, 1).getContext("2d"));
   for (const e of document.body.querySelectorAll("*")) for (const side of ["::before", "::after"]) {
     const style = getComputedStyle(e, side), what = style.content.replace(/^"|"$/g, "");
@@ -156,7 +165,7 @@ export async function finish(recipe, markup) {
     const wide = Math.min(box.width, measure.measureText(what).width + (parseFloat(style.letterSpacing) || 0) * what.length);
     look(e, new DOMRect(box.x + (parseFloat(style.marginLeft) || 0), side === "::before" ? box.y : box.bottom - line, wide, line), parseFloat(style.fontSize), what + side);
   }
-  if (!titled) broken.push(`its name, "${title}": not in words of ${HEADLINE} px or more`);
+  if (recipe.own && !titled) broken.push(`its name, "${title}": not in words of ${HEADLINE} px or more`);
   document.documentElement.append(canvas);
   await frames();
   return { own: true, broken };
