@@ -444,7 +444,7 @@
         padding: 0 var(--right) 0 var(--left);
       }
 
-      /* (Held at three lines and one, as the sentence and its note take on a phone and in a desk's column, so nothing
+      /* (Held at three lines and two, as the sentence and its note take on a phone and in a desk's column, so nothing
          moves as the numbers land.) */
       h1 {
         min-height: 3lh;
@@ -474,6 +474,17 @@
           margin-right: 2px;
           color: var(--orange-text);
           font: 600 17px/0 var(--serif);
+        }
+      }
+
+      /* (Narrow enough that its two lines are two on the widest screen too; the smallest phones take three.) */
+      #note {
+        max-width: 27em;
+        min-height: 2lh;
+        text-wrap: balance;
+
+        @media (width < 375px) {
+          min-height: 3lh;
         }
       }
 
@@ -1026,6 +1037,8 @@
         return value;
       };
       const count = (/** @type {number} */ n) => n.toLocaleString("en-US");
+      /** An average's name, kept on one line with the mark after it: outside, Safari stands the mark apart. */
+      const weeks = (/** @type {number} */ n, mark = "") => `<span class="nowrap">${n}-week${mark}</span>`;
 
       /** @type {Awaited<ReturnType<typeof read>>} */
       let days;
@@ -1044,7 +1057,11 @@
 
       // (The asterisks are the eye's: a reader hears the sentence whole, then the note.)
       $("finding").innerHTML = `Bitcoin has never<span class="star" aria-hidden="true">*</span> closed a day below its <b>${N}-week</b> average.`;
-      $("note").innerHTML = `<i aria-hidden="true">*</i>Since ${dated(date[born])}, the first day with ${N} weeks of prices behind it.`;
+      // (Never, so far: the two averages it was true of before, each until a day closed under it, the day after its last.
+      // Today is the day after the last completed one, so that day is as far from today as its last day from the last.)
+      const before = swept.reigns.slice(-3, -1).reverse(), lasting = (/** @type {number} */ n) => `${count(n)}&nbsp;day${n === 1 ? "" : "s"}`;
+      const since = last - before[0].to, until = since === 1 ? "yesterday" : `${lasting(since)} ago`;
+      $("note").innerHTML = `<i aria-hidden="true">*</i>` + before.map((reign, k) => `${k ? " Before that," : `Until ${until} it was`} the ${weeks(reign.weeks, ",")} for ${lasting(reign.to - reign.from + 1)}.`).join("");
 
       // (The closest call: of the completed closes since its first value, the one the least above the average, in percent.)
       let closest = born;
@@ -1119,10 +1136,10 @@
         ? `every one would have been broken. Even the average of every close so far last broke on ${dated(date[fromStart.lastOfAll])}.`
         : `the shortest never closed under would be ${fromStart.shortest > swept.longest ? "the average of every close so far" : `the ${fromStart.shortest}-week average`}.`);
 
-      const shorter = swept.lastBreak[N - 1], weeks = (/** @type {number} */ n) => `<span class="nowrap">${n}-week</span>`;
+      const shorter = swept.lastBreak[N - 1];
       $("runs-note").innerHTML = `Here is every average, by the last day Bitcoin closed under it. On the chart, each line ends at the first day it did. ` +
-        `The ${weeks(N - 1)}, one week shorter than the title holder, was last closed under on ${dated(date[shorter])}, ` +
-        `${closest === shorter ? "the day" : `and on ${dated(date[closest])}`} Bitcoin closed ${spare} above the ${weeks(N)}: its closest call.`;
+        `The ${weeks(N - 1, ",")} one week shorter than the title holder, was last closed under on ${dated(date[shorter])}, ` +
+        `${closest === shorter ? "the day" : `and on ${dated(date[closest])}`} Bitcoin closed ${spare} above the ${weeks(N, ":")} its closest call.`;
       let heading = "";
       $("runs").innerHTML = swept.runs.map((run, k) => {
         const words = run.last < 0 ? "Never" : monthYear(date[run.last], true);
@@ -1143,7 +1160,7 @@
       };
       $("runs").addEventListener("click", pick), $("runs").addEventListener("keydown", pick);
 
-      $("start").textContent = `An average starts once it has all its weeks of closes behind it. Bitcoin's price starts on ${dated(date[0])}.`;
+      $("start").textContent = `An average starts once it has all its weeks of closes behind it. Bitcoin's price starts on ${dated(date[0])}, so the ${N}-week average starts on ${dated(date[born])}.`;
       const lows = shortest(days.close, days.low);
       $("lows").textContent = lows === N ? `If a day's lowest price counted instead of its close, the answer would be the same.` : `If a day's lowest price counted instead of its close, the answer would be ${lows} weeks.`;
       document.body.classList.add("ready");
