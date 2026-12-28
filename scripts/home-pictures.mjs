@@ -9,8 +9,8 @@ import { crc32, deflateSync, inflateSync } from "node:zlib";
 /** @typedef {{ of: string, poster: string, front: string }} Made a number: the hash of all it is made of, of the picture it stands in, and of what is in front there */
 /** @typedef {Awaited<ReturnType<typeof postersIn>>} Posters */
 const FACTS = join(import.meta.dir, "home-pictures.json");
-/** How wide a small copy is: what a card asks of the sharpest phone; and a second one beside a picture that is `FROM` wide. */
-const SMALL = 640, LARGER = 1280, FROM = 1600;
+/** How wide a small copy is: what a card asks of the sharpest phone; and the second one of a wider picture: the largest phone's whole width, 440 points at three to a point. (At those points quality 68 can't be told from the picture itself, and most weigh half as much or less.) */
+const SMALL = 640, LARGER = 1320;
 /** And how wide in the row of ten, the first row a newcomer sees: there each KB is 5 to 10 ms of the first screen on a slow line. */
 const LIGHT = 480;
 /** The numbers 1 to 10 in the letters of the page's sign (N.webp: Archivo at weight 900, width 75), and what stands in front in an app's tall picture (APP.webp: 480 by 720, cut out by macOS's Vision or by its colours), alpha alone. */
@@ -115,7 +115,7 @@ export async function postersIn(home, check, wrong) {
     /** Every size a picture is there in. @param {string} file */
     srcset(file) {
       if (file.endsWith(".svg")) return small(file);
-      const { width } = of(file), sizes = [[small(file), Math.min(SMALL, width)], ...(width > FROM ? [[small(file, LARGER), LARGER]] : []), ...(width > SMALL && at(file) === file ? [[`/assets/home/${file}`, width]] : [])];
+      const { width } = of(file), sizes = [[small(file), Math.min(SMALL, width)], ...(width > LARGER ? [[small(file, LARGER), LARGER]] : []), ...(width > SMALL && at(file) === file ? [[`/assets/home/${file}`, width]] : [])];
       return sizes.map(([address, wide]) => `${address} ${wide}w`).join(", ");
     },
     /** What was asked for is made, and what was measured kept. */
@@ -124,7 +124,7 @@ export async function postersIn(home, check, wrong) {
         if (existsSync(join(home, name)) && !changed.has(from.replace("small/", ""))) continue;
         if (check) { wrong(`assets/home/${name}: no copy of ${from} as it is now: run bun scripts/home.mjs`); continue; }
         const image = new Bun.Image(readFileSync(join(home, from))), { width } = await image.metadata();
-        await Bun.write(join(home, name), await (width > wide ? image.resize(wide).webp({ quality: wide === LIGHT ? 70 : 82 }) : image.webp({ quality: 86 })).bytes());
+        await Bun.write(join(home, name), await (width > wide ? image.resize(wide).webp({ quality: wide === LIGHT ? 70 : wide === LARGER ? 68 : 82 }) : image.webp({ quality: 86 })).bytes());
         console.log(`assets/home/${name} made`);
       }
       for (const { name, make } of cuts) {

@@ -21,16 +21,16 @@ export const POSTERS = {
   bottoms: { came: "2026-11-27T01:07Z", see: { tall: [0.26, 0.22, 0.8, 0.65] }, ink: "mud" },
   pendulum: { came: "2026-10-29T10:41Z", see: { tall: [0.08, 0, 0.9, 0.63], broad: [0.21, 0, 0.82, 0.76] }, ink: "pale" },
   bedrock: { came: "2026-10-02T19:42Z", see: { tall: [0.02, 0.14, 0.82, 0.45] } },
-  explorer: { came: "2026-09-24T08:47Z", see: { tall: [0.15, 0.2, 0.7, 0.52] } },
+  explorer: { came: "2026-11-04T20:41Z", see: { tall: [0.15, 0.2, 0.7, 0.52] } },
   // (Not its wide one in its own row: that is 126 KB.)
   tide: { came: "2026-12-25T20:57Z", see: { tall: [0.35, 0.2, 0.65, 0.66] }, ink: "day", news: { see: { wide: [0.1, 0.2, 0.85, 0.62] } } },
   size: { came: "2026-12-24T10:10Z", see: { tall: [0.03, 0, 0.95, 0.71], square: [0.28, 0, 0.71, 0.5] }, ink: "pale" },
   rate: { came: "2026-12-01T20:37Z", see: { tall: [0.037, 0.055, 0.962, 0.457] } },
-  stack: { came: "2026-10-29T08:55Z", see: { tall: [0.03, 0.13, 0.97, 0.68], square: [0.19, 0.04, 0.81, 0.6], broad: [0.44, 0.19, 0.93, 0.82] } },
+  stack: { came: "2026-10-23T16:11Z", see: { tall: [0.03, 0.13, 0.97, 0.68], square: [0.19, 0.04, 0.81, 0.6], broad: [0.44, 0.19, 0.93, 0.82] } },
   oracle: { came: "2026-10-24T20:21Z", see: { tall: [0.13, 0.06, 0.88, 0.71], square: [0.25, 0.04, 0.74, 0.66] } },
   miners: { came: "2026-11-10T13:34Z", see: { tall: [0, 0.02, 0.95, 0.7], broad: [0.06, 0.03, 0.83, 0.57] } },
   "any-second-now": { came: "2026-12-24T14:22Z", see: { tall: [0.14, 0.07, 0.86, 0.6], wide: [0.55, 0.06, 0.9, 0.7] }, news: { over: "nothing" } },
-  globe: { came: "2026-10-20T20:51Z", see: { tall: [0.15, 0, 0.95, 0.7], wide: [0.24, 0.02, 0.92, 0.86] }, views: ["globe-china", "globe-america", "globe"] },
+  globe: { came: "2026-10-02T19:42Z", see: { tall: [0.15, 0, 0.95, 0.7], wide: [0.24, 0.02, 0.92, 0.86] }, views: ["globe-china", "globe-america", "globe"] },
   satoshi: { came: "2026-12-24T15:36Z", see: { tall: [0.22, 0.07, 0.75, 0.54], wide: [0.56, 0.05, 0.84, 0.7] }, ink: "day" },
   settled: { came: "2026-12-27T13:24Z", see: { tall: [0.09, 0.07, 0.975, 0.565] }, ink: "day", news: { see: { wide: [0.51, 0.17, 0.87, 0.69] } } },
   hourglass: { came: "2026-12-24T10:50Z", see: { tall: [0.326, 0.065, 0.674, 0.651] }, ink: "day", lies: true, news: { see: { wide: [0.57, 0.14, 0.75, 0.87] }, over: "figure" } },
@@ -45,7 +45,7 @@ export const POSTERS = {
   // (The tray that fills its card best.)
   vintages: { came: "2026-12-23T19:45Z", see: { tall: [0.02, 0.05, 0.98, 0.7], square: [0.1, 0.07, 0.91, 0.76] }, ink: "day", only: "square" },
   studio: { came: "2026-10-02T19:42Z", see: { tall: [0, 0, 1, 0.5], broad: [0.02, 0.2, 1, 0.66] } },
-  catalog: { came: "2026-11-01T13:45Z", see: { tall: [0.02, 0, 1, 0.68], broad: [0.44, 0.07, 0.98, 0.51] }, ink: "pale" },
+  catalog: { came: "2026-09-24T08:47Z", see: { tall: [0.02, 0, 1, 0.68], broad: [0.44, 0.07, 0.98, 0.51] }, ink: "pale" },
   blog: { came: "2026-12-12T18:05Z", see: { tall: [0.03, 0.1, 0.97, 0.57], broad: [0.51, 0.07, 0.975, 0.71] }, ink: "pale" },
 };
 /** Its name stands in its picture, in the eclipse: where that is, its middle and its width. @type {Partial<Record<Shape, [x: number, y: number, radius: number]>>} */
