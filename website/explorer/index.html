@@ -2529,7 +2529,8 @@
         // task later, so the chain's blocks, asked once it's read, are on their way during its long draw: without a JIT,
         // asked after it, they came in ~1.5 s later.)
         const nextTask = next.then(() => new Promise((r) => setTimeout(r)));
-        v.landing = Promise.all([nextTask.then(() => state.view === v && (map.set(state.next.txs), drawHome())), readWeek()]);
+        v.mapped = nextTask.then(() => state.view === v && map.set(state.next.txs));
+        v.landing = Promise.all([v.mapped.then(drawHome), readWeek()]);
         v.landing.catch(() => {});
       }
       async function drawHome() {
@@ -4091,6 +4092,9 @@
         const v = state.view;
         if (v.failed) throw new Error("The first view failed");
         for (const { status, reason } of await ready) if (status === "rejected") throw reason;
+        // (Beside the text the forming block's map is part of the first screen. On a phone it lies below: not waited for, 0.6 s on a slow line.)
+        if (Number($("map")?.getBoundingClientRect().top) < innerHeight / 2) await v.mapped;
+        /** @type {any} */ (window).bitviewLaunch?.ready();
         await Promise.all([difficulty, v.landing, ...thumbs.values()]);
         requestAnimationFrame(() => document.documentElement.removeAttribute("data-drawing"));
       })().catch((error) => {

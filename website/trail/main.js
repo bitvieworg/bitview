@@ -57,6 +57,7 @@ function draw() {
   writeReading(frame);
   writeFigures(frame);
   writeDay();
+  /** @type {any} */ (window).bitviewLaunch?.ready();
   if (shown.moves) return;
   // (Both open what they name on the land, up the page.)
   const up = () => scrollTo({ top: 0, behavior: "instant" }), stand = drawSections(shown.day, { choose: (place) => (choose(place), asked && up()), go: (day) => (go(day), up()) });
