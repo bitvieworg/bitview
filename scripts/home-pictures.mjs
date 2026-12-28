@@ -91,6 +91,8 @@ export async function postersIn(home, check, wrong) {
   };
   return {
     has: (/** @type {string} */ file) => file in facts,
+    /** Its file: a drawing where there is one. */
+    file: (/** @type {string} */ name) => `posters/${name}${facts[`posters/${name}.svg`] ? ".svg" : ".webp"}`,
     of, small,
     light: (/** @type {string} */ file) => small(file, LIGHT),
     /** The number of one of the ten, as it stands in its app's tall picture with what is in front there cut from it already, an address for each ink. (Plain pictures: cut by a mask in the page, Safari on an iPhone drew some without their tops after Back.)

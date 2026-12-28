@@ -122,7 +122,7 @@ body:has(header .held) .brand { opacity: var(--dimmed); }
 .pic { --up: .14; }
 @media (min-aspect-ratio: 1.2) { .pic { --up: 0; } }
 /* (A phone on its side sees half of a wide picture: of these the half with what they show, the box and the disc.) */
-@media (min-aspect-ratio: 1.2) and (height < 600px) { [data-app=satoshi] > .pic { --up: .4; } [data-app=any-second-now] > .pic { --up: .1; } }
+@media (min-aspect-ratio: 1.2) and (height < 600px) { [data-app=satoshi] > .pic { --up: .4; } [data-app=any-second-now] > .pic { --up: .1; } [data-app=size] > .pic { --up: .45; } }
 /* (The Earth stands clear of the logo, on a sky that is the page's own; the hills clear of their name.) */
 @media (max-aspect-ratio: 1.2) { [data-app=globe] > .pic { --up: 0; } .stage [data-app=globe] :is(img, video) { top: 28px; } }
 /* The swipe draws the next picture over the last like a curtain, its edge soft and between the two names. The pictures stand still behind it: laid over each other halfway they
@@ -145,6 +145,8 @@ body:has(header .held) .brand { opacity: var(--dimmed); }
 .pic::before { content: ""; position: absolute; z-index: 1; inset: 0 0 auto; height: 4.5rem; background: linear-gradient(var(--sky) 20%, color-mix(in srgb, var(--sky) 76%, transparent) 50%, color-mix(in srgb, var(--sky) 26%, transparent) 78%, transparent); }
 /* (On Oops?'s ground, one colour, nothing is needed.) */
 [data-app=oops] > .pic::before { content: none; }
+/* (Nor over Size's orange, which stands whole under the line on an upright screen: the band melted its top.) */
+@media (max-aspect-ratio: 1.2) { [data-app=size] > .pic::before { content: none; } }
 /* (Nor over the moon where it has a black sky of its own behind the line: the band took the Earth's top.) */
 @media (min-aspect-ratio: 1.2) and (height >= 600px) { [data-app=gain-loss] > .pic::before { content: none; } }
 /* (Its foot in its own light, so the words read whatever is drawn there.) */
@@ -153,7 +155,7 @@ body:has(header .held) .brand { opacity: var(--dimmed); }
 @media (min-aspect-ratio: 1.2) {
   .pic { mask: var(--fade-wide); mask-composite: intersect; }
   /* (Of one colour behind the words, with nothing drawn there: a corner of the page's ground was a cloud on it.) */
-  .scene:is([data-app=settled], [data-app=oops]) > .pic { mask: var(--fade-low); }
+  .scene:is([data-app=settled], [data-app=oops], [data-app=size], [data-app=distribution]) > .pic { mask: var(--fade-low); }
   .own .pic { mask: var(--dusk); }
   .own .pic::after { background: radial-gradient(farthest-side at 0 90%, var(--foot) 40%, color-mix(in srgb, var(--foot) 78%, transparent) 62%, transparent) 0 100% / min(46rem, 66%) 100% no-repeat, linear-gradient(transparent 60%, color-mix(in srgb, var(--foot) 78%, transparent) 78%, var(--foot) 92%); }
 }
@@ -200,12 +202,12 @@ body:has(header .held) .brand { opacity: var(--dimmed); }
 
 /* A pill for each app, the one in front long and filling with its turn; and in the corner what holds it all. */
 .under { position: absolute; z-index: 1; inset: calc(var(--tall) + var(--dot) / 2 - var(--touch) / 2) 0 auto; display: flex; justify-content: space-between; padding: 0 var(--right) 0 var(--left); }
-/* (24 px for each pill: a finger gets the one it means, of ten too: those reach the button only under 340 px.) */
-.strip { --half: calc((24px - var(--dot)) / 2); display: flex; align-items: center; gap: calc(2 * var(--half)); height: var(--touch); margin: 0 calc(-1 * var(--half)); padding: 0 var(--half); cursor: pointer; }
-.strip i { overflow: clip; width: var(--dot); height: var(--dot); border-radius: var(--dot); background: var(--faint); }
+/* (24 px for each pill: a finger gets the one it means. Where Pause leaves too little room, as at 320 px, the front one is shorter.) */
+.strip { min-width: 0; --half: calc((24px - var(--dot)) / 2); display: flex; align-items: center; gap: calc(2 * var(--half)); height: var(--touch); margin-left: calc(-1 * var(--half)); padding: 0 var(--half); cursor: pointer; }
+.strip i { flex: none; overflow: clip; width: var(--dot); height: var(--dot); border-radius: var(--dot); background: var(--faint); }
 .strip b { display: block; height: 100%; border-radius: inherit; background: var(--ink); translate: -100%; }
-.strip .front { width: var(--dot-front); }
-.runs { display: grid; place-items: center end; width: var(--touch); height: var(--touch); padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
+.strip .front { flex-shrink: 1; min-width: calc(2 * var(--dot)); width: var(--dot-front); }
+.runs { flex: none; display: grid; place-items: center end; width: var(--touch); height: var(--touch); padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
 .runs[hidden] { display: none; }
 .runs svg { height: calc(var(--touch) * .4); }
 .runs .play { fill: currentColor; stroke-linejoin: round; }
@@ -291,17 +293,13 @@ body:has(header .held) .brand { opacity: var(--dimmed); }
   .before { left: 0; width: var(--left); rotate: 180deg; }
   .after { right: 0; width: var(--right); }
   .big > .arrow { top: var(--bar); height: calc(var(--tall) - 2 * var(--bar)); }
-  /* (Over a picture that is dark by day too they are pale, as its words.) */
-  .big:has(.scene.own.front) > .arrow { color-scheme: dark; color: var(--ink); }
-  @media (prefers-color-scheme: light) { .big:has(.scene[data-app=trail].front) > .after { color: #0c0d10; } }
   .row > .arrow { bottom: 0; height: calc(100% - var(--above) - var(--title-high, var(--head)) - var(--by)); }
   /* (Under its arrows a row fades by itself, whatever ground it is on. Only a cut card is ever there: the first and the last stop at the margin.) */
   .row ul { mask: var(--cut); }
   /* (Under a picture over the whole width, only as high as its posters.) */
   .pairs:has(.whole) > .arrow { height: calc(var(--poster) * var(--hi)); }
-  .arrow svg { height: calc(var(--touch) * .6); transition: stroke-width var(--quick) var(--ease); }
-  /* (On the page's own ground, so it reads on whatever poster is cut under it.) */
-  .row > .arrow svg { width: calc(var(--touch) * .8); height: calc(var(--touch) * .8); padding: calc(var(--touch) * .2); border-radius: var(--disc); background: var(--ground); }
+  /* (On the page's own ground, so it reads on whatever picture is under it.) */
+  .arrow svg { width: calc(var(--touch) * .8); height: calc(var(--touch) * .8); padding: calc(var(--touch) * .2); border-radius: var(--disc); background: var(--ground); transition: stroke-width var(--quick) var(--ease); }
   .arrow:hover svg { stroke-width: calc(var(--stroke) * 1.5); }
   .arrow:disabled { visibility: hidden; }
 }
@@ -346,7 +344,8 @@ a:focus-visible .open { outline: var(--ring) solid var(--ink); outline-offset: v
 /* (The logo's ring is drawn where its ink is: round each picture's own.) */
 header a:focus-visible { outline: none; }
 body:has(header a:focus-visible) .big .brand { border-radius: var(--round); outline: var(--ring) solid var(--ink); outline-offset: var(--ring); }
-.arrow:focus-visible { outline-offset: calc(-2 * var(--ring)); }
+.arrow:focus-visible { outline: none; }
+.arrow:focus-visible svg { outline: var(--ring) solid var(--ink); outline-offset: calc(-1 * var(--ring)); }
 
 /* What lies on a picture of the top finds its place by that picture's width, --d, which fills its room by width or by height as `cover` does; --from is where the picture's top is. */
 .pic { container-type: size; }

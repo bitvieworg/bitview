@@ -24,7 +24,7 @@ export const POSTERS = {
   explorer: { came: "2026-11-04T20:41Z", see: { tall: [0.15, 0.2, 0.7, 0.52] } },
   // (Not its wide one in its own row: that is 126 KB.)
   tide: { came: "2026-12-25T20:57Z", see: { tall: [0.35, 0.2, 0.65, 0.66] }, ink: "day", news: { see: { wide: [0.1, 0.2, 0.85, 0.62] } } },
-  size: { came: "2026-12-24T10:10Z", see: { tall: [0.03, 0, 0.95, 0.71], square: [0.28, 0, 0.71, 0.5] }, ink: "pale" },
+  size: { came: "2026-12-24T10:10Z", see: { tall: [0.03, 0, 0.95, 0.71], square: [0.28, 0, 0.71, 0.5] }, ink: "day" },
   rate: { came: "2026-12-01T20:37Z", see: { tall: [0.037, 0.055, 0.962, 0.457] } },
   stack: { came: "2026-10-23T16:11Z", see: { tall: [0.03, 0.13, 0.97, 0.68], square: [0.19, 0.04, 0.81, 0.6], broad: [0.44, 0.19, 0.93, 0.82] } },
   oracle: { came: "2026-10-24T20:21Z", see: { tall: [0.13, 0.06, 0.88, 0.71], square: [0.25, 0.04, 0.74, 0.66] } },
@@ -161,7 +161,7 @@ const drawnAgain = (/** @type {string} */ svg, /** @type {string} */ app) => svg
 export function rows({ ten, above, begins, pins, named, said, written, view, figures, title, posters, wide, wrong }) {
   /** An app's picture in a shape, by night and by day, one where it has one for both. (Space is black by day too: Globe's for the day ends in white.) */
   const drawn = (/** @type {string} */ app, /** @type {string} */ shape, name = view(app)) => {
-    const file = (/** @type {string} */ look) => `posters/${name}-${shape}${look}${posters.has(`posters/${name}-${shape}${look}.svg`) ? ".svg" : ".webp"}`;
+    const file = (/** @type {string} */ look) => posters.file(`${name}-${shape}${look}`);
     return posters.has(file("-dark")) ? { night: file("-dark"), day: app === "globe" ? null : file("-light") } : { night: file(""), day: null };
   };
   /** How many lines a sentence takes; in five per cent less room, so a figure that grows a little changes nothing. */
@@ -333,7 +333,7 @@ export function rows({ ten, above, begins, pins, named, said, written, view, fig
       posters.srcset(drawn(app, shape, name).night);
     }
     const tiny = [night, day].map((file) => file && posters.of(file).tiny);
-    return `${link(app)}${tiny[0] ? `<i class="t" style="--t:url(${tiny[0]})${tiny[1] ? `;--tl:url(${tiny[1]})` : ""}"></i>` : ""}${sources ? `<picture>${sources}${img}</picture>` : img}${over(app)}`
+    return `${link(app)}${tiny[0] ? `<i class="t" style="--t:url(${tiny[0]})${day ? `;--tl:${tiny[1] ? `url(${tiny[1]})` : "none"}` : ""}"></i>` : ""}${sources ? `<picture>${sources}${img}</picture>` : img}${over(app)}`
       + `${signed(app, where === news || above.includes(app) ? drawnAgain : drawnOnce, `<span class="n" data-line="${app}">${written(app)}</span>${app === "miners" ? `<span class="pins" data-drawn="miners">${pins}</span>` : ""}`)}</a>`;
   }
   /** The link a card is. @param {string} app */
