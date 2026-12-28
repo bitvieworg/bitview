@@ -548,7 +548,7 @@ const laterBlock = (/** @type {string} */ page, /** @type {string} */ file) => {
 
 // ── A page a picture on Home opens ──
 
-// (The picture has grown to the whole screen by then (assets/home/grow.js) and stays until the page is drawn, its root without data-drawing, 600 ms at most; then the one fades into the other, and so on the way back. Without it a
+// (The picture has grown to the whole screen by then (assets/home/grow.js) and stays until the page is drawn (assets/home/arrives.js); then the one fades into the other, and so on the way back. Without it a
 // page still reading showed itself empty for a moment: Never 150 ms, Satoshi a black field for 250. Home leaves the picture's colour as it goes: a page come to from elsewhere opens as ever.)
 const ARRIVES = `<!-- arrives -->\n    <script>\n${readFileSync(join(SITE, "assets/home/arrives.js"), "utf8").replace(/^\/\/.*\n/gm, "").trimEnd().replace(/^/gm, "      ")}\n    </script>\n    <!-- /arrives -->`;
 const opened = new Set(APPS.map((app) => join(SITE, app, "index.html")));

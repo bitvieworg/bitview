@@ -237,7 +237,7 @@ async function start() {
   const asked = location.pathname + location.search !== "/gain-loss/", live = newest(), says = (/** @type {string} */ words, failed = false) => { $(waits() ? "h1" : ".below p").textContent = words; for (const b of again) b.hidden = !failed; };
   document.documentElement.dataset.drawing = ""; pick.inert = week.inert = true; ground(); says("Reading every day since 2010…");
   try {
-    if (!asked) { [ordinary, days] = await Promise.all([usual(), read(live, -1 - WEEK)]); section.classList.remove("waits"); show(days.length - 1, false); }
+    if (!asked) { [ordinary, days] = await Promise.all([usual(), read(live, -1 - WEEK)]); section.classList.remove("waits"); show(days.length - 1, false); /** @type {any} */ (window).bitviewLaunch?.ready(); }
     [ordinary, days] = await Promise.all([asked ? usual() : ordinary, read(live)]);
   } catch (e) { says("The days can’t be read right now.", true); document.documentElement.dataset.drawing = `its days failed: ${e}`; console.error(e); return; }
   section.classList.remove("waits"); document.documentElement.removeAttribute("data-drawing"); pick.inert = week.inert = false;

@@ -24,6 +24,8 @@ All notable changes to Bitview will be documented in this file.
 - Home opens with another app each day, the same one for everybody, and whoever comes back the same day begins after
   the last one they saw. Any second now's eclipse stands alone there until the minutes since the last block are known;
   it showed a question mark.
+- A picture tapped on Home stays until the page it opens has drawn its first screen. On Pendulum, Midlines, Exposed and
+  others an empty page stood there for up to a second on a first visit.
 - Never says at its asterisk which average its headline named before today's, until when and for how long, and the one
   before that. The day today's average starts is in the rules now.
 - Settled is a new page: all the dollars bitcoin has settled since 2009, as heaps of salt, a grain for each dollar and a
