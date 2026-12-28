@@ -1,10 +1,9 @@
 use bitcoin::{
     Script, Witness,
-    opcodes::all::OP_IF,
     script::Instruction,
     taproot::{LeafVersion, TAPROOT_ANNEX_PREFIX, TAPROOT_CONTROL_BASE_SIZE, TAPROOT_LEAF_MASK},
 };
-use bitview_primitives::OutputType;
+use bitview_primitives::{InscriptionEnvelope, OutputType};
 
 use super::{super::scan::TxScan, WitnessFacts, revealed::Revealed};
 use crate::TxFeatureFlags;
@@ -114,9 +113,9 @@ fn analyze_taproot<'a>(witness: &'a Witness, scan: &mut TxScan<'_>) -> WitnessFa
 }
 
 /// A tapscript's one walk, up to the first instruction it can't parse: its opcodes for the
-/// counters, and whether it holds an inscription's envelope, `OP_FALSE OP_IF` and a push of "ord".
+/// counters, and whether it holds an inscription's envelope.
 fn walk_tapscript(script: &Script, scan: &mut TxScan<'_>) -> bool {
-    let mut state = 0;
+    let (mut envelope, mut inscription) = (InscriptionEnvelope::default(), false);
     for instruction in script.instructions() {
         let Ok(instruction) = instruction else {
             break;
@@ -124,13 +123,7 @@ fn walk_tapscript(script: &Script, scan: &mut TxScan<'_>) -> bool {
         if let Instruction::Op(op) = instruction {
             scan.opcode(op);
         }
-        state = match (state, instruction) {
-            (3, _) => 3,
-            (1, Instruction::Op(OP_IF)) => 2,
-            (2, Instruction::PushBytes(bytes)) if bytes.as_bytes() == b"ord" => 3,
-            (_, Instruction::PushBytes(bytes)) if bytes.is_empty() => 1,
-            _ => 0,
-        };
+        inscription |= envelope.step(instruction);
     }
-    state == 3
+    inscription
 }

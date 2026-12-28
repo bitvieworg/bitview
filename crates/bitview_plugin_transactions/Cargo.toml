@@ -21,7 +21,6 @@ bitview_plugin_indexer = { workspace = true }
 bitview_traversable = { workspace = true }
 derive_more = { workspace = true }
 rayon = { workspace = true }
-rustc-hash = { workspace = true }
 schemars = { workspace = true }
 tracing = { workspace = true }
 vecdb = { workspace = true, features = ["pco"] }

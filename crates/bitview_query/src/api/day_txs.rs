@@ -59,15 +59,7 @@ impl Query {
                 if place == 0 {
                     continue;
                 }
-                let kind = if token {
-                    DayTxKind::Token
-                } else if inscriptions[place].is_true() {
-                    DayTxKind::Inscription
-                } else if op_return {
-                    DayTxKind::OpReturn
-                } else {
-                    DayTxKind::Plain
-                };
+                let kind = DayTxKind::first(token, inscriptions[place].is_true(), op_return);
 
                 let Payment { inputs, outputs, input_value, sent, least, addresses } = block.payment(place, &mut room);
                 let tx_index = TxIndex::from(row);
