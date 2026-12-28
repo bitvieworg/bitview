@@ -2,9 +2,12 @@
 
 use std::{collections::HashSet, sync::Arc};
 
-use bitview_primitives::{AddressBytes, FeeRate, OutputType, Sats, SentLeast, Timestamp, Transaction, TxOut, Txid, VSize};
+use bitview_primitives::{AddressBytes, FeeRate, Height, OutputType, Sats, SentLeast, Timestamp, Transaction, TxOut, Txid, VSize};
 
-use super::signed::{Person, Signer, signers};
+use super::{
+    signed::{Person, Signer, signers},
+    tx_kind::TxKind,
+};
 
 /// What is told of a payment beside its signers.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -15,6 +18,7 @@ pub struct Facts {
     pub all_to_one_address: bool,
     pub minute: u32,
     pub kind: u8,
+    pub tx_kind: TxKind,
     /// Whether somebody signed, and all by their address's Taproot key alone.
     pub taproot_key_only: bool,
     /// The last digit of its ID.
@@ -32,7 +36,8 @@ pub struct Payment {
 }
 
 impl Payment {
-    pub fn read(tx: &Arc<Transaction>, first_seen: Timestamp) -> Self {
+    /// `tip` is the last block.
+    pub fn read(tx: &Arc<Transaction>, first_seen: Timestamp, tip: Height) -> Self {
         let (people, signers) = signers(tx);
         let SentLeast { sats, all_to_one_address } = sent_least(tx);
         let facts = Facts {
@@ -42,6 +47,7 @@ impl Payment {
             all_to_one_address,
             minute: *first_seen / 60,
             kind: kind(tx),
+            tx_kind: TxKind::of(tx, tip + 1_u32),
             taproot_key_only: !signers.is_empty() && signers.iter().all(|signer| signer.key_only),
             look: tx.txid[0] & 0xf,
         };
@@ -57,8 +63,8 @@ impl Payment {
 
     /// What payments of one pile have in common.
     pub fn alike(&self) -> (Facts, Option<Person>) {
-        let Facts { vsize, fee, kind, look, .. } = self.facts;
-        let untold = Facts { sent_least: Sats::ZERO, all_to_one_address: false, minute: 0, taproot_key_only: false, vsize, fee, kind, look };
+        let Facts { vsize, fee, kind, tx_kind, look, .. } = self.facts;
+        let untold = Facts { sent_least: Sats::ZERO, all_to_one_address: false, minute: 0, taproot_key_only: false, vsize, fee, kind, tx_kind, look };
         (untold, self.people.first().copied())
     }
 

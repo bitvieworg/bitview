@@ -19,9 +19,9 @@ use serde::{Deserialize, Serialize};
 /// A list with nothing in it is left out, and so is a column of zeros. Pass over names you don't know: more may come.
 ///
 /// All who wait behind the seventh block come in steps of the same kind, for whoever asks with `behind` as `since`. There
-/// each payment of the lists is a pile: all by the same first signer, with the same `vsize`, `fee`, `kind` and `look`,
-/// with how many `more` than one. `more` stands where `rate` does, in `sum` too, and nothing else is told of a pile. Its
-/// one block is all that is behind the seventh.
+/// each payment of the lists is a pile: all by the same first signer, with the same `vsize`, `fee`, `kind`, `tx_kind` and
+/// `look`, with how many `more` than one. `more` stands where `rate` does, in `sum` too, and nothing else is told of a
+/// pile. Its one block is all that is behind the seventh.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(default)]
 pub struct MempoolQueueStep {
@@ -78,7 +78,7 @@ pub struct MempoolQueueStep {
     /// `h = (h ^ n) * 0x9e3779b1`, then `h ^= h >>> 15`, in 32 bits. For each payment: its block, `vsize`, `fee`, the fee
     /// over 2^32, `rate`, `sent_least`, the same over 2^32, `all_to_one_address`, `first_seen`, `kind`,
     /// `taproot_key_only`, `look`, how many signed it, and each one's number. Then for each person: `face`, `age`, `coins`
-    /// and the number of the payment they stand at.
+    /// and the number of the payment they stand at. `tx_kind` isn't in it.
     pub sum: u32,
 
     /// What is new in each of the next blocks, the next one first.
@@ -140,6 +140,18 @@ pub struct MempoolQueueBlock {
     /// 5 none of these, 6 keys without an address.
     #[serde(skip_serializing_if = "zeros")]
     pub kind: Vec<u8>,
+
+    /// What the payment is, by number, the first of these that fits: 5 a token, as one of its `OP_RETURN` outputs is Runes,
+    /// Omni, Open Assets, Colu or CoinSpark; 6 a token written as an inscription, as BRC-20's are; an inscription whose
+    /// sender declares it 7 a picture, 8 text, 9 sound, 10 video, or 11 anything else, a page, a script, an unknown or a
+    /// broken type; 4 other data in an `OP_RETURN` output; 3 a CoinJoin by its looks; 2 a consolidation, at least five times
+    /// as many inputs as outputs; 1 a batch payout, the reverse; 0 none of these. An inscription or a CoinJoin isn't seen
+    /// before the coins it spends are known. The type is what the sender declares, not what the inscription holds, and
+    /// whether a token's own ledger accepts the payment isn't known here. Once it's in a block, `GET /api/txs/day/{date}`
+    /// and the series go by the same rules, but neither tells one inscription from another, and the series count a
+    /// consolidation or a batch payout whatever else the payment is.
+    #[serde(skip_serializing_if = "zeros")]
+    pub tx_kind: Vec<u8>,
 
     /// 1 where somebody signed and all did by their address's Taproot key alone, no script told.
     #[serde(skip_serializing_if = "zeros")]

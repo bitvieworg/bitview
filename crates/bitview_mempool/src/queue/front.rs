@@ -91,7 +91,7 @@ impl Front {
             let bag = |(index, rate): (TxIndex, _)| {
                 let record = pool.txs.record_at(index.as_usize());
                 let known = known.get(&Arc::as_ptr(&record.tx)).map(|payment| Arc::clone(payment));
-                let payment = known.unwrap_or_else(|| Arc::new(Payment::read(&record.tx, record.entry.first_seen)));
+                let payment = known.unwrap_or_else(|| Arc::new(Payment::read(&record.tx, record.entry.first_seen, height)));
                 Bag { rate: payment.rate(rate), block: block as u8, payment }
             };
             pool.graph.block(block).map(bag).collect()

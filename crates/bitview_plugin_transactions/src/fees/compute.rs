@@ -60,7 +60,7 @@ impl<'a> CoinjoinReader<'a> {
     fn new(indexer: &'a Indexer) -> Self {
         let vecs = indexer.vecs();
         Self {
-            candidate: CoinjoinCandidate::default(),
+            candidate: CoinjoinCandidate::new(0),
             input_type_index: vecs.inputs.type_index.cursor(),
             output_type: vecs.outputs.output_type.reader(),
             output_type_index: vecs.outputs.type_index.cursor(),

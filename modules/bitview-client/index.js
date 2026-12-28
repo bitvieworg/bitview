@@ -1511,6 +1511,15 @@
  * @property {number[]=} firstSeen - The minute this server's node first saw it (Unix time over 60), each as the step from the one before.
  * @property {number[]=} kind - The kind of address most of its coins come from, by number: 0 `1…`, 1 `3…`, 2 `bc1q…`, 3 a long `bc1q…`, 4 `bc1p…`,
  *   5 none of these, 6 keys without an address.
+ * @property {number[]=} txKind - What the payment is, by number, the first of these that fits: 5 a token, as one of its `OP_RETURN` outputs is Runes,
+ *   Omni, Open Assets, Colu or CoinSpark; 6 a token written as an inscription, as BRC-20's are; an inscription whose
+ *   sender declares it 7 a picture, 8 text, 9 sound, 10 video, or 11 anything else, a page, a script, an unknown or a
+ *   broken type; 4 other data in an `OP_RETURN` output; 3 a CoinJoin by its looks; 2 a consolidation, at least five times
+ *   as many inputs as outputs; 1 a batch payout, the reverse; 0 none of these. An inscription or a CoinJoin isn't seen
+ *   before the coins it spends are known. The type is what the sender declares, not what the inscription holds, and
+ *   whether a token's own ledger accepts the payment isn't known here. Once it's in a block, `GET /api/txs/day/{date}`
+ *   and the series go by the same rules, but neither tells one inscription from another, and the series count a
+ *   consolidation or a batch payout whatever else the payment is.
  * @property {number[]=} taprootKeyOnly - 1 where somebody signed and all did by their address's Taproot key alone, no script told.
  * @property {string=} look - The last hex digit of its ID, all in one text.
  * @property {number[]=} signers - How many people signed it.
@@ -1560,9 +1569,9 @@
  * A list with nothing in it is left out, and so is a column of zeros. Pass over names you don't know: more may come.
  *
  * All who wait behind the seventh block come in steps of the same kind, for whoever asks with `behind` as `since`. There
- * each payment of the lists is a pile: all by the same first signer, with the same `vsize`, `fee`, `kind` and `look`,
- * with how many `more` than one. `more` stands where `rate` does, in `sum` too, and nothing else is told of a pile. Its
- * one block is all that is behind the seventh.
+ * each payment of the lists is a pile: all by the same first signer, with the same `vsize`, `fee`, `kind`, `tx_kind` and
+ * `look`, with how many `more` than one. `more` stands where `rate` does, in `sum` too, and nothing else is told of a
+ * pile. Its one block is all that is behind the seventh.
  *
  * @typedef {Object} MempoolQueueStep
  * @property {?string=} from - The step this one follows. Left out: it starts from nothing and replaces all you hold.
@@ -1584,7 +1593,7 @@
  *   `h = (h ^ n) * 0x9e3779b1`, then `h ^= h >>> 15`, in 32 bits. For each payment: its block, `vsize`, `fee`, the fee
  *   over 2^32, `rate`, `sent_least`, the same over 2^32, `all_to_one_address`, `first_seen`, `kind`,
  *   `taproot_key_only`, `look`, how many signed it, and each one's number. Then for each person: `face`, `age`, `coins`
- *   and the number of the payment they stand at.
+ *   and the number of the payment they stand at. `tx_kind` isn't in it.
  * @property {MempoolQueueBlock[]=} blocks - What is new in each of the next blocks, the next one first.
  */
 /**
@@ -9609,7 +9618,7 @@ class BitviewClient extends BitviewClientBase {
   VERSION = "v2026.12.5";
 
   /** The client's content stamp: the SHA-256 of `core.js`, then this file with this value empty, so any other byte of either changes it. */
-  static HASH = "62c4e1214ae49a4e3c2e28f7b54b382fe02957ef67b95354d9158d3cdedfc422";
+  static HASH = "ad3c065c3b56c12def8dbdb01a7265278a88bd729ec7fe124a799c0dcdd1ea1c";
 
   INDEXES = /** @type {const} */ ([
     "minute10",

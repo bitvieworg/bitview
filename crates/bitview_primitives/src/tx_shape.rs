@@ -1,4 +1,4 @@
-use std::hash::Hash;
+use std::{collections::HashSet, hash::Hash};
 
 use rustc_hash::FxHashSet;
 
@@ -35,18 +35,17 @@ impl TxShape {
 /// and at most half as many different amounts as there are of both.
 pub struct CoinjoinCandidate<Address> {
     values: FxHashSet<Sats>,
-    addresses: FxHashSet<Address>,
+    addresses: HashSet<Address>,
     remaining_values: usize,
 }
 
-impl<Address> Default for CoinjoinCandidate<Address> {
-    fn default() -> Self {
-        Self { values: FxHashSet::default(), addresses: FxHashSet::default(), remaining_values: 0 }
-    }
-}
-
 impl<Address: Eq + Hash> CoinjoinCandidate<Address> {
-    /// Starts anew, for a transaction with that many inputs and outputs together.
+    /// For a transaction with that many inputs and outputs together.
+    pub fn new(inputs_and_outputs: usize) -> Self {
+        Self { values: FxHashSet::default(), addresses: HashSet::new(), remaining_values: inputs_and_outputs / 2 }
+    }
+
+    /// Starts anew, for another one.
     pub fn clear(&mut self, inputs_and_outputs: usize) {
         self.values.clear();
         self.addresses.clear();
