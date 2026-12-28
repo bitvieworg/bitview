@@ -152,7 +152,7 @@ const ten = JSON.parse(readFileSync(join(REPO, "scripts", "home-top.json"), "utf
   const wide = (/** @type {string} */ text, /** @type {boolean} */ strong) => { const face = faces[Number(strong)]; return [...text].reduce((sum, letter) => sum + (face.get(letter) ?? face.get("n") ?? 0), 0); };
   // (Any second now's name on its card is another drawing than the one on top.)
   const begins = readFileSync(join(REPO, "scripts", "home-begins.js"), "utf8"), above = BIG.filter((app) => app !== "any-second-now");
-  const { css, html: all } = rows({ ten, above, begins, pins: pins(said.miners), named: onHome, view, title, wide, posters, said: (line) => sentence(line, said[line]), figures: (line) => said[line], wrong: (what) => void problems.push(what) });
+  const { css, html: all } = rows({ ten, above, begins, pins: pins(said.miners), named: onHome, view, title, wide, posters, said: (line) => sentence(line, said[line]), written: (line) => sentence(line, LINES[line].today ? null : said[line]), figures: (line) => said[line], wrong: (what) => void problems.push(what) });
   await posters.keep();
   const top = big(Object.fromEntries(BIG.map((app) => [app, { name: onHome(app), title: (above.includes(app) ? drawnOnce(title(app), app) : title(app)).replace("<svg", `<svg style="--shape:${proportions(title(app)).ratio.toFixed(2)}"`), said: sentence(app, said[app], true) }])));
   // (The picture a page begins with where its card grows into it, as the page has it, for grow.js to ask for ahead.)

@@ -37,7 +37,8 @@ export const POSTERS = {
   calendar: { came: "2026-09-25T07:36Z", see: { tall: [0.05, 0.02, 0.95, 0.735], wide: [0.49, 0.04, 0.965, 0.92] } },
   oops: { came: "2026-12-24T17:51Z", see: { tall: [0.15, 0, 0.97, 0.59] }, ink: "day", news: { see: { wide: [0.42, 0, 0.89, 0.83] }, least: 0.7 } },
   lost: { came: "2026-12-25T16:59Z", see: { tall: [0.06, 0.06, 0.94, 0.64] }, ink: "day", news: { see: { wide: [0.45, 0.2, 0.8, 0.76] } } },
-  patina: { came: "2026-12-25T14:29Z", see: { tall: [0.3, 0.1, 0.7, 0.7], wide: [0.5, 0.1, 0.87, 0.8] }, ink: "day", news: { see: { wide: [0.5, 0.42, 0.87, 0.76] }, over: "name" } },
+  // (The field runs the whole width; over it the picture is black.)
+  patina: { came: "2026-12-25T14:29Z", see: { tall: [0.3, 0.1, 0.7, 0.7], wide: [0, 0.2, 1, 0.8] }, ink: "day", news: { see: { wide: [0.5, 0.42, 0.87, 0.76] }, over: "name" } },
   exposed: { came: "2026-12-05T00:25Z", see: { tall: [0.12, 0.12, 0.9, 0.775], square: [0.27, 0.118, 0.75, 0.708], broad: [0.53, 0.26, 0.87, 0.88] } },
   trail: { came: "2026-09-24T08:47Z", see: { tall: [0.02, 0.02, 0.98, 0.76], broad: [0.14, 0.04, 0.9, 0.76] } },
   distribution: { came: "2026-12-25T18:40Z", see: { tall: [0.05, 0.07, 1, 0.66], square: [0.05, 0.05, 1, 0.56], broad: [0.05, 0.07, 1, 0.6] }, ink: "day", news: { see: { tall: [0.03, 0.07, 0.55, 0.645] }, least: 0.4, over: "nothing" } },
@@ -149,6 +150,7 @@ const drawnAgain = (/** @type {string} */ svg, /** @type {string} */ app) => svg
  * @param {string} of.pins Miners' three largest groups (page.js)
  * @param {(app: string) => string} of.named an app's name
  * @param {(app: string) => string} of.said its sentence with the last known figures, as HTML
+ * @param {(app: string) => string} of.written what the page is written with of that (`today` in lines.js)
  * @param {(app: string) => string} of.view its picture's name with those
  * @param {(app: string) => any[] | null} of.figures
  * @param {(app: string) => string} of.title its name as a drawing
@@ -156,7 +158,7 @@ const drawnAgain = (/** @type {string} */ svg, /** @type {string} */ app) => svg
  * @param {(text: string, strong: boolean) => number} of.wide how wide a text stands at 1 px
  * @param {(what: string) => void} of.wrong
  */
-export function rows({ ten, above, begins, pins, named, said, view, figures, title, posters, wide, wrong }) {
+export function rows({ ten, above, begins, pins, named, said, written, view, figures, title, posters, wide, wrong }) {
   /** An app's picture in a shape, by night and by day, one where it has one for both. (Space is black by day too: Globe's for the day ends in white.) */
   const drawn = (/** @type {string} */ app, /** @type {string} */ shape, name = view(app)) => {
     const file = (/** @type {string} */ look) => `posters/${name}-${shape}${look}${posters.has(`posters/${name}-${shape}${look}.svg`) ? ".svg" : ".webp"}`;
@@ -332,7 +334,7 @@ export function rows({ ten, above, begins, pins, named, said, view, figures, tit
     }
     const tiny = [night, day].map((file) => file && posters.of(file).tiny);
     return `${link(app)}${tiny[0] ? `<i class="t" style="--t:url(${tiny[0]})${tiny[1] ? `;--tl:url(${tiny[1]})` : ""}"></i>` : ""}${sources ? `<picture>${sources}${img}</picture>` : img}${over(app)}`
-      + `${signed(app, where === news || above.includes(app) ? drawnAgain : drawnOnce, `<span class="n" data-line="${app}">${said(app)}</span>${app === "miners" ? `<span class="pins" data-drawn="miners">${pins}</span>` : ""}`)}</a>`;
+      + `${signed(app, where === news || above.includes(app) ? drawnAgain : drawnOnce, `<span class="n" data-line="${app}">${written(app)}</span>${app === "miners" ? `<span class="pins" data-drawn="miners">${pins}</span>` : ""}`)}</a>`;
   }
   /** The link a card is. @param {string} app */
   function link(app) {

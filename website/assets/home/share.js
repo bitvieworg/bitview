@@ -22,7 +22,7 @@ const CARDS = {
   // (A day still open can stand under the line: Home's other picture, the ball in the water, is that day's.)
   // (Its name begins a sentence whatever stands under it: over the figure alone, readers read "never 14.1% above".)
   never: async () => { const got = await figures("never"); return got && { lead: `has a day ended below Bitcoin’s ${got[2]}-\u2060week average price.`, figure: got[0], line: got[1] === "sunk" ? "below it so far today" : "above it today", view: got[1] === "sunk" ? "sunk" : "" }; },
-  miners: async () => { const got = await figures("miners"); return got && { figure: got[1], line: `of the week’s new bitcoin came from ${got[0]}` }; },
+  miners: async () => { const got = await figures("miners"); return got && { figure: got[1], line: `of the week’s new bitcoin came from ${got[0]} mining group${got[0] === 1 ? "" : "s"}` }; },
   exposed: async () => { const got = await figures("exposed"); return got && { figure: got[0], line: "of all bitcoin could be stolen by a future quantum computer" }; },
   // (The first line's worst miss, its score on the page: at one of the lows, nearer at the others, so "a crash low". Said as how far off, not how close: that read as a signal to buy on.)
   bottoms: async (own) => { const { worst, many } = /** @type {Ranked} */ (own); return { lead: `Even the best of ${many} signals missed a Bitcoin crash low by`, figure: `${worst.toFixed(1)}%` }; },

@@ -14,6 +14,7 @@ import { completed } from "/assets/days.js";
 import { usualFee } from "/assets/fee.js";
 import { COUNTRIES, countryOf } from "/assets/pools/places.js";
 import { trillions } from "/settled/words.js";
+import { AGES } from "/patina/data.js";
 
 const whole = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }), usd = (/** @type {number} */ v, places = 0) => "$" + (places ? v.toFixed(places) : whole.format(v)), percent = (/** @type {number} */ part, places = 0) => (part * 100).toFixed(places) + "%";
 /** What was got, and when: one ask for every sentence that needs it. What moves by the second is asked for anew each minute, all else each hour. @type {Map<string, { got: Promise<any>, since: number }>} */
@@ -40,7 +41,10 @@ export const days = async () => /** @type {(number | null)[]} */ ((await json("/
 /** The plan Stack's page opens with, as its card here and its share card both say it. @param {string} years @param {string} which */
 export const plan = (years, which) => `$100 a week for ${years} years, much of it held back for ${which} drops`;
 
-/** @typedef {{ asks: string, says: string | ((...v: any[]) => string), tells?: string | ((...v: any[]) => string), read?: () => Promise<any[] | null>, else?: string }} Line `tells`: what stands on top of Home, where that is another sentence; `else` left out: its question */
+/** Patina's old bitcoin: the age its page names so, and in words how long that is. */
+const [OLD, UNTOUCHED] = /** @type {(typeof AGES)[number]} */ (AGES.find(([age]) => age === "12y_to_15y"));
+
+/** @typedef {{ asks: string, says: string | ((...v: any[]) => string), tells?: string | ((...v: any[]) => string), read?: () => Promise<any[] | null>, else?: string, today?: boolean }} Line `tells`: what stands on top of Home, where that is another sentence; `else` left out: its question; `today`: it says so of its figure, which is true only once read: the page is written with `else` */
 /** @type {Record<string, Line>} */
 export const LINES = {
   price: { asks: "Is bitcoin cheap right now?", says: (p) => `Is ${p} cheap for a bitcoin?`, read: async () => [usd(await price())] },
@@ -76,32 +80,32 @@ export const LINES = {
   stack: { asks: "What would $100 a week be worth?", says: (now) => `*${now}* from ${plan("4", "big")}`,
     read: async () => { const { SERIES, opened } = await import("/stack/plan.js"); return [usd(sure(await opened(Float64Array.from(await days(), Number), (start) => json(`/api/series/bulk?index=day1&start=${start}&series=${SERIES}`)), "worth"))]; } },
   // (The fewest that have half of the week's blocks together, as its page lights them.)
-  miners: { asks: "Who mines bitcoin?", says: (who, part) => `*${part}* of the week’s new bitcoin, made by ${who}`,
-    read: async () => { const { blockCount: all, pools } = await json("/api/v1/mining/pools/1w"), half = reach(pools.map((/** @type {{ slug: string, blockCount: number }} */ { slug, blockCount }) => ({ slug, blocks: blockCount })), all); return half ? [half.count === 1 ? "1 mining group" : `${half.count} mining groups`, percent(half.sum / all), pools.filter((/** @type {{ slug: string }} */ { slug }) => slug !== "unknown").slice(0, 3).map((/** @type {{ name: string, blockCount: number }} */ { name, blockCount }) => [name, percent(blockCount / all)])] : null; } },
+  miners: { asks: "Who mines bitcoin?", says: (many, part) => `*${part}* of the week’s new bitcoin, made by only ${many} group${many === 1 ? "" : "s"}`,
+    read: async () => { const { blockCount: all, pools } = await json("/api/v1/mining/pools/1w"), half = reach(pools.map((/** @type {{ slug: string, blockCount: number }} */ { slug, blockCount }) => ({ slug, blocks: blockCount })), all); return half ? [half.count, percent(half.sum / all), pools.filter((/** @type {{ slug: string }} */ { slug }) => slug !== "unknown").slice(0, 3).map((/** @type {{ name: string, blockCount: number }} */ { name, blockCount }) => [name, percent(blockCount / all)])] : null; } },
   "any-second-now": { asks: "When does the next block come?", tells: "A new block comes about every 10 minutes", says: (wait) => `*${wait === "under a minute" ? "_under _1_ minute_" : wait.replace(/ (.*)/, "_ $1_")}* since the last block`,
     read: async () => { const minutes = Math.max(0, Math.floor((Date.now() / 1000 - (await json(NEWEST)).data.at(-1)) / 60)); if (!(minutes <= 240)) throw new Error("the server is behind"); return [minutes < 1 ? "under a minute" : minutes === 1 ? "1 minute" : `${minutes} minutes`]; } },
-  // (Founded, as its page says: a group's country says nothing of where its machines stand. A third country has no picture of its own: the sentence then names none.)
-  globe: { asks: "Where did mining groups start?", says: (part, whose) => `*${part}* made by groups founded in ${whose}`,
+  // (Founded, as its page says: a group's country says nothing of where its machines stand. The two with the most, whichever they are; should a third country lead, it has no picture: the sentence then names none. The leader comes last: the picture goes by it, page.js.)
+  globe: { asks: "Where did mining groups start?", says: (part, less, second, first) => `*${part}* made by groups founded in ${first}, ${less} in ${second}`,
     read: async () => {
       const { blockCount: all, pools } = await json("/api/v1/mining/pools/1w"), blocks = /** @type {Map<string, number>} */ (new Map());
       for (const { slug, blockCount } of pools) { const country = countryOf(slug, "began"); if (country) blocks.set(country, (blocks.get(country) ?? 0) + blockCount); }
-      const [[first, most]] = [...blocks].sort((a, b) => b[1] - a[1]);
-      return first === COUNTRIES.CN || first === COUNTRIES.US ? [percent(most / all), first === COUNTRIES.US ? "America" : first] : null;
+      const [[first, most], [second, less]] = [...blocks].sort((a, b) => b[1] - a[1]), brief = (/** @type {string} */ country) => (country === COUNTRIES.US ? "America" : country);
+      return first === COUNTRIES.CN || first === COUNTRIES.US ? [percent(most / all), percent(less / all), brief(second), brief(first)] : null;
     } },
   satoshi: { asks: "Did Satoshi leave a fortune?", says: (left) => `*${left}* bitcoin, likely Satoshi’s`, read: async () => [`${((await tip("patoshi_supply")) / 1e6).toFixed(2)}_ million_`] },
   // (Never the total alone: most of it is change, or money going round.)
   settled: { asks: "How much has bitcoin settled?", says: (all) => `*${all.replace(/\s(.*)/, "_ $1_")}* settled, most of it straight back to the sender`, read: async () => [trillions(await tip("transfer_volume_cumulative_usd"))] },
   hourglass: { asks: "How much bitcoin is still to come?", says: (part) => `*${part}* of all bitcoin is still to come`, read: async () => { const made = await day("circulating_supply"); return [percent(1 - made / (made + (await day("unmined_supply"))))]; } },
-  calendar: { asks: "What did bitcoin cost on any day?", says: (far) => (far ? `*${far}* below its record price` : "*0%* below its record price"), read: async () => { const all = (await days()).map(Number), under = 1 - all[all.length - 1] / Math.max(...all); return [under < 0.005 ? "" : percent(under)]; } },
+  calendar: { asks: "What did bitcoin cost on any day?", says: (p) => `*${p}* today. And on your last birthday?`, else: "Its price on your last birthday", today: true, read: async () => [usd(await price())] }, // (The live one: the last day's close is yesterday's until the day's first block.)
   // (April 26, 2016: 0.0001 bitcoin sent for a fee of 291.24. Long over: nothing to read.)
   oops: { asks: "What are the largest fees ever?", says: "*$136,257* paid to send 5 cents" },
   lost: { asks: "What hasn’t moved in 15 years?", says: (left) => `*${left}* bitcoin unmoved in 15 years`, read: async () => [`${((await day("age_over_15y_supply")) / 1e6).toFixed(1)}_ million_`] },
   // (A coin mined this year counts as moved this year: its miner was paid with it.)
   vintages: { asks: "When did bitcoin last move?", says: (much) => `*${much}_ million_* bitcoin moved this year`,
     read: async () => { const id = `vintage_${new Date().getUTCFullYear()}_supply`, moved = sure((await json(`/api/series/${id}/day1?start=-1`)).data.at(-1), id) / 1e6; return moved < 0.05 ? null : [moved.toFixed(1)]; } },
-  // (The middle one of the past year's whole days, for what lay 12 to 15 years, as its page reckons it.)
-  patina: { asks: "Does old bitcoin still move?", says: (of) => `*_1 in _${of}* old bitcoin moves a day`,
-    read: async () => { const [moved, lay] = (await json("/api/series/bulk?index=day1&start=-366&end=-1&series=age_12y_to_15y_transfer_volume,age_12y_to_15y_supply")).map((/** @type {{ data: number[] }} */ s) => s.data), chance = moved.map((/** @type {number} */ v, /** @type {number} */ i) => v / lay[i]).sort((/** @type {number} */ a, /** @type {number} */ b) => a - b)[moved.length >> 1]; return chance ? [whole.format(Number((1 / chance).toPrecision(2)))] : null; } },
+  // (The middle one of the past year's whole days, as its page reckons and rounds it.)
+  patina: { asks: "Does old bitcoin still move?", says: (of) => `*_1 in _${of}* bitcoin untouched for ${UNTOUCHED} moves on a usual day`,
+    read: async () => { const [moved, lay] = (await json(`/api/series/bulk?index=day1&start=-366&end=-1&series=age_${OLD}_transfer_volume,age_${OLD}_supply`)).map((/** @type {{ data: number[] }} */ s) => s.data), chance = moved.map((/** @type {number} */ v, /** @type {number} */ i) => v / lay[i]).sort((/** @type {number} */ a, /** @type {number} */ b) => a - b)[moved.length >> 1]; return chance ? [whole.format(Number((1 / chance).toPrecision(3)))] : null; } },
   // (The second, where the flag on its picture stands: on the hill of today's price.)
   trail: { asks: "How much bitcoin is in profit?", says: (part) => `*${part}* of bitcoin is in profit`, read: async () => { const part = (await day("supply_in_profit_share")) / 100; return [share(part, part, 1), stands(await price())]; } },
   // (No such machine exists yet: "future" says so.)
