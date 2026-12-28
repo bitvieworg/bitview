@@ -2943,6 +2943,120 @@
     },
     {
       "tool": {
+        "name": "get_mempool_queue",
+        "inputSchema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/mempool/queue",
+        "parameters": []
+      }
+    },
+    {
+      "tool": {
+        "name": "get_mempool_queue_diff",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "since": {
+              "description": "The `to` of the last step the client holds, or `behind`",
+              "type": "string",
+              "examples": [
+                "behind"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "since"
+          ]
+        }
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/mempool/queue/diff/{since}",
+        "parameters": [
+          {
+            "name": "since",
+            "argument": "since",
+            "location": "path"
+          }
+        ]
+      }
+    },
+    {
+      "tool": {
+        "name": "get_mempool_queue_payment",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "version": {
+              "description": "The `to` of the last step the client holds",
+              "type": "string",
+              "examples": [
+                "5d2c91e4-17"
+              ]
+            },
+            "payment": {
+              "description": "The payment's number in that version, or its transaction ID",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "$ref": "#/$defs/Txid"
+                }
+              ],
+              "examples": [
+                0
+              ],
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "version",
+            "payment"
+          ],
+          "$defs": {
+            "Txid": {
+              "description": "A transaction ID: its hash.",
+              "type": "string",
+              "examples": [
+                "4a5e1e4baab89f3a32518a88c31bc87f618f76673e2cc77ab2127b7afdeda33b"
+              ],
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        }
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/mempool/queue/{version}/{payment}",
+        "parameters": [
+          {
+            "name": "version",
+            "argument": "version",
+            "location": "path"
+          },
+          {
+            "name": "payment",
+            "argument": "payment",
+            "location": "path"
+          }
+        ]
+      }
+    },
+    {
+      "tool": {
         "name": "get_mempool_recent",
         "inputSchema": {
           "type": "object",

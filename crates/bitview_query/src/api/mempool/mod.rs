@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use bitcoin::{Transaction, consensus::deserialize};
-use bitview_mempool::{JsonBody, Mined, PendingView, Pooled, ReadOnlyState, TipFacts};
+use bitview_mempool::{JsonBody, Mined, PendingView, Pooled, ReadOnlyMempool, ReadOnlyState, TipFacts};
 pub use bitview_mempool::{MempoolBlockSource, ResolvedMempoolBlockDiff};
 use bitview_primitives::{BlkPosition, BlockHash, Height, Txid, Vout};
 use bitview_api::{FeesNow, MempoolBlockHash, MempoolBlockIndex};
@@ -10,6 +10,7 @@ use vecdb::{ReadableVec, VecIndex};
 use crate::{Error, OptionData, Query, ReadPin, RepresentationId, Result, read_sorted};
 
 mod prices;
+mod queue;
 pub mod rbf;
 
 pub(crate) use prices::ChainPrices;
@@ -220,6 +221,10 @@ impl Query {
 
     fn require_mempool(&self) -> Result<Arc<ReadOnlyState>> {
         self.mempool().ok_or(Error::MempoolNotAvailable)
+    }
+
+    fn mempool_reader(&self) -> Result<&ReadOnlyMempool> {
+        self.0.mempool.as_ref().ok_or(Error::MempoolNotAvailable)
     }
 
     /// Mempool statistics with their exact content identity, built once per publication.

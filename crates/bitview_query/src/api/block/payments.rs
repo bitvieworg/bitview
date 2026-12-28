@@ -1,6 +1,7 @@
 use std::ops::Range;
 
-use bitview_primitives::{Height, Lengths, OutputType, Sats, TypeIndex};
+use bitview_plugin_indexer::InputRow;
+use bitview_primitives::{Height, Lengths, OutputType, Sats, TxInIndex, TxOutIndex, TypeIndex};
 use vecdb::VecIndex;
 
 use crate::{Query, Result, pin::block_span, read_range};
@@ -62,33 +63,59 @@ impl BlockPayments {
     }
 }
 
+/// The columns a block's payments are read from, as they lie.
+pub(crate) struct BlockColumns {
+    /// Where its transactions, inputs and outputs are among the chain's.
+    pub txs: Range<usize>,
+    pub in_rows: Range<usize>,
+    pub out_rows: Range<usize>,
+    pub first_inputs: Vec<TxInIndex>,
+    pub first_outputs: Vec<TxOutIndex>,
+    pub spent: Vec<InputRow>,
+    pub spent_numbers: Vec<TypeIndex>,
+    pub values: Vec<Sats>,
+    pub types: Vec<OutputType>,
+    pub numbers: Vec<TypeIndex>,
+}
+
 impl Query {
-    /// The payments of the block at `height`, which `lengths` hold.
-    pub(crate) fn block_payments(&self, height: Height, lengths: Lengths) -> Result<BlockPayments> {
+    /// The columns of the block at `height`, which `lengths` hold.
+    pub(crate) fn block_columns(&self, height: Height, lengths: Lengths) -> Result<BlockColumns> {
         let vecs = self.indexer().vecs();
         let (transactions, inputs, outputs) = (&vecs.transactions, &vecs.inputs, &vecs.outputs);
         let txs = block_span(&transactions.first_tx_index, height, lengths, lengths.tx_index.to_usize())?;
         let in_rows = block_span(&inputs.first_txin_index, height, lengths, lengths.txin_index.to_usize())?;
         let out_rows = block_span(&outputs.first_txout_index, height, lengths, lengths.txout_index.to_usize())?;
+        Ok(BlockColumns {
+            first_inputs: read_range(&transactions.first_txin_index, txs.clone())?,
+            first_outputs: read_range(&transactions.first_txout_index, txs.clone())?,
+            spent: read_range(&inputs.row, in_rows.clone())?,
+            spent_numbers: read_range(&*inputs.type_index, in_rows.clone())?,
+            values: read_range(&outputs.value, out_rows.clone())?,
+            types: read_range(&outputs.output_type, out_rows.clone())?,
+            numbers: read_range(&outputs.type_index, out_rows.clone())?,
+            txs,
+            in_rows,
+            out_rows,
+        })
+    }
 
-        let spent = read_range(&inputs.row, in_rows.clone())?;
-        let spent_numbers = read_range(&*inputs.type_index, in_rows.clone())?;
-        let values = read_range(&outputs.value, out_rows.clone())?;
-        let types = read_range(&outputs.output_type, out_rows.clone())?;
-        let numbers = read_range(&outputs.type_index, out_rows.clone())?;
+    /// The payments of the block at `height`, which `lengths` hold.
+    pub(crate) fn block_payments(&self, height: Height, lengths: Lengths) -> Result<BlockPayments> {
+        let block = self.block_columns(height, lengths)?;
         Ok(BlockPayments {
+            txs: block.txs,
             inputs: Coins::new(
-                read_range(&transactions.first_txin_index, txs.clone())?,
-                in_rows,
-                (spent.into_iter().zip(spent_numbers))
+                block.first_inputs,
+                block.in_rows,
+                (block.spent.into_iter().zip(block.spent_numbers))
                     .map(|(spent, number)| Coin { address: (spent.output_type, number), value: spent.value }),
             ),
             outputs: Coins::new(
-                read_range(&transactions.first_txout_index, txs.clone())?,
-                out_rows,
-                (types.into_iter().zip(numbers).zip(values)).map(|(address, value)| Coin { address, value }),
+                block.first_outputs,
+                block.out_rows,
+                (block.types.into_iter().zip(block.numbers).zip(block.values)).map(|(address, value)| Coin { address, value }),
             ),
-            txs,
         })
     }
 }

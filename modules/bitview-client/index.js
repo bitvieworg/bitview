@@ -885,6 +885,16 @@
  * @property {DayTxKind} kind
  * @property {Timestamp} time - Its block's header time, in Unix seconds: it can fall in the day before
  * @property {Sats} sent - Sats it sent at most: change to a new address counts too
+ * @property {Sats} sentLeast - A careful low figure for the bitcoin this payment sent to other addresses. What went back to an
+ *   address it came from is left out, and so is anything locked in a message (`OP_RETURN`), which
+ *   nobody receives. If at most a hundredth of what addresses received came back and two or more
+ *   others got something, the largest share is left out too, as it may be the sender's change. It
+ *   isn't a guarantee: the chain doesn't say who owns an address, so some of the rest may be the
+ *   sender's own. In sats
+ * @property {boolean} allToOneAddress - Whether one address got everything that didn't come back to one it spent from, and at most a
+ *   hundredth of what addresses received did. `sent_least` is then all of `sent`, and the sender may
+ *   be moving their own. An output without an address (bare multisig, an unknown script) counts as
+ *   one here
  * @property {number} addresses - How many different addresses it sent them to, a new one for its change among them. An output
  *   without an address (bare multisig, an unknown script) counts in `sent` and not here, so this
  *   can be 0 beside it
@@ -946,8 +956,8 @@
  * @property {number} every - The sample holds one transaction in this many
  * @property {DayTxSample} sample - The `every`-th transaction of the day in the chain's order, the one `every` further on, and
  *   so on. `every` grows with a day that isn't over, so only a closed day keeps its rows
- * @property {DayTx[]} largest - The 150 whose `sent` is largest, largest first. As that can be mostly change, they needn't be
- *   the day's largest payments
+ * @property {DayTx[]} largest - The 150 whose `sent_least` is largest, largest first, of equals the earlier. Those that sent
+ *   all to one address are among them: `all_to_one_address` tells them
  */
 /**
  * Which of a day's values are compared.
@@ -1486,6 +1496,98 @@
  * @property {number} countAhead - Number of transactions ahead of it
  */
 /**
+ * What is new in one of the next blocks: a column a fact, a value a payment. Then the people who signed, one after
+ * another over all these payments, and a value for each who is new.
+ *
+ * @typedef {Object} MempoolQueueBlock
+ * @property {VSize[]=} vsize - Weight over 4, rounded up.
+ * @property {Sats[]=} fee - Sats.
+ * @property {number[]=} rate - Sats for 1,000 vB, where the payment is packed by another rate than its own fee over its size, as one that spends
+ *   from it pays for both. 0 where it isn't.
+ * @property {number[]=} more - Behind the seventh block: how many more payments than one are in the pile.
+ * @property {Sats[]=} sentLeast - The sats it sends to others at least. What goes back to an address it spends from doesn't count; and where at most a
+ *   hundredth of all does and several addresses get something, the largest share doesn't either, as it may be change.
+ * @property {number[]=} allToOneAddress - 1 where one address gets all that doesn't go back, else 0.
+ * @property {number[]=} firstSeen - The minute this server's node first saw it (Unix time over 60), each as the step from the one before.
+ * @property {number[]=} kind - The kind of address most of its coins come from, by number: 0 `1…`, 1 `3…`, 2 `bc1q…`, 3 a long `bc1q…`, 4 `bc1p…`,
+ *   5 none of these, 6 keys without an address.
+ * @property {number[]=} taprootKeyOnly - 1 where somebody signed and all did by their address's Taproot key alone, no script told.
+ * @property {string=} look - The last hex digit of its ID, all in one text.
+ * @property {number[]=} signers - How many people signed it.
+ * @property {number[]=} who - Each who signed: 0 somebody new, who gets the next number; 1 the same as the one before, in the block before too;
+ *   else their number and 2. The numbers are those from before this step.
+ * @property {string=} face - Of each somebody new, the last four hex digits of what their key's own address carries: its hash, or the key itself
+ *   in a Taproot one. All in one text.
+ * @property {number[]=} age - How old the oldest address is that they signed for at the payment they stand at: 0 in no block yet, then 1 for the
+ *   last 6 blocks, 2 for 144, 3 for 4,320, 4 for 52,560, 5 for 262,800, 6 before. 4 for keys without an address.
+ * @property {number[]=} coins - How many coins those addresses still hold once all that waits is through: 0 none, 1 up to 9, 2 up to 99, 3 more. An
+ *   address counts for one person: the first who signed for it at the newest payment it pays for, if they stand there.
+ */
+/**
+ * Who changed, and to what: two rows of the same length. The first has their numbers, each as the step from the one
+ * before, the second what is now true of each.
+ *
+ * @typedef {[number[], number[]]} MempoolQueueChanges
+ */
+/**
+ * A block found: its height; 1 if it took more than half of block 1, else 0; and how many payments it took that never
+ * waited here.
+ *
+ * @typedef {[Height, number, number]} MempoolQueueFound
+ */
+/**
+ * A payment of a version of the queue: its number and its ID. Returned by `GET /api/mempool/queue/{version}/{payment}`.
+ *
+ * @typedef {Object} MempoolQueuePayment
+ * @property {number} number
+ * @property {Txid} txid
+ */
+/**
+ * One step of the queue: what happened since the one before to the payments waiting in the next seven blocks, and to
+ * those who signed them. `GET /api/mempool/queue` answers with one, from nothing; `GET /api/mempool/queue/diff/{since}`
+ * with all after yours.
+ *
+ * Hold two lists: the payments, block by block, and the people, each numbered from 0. A person is a key that signed, in
+ * the order the payments first name them. Take a step in this order:
+ * 1. Without `from`, start with both lists empty.
+ * 2. For each of `found` whose second number is 1, every payment outside block 1 moves up a block. Then `gone` leave and
+ *    `moved` stand in another block, by the numbers you hold.
+ * 3. Put the payments of each block in the order of the numbers you hold, those that moved there among them: one from a
+ *    nearer block stands before those already there. Behind them add the new ones of each of `blocks`, and number both
+ *    lists again: a person whom no payment names any more is gone.
+ * 4. Set `rate`, `at`, `age` and `coins`, by the new numbers.
+ *
+ * A list with nothing in it is left out, and so is a column of zeros. Pass over names you don't know: more may come.
+ *
+ * All who wait behind the seventh block come in steps of the same kind, for whoever asks with `behind` as `since`. There
+ * each payment of the lists is a pile: all by the same first signer, with the same `vsize`, `fee`, `kind` and `look`,
+ * with how many `more` than one. `more` stands where `rate` does, in `sum` too, and nothing else is told of a pile. Its
+ * one block is all that is behind the seventh.
+ *
+ * @typedef {Object} MempoolQueueStep
+ * @property {?string=} from - The step this one follows. Left out: it starts from nothing and replaces all you hold.
+ * @property {string=} to - This step's name: the next `since`, and the version its numbers are asked with.
+ * @property {MempoolQueueFound[]=} found - The blocks found, oldest first.
+ * @property {Height[]=} undone - Heights whose blocks count no more, as another branch replaced them. Their payments wait again, as new ones.
+ * @property {MempoolQueueChanges=} gone - The payments that left: with the block of that height, or 0 for good (replaced, dropped, or changed and told anew),
+ *   or -1 further back than the seventh block. Of piles, those with nothing left in them, all with 0.
+ * @property {MempoolQueueChanges=} moved - The payments that stand in another block, and which, from 0.
+ * @property {MempoolQueueChanges=} rate - The payments whose `rate` changed.
+ * @property {MempoolQueueChanges=} more - The piles that grew or shrank, and how many more payments than one are now in each.
+ * @property {MempoolQueueChanges=} at - The people who stand at another payment, by its number, than the last that named them: they stand at the newest
+ *   they signed.
+ * @property {MempoolQueueChanges=} age - The people whose `age` changed. After a block it and `coins` come a step later or two: the first tells them as they
+ *   were.
+ * @property {MempoolQueueChanges=} coins - The people whose `coins` changed.
+ * @property {[number, VSize]=} rest - How many payments wait behind the seventh block in all, and their virtual size.
+ * @property {number=} sum - One number over both lists as they now are, to check yours by: start at 1, and for each number `n` below, in turn,
+ *   `h = (h ^ n) * 0x9e3779b1`, then `h ^= h >>> 15`, in 32 bits. For each payment: its block, `vsize`, `fee`, the fee
+ *   over 2^32, `rate`, `sent_least`, the same over 2^32, `all_to_one_address`, `first_seen`, `kind`,
+ *   `taproot_key_only`, `look`, how many signed it, and each one's number. Then for each person: `face`, `age`, `coins`
+ *   and the number of the payment they stand at.
+ * @property {MempoolQueueBlock[]=} blocks - What is new in each of the next blocks, the next one first.
+ */
+/**
  * An unconfirmed transaction in esplora's light shape, as `/api/mempool/recent` and the projected
  * mempool blocks list them: the whole body is at `GET /api/tx/{txid}`.
  *
@@ -1556,6 +1658,11 @@
  * a count over a history that hasn't started.
  *
  * @typedef {number} NullableCount
+ */
+/**
+ * A payment of the queue, by its number there or its transaction ID.
+ *
+ * @typedef {(number|Txid)} NumberOrTxid
  */
 /**
  * Open, high, low and close prices in US dollars per bitcoin: [open, high, low, close].
@@ -9502,7 +9609,7 @@ class BitviewClient extends BitviewClientBase {
   VERSION = "v2026.12.5";
 
   /** The client's content stamp: the SHA-256 of `core.js`, then this file with this value empty, so any other byte of either changes it. */
-  static HASH = "528e15f134c1fd3d6c3395e5d8419066837abc0ecaa6876d9601f34715673c7e";
+  static HASH = "62c4e1214ae49a4e3c2e28f7b54b382fe02957ef67b95354d9158d3cdedfc422";
 
   INDEXES = /** @type {const} */ ([
     "minute10",
@@ -12867,6 +12974,65 @@ class BitviewClient extends BitviewClientBase {
   }
 
   /**
+   * Payments in the next seven blocks and who signed them
+   *
+   * Every payment waiting in the next seven blocks, block by block, and everybody who signed one, as a list of one step from nothing: `GET /api/mempool/queue/diff/{since}` then gives the steps after it, a new one every 5 seconds, so ask for this once and follow. A payment is known by its number, not its ID: `GET /api/mempool/queue/{version}/{payment}` turns one into the other. A person is a key that signed: one in the script, or handed in beside it, for which a signature in the payment holds. Of a 2-of-3 those are the two who signed. No key or address is told, only what a picture of somebody needs: the last two bytes of what the key's own address carries, how old the address is that they signed for, and how many coins it still holds. The same two bytes are the same key or chance, never proof of the same person. One to two megabytes, a tenth of it or less where a proxy compresses it.
+   *
+   * Endpoint: `GET /api/mempool/queue`
+   * @param {object} [options]
+   * @param {AbortSignal} [options.signal]
+   * @param {(value: Frozen<MempoolQueueStep[]>) => void} [options.onValue]
+   * @param {boolean} [options.cache]
+   * @param {boolean} [options.memCache]
+   * @returns {Promise<Frozen<MempoolQueueStep[]>>}
+   */
+  async getMempoolQueue({ signal, onValue, cache, memCache } = {}) {
+    const path = `/api/mempool/queue`;
+    return this.getJson(path, { signal, onValue, cache, memCache });
+  }
+
+  /**
+   * Changes to the payments in the next seven blocks
+   *
+   * Every step after the one you hold, oldest first; pass its `to` as `since`. An empty list if there is none yet, with `304` for `If-None-Match`. There is a new one every 5 seconds, if anything changed. On mainnet something always does: no step for more than 30 seconds means that this server has lost its node or is behind the chain, and what you hold grows old. The last 60 are kept: for an older `since`, another server's or one from before a restart, the answer is the one step of `GET /api/mempool/queue`, which has no `from` and replaces all you hold. After each step compare its `sum` with yours: if they differ, ask for the whole again. `behind` as `since` gives all who wait behind the seventh block, those that look alike in one pile, as one step from nothing whose `to` begins with `behind`: go on with that. What follows `behind-` is the `to` of the queue at the same moment; after a block its steps may pause for some seconds while the queue's go on. If the answer had a `bitview-origin` header, several servers share this address: go on at the URL it names, as numbers and versions are one server's own.
+   *
+   * Endpoint: `GET /api/mempool/queue/diff/{since}`
+   *
+   * @param {string} since - The `to` of the last step the client holds, or `behind`
+   * @param {object} [options]
+   * @param {AbortSignal} [options.signal]
+   * @param {(value: Frozen<MempoolQueueStep[]>) => void} [options.onValue]
+   * @param {boolean} [options.cache]
+   * @param {boolean} [options.memCache]
+   * @returns {Promise<Frozen<MempoolQueueStep[]>>}
+   */
+  async getMempoolQueueDiff(since, { signal, onValue, cache, memCache } = {}) {
+    const path = `/api/mempool/queue/diff/${encodeURIComponent(since)}`;
+    return this.getJson(path, { signal, onValue, cache, memCache });
+  }
+
+  /**
+   * Payment by its number in the queue, or its ID
+   *
+   * A payment of the queue by its `number` in the version you hold (the `to` of your last step), or by its transaction ID: both, to turn one into the other. Of a pile behind the seventh block only the one that came first is known. `404` if that version has no such payment, and once three newer ones are out: take the steps since, then ask with the number it has now.
+   *
+   * Endpoint: `GET /api/mempool/queue/{version}/{payment}`
+   *
+   * @param {string} version - The `to` of the last step the client holds
+   * @param {NumberOrTxid} payment - The payment's number in that version, or its transaction ID
+   * @param {object} [options]
+   * @param {AbortSignal} [options.signal]
+   * @param {(value: Frozen<MempoolQueuePayment>) => void} [options.onValue]
+   * @param {boolean} [options.cache]
+   * @param {boolean} [options.memCache]
+   * @returns {Promise<Frozen<MempoolQueuePayment>>}
+   */
+  async getMempoolQueuePayment(version, payment, { signal, onValue, cache, memCache } = {}) {
+    const path = `/api/mempool/queue/${encodeURIComponent(version)}/${encodeURIComponent(payment)}`;
+    return this.getJson(path, { signal, onValue, cache, memCache });
+  }
+
+  /**
    * Next block template
    *
    * A template for the next block, ready for a miner to complete (BIP 22), built by Bitview from the mempool. Its transactions are projected block 0's in its order, as `GET /api/mempool-blocks/0` serves them, every parent before its children. It holds `version`, `previousblockhash`, `transactions` (each with `data`, `txid`, `hash`, `depends`, `fee`, `sigops`, `weight`), `coinbasevalue` (the subsidy plus the transactions' fees), `target`, `bits`, `curtime`, `mintime` (the tip's median time past plus one, raised by BIP 94 and BIP 54 at a retarget's edges, as Bitcoin Core computes it), `height`, `default_witness_commitment` and the rest, the format pools and mining software read. A complete block once a miner adds a coinbase paying `coinbasevalue` and carrying `default_witness_commitment`. Built once per projection of block 0 and dated as the request arrives (`curtime`), always on the current tip: `503` for the moment after a new block, until block 0 is projected on it. Bitcoin Core doesn't validate it first: check it as any template from a third party. Only on mainnet and regtest: 404 elsewhere.
@@ -13319,7 +13485,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * A day's transactions
    *
-   * What a UTC day's transactions were for and what they sent at most: totals of four kinds (tokens, inscriptions, other `OP_RETURN` data, plain ones), an even sample of up to 4,000, and the 150 whose `sent` is largest, each with the others of them it spends from. `sent` is an upper limit: all that didn't go back to an address the transaction spent from, so change to a new address counts too, as the chain doesn't tell it from a payment. It can be most of the figure, so the 150 needn't be the day's largest payments. Only where several people spend in one transaction can it be too low: what comes back to any address spent from is left out, also when another of them paid it.
+   * What a UTC day's transactions were for and what they sent at most: totals of four kinds (tokens, inscriptions, other `OP_RETURN` data, plain ones), an even sample of up to 4,000, and the 150 whose `sent_least` is largest, each with the others of them it spends from. `sent` is an upper limit: all that didn't go back to an address the transaction spent from, so change to a new address counts too, as the chain doesn't tell it from a payment. It can be most of the figure. Only where several people spend in one transaction can it be too low: what comes back to any address spent from is left out, also when another of them paid it. `sent_least` is a careful low figure: if at most a hundredth of what addresses received came back and two or more others got something, the largest share is left out too, as it may be the sender's change. It isn't a guarantee, as the chain doesn't say who owns an address. `all_to_one_address` marks those that sent everything to one address: the sender may be moving their own.
    *
    * Days are on the running maximum of block times, as in the series by day, so a block's own `time` can fall in the day before, or be earlier than the block before it. A closed day always gives the same rows; while a day isn't over, `last` is the latest block and the sample changes with each one. Coinbases are left out. Each kind is counted after the ones before it, so `inscription` and `op_return` can be below `inscription_tx_count` and `op_return_tx_count`, which counts coinbases too, while `plain` equals `plain_tx_count` over the day. Planned for January 2027: the kind `inscription` splits into `inscription_token` (an inscription that is text with the keys `p` and `tick`, as BRC-20's are) and `inscription_other`, and `inscription` goes away. 404 for a day without a block yet.
    *

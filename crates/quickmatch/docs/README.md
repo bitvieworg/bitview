@@ -3,17 +3,16 @@
 Fuzzy string matching for Rust and JavaScript, for autocomplete, command palettes and
 search-as-you-type.
 
-[crates.io](https://crates.io/crates/quickmatch) · [Rust API](https://docs.rs/quickmatch) · [npm](https://www.npmjs.com/package/quickmatch-js)
+[crates.io](https://crates.io/crates/quickmatch) · [Rust API](https://docs.rs/quickmatch) · [JavaScript](https://github.com/bitvieworg/bitview/tree/main/modules/quickmatch-js)
 
 ## Install
 
 ```bash
-# rust
 cargo add quickmatch
-
-# js
-npm install quickmatch-js
 ```
+
+JavaScript has nothing to install: import it from its address, as below, or copy the
+[`src` folder](https://github.com/bitvieworg/bitview/tree/main/modules/quickmatch-js) into your project.
 
 ## Usage
 
@@ -58,7 +57,7 @@ let whole = QuickMatch::new_owned_whole_words(vec!["file_name".to_owned()]);
 **JavaScript**
 
 ```js
-import { QuickMatch, QuickMatchConfig } from "quickmatch-js";
+import { QuickMatch, QuickMatchConfig } from "https://bitview.space/modules/quickmatch-js/src/index.js";
 
 const items = ["file_name", "file_size", "created_at", "updated_at"];
 const qm = new QuickMatch(items);

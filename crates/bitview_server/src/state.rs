@@ -39,6 +39,9 @@ pub struct SharedState {
     pub all_history_bodies: Arc<crate::api::mining::AllHistoryBodies>,
     #[cfg(feature = "full-api")]
     pub mempool_txid_bodies: Arc<Semaphore>,
+    /// The whole queue and what changed over minutes.
+    #[cfg(feature = "full-api")]
+    pub mempool_queue_bodies: Arc<Semaphore>,
     /// Projected blocks, under 1 MB each.
     #[cfg(feature = "full-api")]
     pub mempool_block_bodies: Arc<Semaphore>,

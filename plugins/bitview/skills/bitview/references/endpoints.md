@@ -114,6 +114,9 @@ Base URL: https://bitview.space. Every operation, with its query parameters (`*`
 - `GET /api/v1/fullrbf/replacements` Recent full-RBF replacements
 - `GET /api/mempool-blocks/{index}` Projected mempool block
 - `GET /api/mempool-blocks/{index}/diff/{since}` Projected mempool block changes
+- `GET /api/mempool/queue` Payments in the next seven blocks and who signed them
+- `GET /api/mempool/queue/diff/{since}` Changes to the payments in the next seven blocks
+- `GET /api/mempool/queue/{version}/{payment}` Payment by its number in the queue, or its ID
 - `GET /api/block-template` Next block template
 - `GET /api/tx-index/{index}` Txid by index
 - `GET /api/txs/kind/{kind}` Transactions of a kind. Query: `start`, `end`

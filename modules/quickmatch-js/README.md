@@ -6,7 +6,7 @@ Unicode whitespace is trimmed, non-ASCII characters are removed, and ASCII
 letters are lowercased, in that order.
 
 ```js
-import { QuickMatch, QuickMatchConfig } from 'quickmatch-js';
+import { QuickMatch, QuickMatchConfig } from 'https://bitview.space/modules/quickmatch-js/src/index.js';
 
 const config = new QuickMatchConfig().withLimit(50).withUnionFallback(false);
 const matcher = new QuickMatch(['price', 'realized_price'], config);
@@ -33,11 +33,10 @@ if some word is held by no item), for searching documents assembled from the ite
 The best-tier method returns only results with the highest matched-word count,
 subject to the same limit. Union fallback defaults to `true`.
 
-## Development and releases
+## Getting it
 
-Each release publishes this package with the workspace version
-(`scripts/js-publish.sh`, which publishes the versions the registry lacks).
-Registry and authentication errors stop the release. The versioned `0.5.0` directory is a
-historical browser dependency; new consumers use `quickmatch-js/src/index.js`.
+Import it as above, from the site: it follows each release. To stay on one version, or without a
+browser, copy the `src` folder from a [release](https://github.com/bitvieworg/bitview/releases).
+Releases after 0.14.0 are not on npm.
 
 Studio imports this source directly through its `modules` symlink.

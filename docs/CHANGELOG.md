@@ -10,6 +10,23 @@ All notable changes to Bitview will be documented in this file.
 
 ### Breaking Changes
 
+#### API
+
+- `GET /api/txs/day/{date}` ranks its 150 `largest` by `sent_least`, a new field of each, no longer by `sent`. `sent` can
+  be mostly change, so the 150 were often not the day's largest payments (a known fault of v2026.12.5). `sent_least` is
+  a careful low figure, not a guarantee: what goes back to an address the payment spends from is left out, and if at most a
+  hundredth of what addresses receive goes back and two or more others get something, the largest share too, as it may be
+  the sender's change. The totals, the kinds and the sample are as before.
+
+#### JavaScript
+
+- The JavaScript client and `quickmatch-js` are no longer published on npm, where 0.14.0 stays the last version. There is
+  nothing to install instead: a web page imports `https://bitview.space/modules/bitview-client/index.js`, or the same path
+  on your own Bitview, so client and server always match. For Node.js, Bun or a bundler, or to stay on one version, copy
+  the files from a release (`modules/bitview-client/README.md`). TypeScript needs `allowJs` for the copied files: their types
+  are in their comments, and there is no `index.d.ts` any more. `bitview-charts` and `bitview-motion` come the same way and
+  were never on npm: a package of that name there is not ours.
+
 #### Crates
 
 - `ComputePluginSet` requires `Traversable`, and `bitview::Extended` the same of its plugin: after each publication the runner
@@ -75,6 +92,20 @@ All notable changes to Bitview will be documented in this file.
 
 ### API
 
+- `GET /api/mempool/queue`: every payment waiting in the next seven blocks and who signed it, for a picture that shows them
+  live. It knows a payment by its number, so it is small behind a proxy that compresses: 60 to 90 KB for the first answer, and
+  about 10 KB a minute for what changed since, `GET /api/mempool/queue/diff/{since}`. Bitview itself compresses nothing: one to
+  two megabytes, then about 50 KB a minute. `GET /api/mempool/queue/{version}/{payment}` turns a number into its transaction ID
+  and back.
+  - Of a payment it tells its block, fee, size, minute and kind of address, at which rate it is packed when another pays for
+    it, how much it sends at least (`sent_least`, by the rule told under Breaking Changes), and whether one address gets it all.
+  - A person is a key that signed. Neither key nor address is told, only two bytes that keep one person looking the same,
+    how old their address is and how many coins it still holds.
+  - A step says where each payment went that left: into which block, or replaced, or further back.
+  - `GET /api/mempool/queue/diff/behind` gives everybody behind the seventh block, payments that look alike in one pile with
+    how many there are, and then the changes in the same way: about 35 KB compressed for 110,000 payments, then 3 KB a minute.
+- `GET /api/txs/day/{date}`: each of `largest` says whether one address got everything (`all_to_one_address`): the
+  sender may be moving their own bitcoin.
 - The descriptions of an address's whole transactions (`/api/address/{address}/txs`, `/txs/chain` and
   `/txs/chain/{after_txid}`) name the two smaller lists, `/txs/brief` and `/txs/summary`, and say what each leaves out:
   about 140 bytes a transaction, where a whole one can take tens of KB.

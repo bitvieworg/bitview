@@ -4,26 +4,34 @@ Zero-dependency JavaScript/TypeScript client for the [Bitview](https://bitview.s
 
 Bitview is a free, open-source Bitcoin data server: on-chain metrics, blocks, mempool and mining data, with charts and an API, at [bitview.space](https://bitview.space) or beside your own Bitcoin Core node.
 
-[npm](https://www.npmjs.com/package/bitview-client) | [HTTP API](https://bitview.space/api/) | [Source](https://github.com/bitvieworg/bitview/tree/main/modules/bitview-client)
+[HTTP API](https://bitview.space/api/) | [Source](https://github.com/bitvieworg/bitview/tree/main/modules/bitview-client)
 
 AI clients can use the same API through the official stateless, read-only MCP
 endpoint at [bitview.space/mcp](https://bitview.space/mcp). No authentication
 is required.
 
-## Installation
+## Getting it
 
-```bash
-npm install bitview-client
+Nothing to install. A web page imports it from the server it asks, so the two always match:
+
+```javascript
+import { BitviewClient } from 'https://bitview.space/modules/bitview-client/index.js';
 ```
 
-You can also copy `index.js` and `core.js` (which it imports) into a project. The
-published client has no runtime dependencies. A page that only makes requests
+Your own Bitview serves its own at the same path. For Node.js, Bun or a bundler, or to stay on one
+version, copy `index.js` and `core.js` (which it imports) from a
+[release](https://github.com/bitvieworg/bitview/releases)'s `modules/bitview-client` into your
+project, and import `./index.js`. They depend on nothing else. A page that only makes requests
 (`get`, `post`) can import `core.js` alone, for its `BitviewClientBase`.
+
+In TypeScript, copy the files and set `allowJs`: the types are in their comments.
+
+Releases after 0.14.0 are not on npm.
 
 ## Quick start
 
 ```javascript
-import { BitviewClient } from 'bitview-client';
+import { BitviewClient } from 'https://bitview.space/modules/bitview-client/index.js';
 
 // Use the public API or point the client at a self-hosted Bitview server.
 const client = new BitviewClient('https://bitview.space');

@@ -12,6 +12,7 @@ use vecdb::Pco;
 #[derive(
     Debug,
     Default,
+    Hash,
     Deref,
     Clone,
     Copy,

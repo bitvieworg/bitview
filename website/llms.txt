@@ -1,6 +1,6 @@
 # Bitview
 
-> Bitview is a free, open-source Bitcoin data server: on-chain metrics, blocks, mempool and mining data, with charts and an API, at bitview.space or beside your own Bitcoin Core node. 34529 on-chain time-series and 151 API operations.
+> Bitview is a free, open-source Bitcoin data server: on-chain metrics, blocks, mempool and mining data, with charts and an API, at bitview.space or beside your own Bitcoin Core node. 34529 on-chain time-series and 154 API operations.
 
 ## API
 
@@ -56,7 +56,7 @@ The MCP server is stateless and read-only: `search` and `fetch`, `get_series` an
 
 ## Clients
 
-- [JavaScript](https://www.npmjs.com/package/bitview-client)
+- [JavaScript](https://github.com/bitvieworg/bitview/tree/main/modules/bitview-client): nothing to install, import `https://bitview.space/modules/bitview-client/index.js`
 - [Python](https://pypi.org/project/bitview-client/)
 - [Rust](https://crates.io/crates/bitview_client)
 
