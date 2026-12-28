@@ -16,7 +16,8 @@ import look from "./share.css" with { type: "css" };
  * @typedef {{ worth: string, spent: string }} Plan
  * What Bottoms' ranking of today came to, as its page ranks it: its first line's worst miss, a percent, and how many it ranked.
  * @typedef {{ worst: number, many: number }} Ranked
- * @type {Record<string, (own?: Post | Plan | Ranked) => Promise<Said | null | undefined>>}
+ * What Growth's floor grew a year, as its page writes it: a string.
+ * @type {Record<string, (own?: Post | Plan | Ranked | string) => Promise<Said | null | undefined>>}
  */
 const CARDS = {
   // (A day still open can stand under the line: Home's other picture, the ball in the water, is that day's.)
@@ -26,8 +27,8 @@ const CARDS = {
   exposed: async () => { const got = await figures("exposed"); return got && { figure: got[0], line: "of all bitcoin could be stolen by a future quantum computer" }; },
   // (The first line's worst miss, its score on the page: at one of the lows, nearer at the others, so "a crash low". Said as how far off, not how close: that read as a signal to buy on.)
   bottoms: async (own) => { const { worst, many } = /** @type {Ranked} */ (own); return { lead: `Even the best of ${many} signals missed a Bitcoin crash low by`, figure: `${worst.toFixed(1)}%` }; },
-  // (What has been, between two years: a growth a year alone reads as a promise.)
-  growth: async () => { const got = await figures("growth"), year = new Date().getUTCFullYear(); return got && { lead: `Bitcoin’s lows ${got[0].startsWith("-") ? "fell" : "rose"}`, figure: got[0].replace("-", ""), line: `a year from ${year - 4} to ${year}` }; },
+  // (Its page's headline, with the page's figure: what has been, as a growth a year alone reads as a promise.)
+  growth: async (own) => ({ lead: "Bitcoin’s floor has grown", figure: /** @type {string} */ (own), line: "a year over the last four years" }),
   midlines: async () => { const got = await figures("midlines"); if (!got) return null; const [, way, line, far] = got; return { lead: "Bitcoin is", figure: far, line: `${far === "0.0%" ? "off" : way} ${line === "the middle price paid" ? "the middle price people paid for it" : "the price it has stayed closest to"}` }; },
   pendulum: async () => { const got = await figures("pendulum"); return got && { figure: `${got[0]}/100`, line: "is the mood of Bitcoin’s market: 0\u00a0for\u00a0fear, 100\u00a0for\u00a0hope" }; },
   // (The page's own opening plan, not Home's plain one: who came for another figure than the page's large one trusted it less. With what went in, so that it says no more than what happened. "Mostly when bitcoin was low" is its rule: more than half of the four years' dollars, 54% on 26 December 2026, bought on 24 days that closed at or under one of Bedrock's floors, about half off the record before or more.)
@@ -47,11 +48,11 @@ const CARDS = {
   },
 };
 
-/** The card of `app` laid over its page, which waits for it before it says it's drawn; one that can't be made says why there, so nobody waits for it. @param {string} app @param {Post | Plan | Ranked} [own] what the page gives it */
+/** The card of `app` laid over its page, which waits for it before it says it's drawn; one that can't be made says why there, so nobody waits for it. @param {string} app @param {Post | Plan | Ranked | string} [own] what the page gives it */
 export async function share(app, own) {
   try { await lay(app, own); } catch (error) { document.documentElement.setAttribute("data-drawing", `its card: ${error instanceof Error ? error.message : error}`); throw error; }
 }
-/** @param {string} app @param {Post | Plan | Ranked} [own] */
+/** @param {string} app @param {Post | Plan | Ranked | string} [own] */
 async function lay(app, own) {
   const said = await CARDS[app](own);
   if (!said) throw new Error(`${app}: no figure today for its card`);

@@ -56,9 +56,8 @@ export const LINES = {
       const weeks = shortest(completed(today) ? its : before), far = weeks && now / standing(before, now, weeks).average - 1;
       return weeks ? [percent(Math.abs(far), 1), far < 0 ? "sunk" : "never", weeks] : null;
     } },
-  // (Its page's floor: the line that came closest to every crash's low, Bottoms' first; how much it grew a year over the last four.)
-  growth: { asks: "How fast do bitcoin’s lows rise?", says: (part) => `*${part}_ a year_* is how much its lows rise`,
-    read: async () => { const { id } = (await json("/bottoms/ranking.json")).ranked[0].row, [now, then] = await Promise.all(["-1", "-1462&end=-1461"].map(async (at) => sure((await json(`/api/series/${id}/day1?start=${at}`)).data[0], id))); return [percent((now / then) ** (1 / 4) - 1)]; } },
+  // (No figure: its page's is of the floor, a line near the lows, which no reader took from a sentence; the lows' own, 28% a year from 2022 to 2026, isn't on its page, and readers guessed which lows.)
+  growth: { asks: "How fast do bitcoin’s lows rise?", says: "How fast do bitcoin’s lows rise?" },
   // (Against the line the price stays closest to, whichever leads its page's ranking: the middle price, while it is that. The fourth, for its share card, how far to a tenth.)
   midlines: { asks: "Is the price above its trend?", says: (far, way, line) => `*${far}* ${way} ${line}`,
     read: async () => { const [{ row }] = ranking((await json("/midlines/ranking.json")).rows), all = await days(), middle = sure((await json(`/api/series/${row.id}/day1?start=-1`)).data.at(-1), row.id), far = Number(all.at(-1)) / middle - 1; return [percent(Math.abs(far), Math.abs(far) < .01 ? 1 : 0), far < 0 ? "below" : "above", row.id === HALVED ? "the middle price paid" : "the line it stays closest to", percent(Math.abs(far), 1)]; } },
