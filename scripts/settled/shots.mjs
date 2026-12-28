@@ -1,12 +1,12 @@
 // Each picture's camera and light. What they show, how much of it, comes from the page's own figures (website/settled/words.js).
-import { FILLING, FULL, T, counted, drawn } from "../../website/settled/words.js";
+import { FILLING, FULL, SMALL, T, counted, drawn } from "../../website/settled/words.js";
 import { heapOf } from "./salt.mjs";
 
-const B = 1e9, total = drawn.total / T, worth = drawn.worth / B;
+const B = 1e9;
 /** The heaps there are, the one being filled among them. */
 const HEAPS = FULL + Number(FILLING);
-/** What the first picture shows, and the one that takes its place at the next trillion: full heaps, and the next just begun. (The very first has the 180th as full as it is.) */
-const NOW = FILLING ? total : FULL + 0.04, THEN = FULL + 1.04;
+/** What the first picture shows, and the one that takes its place at the next trillion: full heaps. (The very first has the 180th as full as it is. The small heap beside them is a picture of its own.) */
+const NOW = FILLING ? drawn.total / T : FULL, THEN = FULL + 1;
 const themes = {
   light: {
     colors: { ground: "#f0c4bd", salt: "#fffdf9", orange: "#ff8410", pale: "#ffd9a8", ghost: "#f7ddd7", ghostOrange: "#f5b48c", coat: "#1d3557", legs: "#14213d", skin: "#8a5a3c", hair: "#2b1810" },
@@ -23,11 +23,11 @@ const base = { total: NOW, least: Math.floor(counted.least / T * 10) / 10, // dr
 // isle: where the orange heaps stand together, placed so that they take up of the salt one sees what they are of the whole, 5.6 % (salt.mjs prints orangeSeen).
 // media: when the page takes it, the first that fits (page.mjs); the words stand above the picture, never on it.
 export const shapes = {
-  low: { front: { up: 0.22, dash: 12 }, media: "(min-aspect-ratio: 6/5) and (max-height: 450px)", w: 472, h: 338, dpr: 3, eye: 20, pitch: 0.2, fov: 0.516, cy: 0.39, x0: -6, z0: 50, x1: 3, z1: 52, isle: { x: 10, z: 196 } }, // beside the words, as high as the screen: the person is on it
-  wide: { front: { up: 0.28, dash: 20 }, media: "(min-aspect-ratio: 6/5)", w: 951, h: 519, top: 160, dpr: 3.1, eye: 23.5, pitch: 0.2, fov: 0.6, cy: 0.59, x0: -16, z0: 67, x1: 0, z1: 69, isle: { x: 30, z: 199 } },
-  closed: { front: { up: 0.56, dash: 8 }, media: "((max-width: 386px) or ((min-width: 450px) and (max-width: 500px)))", w: 382, h: 312, dpr: 3, eye: 20, pitch: 0.2, fov: 0.4968, cy: 0.396, x0: -3.5, z0: 50, x1: 3, z1: 52, isle: { x: 10, z: 216 } },
-  phone: { front: { up: 0.54, dash: 0 }, media: "(max-width: 500px)", w: 402, h: 683, top: 240, dpr: 3, eye: 26.6, pitch: 0.225, fov: 0.8699, cy: 0.569, x0: -3, z0: 50, x1: 6, z1: 48, isle: { x: 20, z: 232 } },
-  duo: { front: { up: 0.45, dash: 16 }, media: "all", w: 669, h: 765, top: 315, eye: 26, pitch: 0.185, fov: 0.9129, cy: 0.5735, x0: -8, z0: 51.5, x1: 4, z1: 54, isle: { x: 22, z: 203 } },
+  low: { front: { up: 0.13, dash: 12 }, media: "(min-aspect-ratio: 6/5) and (max-height: 450px)", w: 472, h: 338, dpr: 3, eye: 20, pitch: 0.2, fov: 0.516, cy: 0.39, x0: -6, z0: 50, x1: 3, z1: 52, isle: { x: 10, z: 196 } }, // beside the words, as high as the screen: the person is on it
+  wide: { front: { up: 0.12, dash: 20 }, media: "(min-aspect-ratio: 6/5)", w: 951, h: 519, top: 160, dpr: 3.1, eye: 23.5, pitch: 0.2, fov: 0.6, cy: 0.59, x0: -16, z0: 67, x1: 0, z1: 69, isle: { x: 30, z: 199 } },
+  closed: { front: { up: 0.67, dash: 2 }, media: "((max-width: 386px) or ((min-width: 450px) and (max-width: 500px)))", w: 382, h: 312, dpr: 3, eye: 20, pitch: 0.2, fov: 0.4968, cy: 0.396, x0: -3.5, z0: 50, x1: 3, z1: 52, isle: { x: 10, z: 216 } },
+  phone: { front: { up: 0.72, dash: 2 }, media: "(max-width: 500px)", w: 402, h: 683, top: 240, dpr: 3, eye: 26.6, pitch: 0.225, fov: 0.8699, cy: 0.569, x0: -3, z0: 50, x1: 6, z1: 48, isle: { x: 20, z: 232 } },
+  duo: { front: { up: 0.3, dash: 16 }, media: "all", w: 669, h: 765, top: 315, eye: 26, pitch: 0.185, fov: 0.9129, cy: 0.5735, x0: -8, z0: 51.5, x1: 4, z1: 54, isle: { x: 22, z: 203 } },
 };
 /** For Home and the share card (posters/settled-NAME), no word drawn in, each with bare ground where its words go: under the tall one, over the card's, left of the top's. */
 const posters = {
@@ -36,30 +36,34 @@ const posters = {
   wide: { w: 1200, h: 630, dpr: 1.5, eye: 12, pitch: 0.1, fov: 0.6305, cy: 0.682, x0: 3, z0: 50, x1: 0, z1: 62, isle: { x: -24, z: 162 } },
 };
 const coat = { coat: "#1d3557", legs: "#14213d" }; // dark in both themes: the salt behind is white in both
-/** The first screen at a total: the person stands where the heap in front ends, the last block's own heap beside them. */
-const first = (theme, { media, ...shape }, total, block) => {
-  const place = Math.floor(total) + Number(FILLING && total === NOW), r = heapOf(total >= place ? 1000 : (total % 1) * 1000).r, dx = 3.8, x = shape.x0 + dx, z = shape.z0 - Math.sqrt(r * r - dx * dx) - 0.4;
-  return { ...base, place, spp: 96, ...theme, ...shape, colors: { ...theme.colors, ...coat }, total, person: { x, z }, block: block && { x: x + 3.8, z: z - 0.5, v: block } };
+/** The first screen at a total: the person stands where the heap in front ends, so far to the left that the small heap at its largest hides nobody. */
+const first = (theme, { media, ...shape }, total) => {
+  const place = Math.floor(total) + Number(FILLING && total === NOW), r = heapOf(total >= place ? 1000 : (total % 1) * 1000).r, dx = 2.6, x = shape.x0 + dx, z = shape.z0 - Math.sqrt(r * r - dx * dx) - 0.4;
+  return { ...base, place, spp: 96, ...theme, ...shape, colors: { ...theme.colors, ...coat }, total, person: { x, z } };
 };
 /** @type {Record<string, any>} */
 export const shots = {};
 for (const [s, shape] of Object.entries(shapes)) for (const [t, theme] of Object.entries(themes)) {
   // (Light enough for a slow line, dark as light as the other: the grain of the salt hides what that costs.)
   const quality = t === "dark" ? 38 : 62;
-  shots[`now-${s}-${t}`] = { ...first(theme, shape, NOW, FILLING && drawn.added / B), quality };
-  shots[`next-${s}-${t}`] = { ...first(theme, shape, THEN, 0), quality };
+  shots[`now-${s}-${t}`] = { ...first(theme, shape, NOW), quality };
+  shots[`next-${s}-${t}`] = { ...first(theme, shape, THEN), quality };
 }
 for (const [t, theme] of Object.entries(themes)) {
-  shots[`settled-tall-${t}`] = first(theme, posters.tall, NOW, 0);
-  shots[`settled-wide-${t}`] = first(theme, posters.top, NOW, 0);
+  shots[`settled-tall-${t}`] = first(theme, posters.tall, NOW);
+  shots[`settled-wide-${t}`] = first(theme, posters.top, NOW);
 }
-shots["settled-wide"] = first(themes.light, posters.wide, NOW, 0);
+shots["settled-wide"] = first(themes.light, posters.wide, NOW);
+
+const heap = (x, z, v, more) => ({ x, z, v, cap: 0, ...more });
+/** The small heap beside the person, alone and on clear ground: the page lays it on each first picture, as wide as its amount makes it there. Seen from as high up as they are on average. */
+export const SPOT = [0, 0, 40];
+for (const [t, theme] of Object.entries(themes)) shots[`small-${t}`] = { ...base, ...theme, spp: 96, quality: 80, clear: true, w: 118, h: 54, dpr: 3, eye: 21, pitch: Math.atan(21 / 40), fov: 2 * Math.atan(27 / (17.5 * Math.hypot(21, 40))), cx: 0.42, cy: 0.57, only: [heap(0, 40, SMALL / B)] };
 
 // Further down: each picture drawn for a phone, for the open Duo and tablets, and for what is wider than high.
 const widths = { wide: { w: 1470, dpr: 2 }, phone: { w: 402, dpr: 3 }, duo: { w: 669, dpr: 2.4 } };
 /** A camera so far off that the ground keeps one scale: s pixels a metre, seen from `pitch` above, over the ground's middle at z = 700. */
 const far = (s, h, pitch, away = 60000) => ({ h, pitch, eye: away * Math.sin(pitch), ez: 700 - away * Math.cos(pitch), fov: 2 * Math.atan(h / 2 / (s * away)), cy: 0.5 });
-const heap = (x, z, v, more) => ({ x, z, v, cap: 0, ...more });
 /** Rows of all the heaps around a middle: orange ones together inside, the pale ones around them, the one being filled in front. */
 const field = (cols, rows, z0, isle, pale) => {
   const all = Array.from({ length: Math.max(HEAPS, cols * rows) }, (_, k) => heap(((k % cols) - (cols - 1) / 2 + (((k / cols) | 0) % 2 ? 0.25 : -0.25)) * 24.2, z0 + ((k / cols) | 0) * 21, 1000)), now = all[(cols / 2) | 0];
@@ -80,7 +84,7 @@ const time = (n, m, gap, down, ranks) => {
     marks: Object.fromEntries([...years.map((y) => [`y${y}`, down ? [0, 0, at(`${y}-07-01`, 0)[1]] : [at(`${y}-07-01`, 0)[0], 0, 640]]), ...young.map(([k, h]) => { const r = heapOf(h.v).r; return [k, down ? [h.x + r, 0, h.z] : [h.x, 0, h.z - r]]; })]) };
 };
 /** The one heap in front, the person at its foot, and where its name goes. */
-const near = (x0, z0, right = false) => { const { r } = heapOf(worth); return { x0, z0, person: { x: x0 + 3.8, z: z0 - Math.sqrt(r * r - 3.8 ** 2) - 0.4 }, marks: { now: right ? [x0 + r, 2, z0] : [x0, 0, z0 - r], field: [0, 8, 480] } }; };
+const near = (x0, z0, right = false) => { const { r } = heapOf(1000); return { x0, z0, person: { x: x0 + 3.8, z: z0 - Math.sqrt(r * r - 3.8 ** 2) - 0.4 }, marks: { now: right ? [x0 + r, 2, z0] : [x0, 0, z0 - r], field: [0, 8, 480] } }; };
 /** The eighty and the twenty, each around its spot, and where their words go. */
 const two = (back, gone, left = back[0]) => {
   const at = ([x, z, rx, rz]) => ({ x, z, rx, rz }), under = ([x, z, , rz]) => [x, 0, z - rz - 0.9];
@@ -101,9 +105,9 @@ export const lower = {
     duo: { ...far(2.02, 552, 0.86, 1400), only: field(12, 15, 700 - 147, [20, 690], counted.most / T) },
     wide: { ...far(2.84, 500, 0.8, 1200), only: field(20, 9, 700 - 84, [40, 700], counted.most / T) },
   },
-  // every coin there is, one white heap, and behind it those of the first screen, faint: the same coins, gone round
+  // a trillion, the measure for every coin there is, and behind it the heaps of the first screen, faint: the same coins, gone round
   once: {
-    all: { one: worth, ghost: true, eye: 24, pitch: 0.2 },
+    all: { one: 1000, ghost: true, eye: 24, pitch: 0.2 },
     phone: { h: 450, fov: 0.66, cy: 0.38, ...near(-4, 50), x1: 4, z1: 76, isle: { x: 14, z: 250 } },
     duo: { h: 520, fov: 0.6, cy: 0.38, ...near(-8, 50), x1: 4, z1: 76, isle: { x: 20, z: 220 } },
     wide: { h: 640, fov: 0.532, cy: 0.38, ...near(-18, 56, true), x1: 0, z1: 76, isle: { x: 34, z: 180 } },
@@ -129,4 +133,4 @@ export const lower = {
 const foot = (h) => [h.x, 0, h.z - heapOf(h.v).r];
 for (const by of Object.values(lower.steps)) by.marks = { million: foot(by.only[0]), billion: foot(by.only[1]), trillion: by === lower.steps.wide ? foot(by.only[2]) : [4.4, 0, 14.6] };
 for (const by of Object.values(lower.fees)) by.marks = { all: foot(by.only[0]) };
-for (const [name, { all, ...by }] of Object.entries(lower)) for (const [s, own] of Object.entries(by)) for (const [t, theme] of Object.entries(themes)) shots[`${name}-${s}-${t}`] = { ...base, ...theme, spp: 32, block: null, ...widths[s], ...all, ...own };
+for (const [name, { all, ...by }] of Object.entries(lower)) for (const [s, own] of Object.entries(by)) for (const [t, theme] of Object.entries(themes)) shots[`${name}-${s}-${t}`] = { ...base, ...theme, spp: 32, ...widths[s], ...all, ...own };

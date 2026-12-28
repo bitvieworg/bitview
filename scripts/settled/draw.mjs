@@ -27,6 +27,9 @@ await Promise.all(Array.from({ length: each.length ? 12 : 1 }, async () => {
     const run = each.length ? $`${each} --send ${HERE} --send ${join(out, "shots.json")} --get out=${out} -- env PARTS=4 bun settled/salt.mjs shots.json ${name} out` : $`bun ${join(HERE, "salt.mjs")} ${join(out, "shots.json")} ${name} ${out}`;
     if ((await run.nothrow()).exitCode || !(await Bun.file(join(out, `${name}.webp`)).exists())) { failed.push(name); continue; }
     await Bun.write(join(SITE, name.startsWith("settled-") ? "assets/home/posters" : "settled", `${name}.webp`), Bun.file(join(out, `${name}.webp`)));
+    // (Home opens with a light copy of its two, which the picture itself then covers: home-big.mjs.)
+    const [, shape, theme] = /^settled-(tall|wide)-(\w+)$/.exec(name) ?? [];
+    if (shape) await Bun.write(join(SITE, "assets/home/posters", `settled-first-${shape}-${theme}.webp`), await new Bun.Image(await Bun.file(join(out, `${name}.webp`)).bytes()).resize(shape === "tall" ? 800 : 1600).webp({ quality: 30 }).bytes());
   }
 }));
 if (failed.length) throw new Error(`not drawn: ${failed.join(", ")} (each again by its name)`);
