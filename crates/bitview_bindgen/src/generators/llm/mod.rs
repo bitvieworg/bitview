@@ -19,6 +19,9 @@ mod skill;
 
 const BASE_URL: &str = "https://bitview.space";
 const MCP_URL: &str = "https://bitview.space/mcp";
+/// The same server under the address the connector's listing keeps. The plugin names this one:
+/// the directory links a plugin to a listing only when the two addresses are equal.
+const LISTED_MCP_URL: &str = "https://mcp.bitview.space/";
 const DEFINITION: &str = "Bitview is a free, open-source Bitcoin data server: on-chain metrics, blocks, mempool and mining data, with charts and an API, at bitview.space or beside your own Bitcoin Core node.";
 /// What an agent can ask Bitview: the skill's trigger, and what the MCP server says it covers.
 const SCOPE: &str = "on-chain metrics (MVRV, realized price, SOPR, holder cohorts, supply by age), blocks, transactions, addresses, mempool and fees, mining and difficulty, and the BTC/USD price, computed from the chain since 2015";
@@ -238,7 +241,7 @@ fn render_plugin(info: &Info) -> io::Result<String> {
         "supportUrl": info.support,
         "documentationUrl": format!("{REPOSITORY}/tree/prod/plugins/{SKILL}"),
         "keywords": ["bitcoin", "blockchain", "on-chain", "mempool", "mining", "market-data"],
-        "mcpServers": { "bitview": { "type": "http", "url": MCP_URL } },
+        "mcpServers": { "bitview": { "type": "http", "url": LISTED_MCP_URL } },
     }))
 }
 
@@ -261,13 +264,13 @@ You can ask about blocks, transactions, addresses, fees and mining. You can also
 ## What it adds
 
 - **The `{SKILL}` skill.** It is a guide that shows Claude how to read Bitview's data and avoid common mistakes.
-- **The `{SKILL}` MCP server.** MCP is a way for Claude to use outside tools. The server is at `{MCP_URL}`. Its tools only read data.
+- **The `{SKILL}` MCP server.** MCP is a way for Claude to use outside tools. The server is at `{LISTED_MCP_URL}`. Its tools only read data.
 
 ## What it runs and sends
 
 The plugin runs no code on your computer.
 
-When Claude uses Bitview, it sends requests to `bitview.space` over HTTPS, an encrypted connection. A request holds only what is being looked up, such as a date or a Bitcoin address. You need no account, API key or password.
+When Claude uses Bitview, it sends requests to `bitview.space` addresses over HTTPS, an encrypted connection. A request holds only what is being looked up, such as a date or a Bitcoin address. You need no account, API key or password.
 
 - Bitview's own logs record what was asked, not who asked. They hold no IP address and no browser details.
 - The last 1,000 requests are public. Anyone can see what was looked up, including an address.

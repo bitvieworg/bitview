@@ -62,6 +62,8 @@ All notable changes to Bitview will be documented in this file.
   and behind.
 - Lost, Exposed, Any second now and Benchmarks stay right when the year turns. On January 1, Lost would still have ended
   in 2026, and Exposed would have said that 0 BTC woke in 2027, "less than in 2026".
+- Exposed keeps its figures and its other charts when the read of one section fails. For three such reads, all the
+  figures could stay empty. Its note on the oldest coins no longer names a year, which January 1 would have made wrong.
 
 ### API
 

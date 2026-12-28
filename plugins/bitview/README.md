@@ -13,13 +13,13 @@ You can ask about blocks, transactions, addresses, fees and mining. You can also
 ## What it adds
 
 - **The `bitview` skill.** It is a guide that shows Claude how to read Bitview's data and avoid common mistakes.
-- **The `bitview` MCP server.** MCP is a way for Claude to use outside tools. The server is at `https://bitview.space/mcp`. Its tools only read data.
+- **The `bitview` MCP server.** MCP is a way for Claude to use outside tools. The server is at `https://mcp.bitview.space/`. Its tools only read data.
 
 ## What it runs and sends
 
 The plugin runs no code on your computer.
 
-When Claude uses Bitview, it sends requests to `bitview.space` over HTTPS, an encrypted connection. A request holds only what is being looked up, such as a date or a Bitcoin address. You need no account, API key or password.
+When Claude uses Bitview, it sends requests to `bitview.space` addresses over HTTPS, an encrypted connection. A request holds only what is being looked up, such as a date or a Bitcoin address. You need no account, API key or password.
 
 - Bitview's own logs record what was asked, not who asked. They hold no IP address and no browser details.
 - The last 1,000 requests are public. Anyone can see what was looked up, including an address.
