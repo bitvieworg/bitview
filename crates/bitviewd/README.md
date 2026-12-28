@@ -41,7 +41,7 @@ fee estimates stand still for that time too. On a Mac, go by `df -h`: Finder als
 
 <!-- install -->
 ```bash
-rustup update && RUSTFLAGS="-C target-cpu=native" cargo install --locked bitviewd --tag v2026.12.5 --git https://github.com/bitvieworg/bitview
+rustup update && RUSTFLAGS="-C target-cpu=native" cargo install --locked bitviewd --tag v2026.12.6 --git https://github.com/bitvieworg/bitview
 ```
 <!-- /install -->
 
