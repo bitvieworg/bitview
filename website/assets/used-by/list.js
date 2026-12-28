@@ -1,4 +1,4 @@
-// Order: how well a sponsor would know the name, best known first.
+// Order: Checkonchain, Sparrow Wallet, then how well a sponsor would know the name, best known first.
 //
 // Who uses Bitview, each linking to its own website, its logo (if it publishes one) in this folder: the one list the
 // README's logos, the sponsors page's wall and the API page's line are
@@ -97,7 +97,10 @@
 //                    light, its green on dark
 //   criptodata      its sidebar's inline SVG mark at https://criptodata.com/mercado/rede-bitcoin.php, in its tile's dark
 //                    green on light and mint on dark
-//   sanctis, secretsatoshis, btceveryday, wspot, allofthesewords, economicnode: no logo, the name alone
+//   algotrade       its header's mark, https://algotrade.io/assets/logo-small.svg (fetched 2026-12-28); its colours read
+//                    on both
+//   sanctis, secretsatoshis, btceveryday, wspot, allofthesewords, economicnode, fynx: no logo, the name alone
+//   liquiditymapper: the name alone too, as beside its icon it breaks in two in the wall's column
 
 /**
  * @typedef {object} User
@@ -115,9 +118,9 @@ export const USED_BY = "Used by many projects, including";
 
 /** In the order shown. @type {User[]} */
 export const USERS = [
+  { name: "Checkonchain", url: "https://www.checkonchain.com/", logo: "checkonchain.svg", dark: "checkonchain-dark.svg", scale: 1.15 },
   { name: "Sparrow Wallet", url: "https://sparrowwallet.com/", logo: "sparrowwallet.png", dark: "sparrowwallet-dark.png", mark: true, scale: 1.1 },
   { name: "Look Into Bitcoin", url: "https://www.lookintobitcoin.com/", logo: "lookintobitcoin.png", dark: "lookintobitcoin-dark.png", scale: 0.85 },
-  { name: "Checkonchain", url: "https://www.checkonchain.com/", logo: "checkonchain.svg", dark: "checkonchain-dark.svg", scale: 1.15 },
   { name: "The Bitcoin Layer", url: "https://thebitcoinlayer.com/", logo: "thebitcoinlayer.png", dark: "thebitcoinlayer-dark.png", scale: 1.3 },
   { name: "CriptoNoticias", url: "https://www.criptonoticias.com/", logo: "criptonoticias.png" },
   { name: "Newhedge", url: "https://newhedge.io/", logo: "newhedge.svg", dark: "newhedge-dark.svg", scale: 0.85 },
@@ -140,10 +143,12 @@ export const USERS = [
   { name: "TradeNorte", url: "https://tradenorte.com/", logo: "tradenorte.png", dark: "tradenorte-dark.png", scale: 1.1 },
   { name: "Bitcoin URPD", url: "https://bitcoinurpd.com/", logo: "bitcoinurpd.svg", dark: "bitcoinurpd-dark.svg", mark: true },
   { name: "Bitcoin Years", url: "https://bitcoinyears.com/", logo: "bitcoinyears.png", mark: true },
+  { name: "LiquidityMapperFast", url: "https://liquiditymapper.com/" },
   { name: "Frame Terminal", url: "https://frameterminal.com/", logo: "frameterminal.png", dark: "frameterminal-dark.png", scale: 0.85 },
   { name: "Daybreak", url: "https://daybreak.aronlab.dev/", logo: "daybreak.svg", dark: "daybreak-dark.svg", mark: true, scale: 0.7 },
   { name: "DCAcafé", url: "https://dcacafe.com/", logo: "dcacafe.png", dark: "dcacafe-dark.png", scale: 1.15 },
   { name: "Is BTC Cheap?", url: "https://isbtccheap.com/", logo: "isbtccheap.png", dark: "isbtccheap-dark.png", mark: true, scale: 1.3 },
+  { name: "Algotrade.io", url: "https://algotrade.io/", logo: "algotrade.svg", mark: true },
   { name: "Atreidis", url: "https://atreidis.app/", logo: "atreidis.svg", mark: true },
   { name: "BitStateDaily", url: "https://bitstatedaily.com/", logo: "bitstatedaily.png", dark: "bitstatedaily-dark.png", mark: true, scale: 1.1 },
   { name: "Indigo Dev Lab", url: "https://indigodevlab.com/", logo: "indigodevlab.png", dark: "indigodevlab-dark.png", mark: true, scale: 1.1 },
@@ -152,6 +157,7 @@ export const USERS = [
   { name: "Elektron Energy", url: "https://elektronics.dev/", logo: "elektron.svg", mark: true, scale: 0.85 },
   { name: "Bitcoin Hoje", url: "https://bitcoinprahoje.com.br/", logo: "bitcoinhoje.svg", dark: "bitcoinhoje-dark.svg", scale: 1.1 },
   { name: "BTCEveryDay", url: "https://btceveryday.ai/" },
+  { name: "FYNX", url: "https://fynxnews.com/" },
   { name: "BullData", url: "https://bulldata.app/", logo: "bulldata.svg", mark: true },
   { name: "Meridian", url: "https://getmeridian.xyz/", logo: "meridian.svg", dark: "meridian-dark.svg", mark: true },
   { name: "VELTARQ", url: "https://veltarq.com/", logo: "veltarq.png", dark: "veltarq-dark.png", scale: 0.65 },

@@ -88,9 +88,9 @@ Then open [localhost:3110](http://localhost:3110): it says what Bitview is doing
 ## Who uses it, who pays for it
 
 <!-- used by -->
-Used by <a href="https://sparrowwallet.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/sparrowwallet-dark.png" /><img src="../website/assets/used-by/sparrowwallet.png" width="24" height="24" align="absmiddle" alt="" /></picture> Sparrow Wallet</a>&emsp;
+Used by <a href="https://www.checkonchain.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="../website/assets/used-by/checkonchain-dark.svg" /><img src="../website/assets/used-by/checkonchain.svg" width="107" height="25" align="absmiddle" alt="Checkonchain" /></picture></a>&emsp;
+<a href="https://sparrowwallet.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/sparrowwallet-dark.png" /><img src="../website/assets/used-by/sparrowwallet.png" width="24" height="24" align="absmiddle" alt="" /></picture> Sparrow Wallet</a>&emsp;
 <a href="https://www.lookintobitcoin.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/lookintobitcoin-dark.png" /><img src="../website/assets/used-by/lookintobitcoin.png" width="156" height="19" align="absmiddle" alt="Look Into Bitcoin" /></picture></a>&emsp;
-<a href="https://www.checkonchain.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="../website/assets/used-by/checkonchain-dark.svg" /><img src="../website/assets/used-by/checkonchain.svg" width="107" height="25" align="absmiddle" alt="Checkonchain" /></picture></a>&emsp;
 <a href="https://thebitcoinlayer.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/thebitcoinlayer-dark.png" /><img src="../website/assets/used-by/thebitcoinlayer.png" width="69" height="29" align="absmiddle" alt="The Bitcoin Layer" /></picture></a>&emsp;
 <a href="https://www.criptonoticias.com/"><img src="../website/assets/used-by/criptonoticias.png" width="153" height="22" align="absmiddle" alt="CriptoNoticias" /></a>&emsp;
 <a href="https://newhedge.io/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/newhedge-dark.svg" /><img src="../website/assets/used-by/newhedge.svg" width="137" height="19" align="absmiddle" alt="Newhedge" /></picture></a>&emsp;
@@ -100,7 +100,7 @@ Used by <a href="https://sparrowwallet.com/"><picture><source media="(prefers-co
 <a href="https://blockunity.io/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/blockunity-dark.png" /><img src="../website/assets/used-by/blockunity.png" width="150" height="13" align="absmiddle" alt="Blockunity" /></picture></a>&emsp;
 <a href="https://qfilabs.substack.com/"><img src="../website/assets/used-by/qfilabs.png" width="22" height="22" align="absmiddle" alt="" /> QFI Labs</a>&emsp;
 <a href="https://glimpse.markets/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/glimpse-dark.svg" /><img src="../website/assets/used-by/glimpse.svg" width="92" height="25" align="absmiddle" alt="Glimpse" /></picture></a>&emsp;
-<a href="https://bitview.space/sponsors/who-builds-on-it/">and 32 more →</a>
+<a href="https://bitview.space/sponsors/who-builds-on-it/">and 35 more →</a>
 <!-- /used by -->
 
 <!-- sponsors -->
