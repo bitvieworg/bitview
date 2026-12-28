@@ -52,6 +52,7 @@ const GENERATED_OUTPUTS: &[&str] = &[
     "website/.well-known/agent-skills/bitview/references/series.md",
     "plugins/bitview/.claude-plugin/plugin.json",
     PLUGIN_ICON,
+    "plugins/bitview/README.md",
     "plugins/bitview/skills/bitview/SKILL.md",
     "plugins/bitview/skills/bitview/references/endpoints.md",
     "plugins/bitview/skills/bitview/references/series.md",
