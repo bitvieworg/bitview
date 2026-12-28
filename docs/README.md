@@ -100,7 +100,7 @@ Used by <a href="https://www.checkonchain.com/"><picture><source media="(prefers
 <a href="https://blockunity.io/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/blockunity-dark.png" /><img src="../website/assets/used-by/blockunity.png" width="150" height="13" align="absmiddle" alt="Blockunity" /></picture></a>&emsp;
 <a href="https://qfilabs.substack.com/"><img src="../website/assets/used-by/qfilabs.png" width="22" height="22" align="absmiddle" alt="" /> QFI Labs</a>&emsp;
 <a href="https://glimpse.markets/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/glimpse-dark.svg" /><img src="../website/assets/used-by/glimpse.svg" width="92" height="25" align="absmiddle" alt="Glimpse" /></picture></a>&emsp;
-<a href="https://bitview.space/sponsors/who-builds-on-it/">and 35 more →</a>
+<a href="https://bitview.space/sponsors/who-builds-on-it/">and 54 more →</a>
 <!-- /used by -->
 
 <!-- sponsors -->

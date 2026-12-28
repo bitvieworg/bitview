@@ -1,6 +1,6 @@
 // Order: Checkonchain, Sparrow Wallet, then how well a sponsor would know the name, best known first.
 //
-// Who uses Bitview, each linking to its own website, its logo (if it publishes one) in this folder: the one list the
+// Who uses Bitview, each linking to its own website or code, its logo (if it publishes one) in this folder: the one list the
 // README's logos, the sponsors page's wall and the API page's line are
 // written from, by scripts/home.mjs, which also checks this list against the folder's files.
 //
@@ -99,13 +99,14 @@
 //                    green on light and mint on dark
 //   algotrade       its header's mark, https://algotrade.io/assets/logo-small.svg (fetched 2026-12-28); its colours read
 //                    on both
-//   sanctis, secretsatoshis, btceveryday, wspot, allofthesewords, economicnode, fynx: no logo, the name alone
-//   liquiditymapper: the name alone too, as beside its icon it breaks in two in the wall's column
+//
+// No logo here: none fetched, or none that reads at this size. The wall sets those names in a line of their own, under the
+// logos.
 
 /**
  * @typedef {object} User
  * @property {string} name
- * @property {string} url its website
+ * @property {string} url its website, or its code when it has none that answers
  * @property {string} [logo] the file's name in this folder, for light backgrounds (and its shape for the sponsors page's wall); without
  *   one, the name alone is shown
  * @property {string} [dark] the file's name for dark backgrounds, when `logo` doesn't read on them
@@ -165,4 +166,23 @@ export const USERS = [
   { name: "4dan", url: "https://4dan.app/", logo: "4dan.png", mark: true, scale: 1.3 },
   { name: "All Of These Words", url: "https://charts.allofthesewords.com/" },
   { name: "The Economic Node", url: "https://theeconomicnode.com/" },
+  { name: "Ura Bot", url: "https://github.com/victorabarros/ura-bot" },
+  { name: "analyst-weinstein", url: "https://github.com/dzianisv/skills/tree/HEAD/skills/analyst-weinstein" },
+  { name: "kkdemian", url: "https://github.com/chuhemiao/portfolio" },
+  { name: "zcrypto-kraken", url: "https://github.com/zhaow-de/zcrypto-kraken" },
+  { name: "SHRINCS+ research", url: "https://github.com/FF-GardenFn/shrincs-plus-research" },
+  { name: "Four-day migration, rechecked", url: "https://gist.github.com/anlan666/711de4b0dc6e3a93bcb83ff3dc5cd5c3" },
+  { name: "Maftia Quant", url: "https://github.com/lutfi-zain/quant.maftia.tech" },
+  { name: "AdaptiveSats", url: "https://shrutisasi.github.io/AdaptiveSats/" },
+  { name: "BTC Pro", url: "https://btc-pro-mocha.vercel.app/" },
+  { name: "BTC Quant Analytics", url: "https://btc.thunderkill016.workers.dev/market" },
+  { name: "BTC Fundamental Desk", url: "https://binance-dashboard-nu.vercel.app/" },
+  { name: "Tardis", url: "https://biggerontheinside.dev/" },
+  { name: "ISP Signal Generator", url: "https://github.com/lutfi-zain/isp-signal-generator" },
+  { name: "Multi-Chain On-Chain Regime", url: "https://github.com/IndigoNakamoto/multi-chain-onchain-regime" },
+  { name: "Open Regime", url: "https://github.com/RThong/open-regime" },
+  { name: "kanpan", url: "https://github.com/hxhyyy/kanpan-desktop" },
+  { name: "MVRV Z-Score Dashboard", url: "https://github.com/timinguniq/mvrv" },
+  { name: "KryptoSteuerTool", url: "https://github.com/MaximilianMueller2/KryptoSteuerTool" },
+  { name: "bitcoin-workbench", url: "https://github.com/VincenzoImp/bitcoin-workbench" },
 ];
