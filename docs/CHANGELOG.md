@@ -28,6 +28,8 @@ All notable changes to Bitview will be documented in this file.
   others an empty page stood there for up to a second on a first visit.
 - Exposed's list of Bitcoin's planned upgrades is as of 28 December: Hashstone was sent to the developers' mailing list,
   and would also let new Taproot addresses hold its keys, though their coins would stay exposed.
+- The films of Any second now and Satoshi at the top of Home begin as soon as they have loaded, a second and a half after
+  the picture at the earliest. The picture stood still for four.
 - Never says at its asterisk which average its headline named before today's, until when and for how long, and the one
   before that. The day today's average starts is in the rules now.
 - Settled is a new page: all the dollars bitcoin has settled since 2009, as heaps of salt, a grain for each dollar and a

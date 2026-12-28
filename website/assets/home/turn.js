@@ -1,11 +1,9 @@
 // @ts-check
-// One app's turn in a place: its picture for a few seconds, then its film. One clock tells all of it, the filling of a pill where there is one; the film follows
-// that clock and the clock waits for the film, so there is no second one to disagree.
+// One app's turn in a place: its picture, then its film, as soon as that is there, whose last moment stands until the turn is up. The filling of a pill, where there is one, is the turn's clock: while the turn runs, it stands only for a film that doesn't when it should.
 import { tab } from "./store.js";
 
-/** How long a picture stands before its film, and where there is no film; how long a late film is waited for; how fast a turn ends when nothing more comes (ms). */
-export const PICTURE = 4000, RUSH = 300;
-const ALONE = 6000, PATIENCE = 2000;
+/** How long a picture stands at least before its film; from when on the pill waits for a film that is late; how long a picture stands where there is no film; how long a late film is waited for; how fast a turn ends when nothing more comes (ms). */
+const SOON = 1500, PICTURE = 4000, ALONE = 6000, PATIENCE = 2000, RUSH = 300;
 /** Each film by its app, its seconds: one that can't be had is taken out. @type {Map<string, number>} */
 const films = new Map([.../** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll("[data-film]"))].map(({ dataset: { app, film } }) => [String(app), Number(film)]));
 /** What an app's film goes by: another light or another shape is another film. */
@@ -46,57 +44,56 @@ export function unload(pic) {
 }
 
 /**
- * @param {HTMLElement} pic @param {string} app @param {{ picture?: number, pill?: HTMLElement, over: () => void, stands: Promise<any> }} on `over`: its time is up; `stands`: the page's first screen does
- * @returns {{ run: (is: boolean) => void, end: () => void }} it stands until it is run, and only then asks for its film: the picture's time is the film's to come in. What ended stands on its last frame
+ * picture --SOON--> soon: the film begins once it is there --PICTURE--> film: it runs, or is waited for --the pill is full--> over
+ * @param {HTMLElement} pic @param {string} app @param {{ pill?: HTMLElement, over: () => void, stands: Promise<any> }} on `over`: its time is up; `stands`: the page's first screen does
+ * @returns {{ run: (is: boolean) => void, end: () => void }} it stands until it is run, and only then asks for its film. What ended stands on its last frame
  */
-export function turn(pic, app, { picture = PICTURE, pill, over, stands }) {
-  const has = filmed(app), heard = new AbortController(), whole = has ? picture + Number(films.get(app)) * 1000 : ALONE;
+export function turn(pic, app, { pill, over, stands }) {
+  const has = filmed(app), heard = new AbortController(), whole = has ? PICTURE + Number(films.get(app)) * 1000 : ALONE;
   const clock = (/** @type {number} */ ms) => new Animation(new KeyframeEffect(null, null, ms));
-  const fill = pill ? pill.animate({ translate: ["-100%", "0"] }, { duration: whole, fill: "both" }) : clock(whole), first = has ? clock(picture) : null;
-  let phase = /** @type {"picture" | "film" | "over"} */ ("picture"), runs = false, patience = 0, film = /** @type {HTMLVideoElement | null} */ (null);
+  const fill = pill ? pill.animate({ translate: ["-100%", "0"] }, { duration: whole, fill: "both" }) : clock(whole);
+  let phase = /** @type {"picture" | "soon" | "film" | "over"} */ ("picture"), next = /** @type {Animation | null} */ (null), runs = false, on = false, patience = 0, film = /** @type {HTMLVideoElement | null} */ (null);
   fill.pause();
   if (!has) unload(pic); // (its picture is another one now, and that one has no film)
   pic.querySelector("video")?.classList.remove("in");
 
-  const late = () => { clearTimeout(patience); patience = setTimeout(rush, PATIENCE); };
-  /** Nothing more comes: its pill fills up, and that is its end. */
-  function rush() { (fill.playbackRate = Math.max(1, (whole - Number(fill.currentTime)) / RUSH)), fill.play(); }
+  const until = (/** @type {number} */ ms, /** @type {typeof phase} */ then) => { next = clock(ms); next.onfinish = () => { next = null; phase = then; if (then === "soon") until(PICTURE - SOON, "film"); go(); }; };
+  if (has) until(SOON, "soon");
+  /** The pill, and what comes next by the clock. */
+  const time = (/** @type {"play" | "pause"} */ does) => { fill[does](); next?.[does](); };
+  const waits = () => { time("pause"); clearTimeout(patience); patience = setTimeout(rush, PATIENCE); };
+  /** Nothing more comes: its pill fills up, and that is its end. (Not before the picture has had its time.) */
+  function rush() { if (phase === "film") (fill.playbackRate = Math.max(1, (whole - Number(fill.currentTime)) / RUSH)), fill.play(); }
   function go() {
     clearTimeout(patience);
     if (phase === "over") return;
-    if (!runs) return fill.pause(), first?.pause(), film?.pause();
+    if (!runs) return time("pause"), film?.pause();
     if (has) film ??= fetched();
-    if (phase === "picture") return fill.play(), first?.play();
-    if (!filmed(app)) return rush();
-    fill.pause();
-    late();
-    if (film?.src) film.play().catch((error) => {
+    if (phase === "film" && !on) { if (!filmed(app)) return rush(); waits(); } else time("play");
+    if (phase !== "picture" && film?.src && !film.ended) film.play().catch((error) => {
       if (error.name === "AbortError") return; // (paused before it began)
       refused ||= error.name === "NotAllowedError";
       rush();
     });
   }
   fill.onfinish = () => { phase = "over"; over(); };
-  if (first) first.onfinish = () => { phase = "film"; go(); };
   function fetched() {
-    const film = load(pic, app, stands), hear = (/** @type {string} */ what, /** @type {() => void} */ then) => film.addEventListener(what, () => { if (phase === "film") then(); }, { signal: heard.signal });
+    const film = load(pic, app, stands), hear = (/** @type {string} */ what, /** @type {() => void} */ then) => film.addEventListener(what, () => { if (phase === "soon" || phase === "film") then(); }, { signal: heard.signal });
     if (film.currentTime) film.currentTime = 0;
     hear("playing", () => {
       if (film.paused) return;
-      clearTimeout(patience);
-      fill.currentTime = picture + film.currentTime * 1000;
-      fill.play();
+      on = true; clearTimeout(patience);
+      time("play");
       film.requestVideoFrameCallback(() => film.classList.add("in"));
     });
-    hear("loadstart", go); // (its bytes came after the picture's time was up)
-    hear("waiting", () => { if (!film.paused) fill.pause(), late(); });
-    hear("ended", () => fill.finish());
-    hear("error", rush);
+    hear("loadstart", go); // (its bytes came after its first moment)
+    hear("waiting", () => { if (film.paused) return; on = false; if (phase === "film") waits(); });
+    hear("error", () => { on = false; rush(); });
     return film;
   }
   return {
     run(is) { runs = is; pic.classList.toggle("pours", is); go(); },
-    end() { pic.classList.remove("pours"); clearTimeout(patience); heard.abort(); phase = "over"; for (const it of [fill, first]) if (it) (it.onfinish = null), it.cancel(); film?.pause(); },
+    end() { pic.classList.remove("pours"); clearTimeout(patience); heard.abort(); phase = "over"; for (const it of [fill, next]) if (it) (it.onfinish = null), it.cancel(); film?.pause(); },
   };
 }
 /**
