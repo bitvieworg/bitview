@@ -1960,7 +1960,8 @@
         throw new Error("Expected an xpub or descriptor");
       }
 
-      // A public server learns only a hash prefix and answers every address sharing it, so it can't tell which is ours.
+      // A public server learns only a hash prefix and answers every address sharing it. That makes ours harder to pick out,
+      // not impossible: most of a group is long empty, and groups asked together can point to each other.
 
       const statsReceived = (stats) => stats.chainStats.fundedTxoSum + stats.mempoolStats.fundedTxoSum;
       const statsSent = (stats) => stats.chainStats.spentTxoSum + stats.mempoolStats.spentTxoSum;
@@ -2477,13 +2478,13 @@
             "article",
             null,
             el("h1", null, "Watch-only", el("br"), el("span", null, "wallets")),
-            el("p", null, "View a Bitcoin wallet privately, without spending access."),
+            el("p", null, "View a Bitcoin wallet without spending access."),
             el(
               "ul",
               null,
               el("li", null, "Open xpubs and watch-only descriptors."),
               el("li", null, "Addresses are derived on your device."),
-              el("li", null, "Public lookups use anonymity sets."),
+              el("li", null, "A public server is asked for groups of addresses: yours are harder to pick out, not impossible."),
               el("li", null, "Local servers fetch directly and are best."),
               el("li", null, "Save encrypted wallets, or use a temporary session."),
             ),
@@ -2572,7 +2573,7 @@
           { "data-address-cell": true },
           el("b", null, `${address.branchLabel.toLowerCase()} #${formatNumber(address.index)}`),
           privateAddress(address.address),
-          el("small", null, `anon set: ${formatNumber(address.historyBucketSize)}`),
+          el("small", null, `group of ${formatNumber(address.historyBucketSize)}`),
         );
       }
 
