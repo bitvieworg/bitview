@@ -44,6 +44,7 @@ export const plan = (years, which) => `$100 a week for ${years} years, much of i
 /** Patina's old bitcoin: the age its page names so, and in words how long that is. */
 const [OLD, UNTOUCHED] = /** @type {(typeof AGES)[number]} */ (AGES.find(([age]) => age === "12y_to_15y"));
 
+const moved = (/** @type {string} */ all, /** @type {string} */ since) => `*${all.replace(/\s(.*)/, "_ $1_")}* moved${since}, most of it back to the sender, like change`;
 /** @typedef {{ asks: string, says: string | ((...v: any[]) => string), tells?: string | ((...v: any[]) => string), read?: () => Promise<any[] | null>, else?: string, today?: boolean }} Line `tells`: what stands on top of Home, where that is another sentence; `else` left out: its question; `today`: it says so of its figure, which is true only once read: the page is written with `else` */
 /** @type {Record<string, Line>} */
 export const LINES = {
@@ -94,7 +95,8 @@ export const LINES = {
     } },
   satoshi: { asks: "Did Satoshi leave a fortune?", says: (left) => `*${left}* bitcoin, likely Satoshi’s`, read: async () => [`${((await tip("patoshi_supply")) / 1e6).toFixed(2)}_ million_`] },
   // (Never the total alone: most of it is change, or money going round.)
-  settled: { asks: "How much has bitcoin settled?", says: (all) => `*${all.replace(/\s(.*)/, "_ $1_")}* settled, most of it straight back to the sender`, read: async () => [trillions(await tip("transfer_volume_cumulative_usd"))] },
+  // (Its two rows on top hold no more: "since 2009" stands on its cards alone.)
+  settled: { asks: "How much has bitcoin settled?", tells: (all) => moved(all, ""), says: (all) => moved(all, " since 2009"), read: async () => [trillions(await tip("transfer_volume_cumulative_usd"))] },
   hourglass: { asks: "How much bitcoin is still to come?", says: (part) => `*${part}* of all bitcoin is still to come`, read: async () => { const made = await day("circulating_supply"); return [percent(1 - made / (made + (await day("unmined_supply"))))]; } },
   calendar: { asks: "What did bitcoin cost on any day?", says: (p) => `*${p}* today. And on your last birthday?`, else: "Its price on your last birthday", today: true, read: async () => [usd(await price())] }, // (The live one: the last day's close is yesterday's until the day's first block.)
   // (April 26, 2016: 0.0001 bitcoin sent for a fee of 291.24. Long over: nothing to read.)

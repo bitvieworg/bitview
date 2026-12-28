@@ -10,7 +10,7 @@ const SITE = new URL("../../website/settled/", import.meta.url), words = say(dra
 if (drawn.worth < 0.9 * T || drawn.worth > 1.1 * T) throw new Error(`all bitcoin are worth ${words.worth}: "All the bitcoin there is would make one heap" isn't true any more, in website/settled/index.html`);
 // (What was counted by hand stands still while the total grows, and all of that growth would be drawn as white heaps, about a third of it wrongly.)
 if (drawn.block > counted.block + 4032) throw new Error(`the orange and pale heaps are counted to block ${words.block}, more than four weeks before the total's ${drawn.block}: count them anew (counted, website/settled/words.js)`);
-// (Home says that most of the total went straight back, the page "Two thirds went straight back".)
+// (Home says that most of the total went back to the sender, the page "Two thirds went straight back".)
 const back = 1 - counted.most / drawn.total;
 if (back < 0.62 || back > 0.7) throw new Error(`${(100 * back).toFixed(1)}% of the total went straight back: "Two thirds went straight back" isn't true any more, in website/settled/index.html, and see Home's line for it (assets/home/lines.js)`);
 /** What each picture shows, for who can't see it. @type {Record<string, string>} */
