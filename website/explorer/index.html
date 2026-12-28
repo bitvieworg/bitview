@@ -50,7 +50,7 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:type" content="image/jpeg" />
-    <meta property="og:image:alt" content="Explorer: the block forming now, each of its transactions a square, beside what it takes to get in, under the chain's latest blocks" />
+    <meta property="og:image:alt" content="Explorer: the block forming now, each of its transactions a tile, beside what it takes to get in, under the chain's latest blocks" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/svg+xml" href="/assets/favicon/favicon.svg" />
     <link rel="preload" href="/assets/fonts/InterVariable.first.woff2" as="font" type="font/woff2" crossorigin />
@@ -59,6 +59,7 @@
     <link rel="modulepreload" fetchpriority="low" href="/assets/pools/logos.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/dates.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/fee-rate/index.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/modules/block-tiles/index.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/payment-tags/index.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-client/core.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/live/index.js" />
@@ -819,7 +820,7 @@
           display: block;
           width: 100%;
           aspect-ratio: 1;
-          border-radius: 6px;
+          border-radius: 2px;
           background: var(--tank);
           touch-action: pan-y;
           cursor: crosshair;
@@ -1189,7 +1190,7 @@
           width: 56px;
           height: 56px;
           margin-bottom: 8px;
-          border-radius: 8px;
+          border-radius: 2px;
           overflow: hidden;
           background: var(--tank);
           box-shadow: 0 0 0 1px var(--line);
@@ -1269,7 +1270,7 @@
         display: block;
         width: 100%;
         aspect-ratio: 1;
-        border-radius: 6px;
+        border-radius: 2px;
         overflow: hidden;
         background: var(--tank);
         canvas {
@@ -1916,7 +1917,7 @@
         }
       }
 
-      /* Its share card (scripts/home.mjs sets data-card): the block forming, each transaction a square, as the picture,
+      /* Its share card (scripts/home.mjs sets data-card): the block forming, each transaction a tile, as the picture,
          and what gets a payment into it beside it; the bar, the chain, the figures, the week and small print off. */
       [data-card] {
         --card: own;
@@ -2166,6 +2167,7 @@
       import { logo as poolLogo } from "/assets/pools/logos.js";
       import { clock, dated, local, monthDay, weekday } from "/modules/bitview-charts/dates.js";
       import { ceilRate, cheapestRate, LIKELY, RATE_SAYS, rateNum } from "/modules/fee-rate/index.js";
+      import { followTiles, layTiles } from "/modules/block-tiles/index.js";
       import { BLOCK, flagName, SERIES, tagsOf } from "/modules/payment-tags/index.js";
       import { BitviewClientBase } from "/modules/bitview-client/core.js";
       import { watchTip } from "/modules/live/index.js";
@@ -2430,68 +2432,28 @@
         copy: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5.25" y="5.25" width="9" height="9" rx="2"/><path d="M9.75 1.75h-6a2 2 0 0 0-2 2v6"/></svg>`,
       };
 
-      function pack(sides, S) {
-        const n = sides.length;
-        const X = new Int16Array(n);
-        const Y = new Int16Array(n);
-        const sky = [[0, S, 0]];
-        let top = 0;
-        for (let i = 0; i < n; i++) {
-          const s = Math.min(sides[i], S);
-          let best = 0;
-          let bestY = Infinity;
-          for (let j = 0; j < sky.length; j++) {
-            const x = sky[j][0];
-            if (x + s > S) break;
-            let y = 0;
-            for (let k = j; k < sky.length && sky[k][0] < x + s && y < bestY; k++) if (sky[k][2] > y) y = sky[k][2];
-            if (y < bestY) {
-              bestY = y;
-              best = j;
-              if (y === 0) break;
-            }
-          }
-          const x = sky[best][0];
-          X[i] = x;
-          Y[i] = bestY;
-          if (bestY + s > top) top = bestY + s;
-          let last = best;
-          while (last + 1 < sky.length && sky[last + 1][0] < x + s) last++;
-          const end = sky[last][0] + sky[last][1];
-          const runs = [[x, s, bestY + s]];
-          if (end > x + s) runs.push([x + s, end - x - s, sky[last][2]]);
-          sky.splice(best, last - best + 1, ...runs);
-          for (let j = Math.max(1, best); j <= Math.min(sky.length - 1, best + 1); j++)
-            if (sky[j - 1][2] === sky[j][2]) {
-              sky[j - 1][1] += sky[j][1];
-              sky.splice(j, 1);
-              j--;
-            }
-        }
-        return { X, Y, top };
-      }
-      const packAt = (txs, D, k, min) => {
-        const sides = txs.map((t) => Math.max(min, Math.round(Math.sqrt(t.vsize) * k)));
-        return { sides, packed: pack(sides, D), k };
+      // A block's picture: its transactions as tiles that touch, each with half a gap cut out of its own edges.
+      const space = (txs) => txs.reduce((sum, t) => sum + t.vsize, 0);
+      const shares = (txs) => {
+        const whole = Math.max(1e6, space(txs));
+        return txs.map((t) => t.vsize / whole);
       };
-      function placed(txs, D, capacity, { sides, packed }) {
-        const full = Math.min(1, txs.reduce((a, t) => a + t.vsize, 0) / capacity) * D;
-        const sy = packed.top > 0 ? Math.min(1.125, Math.max(1, full / packed.top), D / packed.top) : 1;
-        let right = 0;
-        for (let i = 0; i < txs.length; i++) right = Math.max(right, packed.X[i] + sides[i]);
-        const sx = right > D * 0.95 ? D / right : 1;
-        const n = txs.length;
-        const x = new Float32Array(n);
-        const y = new Float32Array(n);
-        const w = new Float32Array(n);
-        const h = new Float32Array(n);
-        for (let i = 0; i < n; i++) {
-          x[i] = packed.X[i] * sx;
-          w[i] = sides[i] * sx;
-          h[i] = sides[i] * sy;
-          y[i] = D - (packed.Y[i] + sides[i]) * sy;
-        }
-        return { x, y, w, h };
+      /** Transaction `i`'s place in a picture of D pixels, without its gap. */
+      function tileOf({ x, y, left, right, bottom, top }, i, D) {
+        const gap = D < 800 ? 1 : 2; // (two would be a third of the smallest on a small phone)
+        const [x0, x1, y0, y1] = [x[left[i]], x[right[i]], 1 - y[top[i]], 1 - y[bottom[i]]].map((v) => Math.round(v * D));
+        const l = x0 && gap >> 1;
+        const t = y0 && gap >> 1;
+        return [x0 + l, y0 + t, Math.max(1, x1 - x0 - l - (x1 < D && gap - (gap >> 1))), Math.max(1, y1 - y0 - t - (y1 < D && gap - (gap >> 1)))];
+      }
+      function paintTiles(ctx, tiles, colors) {
+        const D = ctx.canvas.width;
+        ctx.fillStyle = painted("var(--tank)");
+        ctx.fillRect(0, 0, D, D);
+        colors.forEach((color, i) => {
+          ctx.fillStyle = color;
+          ctx.fillRect(...tileOf(tiles, i, D));
+        });
       }
 
       const $ = (id) => document.getElementById(id);
@@ -2553,7 +2515,7 @@
         const to = bead.getBoundingClientRect();
         if (from.bottom < 0 || to.top > innerHeight || from.top > innerHeight || to.bottom < 0) return;
         const { copy } = shot;
-        Object.assign(copy.style, { position: "fixed", left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px`, height: `${from.height}px`, zIndex: 20, borderRadius: "4px", pointerEvents: "none", transformOrigin: "0 0" });
+        Object.assign(copy.style, { position: "fixed", left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px`, height: `${from.height}px`, zIndex: 20, borderRadius: "2px", pointerEvents: "none", transformOrigin: "0 0" });
         document.body.append(copy);
         bead.style.opacity = "0";
         const k = to.width / from.width;
@@ -2638,7 +2600,7 @@
               <dl class="lead-figs" id="alts">${fig("&nbsp;", "&nbsp;").repeat(4)}</dl>
               <p class="lead-note" id="chainsay">&nbsp;</p>
             </div>
-            <figure class="mapbox"><canvas id="map" role="img" aria-label="The next block's transactions, each a square as large as its size, coloured by its fee rate"></canvas>
+            <figure class="mapbox"><canvas id="map" role="img" aria-label="The next block's transactions, each a tile as large as its size, coloured by its fee rate"></canvas>
               <figcaption class="caption"><span id="next-caption">&nbsp;</span>${scaleKey()}</figcaption></figure>
           </div>
           <section class="lower" aria-label="What it took to get in, each hour of the past week">
@@ -2745,44 +2707,36 @@
           .join(" · ");
       }
 
-      const THUMB = 144;
-      const thumbs = new Map();
-      function paintTxs(canvas, txs) {
-        const D = canvas.width;
-        const ctx = canvas.getContext("2d");
-        const k = Math.sqrt((D * D) / Math.max(1e6, txs.reduce((a, t) => a + t.vsize, 0))) * 0.94;
-        const r = placed(txs, D, 1e6, packAt(txs, D, k, 1));
-        const miner = MINER();
-        for (let i = 0; i < txs.length; i++) {
-          ctx.fillStyle = txs[i].coinbase ? miner : feeColor(txs[i].rate);
-          ctx.fillRect(r.x[i], r.y[i], r.w[i], r.h[i]);
+      /** A block in D pixels, on a canvas of its own. Transactions too small to be seen there are joined with the next. */
+      function pictureOf(txs, D, least = 9) {
+        const enough = (least / D) ** 2 * 1e6;
+        const joined = [];
+        for (const t of txs) {
+          const last = joined.at(-1);
+          if (last?.vsize < enough) joined[joined.length - 1] = { vsize: last.vsize + t.vsize, rate: last.coinbase ? t.rate : (last.rate * last.vsize + t.rate * t.vsize) / (last.vsize + t.vsize) };
+          else joined.push(t);
         }
+        const canvas = Object.assign(document.createElement("canvas"), { width: D, height: D });
+        if (txs.length) paintTiles(canvas.getContext("2d"), layTiles(shares(joined)), joined.map(paidColor));
         return canvas;
       }
+      const small = (size) => Math.round(size * Math.max(2, devicePixelRatio));
       // A block's picture is read after its view's own picture (`first`, the home's forming block): on a slow phone the
       // two share the pipe, and the view's is the one looked at.
-      const thumbOf = (b) => {
-        if (!thumbs.has(b.id))
-          thumbs.set(
-            b.id,
-            Promise.allSettled([state.view?.first])
-              .then(() => txsOf(b))
-              .then(({ txs }) => paintTxs(Object.assign(document.createElement("canvas"), { width: THUMB, height: THUMB }), txs))
-              .catch((e) => (thumbs.delete(b.id), Promise.reject(e))),
-          );
-        return thumbs.get(b.id);
-      };
-      const square = (b, size, className) => {
-        const canvas = Object.assign(document.createElement("canvas"), { className });
-        canvas.width = canvas.height = Math.round(size * Math.max(2, devicePixelRatio));
-        canvas.style.background = feeColor(b.extras.medianFee);
-        thumbOf(b)
-          .then((src) => {
-            canvas.getContext("2d").drawImage(src, 0, 0, canvas.width, canvas.height);
-            canvas.style.background = "var(--tank)";
-          })
-          .catch(() => {});
-        return canvas;
+      const unread = new Set();
+      const square = (b, size) => {
+        const box = document.createElement("canvas");
+        box.width = box.height = small(size);
+        box.style.background = feeColor(b.extras.medianFee);
+        const read = Promise.allSettled([state.view?.first])
+          .then(() => txsOf(b))
+          .then(({ txs }) => {
+            box.getContext("2d").drawImage(pictureOf(txs, box.width), 0, 0);
+            unread.delete(read);
+          });
+        unread.add(read);
+        read.catch(() => {});
+        return box;
       };
       const SIDE = 6;
       async function chainAround(open) {
@@ -2832,7 +2786,7 @@
         if (!ol) return;
         for (const c of cells) {
           const box = ol.querySelector(`[data-p="${c.p}"] .box`);
-          box.append(c.kind === "mined" ? (drawn.get(String(c.p)) ?? square(c.b, 56, "")) : c.kind === "next" ? formingSquare(56) : bandsOf(state.projected[c.i], 56));
+          box.append(c.kind === "mined" ? (drawn.get(String(c.p)) ?? square(c.b, 56)) : c.kind === "next" ? formingSquare(56) : bandsOf(state.projected[c.i], 56));
         }
         const on = ol.querySelector(".on");
         if (!on) return;
@@ -2847,13 +2801,7 @@
         ol.addEventListener("scroll", place, { passive: true });
         place();
       }
-      function formingSquare(size) {
-        if (!state.next || !showsNext()) return bandsOf(state.projected[0], size);
-        const c = document.createElement("canvas");
-        c.width = c.height = Math.round(size * Math.max(2, devicePixelRatio));
-        if (state.next.txs.length) paintTxs(c, state.next.txs);
-        return c;
-      }
+      const formingSquare = (size) => (state.next && showsNext() ? pictureOf(state.next.txs, small(size)) : bandsOf(state.projected[0], size));
 
       function placeCard(card, cx, top, bottom) {
         card.hidden = false;
@@ -2864,113 +2812,70 @@
 
       // A canvas takes no var().
       const painted = (color) => color.replace(/var\((.+)\)/, (_, name) => getComputedStyle(document.documentElement).getPropertyValue(name));
-      const MINER = () => painted("var(--miner)");
+      const paidColor = (t) => (t.coinbase ? painted("var(--miner)") : feeColor(t.rate));
       const map = (() => {
         let canvas;
         let txs = [];
+        let tiles = null;
         let colors = [];
-        let colorOf = (t) => feeColor(t.rate);
+        let colorOf = paidColor;
         let describe = null;
-        let capacity = 1e6;
         let onOpen = null;
-        let glowing = false;
         let lit = -1;
-        let layout = null; // { S, D, gap, rects, hit }: rectangles in device pixels; hit by CSS pixel
-        let fitted = null;
+        let fresh = []; // those that came just now
+        // The tiles as they are, painted once: a frame only adds what glows. (Two that take turns: a phone holds few this large.)
+        let picture = document.createElement("canvas");
+        let spare = document.createElement("canvas");
+        let before = null; // the picture this one comes up through
+        let since = 0;
+        let frame = 0;
         const GLOW = 2400;
+        const FADE = 300;
+        const still = matchMedia("(prefers-reduced-motion: reduce)");
 
-        function lay() {
-          const S = Math.round(canvas.clientWidth);
-          if (!S) return null;
-          const Q = Math.max(2, Math.round(devicePixelRatio));
-          const D = S * Q;
-          const gap = Q >= 3 ? 2 : Q;
-          const ceiling = Math.sqrt((D * D) / capacity);
-          const at = (k) => packAt(txs, D, k, gap + 2);
-          const fits = (t) => t.packed.top <= D;
-          const done = (best) => {
-            fitted = { D, k: best.k };
-            return finish(S, Q, D, gap, best);
-          };
-          if (fitted?.D === D && fitted.k <= ceiling) {
-            let best = at(fitted.k);
-            for (let i = 0; i < 6 && !fits(best); i++) best = at(best.k * 0.993);
-            if (fits(best))
-              for (let i = 0; i < 3; i++) {
-                const up = at(best.k * 1.007);
-                if (!fits(up)) return done(best);
-                best = up;
-              }
-          }
-          let hi = ceiling;
-          let best = at(hi);
-          if (!fits(best)) {
-            let lo = hi;
-            while (!fits(best)) (hi = lo), (lo *= 0.85), (best = at(lo));
-            for (let i = 0; i < 6; i++) {
-              const tried = at((lo + hi) / 2);
-              if (fits(tried)) (lo = tried.k), (best = tried);
-              else hi = tried.k;
-            }
-          }
-          return done(best);
+        function paint() {
+          const D = Math.round(canvas.getBoundingClientRect().width * devicePixelRatio);
+          if (!tiles || !D) return;
+          if (picture.width !== D) picture.width = picture.height = D;
+          paintTiles(picture.getContext("2d", { alpha: false }), tiles, colors);
+          draw();
         }
-        function finish(S, Q, D, gap, best) {
-          const rects = placed(txs, D, capacity, best);
-          const hit = new Int32Array(S * S).fill(-1);
-          for (let i = 0; i < txs.length; i++) {
-            const x0 = Math.floor(rects.x[i] / Q);
-            const x1 = Math.min(S, Math.ceil((rects.x[i] + rects.w[i]) / Q));
-            const y0 = Math.max(0, Math.floor(rects.y[i] / Q));
-            const y1 = Math.min(S, Math.ceil((rects.y[i] + rects.h[i]) / Q));
-            for (let y = y0; y < y1; y++) hit.fill(i, y * S + x0, y * S + x1);
-          }
-          return { S, D, gap, rects, hit };
-        }
+        /** Shows the picture, and the next frame while something in it moves. */
         function draw() {
-          if (!canvas?.isConnected) return false;
-          const S = Math.round(canvas.clientWidth);
-          if (!layout || layout.S !== S || layout.D !== S * Math.max(2, Math.round(devicePixelRatio))) layout = lay();
-          if (!layout) return false;
-          const { D, gap, rects } = layout;
-          if (canvas.width !== D || canvas.height !== D) canvas.width = canvas.height = D;
+          cancelAnimationFrame(frame);
+          if (!canvas?.isConnected || !tiles) return;
+          const D = picture.width;
+          if (canvas.width !== D) canvas.width = canvas.height = D;
           const ctx = canvas.getContext("2d");
-          ctx.clearRect(0, 0, D, D);
           const now = performance.now();
-          let fresh = false;
-          for (let i = 0; i < txs.length; i++) {
-            const w = rects.w[i] - gap;
-            const h = rects.h[i] - gap;
-            ctx.globalAlpha = 1;
-            ctx.fillStyle = colors[i];
-            ctx.fillRect(rects.x[i], rects.y[i], w, h);
-            const age = txs[i].born ? now - txs[i].born : GLOW;
-            if (age < GLOW) fresh = true;
-            const l = i === lit ? 0.6 : age < GLOW ? 1 - age / GLOW : 0;
-            if (l > 0) {
-              ctx.globalAlpha = l;
-              ctx.fillStyle = "#fff";
-              ctx.fillRect(rects.x[i], rects.y[i], w, h);
-            }
+          const come = before ? Math.min(1, Math.max(0, now - since) / FADE) : 1;
+          if (come < 1) ctx.drawImage(before, 0, 0, D, D);
+          else before = null;
+          ctx.globalAlpha = come;
+          ctx.drawImage(picture, 0, 0);
+          ctx.fillStyle = "#fff";
+          let glows = false;
+          for (const i of fresh) {
+            const left = 1 - (now - txs[i].born) / GLOW;
+            if (left <= 0) continue;
+            glows = true;
+            ctx.globalAlpha = come * left;
+            ctx.fillRect(...tileOf(tiles, i, D));
+          }
+          if (lit >= 0) {
+            ctx.globalAlpha = 0.6;
+            ctx.fillRect(...tileOf(tiles, lit, D));
           }
           ctx.globalAlpha = 1;
-          return fresh;
+          if (before || glows) frame = requestAnimationFrame(draw);
         }
-        function glow() {
-          if (glowing) return;
-          glowing = true;
-          const step = () => (draw() ? requestAnimationFrame(step) : (glowing = false));
-          requestAnimationFrame(step);
-        }
-        /** The square under the pointer: -1 for none there, OFF past the map's edge (a finger's events go on out there). */
-        const OFF = -2;
+        /** The transaction under the pointer: -1 where the block is empty, and past its edge (a finger's events go on out there). */
         function at(e) {
-          if (!layout) return OFF;
+          if (!tiles) return -1;
           const r = canvas.getBoundingClientRect();
-          const x = Math.floor(((e.clientX - r.left) / r.width) * layout.S);
-          const y = Math.floor(((e.clientY - r.top) / r.height) * layout.S);
-          if (x < 0 || y < 0 || x >= layout.S || y >= layout.S) return OFF;
-          return layout.hit[y * layout.S + x];
+          const x = (e.clientX - r.left) / r.width;
+          const y = 1 - (e.clientY - r.top) / r.height;
+          return txs.findIndex((_, i) => x >= tiles.x[tiles.left[i]] && x < tiles.x[tiles.right[i]] && y > tiles.y[tiles.bottom[i]] && y <= tiles.y[tiles.top[i]]);
         }
         const card = $("card");
         const light = (i) => {
@@ -2984,9 +2889,7 @@
         }
         function hover(e) {
           const i = at(e);
-          if (i === OFF) return leave();
-          // Between squares the card stays on the last one, so it doesn't blink as the pointer crosses a gap.
-          if (i < 0) return;
+          if (i < 0) return leave();
           light(i);
           const t = txs[i];
           card.innerHTML = t.coinbase
@@ -2996,13 +2899,13 @@
               }`;
           placeCard(card, e.clientX, e.clientY - 4, e.clientY + 16);
         }
-        const recolor = () => (colors = txs.map((t, i) => (t.coinbase ? MINER() : colorOf(t, i))));
+        const recolor = () => (colors = txs.map((t, i) => (t.coinbase ? paidColor(t) : colorOf(t, i))));
         return {
           mount(el, open) {
             canvas = el;
             onOpen = open;
-            layout = null;
-            colorOf = (t) => feeColor(t.rate);
+            tiles = before = null;
+            colorOf = paidColor;
             describe = null;
             canvas.addEventListener("pointermove", hover);
             canvas.addEventListener("pointerleave", leave);
@@ -3010,21 +2913,28 @@
               const i = at(e);
               if (i >= 0) onOpen(i, txs[i]);
             });
-            new ResizeObserver(() => draw()).observe(canvas);
+            new ResizeObserver(() => picture.width !== Math.round(canvas.getBoundingClientRect().width * devicePixelRatio) && paint()).observe(canvas);
           },
-          set(list, size = 1e6) {
+          /** Its transactions. Those already there keep their neighbours, so a block that forms changes only where it does. */
+          set(list) {
+            if (list === txs && tiles) return;
+            const sizes = shares(list);
+            const were = tiles && new Map(txs.map((t, i) => [t.txid, i]));
+            since = performance.now();
+            before = tiles && !still.matches ? picture : null;
+            [picture, spare] = [spare, picture];
+            tiles = (were && followTiles(tiles, Int32Array.from(list, (t) => were.get(t.txid) ?? -1), sizes)) ?? layTiles(sizes);
             txs = list;
             lit = -1;
-            capacity = Math.max(size, list.reduce((s, t) => s + t.vsize, 0));
-            layout = null;
+            fresh = still.matches ? [] : list.flatMap((t, i) => (t.born && since - t.born < GLOW ? i : []));
             recolor();
-            draw() && glow();
+            paint();
           },
           lens(color, say = null) {
             colorOf = color;
             describe = say;
             recolor();
-            draw();
+            paint();
           },
         };
       })();
@@ -3106,9 +3016,7 @@
           $("bands").append(bandsOf(b, 640));
           return;
         }
-        const canvas = Object.assign(document.createElement("canvas"), { width: 1260, height: 1260 });
-        $("bands").append(canvas);
-        v.landing = get(`/mempool-blocks/${n}`).then((q) => paintTxs(canvas, q.transactions.map(slim)));
+        v.landing = get(`/mempool-blocks/${n}`).then((q) => $("bands").append(pictureOf(q.transactions.map(slim), 1260, 0)));
         v.landing.catch(() => {});
       }
 
@@ -3160,7 +3068,7 @@
                 ${fig("Price", price ? dollars(price) : "—", price ? "read from its own payments" : "none read this early")}
               </dl>
             </div>
-            <figure class="mapbox"><canvas id="map" role="img" aria-label="The block's transactions, each a square as large as its size, coloured by its fee rate or its kind"></canvas>
+            <figure class="mapbox"><canvas id="map" role="img" aria-label="The block's transactions, each a tile as large as its size, coloured by its fee rate or its kind"></canvas>
               <figcaption class="caption">${lone ? "" : lensSwitch}<span id="legend">${scaleKey()}</span></figcaption></figure>
           </div>
           ${lone ? "" : `<section class="lower"><div class="sechead"><h2>Inside</h2><p>by share of its space</p></div><div class="kinds" id="kinds">${`<div class="kind"><i></i><span>&nbsp;</span><b></b><em></em></div>`.repeat(5)}</div></section>`}`;
@@ -3182,7 +3090,7 @@
           const txid = await get(`/tx-index/${start + i}`);
           if (state.view === v) go(url.tx(txid));
         });
-        map.set(txs, 1e6);
+        map.set(txs);
         if (lone) return;
         const kinds = await kindsOf(b);
         if (state.view !== v) return;
@@ -3619,7 +3527,7 @@
       }
       function paintTimeline(rows) {
         const blocks = new Map(rows.flatMap((r) => (r.b ? [r.b] : (r.blocks ?? []))).map((b) => [b.height, b]));
-        for (const el of document.querySelectorAll(".tt-rows [data-block]")) el.append(square(blocks.get(+el.dataset.block), el.classList.contains("tsq") ? 32 : 18, ""));
+        for (const el of document.querySelectorAll(".tt-rows [data-block]")) el.append(square(blocks.get(+el.dataset.block), el.classList.contains("tsq") ? 32 : 18));
         for (const el of document.querySelectorAll(".tt-rows [data-slot]")) el.append(bandsOf(state.projected[+el.dataset.slot], el.classList.contains("tsq") ? 32 : 18));
       }
       function coinsOf(t) {
@@ -4216,7 +4124,7 @@
       const placeholder = () => ($("find").q.placeholder = narrowBar.matches ? "Height, txid or address" : "Search a block, transaction or address");
       narrowBar.addEventListener("change", placeholder);
       placeholder();
-      lightScheme.addEventListener("change", () => (thumbs.clear(), render(true)));
+      lightScheme.addEventListener("change", () => render(true));
 
       const tipKnown = readTip().catch(() => {});
       const ready = Promise.allSettled([tipKnown, readProjected(), readPrice()]);
@@ -4239,7 +4147,7 @@
         // (Beside the text the forming block's map is part of the first screen. On a phone it lies below: not waited for, 0.6 s on a slow line.)
         if (Number($("map")?.getBoundingClientRect().top) < innerHeight / 2) await v.mapped;
         /** @type {any} */ (window).bitviewLaunch?.ready();
-        await Promise.all([difficulty, v.landing, ...thumbs.values()]);
+        await Promise.all([difficulty, v.landing, ...unread]);
         requestAnimationFrame(() => document.documentElement.removeAttribute("data-drawing"));
       })().catch((error) => {
         console.warn(error);
