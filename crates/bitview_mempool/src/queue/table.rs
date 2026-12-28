@@ -122,6 +122,7 @@ impl Table {
             told.first_seen.push(i64::from(facts.minute) - i64::from(minute[block]));
             minute[block] = facts.minute;
             told.kind.push(facts.kind);
+            told.tx_kind.push(facts.tx_kind as u8);
             told.taproot_key_only.push(facts.taproot_key_only.into());
             write!(told.look, "{:x}", facts.look).expect("a String takes all");
             told.signers.push(people.len() as u32);
@@ -187,7 +188,7 @@ impl Table {
         self.bags.iter().zip(0..).map(|(bag, n)| (id(bag), n)).collect()
     }
 
-    /// [`MempoolQueueStep::sum`].
+    /// [`MempoolQueueStep::sum`]. (Without `tx_kind`: who passes over it has the same.)
     fn sum(&self) -> u32 {
         let mut sum = 1u32;
         let mut add = |n: u32| {

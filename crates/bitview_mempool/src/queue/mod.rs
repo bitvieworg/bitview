@@ -22,6 +22,7 @@ mod payment;
 mod signed;
 mod table;
 mod told;
+mod tx_kind;
 
 use behind::Behind;
 use front::Front;

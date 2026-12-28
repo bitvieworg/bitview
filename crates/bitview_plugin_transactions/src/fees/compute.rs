@@ -15,7 +15,7 @@ use bitview_vecs::{BlockSeries, CachedSeries, LazyIndexedVec, LazyPreviousDeltaV
 use bitview_error::{OptionData, Result};
 use bitview_exit::Exit;
 use bitview_primitives::{
-    Cents, CheckedSub, FeeRate, Height, OutputType, Sats, SigOps, TxIndex, VSize, Version,
+    Cents, CheckedSub, CoinjoinCandidate, FeeRate, Height, OutputType, Sats, SigOps, TxIndex, TxShape, VSize, Version,
 };
 use rayon::prelude::*;
 use tracing::info;
@@ -28,7 +28,6 @@ use super::Vecs;
 use crate::{
     distribution::{CountedDistribution, Rows, Sizes, Stats},
     fees::ranges::BlockRanges,
-    patterns::Candidate,
     resume::prepare_blocks,
 };
 pub use block::BlockComponents;
@@ -51,7 +50,7 @@ const PARALLEL_WRITE_TXS: usize = 65_536;
 /// Lazy reader for the ~0.1% of transactions that are CoinJoin candidates; untouched when a task
 /// has none. Input rows and output values come directly from the task's flat buffers.
 struct CoinjoinReader<'a> {
-    candidate: Candidate,
+    candidate: CoinjoinCandidate<(OutputType, TypeIndex)>,
     input_type_index: Cursor<'a, TxInIndex, TypeIndex, PcoVec<TxInIndex, TypeIndex>>,
     output_type: BytesVecReader<TxOutIndex, OutputType>,
     output_type_index: Cursor<'a, TxOutIndex, TypeIndex, PcoVec<TxOutIndex, TypeIndex>>,
@@ -61,7 +60,7 @@ impl<'a> CoinjoinReader<'a> {
     fn new(indexer: &'a Indexer) -> Self {
         let vecs = indexer.vecs();
         Self {
-            candidate: Candidate::default(),
+            candidate: CoinjoinCandidate::new(0),
             input_type_index: vecs.inputs.type_index.cursor(),
             output_type: vecs.outputs.output_type.reader(),
             output_type_index: vecs.outputs.type_index.cursor(),
@@ -75,23 +74,24 @@ impl<'a> CoinjoinReader<'a> {
         first_output: usize,
         out_values: &[Sats],
     ) -> bool {
-        self.candidate
-            .clear((in_rows.len() + out_values.len()) / 2);
+        let address = |output_type: OutputType, index| output_type.is_addr().then_some((output_type, index));
+        self.candidate.clear(in_rows.len() + out_values.len());
         in_rows.iter().enumerate().all(|(offset, &row)| {
             let index = first_input + offset;
             self.candidate.add(
                 row.value,
-                row.output_type,
-                self.input_type_index.get(index).unwrap(),
+                address(row.output_type, self.input_type_index.get(index).unwrap()),
             )
         }) && out_values.iter().enumerate().all(|(offset, &value)| {
             let index = first_output + offset;
             self.candidate.add(
                 value,
-                self.output_type.get_at(index),
-                self.output_type_index
-                    .get(index)
-                    .expect("aligned type index"),
+                address(
+                    self.output_type.get_at(index),
+                    self.output_type_index
+                        .get(index)
+                        .expect("aligned type index"),
+                ),
             )
         })
     }
@@ -334,12 +334,10 @@ fn compute_task(
             let has_op_return = paying < tx_outputs;
             let plain = tx != 0 && !has_op_return && !bit_set(&bits[INSCRIPTION], idx);
             block.tally.plain += u64::from(plain);
-            let consolidation = tx_inputs >= tx_outputs * 5;
-            let batch_payout = tx != 0 && tx_outputs >= tx_inputs * 5;
-            let coinjoin = tx_inputs >= 5
-                && tx_outputs >= 5
-                && tx_inputs < tx_outputs * 5
-                && tx_outputs < tx_inputs * 5
+            let shape = TxShape::of(tx_inputs, tx_outputs);
+            let consolidation = shape == TxShape::Consolidation;
+            let batch_payout = tx != 0 && shape == TxShape::BatchPayout;
+            let coinjoin = shape == TxShape::ManyToMany
                 && plain
                 && coinjoin_reader
                     .get_or_insert_with(|| CoinjoinReader::new(indexer))

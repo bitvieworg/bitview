@@ -50,6 +50,20 @@ pub enum DayTxKind {
 impl DayTxKind {
     /// In the order that decides.
     pub const ALL: [Self; 4] = [Self::Token, Self::Inscription, Self::OpReturn, Self::Plain];
+
+    /// The first that fits a transaction: whether one of its `OP_RETURN` outputs is a token's, whether it carries an
+    /// inscription, and whether it has an `OP_RETURN` output at all.
+    pub fn first(token: bool, inscription: bool, op_return: bool) -> Self {
+        if token {
+            Self::Token
+        } else if inscription {
+            Self::Inscription
+        } else if op_return {
+            Self::OpReturn
+        } else {
+            Self::Plain
+        }
+    }
 }
 
 /// A day's transactions of one kind

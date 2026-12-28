@@ -1,5 +1,5 @@
-//! Everybody behind the seventh block, told in piles: payments of one first signer, size, fee, kind and look are one row with
-//! how many there are.
+//! Everybody behind the seventh block, told in piles: payments of one first signer, size, fee, kind of address, look and
+//! kind are one row with how many there are.
 
 use std::{
     collections::{HashMap, hash_map::Entry},
@@ -58,7 +58,7 @@ impl Behind {
         for (index, _) in (BLOCKS..pool.graph.block_stats.len()).flat_map(|block| pool.graph.block(block)) {
             let record = pool.txs.record_at(index.as_usize());
             let piled = self.piled.entry(Arc::as_ptr(&record.tx)).or_insert_with(|| {
-                let payment = Payment::read(&record.tx, record.entry.first_seen);
+                let payment = Payment::read(&record.tx, record.entry.first_seen, front.height);
                 let pile = known.entry(payment.alike()).or_insert_with(|| Arc::new(payment.pile())).clone();
                 Piled { _tx: record.tx.clone(), pile, at: 0 }
             });

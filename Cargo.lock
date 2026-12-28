@@ -1060,7 +1060,6 @@ dependencies = [
  "bitview_vecs",
  "derive_more",
  "rayon",
- "rustc-hash",
  "schemars",
  "tracing",
  "vecdb",
