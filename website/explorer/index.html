@@ -2824,6 +2824,7 @@
         let done;
         let txs = []; // those shown, and their tiles
         let tiles = null;
+        let kept = null; // their tiles from before the view was drawn again
         let colors = [];
         let colorOf = paidColor;
         let describe = null;
@@ -2911,12 +2912,13 @@
         async function lay(list) {
           const sizes = shares(list);
           const were = tiles && new Map(txs.map((t, i) => [t.txid, i]));
-          const laid = (were && (await followTiles(tiles, Int32Array.from(list, (t) => were.get(t.txid) ?? -1), sizes))) ?? (await layTiles(sizes));
+          const laid = (list === txs && kept) || (were && (await followTiles(tiles, Int32Array.from(list, (t) => were.get(t.txid) ?? -1), sizes))) || (await layTiles(sizes));
           if (list !== asked) return; // (others were asked for meanwhile, or another view)
           since = performance.now();
           before = tiles && !still.matches ? picture : null;
           [picture, spare] = [spare, picture];
           tiles = laid;
+          kept = null;
           txs = list;
           lit = -1;
           fresh = still.matches ? [] : list.flatMap((t, i) => (t.born && since - t.born < GLOW ? i : []));
@@ -2927,6 +2929,7 @@
           mount(el, open) {
             canvas = el;
             onOpen = open;
+            kept = tiles ?? kept;
             asked = tiles = before = null;
             colorOf = paidColor;
             describe = null;
