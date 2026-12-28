@@ -2578,8 +2578,8 @@
           }
         state.next = { ...state.next, hash: diff.hash, stats: diff.stats, txs };
         if (state.view?.kind === "home") {
-          map.set(state.next.txs);
           drawForming();
+          await map.set(state.next.txs);
         }
       });
 
@@ -2711,33 +2711,29 @@
           .join(" · ");
       }
 
-      /** A block in D pixels, on a canvas of its own. Transactions too small to be seen there are joined with the next. */
-      function pictureOf(txs, D, least = 9) {
-        const enough = (least / D) ** 2 * 1e6;
+      /** A block on a canvas of its own size. Transactions too small to be seen there are joined with the next. */
+      async function paintBlock(canvas, txs, least = 9) {
+        const enough = (least / canvas.width) ** 2 * 1e6;
         const joined = [];
         for (const t of txs) {
           const last = joined.at(-1);
           if (last?.vsize < enough) joined[joined.length - 1] = { vsize: last.vsize + t.vsize, rate: last.coinbase ? t.rate : (last.rate * last.vsize + t.rate * t.vsize) / (last.vsize + t.vsize) };
           else joined.push(t);
         }
-        const canvas = Object.assign(document.createElement("canvas"), { width: D, height: D });
-        if (txs.length) paintTiles(canvas.getContext("2d"), layTiles(shares(joined)), joined.map(paidColor));
-        return canvas;
+        if (txs.length) paintTiles(canvas.getContext("2d"), await layTiles(shares(joined)), joined.map(paidColor));
       }
-      const small = (size) => Math.round(size * Math.max(2, devicePixelRatio));
+      const blank = (D) => Object.assign(document.createElement("canvas"), { width: D, height: D });
+      const small = (size) => blank(Math.round(size * Math.max(2, devicePixelRatio)));
       // A block's picture is read after its view's own picture (`first`, the home's forming block): on a slow phone the
       // two share the pipe, and the view's is the one looked at.
       const unread = new Set();
       const square = (b, size) => {
-        const box = document.createElement("canvas");
-        box.width = box.height = small(size);
+        const box = small(size);
         box.style.background = feeColor(b.extras.medianFee);
         const read = Promise.allSettled([state.view?.first])
           .then(() => txsOf(b))
-          .then(({ txs }) => {
-            box.getContext("2d").drawImage(pictureOf(txs, box.width), 0, 0);
-            unread.delete(read);
-          });
+          .then(({ txs }) => paintBlock(box, txs))
+          .then(() => unread.delete(read));
         unread.add(read);
         read.catch(() => {});
         return box;
@@ -2805,7 +2801,12 @@
         ol.addEventListener("scroll", place, { passive: true });
         place();
       }
-      const formingSquare = (size) => (state.next && showsNext() ? pictureOf(state.next.txs, small(size)) : bandsOf(state.projected[0], size));
+      function formingSquare(size) {
+        if (!state.next || !showsNext()) return bandsOf(state.projected[0], size);
+        const box = small(size);
+        paintBlock(box, state.next.txs);
+        return box;
+      }
 
       function placeCard(card, cx, top, bottom) {
         card.hidden = false;
@@ -2819,7 +2820,9 @@
       const paidColor = (t) => (t.coinbase ? painted("var(--miner)") : feeColor(t.rate));
       const map = (() => {
         let canvas;
-        let txs = [];
+        let asked = null; // the transactions last asked for: laying them can take the page several turns
+        let done;
+        let txs = []; // those shown, and their tiles
         let tiles = null;
         let colors = [];
         let colorOf = paidColor;
@@ -2904,11 +2907,27 @@
           placeCard(card, e.clientX, e.clientY - 4, e.clientY + 16);
         }
         const recolor = () => (colors = txs.map((t, i) => (t.coinbase ? paidColor(t) : colorOf(t, i))));
+        /** Those already there keep their neighbours, so a block that forms changes only where it does. */
+        async function lay(list) {
+          const sizes = shares(list);
+          const were = tiles && new Map(txs.map((t, i) => [t.txid, i]));
+          const laid = (were && (await followTiles(tiles, Int32Array.from(list, (t) => were.get(t.txid) ?? -1), sizes))) ?? (await layTiles(sizes));
+          if (list !== asked) return; // (others were asked for meanwhile, or another view)
+          since = performance.now();
+          before = tiles && !still.matches ? picture : null;
+          [picture, spare] = [spare, picture];
+          tiles = laid;
+          txs = list;
+          lit = -1;
+          fresh = still.matches ? [] : list.flatMap((t, i) => (t.born && since - t.born < GLOW ? i : []));
+          recolor();
+          paint();
+        }
         return {
           mount(el, open) {
             canvas = el;
             onOpen = open;
-            tiles = before = null;
+            asked = tiles = before = null;
             colorOf = paidColor;
             describe = null;
             canvas.addEventListener("pointermove", hover);
@@ -2919,20 +2938,10 @@
             });
             new ResizeObserver(() => picture.width !== Math.round(canvas.getBoundingClientRect().width * devicePixelRatio) && paint()).observe(canvas);
           },
-          /** Its transactions. Those already there keep their neighbours, so a block that forms changes only where it does. */
+          /** Its transactions, shown once they're laid. */
           set(list) {
-            if (list === txs && tiles) return;
-            const sizes = shares(list);
-            const were = tiles && new Map(txs.map((t, i) => [t.txid, i]));
-            since = performance.now();
-            before = tiles && !still.matches ? picture : null;
-            [picture, spare] = [spare, picture];
-            tiles = (were && followTiles(tiles, Int32Array.from(list, (t) => were.get(t.txid) ?? -1), sizes)) ?? layTiles(sizes);
-            txs = list;
-            lit = -1;
-            fresh = still.matches ? [] : list.flatMap((t, i) => (t.born && since - t.born < GLOW ? i : []));
-            recolor();
-            paint();
+            if (list !== asked) done = lay((asked = list));
+            return done;
           },
           lens(color, say = null) {
             colorOf = color;
@@ -3020,7 +3029,11 @@
           $("bands").append(bandsOf(b, 640));
           return;
         }
-        v.landing = get(`/mempool-blocks/${n}`).then((q) => $("bands").append(pictureOf(q.transactions.map(slim), 1260, 0)));
+        v.landing = get(`/mempool-blocks/${n}`).then((q) => {
+          const whole = blank(1260);
+          $("bands").append(whole);
+          return paintBlock(whole, q.transactions.map(slim), 0);
+        });
         v.landing.catch(() => {});
       }
 
@@ -3094,9 +3107,8 @@
           const txid = await get(`/tx-index/${start + i}`);
           if (state.view === v) go(url.tx(txid));
         });
-        map.set(txs);
-        if (lone) return;
-        const kinds = await kindsOf(b);
+        if (lone) return map.set(txs);
+        const [kinds] = await Promise.all([kindsOf(b), map.set(txs)]);
         if (state.view !== v) return;
         const space = [...KINDS.map(() => 0), 0];
         const count = [...KINDS.map(() => 0), 0];

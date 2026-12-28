@@ -27,14 +27,22 @@ const WAIT = 0.02; // (less) each time a tile was passed over
 const LARGE = 0.03; // (less) the larger a tile: once it sits well it goes first
 const POOR = 0.7; // from here on another is looked for
 
-const { abs, exp, log, max, min, sqrt } = Math;
+const PIECE = 30; // the most work at a time, in ms: then the page has its turn (without a compiler, as in Lockdown Mode, a wall takes 0.1 s and more)
 
-/** The wall of a block's payments, in their order. @param {number[]} sizes each one's share of the block, 1 in all at most @returns {Wall} */
-export function layTiles(sizes) {
+const { abs, exp, log, max, min, sqrt } = Math;
+let began = 0; // when this piece of work began, whichever walls are laid in it: a page may ask for a dozen at once
+const due = () => {
+  if (!began) { began = performance.now(); setTimeout(() => (began = 0)); }
+  return performance.now() - began > PIECE;
+};
+const turn = () => new Promise((go) => setTimeout(go));
+
+/** The wall of a block's payments, in their order. @param {number[]} sizes each one's share of the block, 1 in all at most @returns {Promise<Wall>} */
+export async function layTiles(sizes) {
   const sides = sizes.map(sqrt), usual = Float64Array.from(sides).sort()[sizes.length >> 1];
   let best = /** @type {Wall | null} */ (null), least = Infinity;
   for (const ahead of AHEAD) {
-    const wall = laid(sizes, sides, usual, ahead), worst = sides.reduce((most, side, i) => max(most, abs(stretch(wall, i)) * counts(side / usual)), 0);
+    const wall = await laid(sizes, sides, usual, ahead), worst = sides.reduce((most, side, i) => max(most, abs(stretch(wall, i)) * counts(side / usual)), 0);
     if (worst < least) { best = wall; least = worst; }
     if (worst < LONG) break;
   }
@@ -43,8 +51,8 @@ export function layTiles(sizes) {
 /** How much a tile's shape counts: the larger, the more it's seen. @param {number} times as large as most, by its side */
 const counts = (times) => 1 + max(0, log(times));
 
-/** One wall. @param {number[]} sizes @param {number[]} sides @param {number} usual the middle one's side @param {number} least how many are looked at @returns {Wall} */
-function laid(sizes, sides, usual, least) {
+/** One wall. @param {number[]} sizes @param {number[]} sides @param {number} usual the middle one's side @param {number} least how many are looked at @returns {Promise<Wall>} */
+async function laid(sizes, sides, usual, least) {
   const n = sizes.length, full = sum(sizes);
   // (A handful of payments in an empty block stand side by side in its corner, as large as anywhere.)
   const wide = min(1, full / usual), high = full / wide;
@@ -60,6 +68,7 @@ function laid(sizes, sides, usual, least) {
   let next = 0;
 
   for (let ahead = least; next < n || queue.length; ) {
+    if (due()) await turn();
     while (queue.length < ahead && next < n) queue.push(order[next++]);
     let lowest = 0;
     for (let s = 1; s < surface.length; s++) if (surface[s].on.y < surface[lowest].on.y) lowest = s;
@@ -165,14 +174,14 @@ function laid(sizes, sides, usual, least) {
     for (const i of queue.sort((i, j) => i - j)) join(open, tile, i, sizes, Infinity);
     wall = closed(open, tile, sizes);
   }
-  if (!settle(wall)) throw Error(`block-tiles: ${n} payments, ${full} of a block, didn't settle`);
+  if (!(await settle(wall))) throw Error(`block-tiles: ${n} payments, ${full} of a block, didn't settle`);
   wall.uneven = uneven(wall);
   return wall;
 }
 
 /** The same wall after a few payments went and came: each that stays keeps its neighbours. Null when it's better laid anew: too many
- * changed, or a large one came. @param {Wall} wall @param {Int32Array} was where each payment was in it, -1 for a new one @param {number[]} sizes @returns {Wall | null} */
-export function followTiles(wall, was, sizes) {
+ * changed, or a large one came. @param {Wall} wall @param {Int32Array} was where each payment was in it, -1 for a new one @param {number[]} sizes @returns {Promise<Wall | null>} */
+export async function followTiles(wall, was, sizes) {
   const come = /** @type {number[]} */ ([]), stays = new Uint8Array(wall.sizes.length);
   was.forEach((i, now) => { if (i < 0) come.push(now); else stays[i] = 1; });
   if (come.length > was.length / 10) return null;
@@ -180,6 +189,7 @@ export function followTiles(wall, was, sizes) {
   // One goes where it lies alone along one side of a line: the tiles across the line widen over it.
   for (let i = 0; i < stays.length; i++) {
     if (stays[i]) continue;
+    if (due()) await turn();
     let best = -1, least = Infinity;
     for (let e = 0; e < 4; e++) {
       const line = sides[e][i], across = on[e ^ 1][line];
@@ -194,11 +204,14 @@ export function followTiles(wall, was, sizes) {
     for (let e = 0; e < 4; e++) leave(on[e][sides[e][i]], i);
   }
   const tile = Int32Array.from(was), grown = sum(sizes) / sum(wall.sizes);
-  for (const i of come) if (!join(open, tile, i, sizes, min(1.2, FIT / sqrt(sizes[i])))) return null;
+  for (const i of come) {
+    if (due()) await turn();
+    if (!join(open, tile, i, sizes, min(1.2, FIT / sqrt(sizes[i])))) return null;
+  }
   const next = closed(open, tile, sizes);
   for (let k = 0; k < next.y.length; k++) next.y[k] *= grown;
   next.uneven = wall.uneven;
-  return settle(next) && uneven(next) < wall.uneven + 0.12 ? next : null;
+  return (await settle(next)) && uneven(next) < wall.uneven + 0.12 ? next : null;
 }
 
 /** A wall as tiles go and come: `sides`, its `left`, `right`, `bottom` and `top` in this order; `on`, the tiles that have each line there.
@@ -251,9 +264,9 @@ const uneven = (wall) => exp(wall.sizes.reduce((s, a, i) => s + a * abs(stretch(
  * area × log(width) is at its most for the lines of x, and by itself that of area × log(height) for those of y (at the most, the heights
  * on both sides of a line add up to its length). Both are concave: Newton's method finds it in 3 to 5 steps. False when it doesn't.
  * @param {Wall} wall */
-const settle = (wall) => spread(wall.x, wall.left, wall.right, wall.sizes) && spread(wall.y, wall.bottom, wall.top, wall.sizes);
+const settle = async (wall) => (await spread(wall.x, wall.left, wall.right, wall.sizes)) && spread(wall.y, wall.bottom, wall.top, wall.sizes);
 /** @param {Float64Array} v the lines' places, moved; 0 and 1 stay @param {Int32Array} low @param {Int32Array} high @param {number[]} sizes */
-function spread(v, low, high, sizes) {
+async function spread(v, low, high, sizes) {
   const n = sizes.length, order = new Int32Array(v.length).fill(-1), near = /** @type {number[][]} */ (Array.from(v, () => []));
   for (let i = 0; i < n; i++) { const a = low[i], b = high[i]; if (a > 1 && b > 1 && !near[a].includes(b)) { near[a].push(b); near[b].push(a); } }
   // The equations are solved from the line with the fewest neighbours on, so that hardly any come in between.
@@ -282,6 +295,7 @@ function spread(v, low, high, sizes) {
   const p = Int32Array.from(low, (l) => order[l]), q = Int32Array.from(high, (l) => order[l]), shared = Int32Array.from(p, (a, i) => (a < 0 || q[i] < 0 ? -1 : cell(min(a, q[i]), max(a, q[i]))));
   const own = new Float64Array(m), others = new Float64Array(column.length), move = new Float64Array(m);
   for (let step = 0; step < 40; step++) {
+    if (due()) await turn();
     own.fill(0); others.fill(0); move.fill(0);
     for (let i = 0; i < n; i++) {
       const width = v[high[i]] - v[low[i]], push = sizes[i] / width, stiff = push / width;
