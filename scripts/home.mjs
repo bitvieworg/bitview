@@ -60,8 +60,8 @@ const dataAt = args.indexOf("--data"), DATA = dataAt >= 0 ? args[dataAt + 1] : P
 if (!/^https?:\/\//.test(DATA ?? "")) throw new Error(`--data ${DATA ?? ""}: not a server's address`);
 const SERVER = args.find((arg, i) => !arg.startsWith("--") && !["--only", "--data"].includes(args[i - 1])) ?? "http://127.0.0.1:3110";
 
-/** Pages that had another name first (handlers.rs, MOVED). @type {Record<string, string>} */
-const WAS = { pendulum: "compass" };
+/** Pages that had another name first. (The first Explorer browsed the series, as Catalog does; the one of the blocks took its address later.) @type {Record<string, string>} */
+const WAS = { pendulum: "compass", stack: "dca", catalog: "explorer", globe: "planet" };
 /** What git says in the repository. @param {string[]} args */
 const git = (...args) => { const { exitCode, stdout, stderr } = Bun.spawnSync(["git", ...args], { cwd: REPO }); if (exitCode !== 0) throw new Error(`git ${args[0]}: ${stderr}`); return String(stdout).trim(); };
 
@@ -132,11 +132,11 @@ const ten = JSON.parse(readFileSync(join(REPO, "scripts", "home-top.json"), "utf
   // When each came, held against the history: within a day of its page's first commit, whatever it was called then. A new look doesn't make an app new.
   if (git("rev-parse", "--is-shallow-repository") === "true") problems.push("home-rows.mjs, `came`: unchecked, this checkout has no history (git fetch --unshallow)");
   else {
-    const first = /** @type {Record<string, number>} */ ({}), DAY = 864e5; let at = 0;
-    // (Newest first, so what stays is the oldest. The site stood in showcases/ before.)
-    for (const line of git("log", "--no-renames", "--diff-filter=A", "--format=@%ct", "--name-only", "--", "website/*/index.html", "showcases/*/index.html").split("\n")) if (line[0] === "@") at = Number(line.slice(1)) * 1000; else if (line) first[line.split("/")[1]] = at;
+    const first = /** @type {Record<string, number>} */ ({}), last = /** @type {Record<string, number>} */ ({}), DAY = 864e5; let at = 0;
+    // (Newest first. A page that only moved didn't come: the site stood in showcases/ before.)
+    for (const line of git("log", "-M", "--diff-filter=A", "--format=@%ct", "--name-only", "--", "website/*/index.html", "showcases/*/index.html").split("\n")) if (line[0] === "@") at = Number(line.slice(1)) * 1000; else if (line) { const name = line.split("/")[1]; first[name] = at; last[name] ??= at; }
     for (const app of APPS) {
-      const { came } = POSTERS[app], when = Date.parse(came), was = first[WAS[app] ?? app];
+      const { came } = POSTERS[app], when = Date.parse(came), was = Object.values(WAS).includes(app) ? last[app] : first[WAS[app] ?? app]; // (an address another app had first: since it came back)
       if (!/^\d{4}-\d\d-\d\dT\d\d:\d\dZ$/.test(came ?? "") || Number.isNaN(when)) missing.push(`home-rows.mjs: ${app} has no day it came (POSTERS, \`came: "2026-12-27T13:24Z"\`)`);
       else if (Math.abs(when - (was ?? Date.now())) > DAY) missing.push(`home-rows.mjs: ${app} came ${came}, but its page's first commit is of ${new Date(was ?? Date.now()).toISOString().slice(0, 16)}Z (had it another name? add that to WAS in home.mjs)`);
     }
