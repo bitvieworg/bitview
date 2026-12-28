@@ -28,6 +28,9 @@ All notable changes to Bitview will be documented in this file.
 - Hourglass is a new glass, drawn like a photograph, with sand that falls grain by grain. "See it fill from 2009" shows all
   the years in five seconds: how fast it went at first, how the neck closes by half at each halving, and how little moves
   today. The glass can no longer be turned by hand.
+- Pendulum shows a whole year at once: every day is a square in the color of its mood, and under it stands each mood's share
+  of that year beside its share of all years. Every year since 2011 is there, at `/pendulum/years/`; a touched day becomes
+  the page's day.
 - On an iPhone, swiping back from an app shows Home under the finger at once. It was a bare colored ground for a moment.
 - The page about the Rust crates, `/brk/`, is gone. Its address opens `/dev/`, which names the crates to start from.
 - A shared link to Any second now no longer shows how long it had been since the last block when its picture was made.

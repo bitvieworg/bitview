@@ -22,6 +22,7 @@
     <link rel="modulepreload" href="/modules/bitview-charts/color.js" />
     <link rel="modulepreload" href="/pendulum/market.js" />
     <link rel="modulepreload" href="/pendulum/draw.js" />
+    <link rel="modulepreload" href="/pendulum/years.js" />
     <link rel="modulepreload" href="/modules/bitview-charts/controller.js" />
     <link rel="modulepreload" href="/modules/bitview-charts/pane.js" />
     <link rel="modulepreload" href="/modules/bitview-charts/axis.js" />
@@ -1194,6 +1195,351 @@
         }
       }
 
+      /* A year as squares, a week a column, over the bars of its moods. A mood's colour is the compass's. */
+      .years {
+        --none: color-mix(in srgb, var(--ink) 6%, var(--app));
+        container-type: inline-size;
+
+        /* Until its script draws it, it holds a screen, so nothing under it is seen to move. */
+        &:has(.days:empty) {
+          min-height: 100svh;
+        }
+
+        ul {
+          margin: 0;
+          padding: 0;
+          list-style: none;
+        }
+
+        .top {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 16px;
+          margin-bottom: 20px;
+
+          @container (width < 540px) {
+            margin-bottom: 8px;
+          }
+        }
+
+        /* The arrow, not its button, on the page's edge. */
+        .turn {
+          display: flex;
+          align-items: center;
+          margin-left: -14px;
+
+          button {
+            display: grid;
+            place-items: center;
+            width: 44px;
+            height: 44px;
+            padding: 0;
+            border: 0;
+            background: none;
+            color: var(--soft);
+            /* (No zoom at two quick taps.) */
+            touch-action: manipulation;
+
+            &[aria-disabled="true"] {
+              opacity: 0.25;
+              cursor: default;
+            }
+
+            @media (hover: hover) {
+              &:hover:not([aria-disabled="true"]) {
+                color: var(--ink);
+              }
+            }
+          }
+
+          svg {
+            width: 18px;
+            height: 18px;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 1.8;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+          }
+        }
+
+        select {
+          appearance: none;
+          margin: 0;
+          padding: 0;
+          border: 0;
+          background: none;
+          color: var(--ink);
+          font: 400 40px/44px var(--serif);
+          cursor: pointer;
+        }
+
+        .read {
+          color: var(--soft);
+          white-space: nowrap;
+
+          b {
+            margin-left: 10px;
+            font-weight: 600;
+          }
+        }
+
+        .days {
+          -webkit-user-select: none;
+          user-select: none;
+          -webkit-touch-callout: none;
+          -webkit-tap-highlight-color: transparent;
+          touch-action: pan-y;
+          outline-offset: 8px;
+        }
+
+        /* The halves one over the other; side by side they are the year, sharing the week July begins in. */
+        .halves {
+          --cell: round(down, 100cqi / 28, 0.5px);
+          display: grid;
+          gap: 14px;
+
+          @container (width >= 640px) {
+            --cell: round(down, 100cqi / var(--all), 0.5px);
+            display: flex;
+            gap: 0;
+
+            div + div {
+              margin-left: calc(var(--cell) * var(--lap) * -1);
+            }
+          }
+
+          p {
+            position: relative;
+            height: 24px;
+            color: var(--soft);
+            font-size: 13px;
+            line-height: 24px;
+          }
+
+          span {
+            position: absolute;
+            left: calc((var(--x) + 0.07) * var(--cell));
+          }
+
+          svg {
+            display: block;
+            width: calc(var(--weeks) * var(--cell));
+            height: calc(7 * var(--cell));
+            overflow: visible;
+          }
+
+          /* The round corners are the stroke's. */
+          path {
+            fill: var(--c);
+            stroke: var(--c);
+            stroke-width: 0.14;
+            stroke-linejoin: round;
+          }
+
+          .here {
+            fill: none;
+            stroke: var(--ink);
+            stroke-width: 1.5;
+            vector-effect: non-scaling-stroke;
+          }
+        }
+
+        :is(.key, .bars) li {
+          --stripes: repeating-linear-gradient(-45deg, var(--c) 0 1.5px, transparent 1.5px 4.5px);
+        }
+
+        .key {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 4px 18px;
+          margin-top: 18px;
+          font-size: 14px;
+          line-height: 20px;
+
+          li::before {
+            content: "";
+            display: inline-block;
+            width: 11px;
+            height: 11px;
+            margin-right: 7px;
+            border-radius: 2px;
+            background: var(--c);
+            vertical-align: -0.5px;
+          }
+
+          @container (width < 640px) {
+            gap: 4px 12px;
+            font-size: 13px;
+
+            li::before {
+              margin-right: 5px;
+            }
+          }
+        }
+
+        /* Its lines kept, two on a phone, so nothing under them moves from year to year. */
+        .days .key {
+          min-height: 20px;
+
+          @container (width < 640px) {
+            min-height: 44px;
+          }
+        }
+
+        .shares .key {
+          margin-top: 40px;
+
+          @container (width < 540px) {
+            margin-top: 8px;
+          }
+
+          .own {
+            --c: var(--soft);
+          }
+
+          .usual {
+            --c: var(--soft);
+            --stripes: repeating-linear-gradient(-45deg, var(--c) 0 1.5px, transparent 1.5px 3.5px);
+
+            &::before {
+              background: var(--stripes);
+            }
+          }
+
+          :last-child {
+            margin-left: auto;
+            color: var(--soft);
+
+            &::before {
+              display: none;
+            }
+          }
+        }
+
+        .bars {
+          --room: 170px;
+          display: grid;
+          grid-template-columns: repeat(9, minmax(0, 1fr));
+          gap: 4px;
+          margin-top: 14px;
+          font-size: 14px;
+
+          @container (width >= 640px) {
+            --room: 260px;
+            gap: 20px;
+          }
+
+          @container (width < 640px) {
+            font-size: 13px;
+          }
+
+          li {
+            display: grid;
+            grid-template: calc(var(--room) + 24px) auto / 1fr 1fr;
+            gap: 0 2px;
+            align-items: end;
+          }
+
+          span {
+            grid-area: 2 / 1 / auto / span 2;
+            justify-self: center;
+            padding-top: 10px;
+            line-height: 20px;
+          }
+
+          i {
+            position: relative;
+            grid-row: 1;
+            height: calc(var(--n) / var(--top) * var(--room));
+            font-style: normal;
+          }
+
+          b {
+            position: absolute;
+            bottom: calc(100% + 4px);
+            left: 50%;
+            translate: -50%;
+            color: var(--ink);
+            font-weight: 600;
+            line-height: 18px;
+          }
+
+          small {
+            font-size: inherit;
+          }
+
+          .own {
+            background: var(--c);
+          }
+
+          .usual {
+            background: var(--stripes);
+
+            b {
+              color: var(--soft);
+              font-weight: 400;
+            }
+          }
+
+          /* Lying, the names in front: the year, its bars and their words on one phone screen. */
+          @container (width < 540px) {
+            display: block;
+            margin-top: 8px;
+
+            li {
+              grid-template: 11px 11px / 76px 1fr;
+              gap: 1px 0;
+              align-items: stretch;
+
+              + li {
+                margin-top: 7px;
+              }
+            }
+
+            span {
+              grid-area: 1 / 1 / span 2;
+              place-self: center start;
+              padding: 0;
+              font-size: 14px;
+            }
+
+            i {
+              grid-area: 1 / 2;
+              width: calc(var(--n) / var(--top) * (100% - 28px));
+              height: auto;
+            }
+
+            .usual {
+              grid-row: 2;
+            }
+
+            b {
+              inset: 50% auto auto calc(100% + 6px);
+              translate: 0 -50%;
+              line-height: 11px;
+            }
+
+            small {
+              display: none;
+            }
+          }
+        }
+
+        .since {
+          margin-top: 18px;
+          color: var(--soft);
+          font-size: 14px;
+          line-height: 18px;
+
+          @container (width < 540px) {
+            margin-top: 10px;
+            font-size: 13px;
+          }
+        }
+      }
+
       .dek {
         max-width: 65ch;
         margin: -4px 0 16px;
@@ -1992,7 +2338,7 @@
         const newKey = () => String(Math.random()), keyInState = !store || !nav;
         // The page's sections, in its order, each at base + its name + "/" (home.mjs reads them from the page), and the
         // names they had once, by the old one ("" for the page itself).
-        const base = "/pendulum/", names = ["compass","index","how-its-computed"], were = new Map([["atlas","compass"]]), ownHash = false;
+        const base = "/pendulum/", names = ["years","compass","index","how-its-computed"], were = new Map([["atlas","compass"]]), ownHash = false;
         // A hash the page doesn't own leaves the address while the page is still read, before the browser would scroll to
         // it on its own: one naming a section, or a name a section had (a link from before sections had addresses), for
         // the section's address; any other for the address alone, the page then going to the point it named itself.
@@ -2179,13 +2525,27 @@
           </div>
         </div>
         <div class="choice" role="group" aria-label="Colours by"><button type="button" data-by="mood" aria-pressed="true">Mood</button><button type="button" data-by="trend" aria-pressed="false">Trend</button></div>
-        <a class="more" href="/pendulum/compass/">The compass and how it reads <span aria-hidden="true">↓</span></a>
+        <a class="more" href="/pendulum/years/">The year, day by day <span aria-hidden="true">↓</span></a>
       </div>
     </div>
 
     <p class="sr" id="said" aria-live="polite"></p>
 
     <main class="shell">
+      <section class="part years" id="years">
+        <h2 class="sr">A year, day by day</h2>
+        <div class="top">
+          <div class="turn">
+            <button type="button" data-turn="-1" aria-label="The year before" aria-disabled="true"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M11 3.5 5.5 9l5.5 5.5" /></svg></button>
+            <select aria-label="Year"></select>
+            <button type="button" data-turn="1" aria-label="The year after" aria-disabled="true"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M7 3.5 12.5 9 7 14.5" /></svg></button>
+          </div>
+          <p class="read"></p>
+        </div>
+        <div class="days" tabindex="0" role="group" aria-label="The year’s days: arrows move a day up or down, a week left or right"></div>
+        <div class="shares"></div>
+      </section>
+
       <section class="part" id="atlas" aria-labelledby="compass">
         <header><h2 id="compass">The compass</h2></header>
         <div class="atlas">
@@ -2322,6 +2682,7 @@
       import { legible, over } from "/modules/bitview-charts/color.js";
       import { STATES, TRENDS, DAY, EPOCH, weight, SERIES, edgeIds, answers, readAll, compute, indexedFrom, runsOf, endedBy, shareOf, medianOf, tenths, spellsOf, cellWords, lengthWords, dateOf, dated } from "/pendulum/market.js";
       import { paletteOf, withAlpha, noneLit, lighting, litKey, colorsOf, fadedPalette, colorAt, heroOf, FONTS, indexOf, INDEX_TICKS, coinsWords, buildCompass, fitCompass, compassParts, drawCompassDay } from "/pendulum/draw.js";
+      import { showYears } from "/pendulum/years.js";
       /** @typedef {import("./market.js").Days} Days @typedef {import("./market.js").Answer} Answer @typedef {import("./market.js").Run} Run @typedef {import("./draw.js").Paint} Paint @typedef {import("./draw.js").Lit} Lit */
 
       const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
@@ -2422,10 +2783,12 @@
       /** 0: all; -1: none, moved by hand. */
       let span = SPAN;
       let pinned = /** @type {number | null} */ (null), hovered = /** @type {number | null} */ (null);
-      const shownDay = () => {
+      /** The day the page is on but for one the mouse or a finger passes over. */
+      const keptDay = () => {
         const d = /** @type {Days} */ (days), g = goal(), last = lastIn(d.close, g.from, g.to);
-        return hovered ?? pinned ?? (last >= d.first ? last : d.last);
+        return pinned ?? (last >= d.first ? last : d.last);
       };
+      const shownDay = () => hovered ?? keptDay();
       const clockDay = () => Math.floor((Date.now() - EPOCH) / DAY);
       /** A server behind by days isn't taken for today. */
       const dayName = (/** @type {Days} */ d, /** @type {number} */ day) => (day === d.last && day >= clockDay() ? "Today" : dated(day));
@@ -2587,6 +2950,7 @@
       const density = () => Math.min(2, devicePixelRatio || 1);
 
       let queued = 0;
+      const tellYears = showYears($("years"), { pick, say: (words) => ($("said").textContent = words) });
       /** Off screen the compass is told only new days (each frame was most of a drag's main thread), catching up in view. */
       const seen = new Set();
       let compassBehind = false;
@@ -2761,6 +3125,7 @@
         const coins = coinsWords(state);
         give($("meaning"), `${coins[0].toUpperCase()}${coins.slice(1)}.${Number.isNaN(index) ? "" : " 0\u00a0is\u00a0deep\u00a0fear,\u00a0100\u00a0full\u00a0optimism."}`);
         give($("index-read"), Number.isNaN(index) ? "Where the day sits on the compass." : `${named} <b>${index}</b> of 100, by where the day sits on the compass.`);
+        tellYears(d, keptDay());
         if (anew || say || seen.has("atlas")) tellCompass(day);
         else compassBehind = true;
         if (say) remember();
@@ -3229,13 +3594,13 @@
         firstDay = undefined;
         pick(day);
       });
-      function pick(/** @type {number} */ day) {
+      function pick(/** @type {number} */ day, say = true) {
         if (!days) return;
         stopPlay();
         hovered = null;
         pinned = day >= days.last ? null : day;
         keepVisible(day);
-        show(true);
+        show(say);
       }
       function tellCompass(/** @type {number} */ day) {
         const d = /** @type {Days} */ (days);
