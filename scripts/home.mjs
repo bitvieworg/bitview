@@ -844,7 +844,7 @@ for (const path of studioPaths) if (!studioAddresses.has(path)) problems.push(`/
   const { USERS } = /** @type {typeof import("../website/assets/used-by/list.js")} */ (await import(join(SITE, "assets", "used-by", "list.js")));
   const { END, GOAL, SUPPORT, TODAY, VOICES } = /** @type {typeof import("../website/sponsors/data.js")} */ (await import(join(SITE, "sponsors", "data.js")));
   const at = "website/sponsors/data.js", first = SUPPORT.find((s) => s.kind === "sponsor"), grantEnd = SUPPORT.findLast((s) => s.kind === "grant")?.to;
-  if (!SPONSORS.find((s) => s.name === first?.who)?.logo) problems.push(`${at}: the first sponsor, ${first?.who}, isn't in assets/sponsors/list.js with a logo`);
+  if (first && !SPONSORS.find((s) => s.name === first.who)?.logo) problems.push(`${at}: the first sponsor, ${first.who}, isn't in assets/sponsors/list.js with a logo`);
   // (A listed sponsor with no row would never be thanked: the month to start from is its row's.)
   for (const { name } of SPONSORS) if (!SUPPORT.some((s) => s.kind === "sponsor" && s.who === name)) problems.push(`${at}: ${name}, in assets/sponsors/list.js, has no sponsor row`);
   for (const s of SUPPORT) if (s.part && !GOAL.some((p) => p.name === s.part)) problems.push(`${at}: ${s.who} gives to ${s.part}, not a part of GOAL`);
