@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Donate · Bitview</title>
+    <meta name="description" content="Donate bitcoin to Bitview, free and open-source Bitcoin data with no ads and no account: the address, its QR code and a link to your wallet." />
+    <link rel="canonical" href="https://bitview.space/donate/" />
+    <meta property="og:url" content="https://bitview.space/donate/" />
+    <meta property="og:title" content="Donate · Bitview" />
+    <meta property="og:description" content="Donate bitcoin to Bitview, free and open-source Bitcoin data with no ads and no account: the address, its QR code and a link to your wallet." />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f6f6f4" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b0b0c" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Bitview" />
+    <meta property="og:image" content="https://bitview.space/assets/cards/donate.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:alt" content="Bitview's donate page: a bitcoin address and its QR code" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/svg+xml" href="/assets/favicon/favicon.svg" />
+    <link rel="preload" href="/assets/fonts/InterVariable.first.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/assets/fonts/YoungSerif.sponsors.woff2" as="font" type="font/woff2" crossorigin />
+    <style>
+      /* craft rules */
+      /* Written into every page by home.mjs: headings balance their lines and text pretties its last, so no one-word last
+         lines (zero specificity, a page's own text-wrap wins); digits are equal width, so a number that changes never
+         shifts what sits beside it (a face without equal-width digits, like Instrument Serif, can't: its box is fixed). */
+      :where(h1, h2, h3, h4, h5, h6) {
+        text-wrap: balance;
+      }
+      :where(p, li, dd, blockquote, figcaption) {
+        text-wrap: pretty;
+      }
+      html body {
+        font-variant-numeric: tabular-nums;
+      }
+      :where(button, [role="button"], [role="tab"], [role="slider"], [role="switch"], summary, select) {
+        -webkit-user-select: none;
+        user-select: none;
+      }
+      /* While a page builds (data-drawing on its root, until what it reads is drawn), the place put back on a reload or a
+         Back holds by the pixel: what lands above it a moment later would carry it down the page through scroll anchoring,
+         and the built page is laid out as the one the reader left, so the same pixel is the same place. */
+      html[data-drawing] {
+        overflow-anchor: none;
+      }
+      :root, .bitview-word {
+        --left: max(var(--side, 16px), env(safe-area-inset-left));
+        --right: max(var(--side, 16px), env(safe-area-inset-right));
+      }
+      /* /craft rules */
+      /* fallback fonts */
+      /* Written by home.mjs from scripts/fallback-fonts.json: local faces given each web face's room while it loads, digits their own. */
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("ArialMT"), local("Arial");
+        font-weight: 400 425;
+        size-adjust: 107.08%;
+        ascent-override: 90.47%;
+        descent-override: 22.53%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("ArialMT"), local("Arial");
+        font-weight: 400 425;
+        unicode-range: U+30-39;
+        size-adjust: 116.59%;
+        ascent-override: 83.09%;
+        descent-override: 20.69%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("ArialMT"), local("Arial");
+        font-weight: 426 475;
+        size-adjust: 107.63%;
+        ascent-override: 90.01%;
+        descent-override: 22.41%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("ArialMT"), local("Arial");
+        font-weight: 426 475;
+        unicode-range: U+30-39;
+        size-adjust: 116.53%;
+        ascent-override: 83.13%;
+        descent-override: 20.70%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("ArialMT"), local("Arial");
+        font-weight: 476 525;
+        size-adjust: 108.19%;
+        ascent-override: 89.54%;
+        descent-override: 22.30%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("ArialMT"), local("Arial");
+        font-weight: 476 525;
+        unicode-range: U+30-39;
+        size-adjust: 116.47%;
+        ascent-override: 83.18%;
+        descent-override: 20.71%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("ArialMT"), local("Arial");
+        font-weight: 526 575;
+        size-adjust: 108.74%;
+        ascent-override: 89.09%;
+        descent-override: 22.18%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("ArialMT"), local("Arial");
+        font-weight: 526 575;
+        unicode-range: U+30-39;
+        size-adjust: 116.40%;
+        ascent-override: 83.22%;
+        descent-override: 20.72%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("Arial-BoldMT"), local("Arial Bold");
+        font-weight: 576 625;
+        size-adjust: 101.39%;
+        ascent-override: 95.54%;
+        descent-override: 23.79%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("Arial-BoldMT"), local("Arial Bold");
+        font-weight: 576 625;
+        unicode-range: U+30-39;
+        size-adjust: 116.34%;
+        ascent-override: 83.27%;
+        descent-override: 20.73%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("Arial-BoldMT"), local("Arial Bold");
+        font-weight: 626 675;
+        size-adjust: 101.91%;
+        ascent-override: 95.06%;
+        descent-override: 23.67%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("Arial-BoldMT"), local("Arial Bold");
+        font-weight: 626 675;
+        unicode-range: U+30-39;
+        size-adjust: 116.28%;
+        ascent-override: 83.31%;
+        descent-override: 20.74%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("Arial-BoldMT"), local("Arial Bold");
+        font-weight: 676 725;
+        size-adjust: 102.42%;
+        ascent-override: 94.58%;
+        descent-override: 23.55%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("Arial-BoldMT"), local("Arial Bold");
+        font-weight: 676 725;
+        unicode-range: U+30-39;
+        size-adjust: 116.21%;
+        ascent-override: 83.36%;
+        descent-override: 20.76%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("Arial-BoldMT"), local("Arial Bold");
+        font-weight: 726 775;
+        size-adjust: 103.05%;
+        ascent-override: 94.01%;
+        descent-override: 23.41%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("Arial-BoldMT"), local("Arial Bold");
+        font-weight: 726 775;
+        unicode-range: U+30-39;
+        size-adjust: 116.14%;
+        ascent-override: 83.41%;
+        descent-override: 20.77%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("Arial-BoldMT"), local("Arial Bold");
+        font-weight: 776 825;
+        size-adjust: 103.68%;
+        ascent-override: 93.44%;
+        descent-override: 23.27%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("Arial-BoldMT"), local("Arial Bold");
+        font-weight: 776 825;
+        unicode-range: U+30-39;
+        size-adjust: 116.06%;
+        ascent-override: 83.47%;
+        descent-override: 20.78%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("Arial-BoldMT"), local("Arial Bold");
+        font-weight: 826 875;
+        size-adjust: 104.36%;
+        ascent-override: 92.83%;
+        descent-override: 23.11%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("Arial-BoldMT"), local("Arial Bold");
+        font-weight: 826 875;
+        unicode-range: U+30-39;
+        size-adjust: 115.98%;
+        ascent-override: 83.53%;
+        descent-override: 20.80%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("Arial-BoldMT"), local("Arial Bold");
+        font-weight: 876 900;
+        size-adjust: 105.05%;
+        ascent-override: 92.22%;
+        descent-override: 22.96%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Inter Fallback";
+        src: local("Arial-BoldMT"), local("Arial Bold");
+        font-weight: 876 900;
+        unicode-range: U+30-39;
+        size-adjust: 115.89%;
+        ascent-override: 83.59%;
+        descent-override: 20.81%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Young Serif Fallback";
+        src: local("TrebuchetMS"), local("Trebuchet MS");
+        font-weight: 400;
+        size-adjust: 111.94%;
+        ascent-override: 93.44%;
+        descent-override: 32.70%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Young Serif Fallback";
+        src: local("TrebuchetMS"), local("Trebuchet MS");
+        font-weight: 400;
+        unicode-range: U+57;
+        size-adjust: 141.66%;
+        ascent-override: 73.84%;
+        descent-override: 25.84%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Young Serif Fallback";
+        src: local("TrebuchetMS"), local("Trebuchet MS");
+        font-weight: 400;
+        unicode-range: U+4D;
+        size-adjust: 146.02%;
+        ascent-override: 71.63%;
+        descent-override: 25.06%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Young Serif Fallback";
+        src: local("TrebuchetMS"), local("Trebuchet MS");
+        font-weight: 400;
+        unicode-range: U+25;
+        size-adjust: 147.14%;
+        ascent-override: 71.09%;
+        descent-override: 24.87%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Young Serif Fallback";
+        src: local("TrebuchetMS"), local("Trebuchet MS");
+        font-weight: 400;
+        unicode-range: U+58;
+        size-adjust: 153.24%;
+        ascent-override: 68.26%;
+        descent-override: 23.88%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Young Serif Fallback";
+        src: local("TrebuchetMS"), local("Trebuchet MS");
+        font-weight: 400;
+        unicode-range: U+30-39;
+        size-adjust: 118.23%;
+        ascent-override: 88.47%;
+        descent-override: 30.96%;
+        line-gap-override: 0.00%;
+      }
+      /* /fallback fonts */
+      @font-face {
+        font-family: Inter;
+        src: url("/assets/fonts/InterVariable.core.woff2") format("woff2");
+        unicode-range: U+A0-AC, U+AE-192, U+2BB-2DC, U+394-3C3, U+2000-205F, U+20AC-20BF, U+2122, U+2190-2265, U+2295-2298, U+2303-232B, U+2380-238B, U+23CE-23CF, U+25A0-25EF, U+2713, U+FEFF;
+        /* no font-weight, so Lockdown Mode can draw a bold */
+        font-display: swap;
+      }
+      @font-face {
+        font-family: Inter;
+        src: url("/assets/fonts/InterVariable.first.woff2") format("woff2");
+        unicode-range: U+20-7E, U+A0-A2, U+B2-F7, U+2010-203A, U+20BF, U+2190-2193, U+2212, U+2248-2265, U+2318-2325, U+25B2-25CF;
+        /* no font-weight, so Lockdown Mode can draw a bold */
+        font-display: swap;
+      }
+      @font-face {
+        font-family: "Young Serif";
+        src: url("/assets/fonts/YoungSerif.sponsors.woff2") format("woff2");
+        font-weight: 400;
+        font-display: swap;
+      }
+      /* The Sponsors page's colours and type. */
+      :root {
+        color-scheme: light dark;
+        --app: light-dark(#f6f6f4, #0b0b0c);
+        --ink: light-dark(#111113, #f4f4f2);
+        --text: light-dark(#2d2e33, #d3d3cf);
+        --soft: light-dark(#5d5f66, #a2a29d);
+        --line: light-dark(rgb(17 17 19 / 0.12), rgb(244 244 242 / 0.13));
+        --act: light-dark(#b4470d, #ff8a3d);
+        --on-act: light-dark(#fff, #160a02);
+        --sans: Inter, "Inter Fallback", system-ui, sans-serif;
+        --display: "Young Serif", "Young Serif Fallback", Georgia, serif;
+      }
+      body { margin: 0; background: var(--app); color: var(--text); font: 400 16px/1.5 var(--sans); -webkit-text-size-adjust: 100%; }
+      main { max-width: 720px; margin: 0 auto; padding: 0 16px 8px; }
+      p { margin: 0; }
+      a { color: inherit; text-underline-offset: 3px; }
+      .site { display: flex; align-items: center; justify-content: space-between; min-height: 56px; }
+      .become { display: flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 8px; color: var(--act); font-size: 14px; font-weight: 650; text-decoration: none; box-shadow: inset 0 0 0 1.5px var(--act); }
+      .brand { display: flex; align-items: center; gap: 7px; min-height: 44px; color: var(--ink); font-weight: 650; text-decoration: none; }
+      .brand img { width: 19px; height: 22px; }
+      h1 { margin: 6px 0 8px; color: var(--ink); font: 400 clamp(32px, 8vw, 54px)/1.06 var(--display); letter-spacing: -0.015em; font-synthesis: none; }
+      .why { max-width: 34em; }
+      .pay { display: grid; justify-items: center; gap: 12px; margin-top: 14px; }
+      /* Dark on light in both modes, as every wallet's camera reads it; the four modules of quiet margin are in the drawing.
+         45 modules a side, each a whole number of pixels. */
+      .qr { display: block; width: 180px; height: 180px; border-radius: 8px; }
+      .to { display: grid; gap: 10px; width: 100%; max-width: 320px; }
+      /* Four groups of four to a line, as its only breaks are after a fourth. The gaps are margins, so the text itself is the address, however it's copied. */
+      .address { font: 500 clamp(17px, 5.6vw, 22px)/1.3 ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--ink); width: 19ch; margin: 0 auto; }
+      .address span { margin-right: 1ch; }
+      .address span:nth-of-type(4n) { margin-right: 0; }
+      button, .wallet { display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 100%; min-height: 50px; border: 0; border-radius: 8px; font: 650 17px/1.2 var(--sans); cursor: pointer; }
+      button { background: var(--act); color: var(--on-act); }
+      .wallet { min-height: 44px; font-size: 15px; color: var(--ink); text-decoration: none; box-shadow: inset 0 0 0 1px var(--line); }
+      @media (hover: hover) { button:hover { filter: brightness(1.08); } .wallet:hover { box-shadow: inset 0 0 0 1px var(--soft); } }
+      :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+      .seen { font-size: 13px; color: var(--soft); text-align: center; }
+      .company { margin-top: 10px; border-top: 1px solid var(--line); font-size: 14px; text-align: center; }
+      .company a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink); font-weight: 600; }
+      @media (min-width: 640px) {
+        main { padding-top: 16px; }
+        .pay { grid-template-columns: 270px 1fr; align-items: center; justify-items: start; gap: 28px 40px; margin-top: 32px; }
+        .qr { width: 270px; height: 270px; }
+        .address { margin: 0; }
+        .to { gap: 14px; }
+        .seen { grid-column: 1 / -1; }
+        .seen, .company { font-size: 14px; }
+        .company { margin-top: 24px; padding-top: 8px; text-align: left; }
+      }
+      /* The share card (--card: own;): the name, what it's for and the code, large. */
+      [data-card] { --card: own; }
+      [data-card] main { position: relative; max-width: none; padding: 56px 72px; }
+      [data-card] h1 { margin: 84px 0 20px; font-size: 112px; }
+      [data-card] .why { max-width: 560px; font-size: 34px; line-height: 1.35; }
+      [data-card] .pay { position: absolute; top: 105px; right: 72px; display: block; margin: 0; }
+      [data-card] .qr { width: 405px; height: 405px; }
+      [data-card] :is(.site, .to, .seen, .company) { display: none; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="site"><a class="brand" href="/"><img src="/assets/logo/logo.svg" alt="" />Bitview</a><a class="become" href="/sponsors/">Become a sponsor</a></div>
+      <h1>Donate</h1>
+      <p class="why">Bitview is free and open source, with no ads and no account. If it's useful to you, a donation helps keep it going.</p>
+      <div class="pay">
+        <!-- donate -->
+        <svg class="qr" viewBox="0 0 45 45" shape-rendering="crispEdges" role="img" aria-label="QR code of the address"><path fill="#fff" d="M0 0h45v45H0z"/><path d="M4 4h7v1H4zM14 4h4v1H14zM26 4h5v1H26zM34 4h7v1H34zM4 5h1v1H4zM10 5h1v1H10zM15 5h2v1H15zM18 5h3v1H18zM22 5h1v1H22zM24 5h2v1H24zM29 5h1v1H29zM31 5h1v1H31zM34 5h1v1H34zM40 5h1v1H40zM4 6h1v1H4zM6 6h3v1H6zM10 6h1v1H10zM12 6h2v1H12zM17 6h1v1H17zM20 6h1v1H20zM22 6h1v1H22zM25 6h2v1H25zM28 6h1v1H28zM32 6h1v1H32zM34 6h1v1H34zM36 6h3v1H36zM40 6h1v1H40zM4 7h1v1H4zM6 7h3v1H6zM10 7h1v1H10zM12 7h1v1H12zM14 7h2v1H14zM18 7h4v1H18zM24 7h1v1H24zM29 7h4v1H29zM34 7h1v1H34zM36 7h3v1H36zM40 7h1v1H40zM4 8h1v1H4zM6 8h3v1H6zM10 8h1v1H10zM12 8h2v1H12zM15 8h2v1H15zM19 8h3v1H19zM23 8h1v1H23zM25 8h4v1H25zM32 8h1v1H32zM34 8h1v1H34zM36 8h3v1H36zM40 8h1v1H40zM4 9h1v1H4zM10 9h1v1H10zM12 9h2v1H12zM15 9h5v1H15zM21 9h1v1H21zM24 9h2v1H24zM28 9h2v1H28zM31 9h1v1H31zM34 9h1v1H34zM40 9h1v1H40zM4 10h7v1H4zM12 10h1v1H12zM14 10h1v1H14zM16 10h1v1H16zM18 10h1v1H18zM20 10h1v1H20zM22 10h1v1H22zM24 10h1v1H24zM26 10h1v1H26zM28 10h1v1H28zM30 10h1v1H30zM32 10h1v1H32zM34 10h7v1H34zM12 11h2v1H12zM15 11h2v1H15zM19 11h1v1H19zM21 11h2v1H21zM24 11h2v1H24zM27 11h1v1H27zM32 11h1v1H32zM4 12h1v1H4zM6 12h5v1H6zM14 12h3v1H14zM18 12h3v1H18zM23 12h1v1H23zM26 12h1v1H26zM29 12h3v1H29zM34 12h5v1H34zM6 13h1v1H6zM8 13h2v1H8zM11 13h4v1H11zM17 13h1v1H17zM19 13h1v1H19zM22 13h1v1H22zM24 13h4v1H24zM29 13h1v1H29zM32 13h2v1H32zM35 13h1v1H35zM39 13h1v1H39zM4 14h2v1H4zM7 14h4v1H7zM12 14h2v1H12zM15 14h9v1H15zM25 14h2v1H25zM28 14h4v1H28zM34 14h1v1H34zM36 14h1v1H36zM38 14h3v1H38zM4 15h2v1H4zM8 15h1v1H8zM11 15h1v1H11zM17 15h3v1H17zM23 15h4v1H23zM28 15h1v1H28zM37 15h1v1H37zM39 15h2v1H39zM4 16h4v1H4zM9 16h2v1H9zM12 16h1v1H12zM16 16h2v1H16zM19 16h3v1H19zM23 16h1v1H23zM26 16h2v1H26zM29 16h1v1H29zM31 16h4v1H31zM36 16h1v1H36zM38 16h1v1H38zM5 17h2v1H5zM8 17h2v1H8zM12 17h1v1H12zM16 17h3v1H16zM22 17h9v1H22zM32 17h1v1H32zM35 17h1v1H35zM39 17h1v1H39zM4 18h2v1H4zM8 18h3v1H8zM13 18h1v1H13zM16 18h4v1H16zM22 18h1v1H22zM25 18h2v1H25zM29 18h1v1H29zM31 18h4v1H31zM36 18h2v1H36zM40 18h1v1H40zM4 19h2v1H4zM7 19h2v1H7zM12 19h1v1H12zM14 19h5v1H14zM25 19h1v1H25zM27 19h1v1H27zM31 19h1v1H31zM33 19h2v1H33zM36 19h1v1H36zM5 20h1v1H5zM7 20h1v1H7zM9 20h4v1H9zM17 20h1v1H17zM22 20h1v1H22zM24 20h1v1H24zM26 20h1v1H26zM28 20h13v1H28zM4 21h1v1H4zM7 21h2v1H7zM11 21h2v1H11zM14 21h1v1H14zM16 21h6v1H16zM26 21h2v1H26zM32 21h2v1H32zM35 21h1v1H35zM37 21h2v1H37zM5 22h1v1H5zM10 22h1v1H10zM12 22h2v1H12zM15 22h2v1H15zM21 22h2v1H21zM24 22h2v1H24zM29 22h1v1H29zM31 22h1v1H31zM34 22h1v1H34zM36 22h1v1H36zM39 22h2v1H39zM4 23h1v1H4zM8 23h1v1H8zM13 23h3v1H13zM17 23h1v1H17zM20 23h1v1H20zM22 23h1v1H22zM25 23h1v1H25zM27 23h2v1H27zM30 23h1v1H30zM33 23h1v1H33zM35 23h1v1H35zM37 23h1v1H37zM5 24h1v1H5zM8 24h1v1H8zM10 24h2v1H10zM16 24h1v1H16zM21 24h1v1H21zM24 24h1v1H24zM26 24h1v1H26zM28 24h3v1H28zM32 24h1v1H32zM34 24h3v1H34zM38 24h1v1H38zM40 24h1v1H40zM6 25h2v1H6zM9 25h1v1H9zM11 25h2v1H11zM14 25h3v1H14zM20 25h8v1H20zM29 25h2v1H29zM32 25h2v1H32zM37 25h1v1H37zM39 25h1v1H39zM4 26h2v1H4zM8 26h1v1H8zM10 26h2v1H10zM13 26h1v1H13zM17 26h5v1H17zM24 26h1v1H24zM29 26h4v1H29zM36 26h1v1H36zM38 26h3v1H38zM5 27h1v1H5zM9 27h1v1H9zM11 27h3v1H11zM15 27h2v1H15zM18 27h2v1H18zM21 27h2v1H21zM24 27h3v1H24zM35 27h2v1H35zM39 27h2v1H39zM4 28h1v1H4zM6 28h2v1H6zM10 28h4v1H10zM15 28h3v1H15zM20 28h1v1H20zM23 28h1v1H23zM25 28h1v1H25zM29 28h1v1H29zM32 28h3v1H32zM36 28h5v1H36zM4 29h1v1H4zM6 29h1v1H6zM13 29h1v1H13zM16 29h4v1H16zM22 29h1v1H22zM24 29h2v1H24zM27 29h2v1H27zM30 29h1v1H30zM32 29h1v1H32zM35 29h1v1H35zM37 29h1v1H37zM4 30h1v1H4zM7 30h1v1H7zM10 30h2v1H10zM13 30h1v1H13zM18 30h3v1H18zM23 30h1v1H23zM25 30h2v1H25zM31 30h2v1H31zM34 30h7v1H34zM4 31h1v1H4zM6 31h2v1H6zM11 31h3v1H11zM15 31h1v1H15zM19 31h1v1H19zM22 31h4v1H22zM27 31h2v1H27zM31 31h1v1H31zM33 31h3v1H33zM4 32h1v1H4zM10 32h2v1H10zM16 32h2v1H16zM19 32h5v1H19zM26 32h1v1H26zM29 32h12v1H29zM12 33h4v1H12zM18 33h1v1H18zM23 33h2v1H23zM26 33h2v1H26zM31 33h2v1H31zM36 33h1v1H36zM38 33h2v1H38zM4 34h7v1H4zM13 34h3v1H13zM19 34h1v1H19zM22 34h1v1H22zM24 34h1v1H24zM26 34h1v1H26zM28 34h1v1H28zM30 34h1v1H30zM32 34h1v1H32zM34 34h1v1H34zM36 34h1v1H36zM38 34h1v1H38zM40 34h1v1H40zM4 35h1v1H4zM10 35h1v1H10zM12 35h1v1H12zM14 35h2v1H14zM17 35h2v1H17zM20 35h1v1H20zM23 35h2v1H23zM28 35h1v1H28zM32 35h1v1H32zM36 35h1v1H36zM39 35h2v1H39zM4 36h1v1H4zM6 36h3v1H6zM10 36h1v1H10zM12 36h2v1H12zM22 36h1v1H22zM24 36h3v1H24zM29 36h1v1H29zM31 36h10v1H31zM4 37h1v1H4zM6 37h3v1H6zM10 37h1v1H10zM12 37h2v1H12zM15 37h1v1H15zM19 37h2v1H19zM25 37h1v1H25zM27 37h1v1H27zM30 37h2v1H30zM33 37h2v1H33zM36 37h2v1H36zM40 37h1v1H40zM4 38h1v1H4zM6 38h3v1H6zM10 38h1v1H10zM12 38h1v1H12zM15 38h2v1H15zM21 38h1v1H21zM24 38h1v1H24zM26 38h1v1H26zM30 38h2v1H30zM33 38h1v1H33zM35 38h1v1H35zM38 38h3v1H38zM4 39h1v1H4zM10 39h1v1H10zM13 39h1v1H13zM15 39h3v1H15zM20 39h1v1H20zM22 39h1v1H22zM25 39h1v1H25zM27 39h1v1H27zM30 39h1v1H30zM32 39h1v1H32zM35 39h1v1H35zM40 39h1v1H40zM4 40h7v1H4zM12 40h2v1H12zM16 40h1v1H16zM18 40h1v1H18zM21 40h1v1H21zM24 40h1v1H24zM26 40h1v1H26zM29 40h2v1H29zM33 40h1v1H33zM36 40h1v1H36zM38 40h3v1H38z"/></svg>
+        <div class="to">
+          <p class="address" id="address" translate="no"><span>bc1p</span><span>kqvz</span><span>n3pe</span><span>pug6</span><wbr><span>95xt</span><span>vwmp</span><span>m0sj</span><span>d6n9</span><wbr><span>j55v</span><span>792c</span><span>wfru</span><span>zkqz</span><wbr><span>rf2j</span><span>n47s</span><span>3hq0</span><span>ts</span></p>
+          <button type="button" id="copy" aria-live="polite">Copy address</button>
+          <a class="wallet" href="bitcoin:bc1pkqvzn3pepug695xtvwmpm0sjd6n9j55v792cwfruzkqzrf2jn47s3hq0ts">Open in your wallet</a>
+        </div>
+        <!-- /donate -->
+        <p class="seen">Anyone can see payments to this address on the chain.</p>
+      </div>
+      <p class="company">Every month, or as a company? <a href="/sponsors/">Become a sponsor&nbsp;→</a></p>
+    </main>
+    <script type="module">
+      const address = /** @type {HTMLElement} */ (document.getElementById("address"));
+      const button = /** @type {HTMLButtonElement} */ (document.getElementById("copy"));
+      /** @type {ReturnType<typeof setTimeout>} */
+      let back;
+      button.addEventListener("click", async () => {
+        clearTimeout(back);
+        try {
+          await navigator.clipboard.writeText(/** @type {string} */ (address.textContent));
+          button.textContent = "Copied";
+        } catch {
+          // The browser refused: the address is selected, ready to copy by hand.
+          getSelection()?.selectAllChildren(address);
+          button.textContent = "Selected, now copy it";
+        }
+        back = setTimeout(() => (button.textContent = "Copy address"), 2500);
+      });
+    </script>
+  </body>
+</html>

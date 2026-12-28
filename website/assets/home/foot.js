@@ -6,7 +6,7 @@
 /** @type {[title: string, links: Link[]][]} */
 export const GROUPS = [
   ["Build with it", [["/studio/presets/", "Ready-made charts"], ["/api/", "API"], ["/dev/", "Developers"], ["https://github.com/bitvieworg/bitview", "Code"], ["/mcp", "AI assistants"], ["/self-host/", "Run your own"], ["/changes/", "Changes"], ["/logs/", "Server log"]]],
-  ["About", [["/about/", "Who makes it"], ["/sponsors/", "Sponsors"], ["/support/", "Support"], ["https://x.com/_bitview_", "Follow on X"]]],
+  ["About", [["/about/", "Who makes it"], ["/sponsors/", "Sponsors"], ["/donate/", "Donate"], ["/support/", "Support"], ["https://x.com/_bitview_", "Follow on X"]]],
   ["bitview.space", [["https://stats.bitview.space/", "Status"], ["/privacy/", "Privacy"], ["/terms/", "Terms"], ["/benchmarks/", "Benchmarks"]]],
 ];
 
