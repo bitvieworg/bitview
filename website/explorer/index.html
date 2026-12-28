@@ -3669,7 +3669,7 @@
       };
       async function viewTx(txid) {
         const v = state.view;
-        // (Asked beside it, so that the first drawing has it: a tag that came later would move what's below.)
+        // (Asked beside it, so that the first drawing has it more often than not. It never waits for it.)
         let cpfp = null;
         const tied = get(`/v1/cpfp/${txid}`).then((read) => (cpfp = read), () => null);
         const tx = await get(`/tx/${txid}`).catch((e) => (e.status === 404 ? null : Promise.reject(e)));
@@ -3692,10 +3692,12 @@
           v.painted();
         };
         const [t] = tx ? await Promise.all([readTx(tx, tied), tipKnown.then(sketch)]) : [null];
-        const k = t ? { ...factsOf(t), tags: tagsNow(t) } : await ready.then(() => replacedOf(txid));
+        const k = t ? factsOf(t) : await ready.then(() => replacedOf(txid));
         if (!k) throw Object.assign(new Error("Not found"), { status: 404 });
         const moments = await momentsOf(k);
         if (state.view !== v) return;
+        // (Told last, so that a rare one that came during the reads above is among them.)
+        if (t) k.tags = tagsNow(t);
         v.facts = k;
         keepingTag(() => ($("view").innerHTML = `<div class="focus ${k.state}">${answerOf(k)}<ol class="tt-rows" aria-label="Its life, moment by moment">${timelineOf(moments)}</ol></div>${t ? coinsOf(t) : ""}`));
         paintTimeline(moments);
