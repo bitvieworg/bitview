@@ -1953,7 +1953,7 @@
       <p class="note"><b>Do moved coins stay exposed</b>: everything that moved without reaching a hidden key counts as going to exposed. That includes fees and payments of no known kind, under 0.001% of what moved in 2026.</p>
       <p class="note room"><span id="whereyears">&nbsp;</span><span data-room="In every year since 2017, at least 90 of each 100 exposed BTC that moved went to exposed addresses (the fewest in 2017). Coins from pay to key moved in 10 years, and in 9 of them most went to hidden addresses."></span></p>
       <p class="note"><b>What moved it</b>: paid in includes newly mined coins paid to exposed addresses, less the fees exposed coins paid.</p>
-      <p class="note"><b>The figures</b>: marked where a figure's latest value is the highest or the lowest of its past year (a daily figure: its latest whole day). Last active in 2020 or earlier: the two oldest groups, five whole calendar years without a move. Hidden coins spent: all BTC sent, less what left exposed addresses. Days are in UTC; today's figure covers the day so far.</p>
+      <p class="note"><b>The figures</b>: marked where a figure's latest value is the highest or the lowest of its past year (a daily figure: its latest whole day). Exposed, last active: the two oldest groups, idle five whole calendar years or more. Hidden coins spent: all BTC sent, less what left exposed addresses. Days are in UTC; today's figure covers the day so far.</p>
       <p class="note"><b>Most unusual now</b>, under the first chart: the first figure the board marks, linking to its chart. <b>The line under the total</b>: the change over 30 days, set against every 30 days since 2009 that share no day with it. <b>Biggest rise or fall in a year</b>, beside a kind: its change past the same change on each day of the year before.</p>
       <h3>Sources</h3>
       <ul class="sources note">
@@ -2083,7 +2083,7 @@
       keepRoom("blocksays", [zeros(blockSays(now.getTime(), 999999))]);
       for (const [id, says] of story.rooms()) if (document.getElementById(id)) keepRoom(id, says);
       const FIGURES = /** @type {const} */ ({
-        share: "Exposed share of all bitcoin", addrs: "Count of exposed addresses", idle: "Exposed, last active in 2020 or earlier",
+        share: "Exposed share of all bitcoin", addrs: "Count of exposed addresses", idle: "Exposed, idle five whole calendar years or more",
         inflow: "Paid to exposed addresses, a day", outflow: "Moved out of exposed addresses, a day", revealed: "First spends exposing coins, a day",
         hidden: "Hidden coins spent, a day", reused: "Outputs exposed on arrival", woke: "Woken from 2009 and 2010, in a year",
         p2pk: "Spent from pay to key, in a year", pattern: "Spent from the early miner's blocks, in a year", pq: "Post-quantum lock transactions, a day",
@@ -3867,19 +3867,19 @@
       /** A read for words alone that failed, said in place of the sentence that holds them (its list or block when none).
        * @param {string} id @param {string} what */
       const unsaid = (id, what) => (/** @type {unknown} */ error) => (($(id).closest("p") ?? $(id)).textContent = `${what} didn't load (${error instanceof Error ? error.message : error}).`);
-      const blockMoves = blockFlows(), patRead9 = pattern(), balances = Promise.all([exposedBalances(), hashCost(), halfAddresses()]), signedRead = lastSigned(2008 + YEARS.length), flowsRead = flows(), sentRead = hiddenSpent();
+      const blockMoves = blockFlows(), patRead9 = pattern(), balancesRead = exposedBalances(), balances = Promise.all([balancesRead, hashCost(), halfAddresses()]), whereRead = Promise.all([landings(), weekCrossings()]), signedRead = lastSigned(2008 + YEARS.length), flowsRead = flows(), sentRead = hiddenSpent();
       const landing = [paced, Promise.try(() => story.cite(y)).catch(unsaid("copyline", "The latest block's figures")), Promise.try(() => story.unmoved(y)).catch(unsaid("p2pkleft", "Pay to key's coins")),
         daily.then((got) => story.numbers(got, y), (e) => ["stairs", "lately"].forEach((id) => unsaid(id, "The days since 2009")(e))),
         land(blockMoves, "whysec", (got) => ((perBlock = got), $("whycsv").setAttribute("href", got.csv), whyDraw(looks()), drawings.push(whyDraw)), "The past 30 days' blocks"),
         signedRead.catch(unfigured(["idle"], "The years last active")), land(signedRead, "idlesec", (got) => ((signed9 = got), idleInit(), idleDraw(looks()), drawings.push(idleDraw)), "The years last active"),
         land(breakdown.read(), "balsec", (got) => breakdown.show(got, wavesAsk, { x: exposed[last], h: supply - exposed[last] }), "The addresses by age and size"),
         land(neverSpent(2008 + YEARS.length), "neversec", (got) => ((unspent = got), neverRows(), neverDraw(looks()), drawings.push(neverDraw)), "The years last active"),
-        flowsRead.catch(unfigured(["inflow", "outflow", "revealed", "reused"], "The year's flows")), land(flowsRead, "flowsec", flowInit, "The year's flows"),
-        land(landings(), "wheresec", whereInit, "Where the moved coins went"),
-        weekCrossings().then(weekInit, (e) => ($("weekread").closest("p")?.nextElementSibling?.replaceWith(Object.assign(document.createElement("p"), { className: "more", textContent: `The past weeks didn't load (${e instanceof Error ? e.message : e}).` })))),
+        flowsRead.catch(unfigured(["inflow", "outflow", "revealed", "reused"], "The year's flows")), ...["newlysec", "reusesec"].map((id) => flowsRead.catch(failed(id, "The year's flows"))), land(flowsRead, "flowsec", flowInit, "The year's flows"),
+        // (One read for a section, its parts asked together: a failure takes the section's plots with it, and what lands after would draw on nothing.)
+        whereRead.catch(unsaid("whereyears", "Where the moved coins went")), land(whereRead, "wheresec", ([gone, crossed]) => (whereInit(gone), weekInit(crossed)), "Where the moved coins went"),
         land(balances, "atksec", (got) => (atkInit(got), atkDraws(), drawings.push(atkDraws)), "The exposed balances"),
-        land(balances.then(([served]) => served), "sizesec", sizes, "The exposed balances"), land(sizeShares(), "biggersec", biggerInit, "The holdings by size"),
-        sizeWeeks().then((got) => ((bySize = got), sizesDraw(looks(), null), drawings.push(sizesDraw)), (e) => ($("sizesplot").closest(".sea")?.replaceWith(Object.assign(document.createElement("p"), { className: "more", textContent: `The sizes week by week didn't load (${e instanceof Error ? e.message : e}).` })))),
+        land(Promise.all([balancesRead, sizeWeeks()]), "sizesec", ([served, weekly]) => (sizes(served), (bySize = weekly), sizesDraw(looks(), null), drawings.push(sizesDraw)), "The holdings"),
+        land(sizeShares(), "biggersec", biggerInit, "The holdings by size"),
         sentRead.then((got) => dayFigure("hidden", got.date, got.hidden), unfigured(["hidden"], "The year's sends")), land(sentRead, "movesec", moveInit, "The year's sends"),
         patRead9.catch((e) => (unfigured(["pattern"], "The pattern's blocks")(e), unsaid("patmoved", "The pattern's blocks")(e), $("patlive").closest("li")?.remove(), $("patwakes").closest("li")?.remove())),
         land(patRead9, "patsec", patInit, "The pattern's blocks"), ...late];
