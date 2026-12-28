@@ -1905,6 +1905,10 @@
         .address .lead-kicker {
           column-gap: 5px;
         }
+        /* (And a kind of the block's map shows its whole name and count.) */
+        .kinds .kind {
+          grid-template-columns: 10px minmax(0, 1fr) 52px 12%;
+        }
       }
       @media (prefers-reduced-motion: reduce) {
         .live::before {
@@ -2162,7 +2166,7 @@
       import { logo as poolLogo } from "/assets/pools/logos.js";
       import { clock, dated, local, monthDay, weekday } from "/modules/bitview-charts/dates.js";
       import { ceilRate, cheapestRate, LIKELY, RATE_SAYS, rateNum } from "/modules/fee-rate/index.js";
-      import { BLOCK, flagsOf, SERIES, tagsOf } from "/modules/payment-tags/index.js";
+      import { BLOCK, flagName, SERIES, tagsOf } from "/modules/payment-tags/index.js";
       import { BitviewClientBase } from "/modules/bitview-client/core.js";
       import { watchTip } from "/modules/live/index.js";
       // Reads stay on the server that answered: a forming block's diffs follow its copy.
@@ -2366,17 +2370,18 @@
           .filter((_, k) => k % 32 === 0 || k === 255)
           .join(",")})"></i><span>200+\u00a0sat/vB</span></span>`;
 
-      // First kind in this order wins (a coinjoin that writes data is a coinjoin). Any two kinds can touch on the map, so
-      // every pair of colours stays apart for colour-blind readers too: OKLab ΔE×100 of 15, and 8 as they see it.
+      // The kinds of the block's map, each by the name a payment's own tag has. First kind in this order wins (a coinjoin
+      // that writes data is a coinjoin). Any two kinds can touch on the map, so every pair of colours stays apart for
+      // colour-blind readers too: OKLab ΔE×100 of 15, and 8 as they see it.
       const KINDS = [
-        ["has_post_quantum_script", "Post-quantum", "var(--ink)"],
-        ["has_inscription", "Inscriptions", "#cb468e"],
-        ["is_coinjoin", "CoinJoins", "#8a6cf2"],
-        ["is_consolidation", "Consolidations", "#27b3a1"],
-        ["is_batch_payout", "Batch payouts", "#d38e0e"],
-        ["has_op_return", "OP_RETURN data", "#3981b1"],
-        ["is_cpfp_child", "Paying for a parent", "#8acf55"],
-      ];
+        ["has_post_quantum_script", "var(--ink)"],
+        ["has_inscription", "#cb468e"],
+        ["is_coinjoin", "#8a6cf2"],
+        ["is_consolidation", "#27b3a1"],
+        ["is_batch_payout", "#d38e0e"],
+        ["has_op_return", "#3981b1"],
+        ["is_cpfp_child", "#8acf55"],
+      ].map(([id, color]) => [id, flagName(id), color]);
       const OTHER = "rgb(128 128 140 / 0.4)";
       const kindsOf = (b) =>
         once(`kinds ${b.id}`, async () => {
@@ -2387,7 +2392,7 @@
 
       // The tags of what's open, and the one chosen, kept when the page draws it again.
       let chosen = "";
-      const tagsBlock = (of, how, what = [], flags = {}) => {
+      const tagsBlock = (of, { what = [], how, flags = {} }) => {
         const all = [...what, ...how];
         if (!all.length) return "";
         const at = Math.max(0, all.findIndex((tag) => chosen === `${of} ${tag.name}`));
@@ -2399,6 +2404,12 @@
             <p class="how">${how.map((tag, i) => button(tag, what.length + i)).join("")}</p>
             <p class="says" aria-live="polite">${all.map((tag, i) => `<span${i === at ? ` class="on"` : ""}>${tag.says}${tag.href ? ` <a href="${tag.href}">More on these</a>` : ""}</span>`).join("")}</p>
           </div>`;
+      };
+      // A tag that has the keyboard keeps it when the page draws it again.
+      const keepingTag = (draw) => {
+        const held = document.activeElement?.closest(".tags button")?.textContent;
+        draw();
+        if (held) [...$("view").querySelectorAll(".tags button")].find((button) => button.textContent === held)?.focus({ preventScroll: true });
       };
       document.addEventListener("click", (e) => {
         const button = e.target.closest(".tags button");
@@ -3129,7 +3140,7 @@
               <p class="lead-kicker">${copyPill(b.id)}</p>
               <div class="lead-head"><h2 class="lead-title">Block ${int(h)}</h2>${neighbours(h)}</div>
               <p class="lead-lede">Mined by <b>${poolMark(x.pool?.slug)}${poolName(x.pool)}</b> at ${clockTime(b.timestamp)} on ${day(b.timestamp)}, <span data-ago="${b.timestamp}">${ago(b.timestamp)}</span>. ${plural(state.tip - h + 1, "confirmation")}.</p>
-              ${tagsBlock(b.id, [x.sv2 && BLOCK.stratumV2, x.coinbaseBip54 && BLOCK.bip54].filter(Boolean))}
+              ${tagsBlock(b.id, { how: [x.sv2 && BLOCK.stratumV2, x.coinbaseBip54 && BLOCK.bip54].filter(Boolean) })}
               <p class="lead-note">${
                 lone
                   ? "The coinbase alone: no transaction paid to get in."
@@ -3221,7 +3232,7 @@
       // A waiting transaction's inputs have no index yet: each spent transaction's status is asked, for its first 60.
       const BIRTHS = 60;
 
-      async function readTx(tx) {
+      async function readTx(tx, tied) {
         const txid = tx.txid;
         const confirmed = tx.status.confirmed;
         const height = tx.status.block_height;
@@ -3248,7 +3259,7 @@
         const [outspends, spendPrice, cpfp, versions, seen, tip, blocks, births] = await Promise.all([
           get(`/tx/${txid}/outspends`),
           confirmed ? priceAt(height) : ready.then(() => state.price ?? get("/oracle/price").then(Number)),
-          coinbase ? null : get(`/v1/cpfp/${txid}`).catch(() => null),
+          tied,
           versionsOf(txid).catch(() => null),
           confirmed ? 0 : get(`/v1/transaction-times?txId[]=${txid}`).then(([s]) => s, () => 0),
           tipRead,
@@ -3563,7 +3574,7 @@
             <p class="lead-lede">${k.lede}</p>
             ${state.alike.has(k.txid) ? alikeNote(state.alike.get(k.txid), "the address you came from") : ""}
             ${k.low ? `<p class="lead-act"><b>${bump} more, and it's ${LIKELY}.</b>Its sender can raise the fee, or its receiver can spend it with a fee that covers both.</p>` : ""}
-            ${k.flags ? tagsBlock(k.txid, k.tags.how, k.tags.what, k.flags) : ""}
+            ${k.tags ? tagsBlock(k.txid, k.tags) : ""}
             ${W ? `<p class="lead-note">Not final until it's in a block: ${k.signals ? "it signals that its sender may replace it" : "its sender can still replace it"}.</p>` : `<p class="lead-note${k.say ? "" : " held"}">${k.say}</p>`}
             <dl class="lead-figs">
               ${fig("Moved", btcU(k.value), k.state === "replaced" ? "" : k.valueUsd !== null ? usd(k.valueUsd) : k.coins)}
@@ -3654,39 +3665,39 @@
         const rate = cpfp?.effectiveFeePerVsize ?? 0;
         const more = rate ? (rate * tx.weight) / 4 - tx.fee : 0;
         const least = Math.max(1, rate);
-        return { helped: more >= least, helps: -more >= least };
+        return { is_cpfp_parent: more >= least, is_cpfp_child: -more >= least };
       };
       async function viewTx(txid) {
         const v = state.view;
+        // (Asked beside it, so that the first drawing has it: a tag that came later would move what's below.)
+        let cpfp = null;
+        const tied = get(`/v1/cpfp/${txid}`).then((read) => (cpfp = read), () => null);
         const tx = await get(`/tx/${txid}`).catch((e) => (e.status === 404 ? null : Promise.reject(e)));
-        // A block has it: the server's own flags, in one request. It waits, or they didn't come: told from the payment itself.
-        const read = tx?.status.confirmed
-          ? get(`/series/bulk?series=${SERIES.join(",")}&index=tx_index&start=${tx.index}&end=${tx.index + 1}`).then(
-              (rows) => Object.fromEntries(SERIES.map((id, i) => [id, rows[i].data[0]])),
-              (e) => console.error("its tags are told from the payment itself:", e),
-            )
-          : null;
-        const tagged = async (k, t) => {
-          k.flags = (await read) ?? flagsOf(tx, nearby(t));
-          k.tags = tagsOf(tx, k.flags);
-          return k;
+        // Its tags are told from the payment itself. The few that only the server can tell, of a mined one, are never waited
+        // for: rare, they join the others when they're here.
+        let rare = {};
+        const tagsNow = (t) => tagsOf(tx, { ...nearby(t), ...rare });
+        const readRare = async () => {
+          const rows = await get(`/series/bulk?series=${SERIES.join(",")}&index=tx_index&start=${tx.index}&end=${tx.index + 1}`);
+          rare = Object.fromEntries(SERIES.map((id, i) => [id, rows[i].data[0]]));
+          if (v.facts && state.view === v && Object.values(rare).some(Boolean)) keepingTag(() => ($("view").querySelector(".tags").outerHTML = tagsBlock(tx.txid, tagsNow(state.flow))));
         };
+        if (tx?.status.confirmed) readRare().catch((e) => console.error("its rarest tags, which only the server can tell:", e));
         // A confirmed one answers at once, never over its failure or its shown page; a waiting one needs the reads.
-        const sketch = async () => {
-          if (!tx.status.confirmed) return;
-          const t = txFacts(tx);
-          const k = await tagged(factsOf(t), t);
-          if (state.view !== v || v.done || $("view").querySelector(`.focus [data-copy="${tx.txid}"]`)) return;
+        const sketch = () => {
+          if (state.view !== v || v.done || !tx.status.confirmed || $("view").querySelector(`.focus [data-copy="${tx.txid}"]`)) return;
+          const t = txFacts(tx, { cpfp });
+          const k = { ...factsOf(t), tags: tagsNow(t) };
           $("view").innerHTML = `<div class="focus sketch ${k.state}">${answerOf(k)}</div>`;
           v.painted();
         };
-        const [t] = tx ? await Promise.all([readTx(tx), tipKnown.then(sketch)]) : [null];
-        const k = t ? await tagged(factsOf(t), t) : await ready.then(() => replacedOf(txid));
+        const [t] = tx ? await Promise.all([readTx(tx, tied), tipKnown.then(sketch)]) : [null];
+        const k = t ? { ...factsOf(t), tags: tagsNow(t) } : await ready.then(() => replacedOf(txid));
         if (!k) throw Object.assign(new Error("Not found"), { status: 404 });
         const moments = await momentsOf(k);
         if (state.view !== v) return;
         v.facts = k;
-        $("view").innerHTML = `<div class="focus ${k.state}">${answerOf(k)}<ol class="tt-rows" aria-label="Its life, moment by moment">${timelineOf(moments)}</ol></div>${t ? coinsOf(t) : ""}`;
+        keepingTag(() => ($("view").innerHTML = `<div class="focus ${k.state}">${answerOf(k)}<ol class="tt-rows" aria-label="Its life, moment by moment">${timelineOf(moments)}</ol></div>${t ? coinsOf(t) : ""}`));
         paintTimeline(moments);
         if (!t) return;
         state.flow = t;
