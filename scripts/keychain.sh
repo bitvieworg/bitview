@@ -1,7 +1,7 @@
 # shellcheck shell=bash
-# The release's keys in this Mac's login keychain, for the scripts beside it (sourced). A key is never in a file, a log or a
+# The release's keys in this Mac's login keychain, for python-publish.sh (sourced). A key is never in a file, a log or a
 # process's arguments: it goes in on stdin, and comes out into the environment of the one command that needs it.
-RELEASE_KEYS=bitview-release # (the service; npm and pypi are its accounts)
+RELEASE_KEYS=bitview-release # (the service; pypi is its account)
 
 # keychain_read SERVICE ACCOUNT: prints it. 44 when there is none; any other failure says why.
 keychain_read() {

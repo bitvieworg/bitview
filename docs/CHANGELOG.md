@@ -18,6 +18,15 @@ All notable changes to Bitview will be documented in this file.
   hundredth of what addresses receive goes back and two or more others get something, the largest share too, as it may be
   the sender's change. The totals, the kinds and the sample are as before.
 
+#### JavaScript
+
+- The JavaScript client and `quickmatch-js` are no longer published on npm, where 0.14.0 stays the last version. There is
+  nothing to install instead: a web page imports `https://bitview.space/modules/bitview-client/index.js`, or the same path
+  on your own Bitview, so client and server always match. For Node.js, Bun or a bundler, or to stay on one version, copy
+  the files from a release (`modules/bitview-client/README.md`). TypeScript needs `allowJs` for the copied files: their types
+  are in their comments, and there is no `index.d.ts` any more. `bitview-charts` and `bitview-motion` come the same way and
+  were never on npm: a package of that name there is not ours.
+
 #### Crates
 
 - `ComputePluginSet` requires `Traversable`, and `bitview::Extended` the same of its plugin: after each publication the runner

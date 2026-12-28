@@ -5,39 +5,23 @@ timeline (an index a time). Built for many series of thousands of points on a ph
 point, next to nothing made a frame, a pan moving the picture already drawn. Source modules, no build, typed by JSDoc,
 with one dependency, its own bitview-motion.
 
-[npm](https://www.npmjs.com/package/bitview-charts) | [Source](https://github.com/bitvieworg/bitview/tree/main/modules/bitview-charts)
+Nothing to install: import it from the site, as below, where it follows each release. To stay on one version, copy this
+folder and [bitview-motion](../bitview-motion)'s from a [release](https://github.com/bitvieworg/bitview/releases), side by
+side: its pans and flicks come from there, imported as `../bitview-motion/…`. Neither is on npm.
 
-```sh
-npm install bitview-charts
-```
-
-Every module is importable by its file name (`bitview-charts/navigator.js`, `bitview-charts/scale.js`), the same names
-as on the site.
-
-**What it needs beside it.** Its pans and flicks come from [bitview-motion](https://www.npmjs.com/package/bitview-motion),
-which it imports by the sibling path `../bitview-motion/…`: no import map, no bundler setting, and the same file on
-bitview.space. So the two packages must sit side by side, as an install puts them in `node_modules`:
-
-- Works: npm, bun and Yarn with `node_modules`, Node, and bundlers over any of them, pnpm included (its dependencies
-  are symlinked beside the package's real path, which Node and bundlers follow).
-- Does not work: Yarn Plug'n'Play, Deno without `node_modules`, and a plain static server over pnpm's layout (it serves
-  `node_modules/bitview-charts` as a path where `../bitview-motion` is not installed beside it, unless you install
-  `bitview-motion` yourself too).
-- Versions go together: this package asks for the exact `bitview-motion` of its own version. Should your install nest
-  another copy of `bitview-motion` under this package, the sibling path would silently load the one beside it: keep a
-  single one.
+Every module is importable by its file name (`navigator.js`, `scale.js`), beside `index.js`.
 
 ## Fetch a series and draw it
 
-With [bitview-client](https://www.npmjs.com/package/bitview-client) (`npm install bitview-client`):
+With [bitview-client](../bitview-client):
 
 ```html
 <div id="chart" style="height: 400px"></div>
 ```
 
 ```js
-import { BitviewClient } from "bitview-client";
-import { createChart } from "bitview-charts";
+import { BitviewClient } from "https://bitview.space/modules/bitview-client/index.js";
+import { createChart } from "https://bitview.space/modules/bitview-charts/index.js";
 
 const client = new BitviewClient("https://bitview.space");
 const price = await client.series.price.close.by.day1.last(2000).fetch();
@@ -51,7 +35,7 @@ chart.show(365);
 More of the API, with panes, bands and stacks:
 
 ```js
-import { createChart, stack } from "bitview-charts";
+import { createChart, stack } from "https://bitview.space/modules/bitview-charts/index.js";
 
 const chart = createChart(element);              // element: any box; the chart fills it
 chart.setTimes(times);                           // Float64Array of seconds, rising

@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-// A full release of COMMIT: PyPI, the MCP Registry, npm and crates.io, then its tag and GitHub's release, so GitHub never shows a
+// A full release of COMMIT: PyPI, the MCP Registry and crates.io, then its tag and GitHub's release, so GitHub never shows a
 // version the registries lack. crates.io takes hours, so it comes after what somebody may still be watching.
 //   bun scripts/publish.mjs COMMIT --notes FILE   FILE: the text of GitHub's release
 //   bun scripts/publish.mjs COMMIT --pack         only packs the crates and the Python client: uploads nothing, needs no login
@@ -151,13 +151,12 @@ async function release(commit, notes) {
     say(`${tag}, ${commit}`);
     // This checkout's own steps, as they are now: a fault in one can be mended while a release is half out, and nobody's later
     // edit runs in this one.
-    for (const name of ["js-publish.sh", "keychain.sh", "mcp-publish.sh", "python-publish.sh"]) cpSync(join(HERE, name), join(tree, "scripts", name));
+    for (const name of ["keychain.sh", "mcp-publish.sh", "python-publish.sh"]) cpSync(join(HERE, name), join(tree, "scripts", name));
     if (notes) {
       // What can be refused is asked before anything goes out. crates.io has no way to try a token short of publishing.
       await own("python-publish.sh", "--check");
       await $`cargo owner --list bitviewd`.quiet();
       await own("mcp-publish.sh", "--check", version);
-      await own("js-publish.sh", "--check", version);
       await $`gh auth status`.quiet();
     }
     const crates = await prepare(tree);
@@ -167,19 +166,17 @@ async function release(commit, notes) {
     await git("update-ref", ref, commit);
     await own("python-publish.sh", version);
     await own("mcp-publish.sh", version);
-    await own("js-publish.sh", version);
     for (const [i, it] of crates.entries()) {
       await publish(tree, it);
       say(`crates.io ${i + 1}/${crates.length}: ${it.name} ${it.version}`);
     }
-    await own("js-publish.sh", "--wait", version);
 
     if (!(await tagged())) {
       if (!(await here(`refs/tags/${tag}`))) await git("tag", "-a", tag, "-m", `release: ${tag}`, commit);
       await git("push", "-q", "origin", `refs/tags/${tag}`);
     }
     if ((await $`gh release view ${tag}`.cwd(REPO).quiet().nothrow()).exitCode) await $`gh release create ${tag} --verify-tag --title ${tag} --notes-file ${notes}`.cwd(REPO);
-    say(`${tag} is out: PyPI, the MCP Registry, npm, crates.io and GitHub`);
+    say(`${tag} is out: PyPI, the MCP Registry, crates.io and GitHub`);
   } finally {
     await clear();
   }

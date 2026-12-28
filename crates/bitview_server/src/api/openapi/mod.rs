@@ -257,7 +257,7 @@ A request past one of these caps is refused with a 400, and `x-limits` (in this 
 
 ### Client Libraries
 
-- [JavaScript](https://www.npmjs.com/package/bitview-client)
+- [JavaScript](https://github.com/bitvieworg/bitview/tree/main/modules/bitview-client): nothing to install, import `https://bitview.space/modules/bitview-client/index.js`
 - [Python](https://pypi.org/project/bitview-client/)
 - [Rust](https://crates.io/crates/bitview_client)
 - [MCP](https://bitview.space/mcp)

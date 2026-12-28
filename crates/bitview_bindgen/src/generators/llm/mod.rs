@@ -308,7 +308,7 @@ Build tools from the full OpenAPI document; the compact summary is a smaller cus
 - [Setup for each assistant]({MCP_URL})\n\n\
 The MCP server is stateless and read-only: `search` and `fetch`, `get_series` and `compute` for metrics, and one tool each for blocks, transactions, addresses, the mempool, mining and coin distributions.\n\n\
 ## Clients\n\n\
-- [JavaScript](https://www.npmjs.com/package/bitview-client)\n\
+- [JavaScript]({REPOSITORY}/tree/main/modules/bitview-client): nothing to install, import `{BASE_URL}/modules/bitview-client/index.js`\n\
 - [Python](https://pypi.org/project/bitview-client/)\n\
 - [Rust](https://crates.io/crates/bitview_client)\n\n\
 ## Agent Skill\n\n\

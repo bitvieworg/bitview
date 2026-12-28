@@ -123,7 +123,7 @@ bc1pkqvzn3pepug695xtvwmpm0sjd6n9j55v792cwfruzkqzrf2jn47s3hq0ts
 
 ## For developers
 
-Clients: `npm install bitview-client` · `pip install bitview-client` · `cargo add bitview_client`
+Clients: [JavaScript](../modules/bitview-client), nothing to install · `pip install bitview-client` · `cargo add bitview_client`
 
 | Folder | What is in it |
 |---|---|

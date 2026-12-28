@@ -20,8 +20,6 @@ use std::os::unix::process::CommandExt;
 #[cfg(not(unix))]
 use std::process::exit;
 
-/// The JavaScript package manifest: hand-written, only its version is generated.
-const PACKAGE_JSON: &str = "modules/bitview-client/package.json";
 const SUPPORT_PAGE: &str = "website/support/index.html";
 /// Hand-written site pages with blocks bindgen fills.
 const SITE_PAGES: &[&str] = &[SUPPORT_PAGE];
@@ -40,7 +38,6 @@ const GENERATED_OUTPUTS: &[&str] = &[
     "crates/bitview_cli/src/generated.rs",
     "modules/bitview-client/core.js",
     "modules/bitview-client/index.js",
-    PACKAGE_JSON,
     SUPPORT_PAGE,
     TEMPLATE_MEMBERS,
     "packages/bitview_client/bitview_client/__init__.py",
@@ -127,7 +124,7 @@ fn generate(check: bool, scope: OutputScope) -> Result<()> {
     let output_root = if check {
         let root = imported.dir.join("generated");
         // Generation only updates these committed files, so the check starts from them.
-        for path in [PACKAGE_JSON].iter().chain(SITE_PAGES) {
+        for path in SITE_PAGES {
             let copy = root.join(path);
             fs::create_dir_all(copy.parent().unwrap())?;
             fs::copy(workspace_root.join(path), copy)?;
