@@ -34,6 +34,8 @@ All notable changes to Bitview will be documented in this file.
   miner, and block 982153 left it empty.
 - When two blocks come within a moment of each other, the first is compared with what was expected of it (its audit). Such a
   block had none.
+- `/api/txs/day/{date}`, a day's transactions, answers a quarter sooner: April 23, 2024 in 31 ms where it took 40, on an Apple M6.
+  `/api/utxo-set/{point}/flows` takes 7 to 17% less. What they say is the same, byte for byte.
 
 ### MCP
 

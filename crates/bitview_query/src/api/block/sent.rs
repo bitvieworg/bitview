@@ -10,7 +10,8 @@ impl Query {
     pub(super) fn block_sent_at(&self, height: Height, pin: &ReadPin) -> Result<BlockSent> {
         let transactions = &self.indexer().vecs().transactions;
         let row = self.plugins().blocks_v1.rows.collect_one(height).data()?;
-        let payments = self.block_payments(height, pin.lengths())?;
+        let block = usize::from(height);
+        let payments = self.payments(block..block + 1, pin.lengths())?;
         // (Its first transaction is its coinbase.)
         let txs = payments.txs.start + 1..payments.txs.end;
 
@@ -22,21 +23,20 @@ impl Query {
             Vec::with_capacity(count),
         );
         let (mut own, mut senders) = (Vec::new(), FxHashMap::default());
-        for place in 1..=count {
-            let sats: Sats = payments.to_others(place, &mut own).map(|coin| coin.value).sum();
+        for payment in payments.iter().filter(|payment| !payment.is_coinbase) {
+            let sats = payments.sent(&payment, &mut own);
             // What others didn't get, and isn't in an `OP_RETURN`, went back.
-            let returned = (payments.outputs.of(place).iter())
-                .any(|coin| coin.address.0 != OutputType::OpReturn && !coin.value.is_zero());
+            let returned = payments.paid(&payment).any(|(address, value)| address.0 != OutputType::OpReturn && !value.is_zero());
             to.push(match (sats.is_zero(), returned) {
                 (false, _) => SentTo::Others,
                 (true, true) => SentTo::Itself,
                 (true, false) => SentTo::Nobody,
             });
             sent.push(sats);
-            let spent = payments.inputs.of(place);
-            inputs.push(spent.len());
+            inputs.push(payment.inputs.len());
             let next = senders.len();
-            sender.push(*senders.entry(spent.first().data()?.address).or_insert(next));
+            let (first, _) = payments.spent(&payment).next().data()?;
+            sender.push(*senders.entry(first).or_insert(next));
         }
 
         Ok(BlockSent {

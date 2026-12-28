@@ -1,13 +1,12 @@
 //! Where a point's coins went: from each type of output to each other.
 
+use std::ops::Range;
+
 use bitview_api::{PaidByType, TypeFlows, UtxoSetFlows};
 use bitview_cohort::{OutputTypeId, SpendableType, SpendableTypeId};
-use bitview_primitives::{Bitcoin, Height, OutputType, Sats};
+use bitview_primitives::{Bitcoin, Lengths, OutputType, Sats};
 
-use super::{
-    UtxoSetPoint,
-    block::{Address, Coin},
-};
+use super::{UtxoSetPoint, block::Address};
 use crate::{Error, Query, Result};
 
 const FROM: usize = SpendableTypeId::ALL.len();
@@ -21,6 +20,13 @@ type Paid = [u64; TO + 1];
 struct Spent {
     returned: u64,
     paid: Paid,
+}
+
+/// Where what some blocks spent went, and what their coinbases paid.
+#[derive(Default)]
+struct Flows {
+    spent: [Spent; FROM],
+    coinbase: [u64; TO],
 }
 
 /// Shares what a payment's types give among what it pays, as much in all, in proportion and in whole sats: each type gives
@@ -57,59 +63,67 @@ fn paid_by_type(paid: &[u64]) -> PaidByType {
     }
 }
 
-impl UtxoSetPoint {
-    /// Where what blocks `first` through `last` spent went. What an address gets back in a payment, up to what it gave, is
-    /// returned; only the rest is shared. Read a block at a time.
-    pub fn flows(&self, q: &Query) -> Result<UtxoSetFlows> {
-        let lengths = self.pin.lengths();
-        let mut spent = [Spent::default(); FROM];
-        let mut coinbase = [0; TO];
+impl Query {
+    /// What an address gets back in a payment, up to what it gave, is returned; only the rest is shared.
+    fn run_flows(&self, run: Range<usize>, lengths: Lengths) -> Result<Flows> {
+        let payments = self.payments(run, lengths)?;
+        let mut flows = Flows::default();
         // What each address gives in a payment, sorted.
         let mut own: Vec<(Address, u64)> = Vec::new();
-        for height in (usize::from(self.first)..=usize::from(self.last)).map(Height::from) {
-            q.check_deadline()?;
-            let payments = q.block_payments(height, lengths)?;
-            for place in 0..payments.txs.len() {
-                let outputs = payments.outputs.of(place);
-                // (A block's first transaction is its coinbase.)
-                if place == 0 {
-                    for coin in outputs {
-                        coinbase[OutputTypeId::from_output_type(coin.address.0).index()] += u64::from(coin.value);
-                    }
-                    continue;
+        for payment in payments.iter() {
+            if payment.is_coinbase {
+                for ((kind, _), value) in payments.paid(&payment) {
+                    flows.coinbase[OutputTypeId::from_output_type(kind).index()] += u64::from(value);
                 }
-                let mut gives = [0; FROM];
-                own.clear();
-                for &Coin { address, value } in payments.inputs.of(place) {
-                    let value = u64::from(value);
-                    gives[spendable(address.0)?.index()] += value;
-                    own.push((address, value));
-                }
-                own.sort_unstable_by_key(|(address, _)| *address);
-                own.dedup_by(|(address, value), (kept, sum)| {
-                    let same = address == kept;
-                    *sum += if same { *value } else { 0 };
-                    same
-                });
-
-                let mut paid = [0; TO + 1];
-                for &Coin { address, value } in outputs {
-                    let (kind, mut value) = (address.0, u64::from(value));
-                    if let Ok(at) = own.binary_search_by_key(&address, |(address, _)| *address) {
-                        let returned = value.min(own[at].1);
-                        own[at].1 -= returned;
-                        value -= returned;
-                        let from = spendable(kind)?.index();
-                        gives[from] -= returned;
-                        spent[from].returned += returned;
-                    }
-                    paid[OutputTypeId::from_output_type(kind).index()] += value;
-                }
-                paid[TO] = (gives.iter().sum::<u64>())
-                    .checked_sub(paid.iter().sum())
-                    .ok_or(Error::Internal("a payment that pays more than it spends"))?;
-                share(&gives, paid, &mut spent);
+                continue;
             }
+            let mut gives = [0; FROM];
+            own.clear();
+            for (address, value) in payments.spent(&payment) {
+                let value = u64::from(value);
+                gives[spendable(address.0)?.index()] += value;
+                own.push((address, value));
+            }
+            own.sort_unstable_by_key(|(address, _)| *address);
+            own.dedup_by(|(address, value), (kept, sum)| {
+                let same = address == kept;
+                *sum += if same { *value } else { 0 };
+                same
+            });
+
+            let mut paid = [0; TO + 1];
+            for (address, value) in payments.paid(&payment) {
+                let (kind, mut value) = (address.0, u64::from(value));
+                if let Ok(at) = own.binary_search_by_key(&address, |(address, _)| *address) {
+                    let returned = value.min(own[at].1);
+                    own[at].1 -= returned;
+                    value -= returned;
+                    let from = spendable(kind)?.index();
+                    gives[from] -= returned;
+                    flows.spent[from].returned += returned;
+                }
+                paid[OutputTypeId::from_output_type(kind).index()] += value;
+            }
+            paid[TO] = (gives.iter().sum::<u64>())
+                .checked_sub(paid.iter().sum())
+                .ok_or(Error::Internal("a payment that pays more than it spends"))?;
+            share(&gives, paid, &mut flows.spent);
+        }
+        Ok(flows)
+    }
+}
+
+impl UtxoSetPoint {
+    /// Where what blocks `first` through `last` spent went.
+    pub fn flows(&self, q: &Query) -> Result<UtxoSetFlows> {
+        let lengths = self.pin.lengths();
+        let Flows { mut spent, mut coinbase } = Flows::default();
+        for run in q.by_runs(self.blocks(), |run| q.run_flows(run, lengths))? {
+            for (sum, run) in spent.iter_mut().zip(run.spent) {
+                sum.returned += run.returned;
+                sum.paid.iter_mut().zip(run.paid).for_each(|(sum, paid)| *sum += paid);
+            }
+            coinbase.iter_mut().zip(run.coinbase).for_each(|(sum, paid)| *sum += paid);
         }
 
         Ok(UtxoSetFlows {

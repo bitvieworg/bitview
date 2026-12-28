@@ -110,8 +110,19 @@ pub(crate) fn block_span<I: VecIndex>(
     lengths: Lengths,
     total: usize,
 ) -> Result<Range<usize>> {
-    Ok(first_at(firsts, height, lengths, total)?
-        ..first_at(firsts, height.incremented(), lengths, total)?)
+    blocks_span(firsts, height..height.incremented(), lengths, total)
+}
+
+/// The span of `blocks` in that column, likewise.
+#[cfg(feature = "full-api")]
+pub(crate) fn blocks_span<I: VecIndex>(
+    firsts: &impl ReadableVec<Height, I>,
+    blocks: Range<Height>,
+    lengths: Lengths,
+    total: usize,
+) -> Result<Range<usize>> {
+    Ok(first_at(firsts, blocks.start, lengths, total)?
+        ..first_at(firsts, blocks.end, lengths, total)?)
 }
 
 /// The block at `height`'s span of a column whose per-height ends are `ends`: read from its
