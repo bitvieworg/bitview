@@ -115,11 +115,13 @@ Supported by [OpenSats](https://opensats.org/) since December 2024. Donations ca
 <a href="https://x.com/clearmined1"><img src="donors/clearmined1.png" width="50" height="50" alt="ClearMined" title="ClearMined" /></a>
 <a href="https://x.com/PositiveCrypto"><img src="donors/positivecrypto.png" width="50" height="50" alt="Philip Swift" title="Philip Swift" /></a>
 
-Donate bitcoin to this address ([QR code](./qr.png)):
+<!-- donate -->
+[Donate bitcoin](https://bitview.space/donate/), or send it to this address ([QR code](./qr.png)):
 
 ```text
 bc1pkqvzn3pepug695xtvwmpm0sjd6n9j55v792cwfruzkqzrf2jn47s3hq0ts
 ```
+<!-- /donate -->
 
 ## For developers
 
