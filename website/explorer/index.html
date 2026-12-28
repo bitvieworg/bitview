@@ -59,6 +59,7 @@
     <link rel="modulepreload" fetchpriority="low" href="/assets/pools/logos.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/dates.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/fee-rate/index.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/modules/payment-tags/index.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-client/core.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/live/index.js" />
     <!-- /modules -->
@@ -1358,9 +1359,6 @@
         a.chip {
           position: relative;
         }
-        a.chip[hidden] {
-          display: none;
-        }
         a.chip::before {
           content: "";
           position: absolute;
@@ -1385,6 +1383,89 @@
         color: var(--soft);
         font-size: 18px;
         line-height: 1.5;
+      }
+      /* What it is, how it's made, and one sentence: the chosen tag's, in the room of the longest, so nothing moves. */
+      .tags {
+        margin-top: 20px;
+        p {
+          display: flex;
+          flex-wrap: wrap;
+        }
+        button {
+          position: relative;
+          border: 0;
+          background: none;
+          cursor: pointer;
+        }
+        button::before {
+          content: "";
+          position: absolute;
+          inset: -8px -6px;
+        }
+        .what {
+          gap: 8px;
+          margin-bottom: 14px;
+        }
+        .what button {
+          display: inline-flex;
+          align-items: center;
+          gap: 9px;
+          height: 36px;
+          padding: 0 14px 0 12px;
+          border-radius: 10px;
+          background: var(--tank);
+          font-size: 15.5px;
+          font-weight: 600;
+          letter-spacing: -0.01em;
+        }
+        .what button[aria-pressed="true"] {
+          box-shadow: inset 0 0 0 1px var(--edge);
+        }
+        .what i {
+          width: 10px;
+          height: 10px;
+          border-radius: 3px;
+          background: var(--c);
+        }
+        .how {
+          gap: 10px 16px;
+        }
+        .how button {
+          padding: 0;
+          color: var(--soft);
+          font-size: 13.5px;
+          font-weight: 500;
+          text-decoration: underline dotted 1px;
+          text-underline-offset: 5px;
+        }
+        .how button:is(:hover, [aria-pressed="true"]) {
+          color: var(--ink);
+          text-decoration-style: solid;
+        }
+        .says {
+          display: grid;
+          margin-top: 14px;
+          font-size: 14px;
+          line-height: 1.55;
+          text-wrap: pretty;
+        }
+        .says span {
+          grid-area: 1 / 1;
+          visibility: hidden;
+        }
+        .says .on {
+          visibility: visible;
+        }
+        + .lead-note {
+          margin-top: 24px;
+        }
+        .lead-act + & {
+          margin-top: 28px;
+        }
+        .says a {
+          text-decoration: underline 1px;
+          text-underline-offset: 3px;
+        }
       }
       .lead-act {
         margin-top: 28px;
@@ -1830,7 +1911,7 @@
       [data-card] {
         --card: own;
         --card-dated: yes;
-        .bar, .chain, .lead-kicker, .lead-figs, .lead-note, .caption, .lower { display: none; }
+        .bar, .chain, .lead-kicker, .tags, .lead-figs, .lead-note, .caption, .lower { display: none; }
         h1.vh { position: absolute; z-index: 1; top: 52px; left: 60px; width: auto; height: auto; clip-path: none; font-size: 72px; font-weight: 650; letter-spacing: -0.04em; line-height: 1; }
         .page { padding: 0; }
         .focus { display: block; padding: 0; }
@@ -2075,6 +2156,7 @@
       import { logo as poolLogo } from "/assets/pools/logos.js";
       import { clock, dated, local, monthDay, weekday } from "/modules/bitview-charts/dates.js";
       import { ceilRate, cheapestRate, LIKELY, RATE_SAYS, rateNum } from "/modules/fee-rate/index.js";
+      import { BLOCK, flagsOf, SERIES, tagsOf } from "/modules/payment-tags/index.js";
       import { BitviewClientBase } from "/modules/bitview-client/core.js";
       import { watchTip } from "/modules/live/index.js";
       // Reads stay on the server that answered: a forming block's diffs follow its copy.
@@ -2296,6 +2378,31 @@
           const flags = await Promise.all(KINDS.map(([id]) => series(id, "tx_index", start, start + b.tx_count)));
           return Array.from({ length: b.tx_count }, (_, i) => flags.findIndex((f) => f[i]));
         });
+
+      // The tags of what's open, and the one chosen, kept when the page draws it again.
+      let chosen = "";
+      const tagsBlock = (of, how, what = [], flags = {}) => {
+        const all = [...what, ...how];
+        if (!all.length) return "";
+        const at = Math.max(0, all.findIndex((tag) => chosen === `${of} ${tag.name}`));
+        const button = (tag, i, mark = "") => `<button type="button" aria-pressed="${i === at}">${mark}${tag.name}</button>`;
+        // (Its colour is its kind's on the block's map.)
+        const mark = (tag) => `<i style="--c:${KINDS.find(([id]) => flags[id] && tag.of.includes(id))?.[2] ?? OTHER}"></i>`;
+        return `<div class="tags" data-of="${of}">
+            ${what.length ? `<p class="what">${what.map((tag, i) => button(tag, i, mark(tag))).join("")}</p>` : ""}
+            <p class="how">${how.map((tag, i) => button(tag, what.length + i)).join("")}</p>
+            <p class="says" aria-live="polite">${all.map((tag, i) => `<span${i === at ? ` class="on"` : ""}>${tag.says}${tag.href ? ` <a href="${tag.href}">More on these</a>` : ""}</span>`).join("")}</p>
+          </div>`;
+      };
+      document.addEventListener("click", (e) => {
+        const button = e.target.closest(".tags button");
+        if (!button) return;
+        const tags = button.closest(".tags");
+        const buttons = [...tags.querySelectorAll("button")];
+        buttons.forEach((other) => other.setAttribute("aria-pressed", other === button));
+        tags.querySelectorAll(".says span").forEach((says, i) => says.classList.toggle("on", buttons[i] === button));
+        chosen = `${tags.dataset.of} ${button.textContent}`;
+      });
 
       const poolMark = (slug) => `<img class="pool" src="${poolLogo(slug || "unknown", lightScheme.matches)}" alt="" />`;
       const poolName = (pool) => esc(!pool || pool.name === "Unknown" ? "Unknown miner" : pool.name);
@@ -2998,12 +3105,11 @@
           history.replaceState(history.state, "", url.block(h) + location.hash);
           nameView(v);
         }
-        const [[profit], [loss], [destroyed], [cdd], [sv2], price, chain] = await Promise.all([
+        const [[profit], [loss], [destroyed], [cdd], price, chain] = await Promise.all([
           series("realized_profit", "height", h, h + 1),
           series("realized_loss", "height", h, h + 1),
           series("value_destroyed", "height", h, h + 1),
           series("coindays_destroyed", "height", h, h + 1),
-          series("stratum_v2_tagged_block_count", "height", h, h + 1),
           priceAt(h),
           chainAround({ kind: "mined", h }),
         ]);
@@ -3014,9 +3120,10 @@
         $("view").innerHTML = `${chainView(chain)}
           <div class="focus">
             <div class="lead">
-              <p class="lead-kicker">${sv2 ? `<span class="chip" title="Its coinbase tag says Sv2/: the pool's own word">Tagged Stratum V2</span>` : ""}${copyPill(b.id)}</p>
+              <p class="lead-kicker">${copyPill(b.id)}</p>
               <div class="lead-head"><h2 class="lead-title">Block ${int(h)}</h2>${neighbours(h)}</div>
               <p class="lead-lede">Mined by <b>${poolMark(x.pool?.slug)}${poolName(x.pool)}</b> at ${clockTime(b.timestamp)} on ${day(b.timestamp)}, <span data-ago="${b.timestamp}">${ago(b.timestamp)}</span>. ${plural(state.tip - h + 1, "confirmation")}.</p>
+              ${tagsBlock(b.id, [x.sv2 && BLOCK.stratumV2, x.coinbaseBip54 && BLOCK.bip54].filter(Boolean))}
               <p class="lead-note">${
                 lone
                   ? "The coinbase alone: no transaction paid to get in."
@@ -3445,11 +3552,12 @@
                   `<span class="vc">value created ${usd(k.created)}</span><span class="vd">value destroyed ${usd(k.destroyed)}${k.pricedAll ? "" : `, of its first ${BIRTHS} coins`}</span>`,
                 ));
         return `<div class="lead">
-            <p class="lead-kicker">${W ? `<span class="chip">Waiting</span>` : ""}${copyPill(k.txid)}<a class="chip" id="post-quantum" href="/exposed/post-quantum/" hidden>Post-quantum</a></p>
+            <p class="lead-kicker">${W ? `<span class="chip">Waiting</span>` : ""}${copyPill(k.txid)}</p>
             <h2 class="lead-title">${k.title}</h2>
             <p class="lead-lede">${k.lede}</p>
             ${state.alike.has(k.txid) ? alikeNote(state.alike.get(k.txid), "the address you came from") : ""}
             ${k.low ? `<p class="lead-act"><b>${bump} more, and it's ${LIKELY}.</b>Its sender can raise the fee, or its receiver can spend it with a fee that covers both.</p>` : ""}
+            ${k.flags ? tagsBlock(k.txid, k.tags.how, k.tags.what, k.flags) : ""}
             ${W ? `<p class="lead-note">Not final until it's in a block: ${k.signals ? "it signals that its sender may replace it" : "its sender can still replace it"}.</p>` : `<p class="lead-note${k.say ? "" : " held"}">${k.say}</p>`}
             <dl class="lead-figs">
               ${fig("Moved", btcU(k.value), k.state === "replaced" ? "" : k.valueUsd !== null ? usd(k.valueUsd) : k.coins)}
@@ -3534,28 +3642,45 @@
         // (What a new block changed is drawn once, with the block.)
         if ((await get("/blocks/tip/hash")) === state.tipHash && state.view === v) await render(true);
       });
+      // Taken with the payments it's tied to at a better rate than its own, one of them helps it; at a worse one, it helps
+      // one: by at least a satoshi, and the price of a virtual byte, as the server counts it once they're mined.
+      const nearby = ({ tx, cpfp }) => {
+        const rate = cpfp?.effectiveFeePerVsize ?? 0;
+        const more = rate ? (rate * tx.weight) / 4 - tx.fee : 0;
+        const least = Math.max(1, rate);
+        return { helped: more >= least, helps: -more >= least };
+      };
       async function viewTx(txid) {
         const v = state.view;
         const tx = await get(`/tx/${txid}`).catch((e) => (e.status === 404 ? null : Promise.reject(e)));
-        // Never waited for: the tag's place, after the id, moves nothing. The series has no value for a waiting one.
-        const postQuantum = tx?.status.confirmed && series("has_post_quantum_script", "tx_index", tx.index, tx.index + 1).catch(() => null);
-        const tag = async () => (await postQuantum)?.[0] && state.view === v && $("post-quantum")?.removeAttribute("hidden");
+        // A block has it: the server's own flags, in one request. It waits, or they didn't come: told from the payment itself.
+        const read = tx?.status.confirmed
+          ? get(`/series/bulk?series=${SERIES.join(",")}&index=tx_index&start=${tx.index}&end=${tx.index + 1}`).then(
+              (rows) => Object.fromEntries(SERIES.map((id, i) => [id, rows[i].data[0]])),
+              (e) => console.error("its tags are told from the payment itself:", e),
+            )
+          : null;
+        const tagged = async (k, t) => {
+          k.flags = (await read) ?? flagsOf(tx, nearby(t));
+          k.tags = tagsOf(tx, k.flags);
+          return k;
+        };
         // A confirmed one answers at once, never over its failure or its shown page; a waiting one needs the reads.
-        const sketch = () => {
-          if (state.view !== v || v.done || !tx.status.confirmed || $("view").querySelector(`.focus [data-copy="${tx.txid}"]`)) return;
-          const k = factsOf(txFacts(tx));
+        const sketch = async () => {
+          if (!tx.status.confirmed) return;
+          const t = txFacts(tx);
+          const k = await tagged(factsOf(t), t);
+          if (state.view !== v || v.done || $("view").querySelector(`.focus [data-copy="${tx.txid}"]`)) return;
           $("view").innerHTML = `<div class="focus sketch ${k.state}">${answerOf(k)}</div>`;
-          tag();
           v.painted();
         };
         const [t] = tx ? await Promise.all([readTx(tx), tipKnown.then(sketch)]) : [null];
-        const k = t ? factsOf(t) : await ready.then(() => replacedOf(txid));
+        const k = t ? await tagged(factsOf(t), t) : await ready.then(() => replacedOf(txid));
         if (!k) throw Object.assign(new Error("Not found"), { status: 404 });
         const moments = await momentsOf(k);
         if (state.view !== v) return;
         v.facts = k;
         $("view").innerHTML = `<div class="focus ${k.state}">${answerOf(k)}<ol class="tt-rows" aria-label="Its life, moment by moment">${timelineOf(moments)}</ol></div>${t ? coinsOf(t) : ""}`;
-        tag();
         paintTimeline(moments);
         if (!t) return;
         state.flow = t;
