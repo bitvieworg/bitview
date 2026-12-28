@@ -122,7 +122,9 @@ body:has(header .held) .brand { opacity: var(--dimmed); }
 .pic { --up: .14; }
 @media (min-aspect-ratio: 1.2) { .pic { --up: 0; } }
 /* (A phone on its side sees half of a wide picture: of these the half with what they show, the box and the disc.) */
-@media (min-aspect-ratio: 1.2) and (height < 600px) { [data-app=satoshi] > .pic { --up: .4; } [data-app=any-second-now] > .pic { --up: .1; } [data-app=size] > .pic { --up: .45; } }
+@media (min-aspect-ratio: 1.2) and (height < 600px) { [data-app=satoshi] > .pic { --up: .4; } [data-app=any-second-now] > .pic { --up: .1; } }
+/* (Size stands at the right on every wide screen: its picture goes on to the left for the widest, a phone on its side, which so shows all its height.) */
+@media (min-aspect-ratio: 1.2) { [data-app=size] > .pic img { object-position: 100% 0; } }
 /* (The Earth stands clear of the logo, on a sky that is the page's own; the hills clear of their name.) */
 @media (max-aspect-ratio: 1.2) { [data-app=globe] > .pic { --up: 0; } .stage [data-app=globe] :is(img, video) { top: 28px; } }
 /* The swipe draws the next picture over the last like a curtain, its edge soft and between the two names. The pictures stand still behind it: laid over each other halfway they
@@ -145,8 +147,8 @@ body:has(header .held) .brand { opacity: var(--dimmed); }
 .pic::before { content: ""; position: absolute; z-index: 1; inset: 0 0 auto; height: 4.5rem; background: linear-gradient(var(--sky) 20%, color-mix(in srgb, var(--sky) 76%, transparent) 50%, color-mix(in srgb, var(--sky) 26%, transparent) 78%, transparent); }
 /* (On Oops?'s ground, one colour, nothing is needed.) */
 [data-app=oops] > .pic::before { content: none; }
-/* (Nor over Size's orange, which stands whole under the line on an upright screen: the band melted its top.) */
-@media (max-aspect-ratio: 1.2) { [data-app=size] > .pic::before { content: none; } }
+/* (Nor over Size's orange, which stands whole under the line: the band melted its top.) */
+[data-app=size] > .pic::before { content: none; }
 /* (Nor over the moon where it has a black sky of its own behind the line: the band took the Earth's top.) */
 @media (min-aspect-ratio: 1.2) and (height >= 600px) { [data-app=gain-loss] > .pic::before { content: none; } }
 /* (Its foot in its own light, so the words read whatever is drawn there.) */
