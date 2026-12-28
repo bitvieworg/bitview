@@ -495,7 +495,7 @@ const write = (marker, source, blocks) => {
     const README_USERS = 12;
     const [a, b] = users.map((user) => escape(user.name));
     write("used by", "website/assets/used-by/list.js", [
-      // (The README names the list's first, best known first; the sponsors page's wall has them all.)
+      // (The README names the list's first, in its order; the sponsors page's wall has them all.)
       [join(REPO, "docs", "README.md"), `Used by ${readme("used-by", users.slice(0, README_USERS))}&emsp;\n<a href="${PROD}/sponsors/who-builds-on-it/">and ${users.length - README_USERS} more →</a>`],
       [join(SITE, "api", "index.html"), `<template id="used-by"><p class="used-by"><a href="/sponsors/who-builds-on-it/">Used by ${a}, ${b} and others →</a></p></template>`],
       // The sponsors page's wall: every user in the page's ink, a mark beside its name at one height, a wordmark alone
