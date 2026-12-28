@@ -35,7 +35,6 @@ export const SUPPORT = [
   { who: "OpenSats", kind: "grant", from: "2024-12", to: "2025-05", usd: 4000 },
   { who: "OpenSats", kind: "grant", from: "2025-06", to: "2026-05", usd: 5000 },
   { who: "OpenSats", kind: "grant", from: "2026-06", to: "2027-05", usd: 8300 },
-  { who: "Checkonchain", kind: "sponsor", part: "AI subscriptions", from: "2027-01", to: null, usd: 200 },
 ];
 
 /** The sponsors giving this month, the ones thanked anywhere: one agreed but not begun isn't one yet. */
