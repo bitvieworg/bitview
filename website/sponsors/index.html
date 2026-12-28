@@ -819,10 +819,11 @@
       const GRANT_END = /** @type {string} */ (GRANT.to), AFTER = addMonths(GRANT_END, 1);
       // The first sponsor's name, site and logo are the sponsors list's. (What this script takes on trust from data.js
       // and the two lists, home.mjs --check checks.)
-      const FIRST = /** @type {typeof SUPPORT[number]} */ (SUPPORT.find((s) => s.kind === "sponsor"));
-      const listed = /** @type {typeof SPONSORS[number]} */ (SPONSORS.find((s) => s.name === FIRST.who));
+      // There may be none yet: then nothing here names one.
+      const FIRST = SUPPORT.find((s) => s.kind === "sponsor");
+      const listed = SPONSORS.find((s) => s.name === FIRST?.who);
       const sponsorFile = (/** @type {string} */ file) => new URL(file, location.origin + "/assets/sponsors/").pathname;
-      const towards = (/** @type {typeof FIRST} */ s) => `${fmt(s.usd)} a month towards ${s.part}`;
+      const towards = (/** @type {typeof SUPPORT[number]} */ s) => `${fmt(s.usd)} a month towards ${s.part}`;
 
       /** Every month, oldest first: who gave, sponsors first (the base of the stack), and what came in all told. */
       const MONTHS = [];
@@ -854,7 +855,7 @@
         const named = [...by.filter((s) => s.kind === "sponsor"), ...by.filter((s) => s.kind === "grant")].map((s) => [s.who, s.usd]);
         return `<div class="month"><p class="when"><span>${when}</span><span>${fmt(GOAL_TOTAL)} goal</span></p>
           <div class="bar">${by.map((s) => `<i class="${s.kind === "grant" ? "g" : "s"}" style="flex: ${s.usd}"></i>`).join("")}<i class="o" style="flex: ${open}"></i></div>
-          <p class="says"><span class="paid">Funded by<b>${named.map(([who, usd]) => `${who} ${fmt(+usd)}`).join(" · ")}</b></span><span class="r"><b>${fmt(open)} open</b>a month</span></p></div>`;
+          <p class="says"><span class="paid">Funded by<b>${named.map(([who, usd]) => `${who} ${fmt(+usd)}`).join(" · ") || "no one yet"}</b></span><span class="r"><b>${fmt(open)} open</b>a month</span></p></div>`;
       };
       $("months").innerHTML = MONTH(TODAY, `This month, ${monthYear(TODAY, true)}`) + MONTH(AFTER, `From ${monthYear(AFTER, true)}, after the grant`);
       $("months").setAttribute("aria-label", `This month ${fmt(OPEN_NOW)} of the ${fmt(GOAL_TOTAL)} goal is open; from ${monthYear(AFTER, true)}, ${fmt(OPEN_AFTER)}.`);
@@ -900,8 +901,8 @@
       ];
       $("gains").innerHTML = gains.map((g) => `<li><b><s>${g.before} →</s> ${g.after}</b><span>${g.what}</span><small>${g.when}</small></li>`).join("");
       $("stops").textContent = `Without funding for development after ${monthYear(GRANT_END, true)}, work on Bitview stops.`;
-      $("thanks").innerHTML = `Thank you, <b>${listed.name}</b>, Bitview's first sponsor: ${towards(FIRST)}, from ${monthYear(FIRST.from, true)}.`;
-      $("thanks").hidden = !SPONSORING.includes(FIRST);
+      $("thanks").hidden = !FIRST || !SPONSORING.includes(FIRST);
+      if (FIRST) $("thanks").innerHTML = `Thank you, <b>${FIRST.who}</b>, Bitview's first sponsor: ${towards(FIRST)}, from ${monthYear(FIRST.from, true)}.`;
       $("renew").textContent = `${GRANT.who} currently funds ${fmt(GRANT.usd)} a month through ${monthYear(GRANT_END, true)}; each renewal is a new application, with no promise. Sponsors make Bitview independent of any one renewal.`;
       $("split").innerHTML = `<div class="bar">${GOAL.map((p) => `<i style="flex: ${p.usd}"></i>`).join("")}</div>`;
       $("split").setAttribute("aria-label", GOAL.map((p) => `${fmt(p.usd)} ${p.name}`).join(", "));
@@ -962,7 +963,8 @@
         "aria-label",
         `Money in each month against the ${fmt(GOAL_TOTAL)} goal, ${monthYear(START)} to ${monthYear(END)}: none until ${monthYear(MONTHS[i0 - 1].month)}; ` +
           grants.map((s) => `${s.who} ${fmt(s.usd)} a month ${monthYear(s.from)} to ${monthYear(/** @type {string} */ (s.to))}`).join("; ") +
-          `; ${listed.name} ${fmt(FIRST.usd)} a month from ${monthYear(FIRST.from)}; ${fmt(OPEN_NOW)} a month open today, ${fmt(OPEN_AFTER)} a month from ${monthYear(AFTER)}.`,
+          (FIRST ? `; ${FIRST.who} ${fmt(FIRST.usd)} a month from ${monthYear(FIRST.from)}` : "") +
+          `; ${fmt(OPEN_NOW)} a month open today, ${fmt(OPEN_AFTER)} a month from ${monthYear(AFTER)}.`,
       );
       // (Its share card's, read in a feed at 506 wide: its words at 32 of the card's 1200 px, the goal and what's open after
       // the grant alone.)
@@ -978,7 +980,7 @@
         let o = "";
         o += `<path d="M${f1(x(ti))} ${f1(G)}H${W}${rev(ti, N, totalOf)}Z" fill="var(--open)"/>`;
         o += `<path d="M${f1(x(i0))} ${f1(y(sponsOf(MONTHS[i0])))}${fwd(i0, ai, totalOf)}${rev(i0, ai, sponsOf)}Z" fill="var(--grant)"/>`;
-        o += `<path d="M${f1(x(si))} ${f1(AX)}${fwd(si, N, sponsOf)}V${f1(AX)}Z" fill="var(--spons)"/>`;
+        if (FIRST) o += `<path d="M${f1(x(si))} ${f1(AX)}${fwd(si, N, sponsOf)}V${f1(AX)}Z" fill="var(--spons)"/>`;
         o += rule(`M0 ${f1(G)}H${W}`) + rule(`M0 ${f1(AX)}H${W}`) + rule(`M${f1(x(ti))} ${f1(card ? G : G - lh - 2)}V${f1(AX)}`);
 
         // Labels, each on what it names. The goal's hangs under its line over the unfunded years, so it never shares a
@@ -999,7 +1001,7 @@
         else o += fig(fmt(OPEN_AFTER)) + under(wrap(["a month open", "from", monthYear(AFTER)], 500, fs, aw));
         // The logo fits a box as wide as the stretch allows, sitting on the labels under it, whatever its shape.
         const foot = y(totalOf(MONTHS[N - 1])) - 6, logoW = Math.min(aw, wide ? 112 : 76), logoH = logoW / 3;
-        if (!card) {
+        if (!card && FIRST && listed) {
           o += tx(ax, foot, `${fmt(FIRST.usd)} a month`, "", fs) + tx(ax, foot - lh, "first sponsor", "", fs);
           const logos = listed.dark ? [["on-light", listed.logo], ["on-dark", listed.dark]] : [["", listed.logo]];
           for (const [cls, file] of logos)
