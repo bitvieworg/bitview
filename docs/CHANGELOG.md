@@ -50,7 +50,8 @@ All notable changes to Bitview will be documented in this file.
 - A shared link to Any second now no longer shows how long it had been since the last block when its picture was made.
 - A shared link to Miners no longer shows the blocks of the hour its picture was made in, but how much of the week's new
   bitcoin the largest mining groups made.
-- A shared link to the blog, the API or Benchmarks is titled like the other pages': the page's name, then Bitview.
+- A shared link to the blog, the API, Benchmarks or the MCP server's page is titled like the other pages': the page's
+  name, then Bitview.
 - Bitview has a new home page. Every app has its own picture, with its figure of the moment, and a tapped picture grows
   until it is the page it opens. On a slow phone line the first picture is there in about a second, where it took three.
 - Home opens with another app each day, the same one for everybody, and whoever comes back the same day begins after
