@@ -20,13 +20,7 @@ Ids are snake_case metric names: request a likely one directly, as an unknown id
 
 Never invent a series id: only ids the API returned exist. `references/series.md` maps the series by topic, for browsing.
 
-The day of 2024 with the most fees, in one request:
-
-```sh
-curl -sG https://bitview.space/api/series/compute --data-urlencode 'formula=argmax(fees)' -d index=day1 -d start=2024-01-01 -d end=2025-01-01
-```
-
-Where no formula does it, fetch the rows and work it out in one `python3 -c`, with a `User-Agent` header of your own.
+The day of 2024 with the most fees, in one request: `GET /api/series/compute?formula=argmax(fees)&index=day1&start=2024-01-01&end=2025-01-01`. Where no formula does it, fetch the rows and work it out from them. A program that fetches sends a `User-Agent` header of its own.
 
 Indexes:
 
@@ -43,7 +37,7 @@ Traps:
 - The latest value is the newest one only, never a past one.
 - Convert values only as asked.
 - Compute derived numbers at full precision; round only the final answer, if at all.
-- Answer in as few commands as you can: a formula or one bulk request before many, and a second between requests.
+- Answer in as few requests as you can: a formula or one bulk request before many, and a second between requests.
 
 ## Other endpoints
 
