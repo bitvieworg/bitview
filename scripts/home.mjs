@@ -498,14 +498,12 @@ const write = (marker, source, blocks) => {
       // (The README names the list's first, in its order; the sponsors page's wall has them all.)
       [join(REPO, "docs", "README.md"), `Used by ${readme("used-by", users.slice(0, README_USERS))}&emsp;\n<a href="${PROD}/sponsors/who-builds-on-it/">and ${users.length - README_USERS} more →</a>`],
       [join(SITE, "api", "index.html"), `<template id="used-by"><p class="used-by"><a href="/sponsors/who-builds-on-it/">Used by ${a}, ${b} and others →</a></p></template>`],
-      // The sponsors page's wall: every user in the page's ink, a mark beside its name at one height, a wordmark alone
-      // at its scale, a name without a logo as text.
-      [join(SITE, "sponsors", "index.html"), `<p class="users-h" id="users-h">${USED_BY}</p>\n<ul class="users" aria-labelledby="users-h">${users.map(({ name, url, logo, mark, scale, ratio }) => {
-        const to = `<li><a href="${escape(url)}"`;
-        if (!logo) return `${to}><span>${escape(name)}</span></a></li>`;
+      // The sponsors page's wall: every user with a logo in the page's ink, a mark beside its name at one height, a wordmark alone
+      // at its scale; then the others' names, softer, in a line.
+      [join(SITE, "sponsors", "index.html"), `<p class="users-h" id="users-h">${USED_BY}</p>\n<ul class="users" aria-labelledby="users-h">${users.filter((user) => user.logo).map(({ name, url, logo, mark, scale, ratio }) => {
         const style = `--logo: url(/assets/used-by/${logo}); --scale: ${mark ? 1 : scale}; aspect-ratio: ${+ratio.toFixed(3)}`;
-        return `${to}${mark ? "" : ` aria-label="${escape(name)}"`}><span class="mark" style="${style}"></span>${mark ? `<span>${escape(name)}</span>` : ""}</a></li>`;
-      }).join("")}</ul>`],
+        return `<li><a href="${escape(url)}"${mark ? "" : ` aria-label="${escape(name)}"`}><span class="mark" style="${style}"></span>${mark ? `<span>${escape(name)}</span>` : ""}</a></li>`;
+      }).join("")}</ul>\n<ul class="users names" aria-labelledby="users-h">${users.filter((user) => !user.logo).map(({ name, url }) => `<li><a href="${escape(url)}">${escape(name)}</a></li>`).join("")}</ul>`],
     ]);
   }
 }
