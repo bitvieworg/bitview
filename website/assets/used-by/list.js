@@ -97,7 +97,7 @@
 //                    light, its green on dark
 //   criptodata      its sidebar's inline SVG mark at https://criptodata.com/mercado/rede-bitcoin.php, in its tile's dark
 //                    green on light and mint on dark
-//   sanctis, secretsatoshis, btceveryday, wspot, allofthesewords: no logo, the name alone
+//   sanctis, secretsatoshis, btceveryday, wspot, allofthesewords, economicnode: no logo, the name alone
 
 /**
  * @typedef {object} User
@@ -158,4 +158,5 @@ export const USERS = [
   { name: "W-Spot", url: "https://w-spot.app/" },
   { name: "4dan", url: "https://4dan.app/", logo: "4dan.png", mark: true, scale: 1.3 },
   { name: "All Of These Words", url: "https://charts.allofthesewords.com/" },
+  { name: "The Economic Node", url: "https://theeconomicnode.com/" },
 ];
