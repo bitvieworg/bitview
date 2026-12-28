@@ -56,7 +56,7 @@ The MCP server is stateless and read-only: `search` and `fetch`, `get_series` an
 
 ## Clients
 
-- [JavaScript](https://www.npmjs.com/package/bitview-client)
+- [JavaScript](https://github.com/bitvieworg/bitview/tree/main/modules/bitview-client): nothing to install, import `https://bitview.space/modules/bitview-client/index.js`
 - [Python](https://pypi.org/project/bitview-client/)
 - [Rust](https://crates.io/crates/bitview_client)
 
