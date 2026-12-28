@@ -70,6 +70,7 @@ async function start() {
 
   // (The globe is seen before anything under it is drawn.)
   await new Promise((next) => requestAnimationFrame(() => setTimeout(next)));
+  /** @type {any} */ (window).bitviewLaunch?.ready();
 
   // ── Below ── (each picture drawn once for its size: nothing is drawn while a finger scrolls)
   const week = () => now, day = drawDay($("day"), { line: $("day-line"), steps: $("day-steps"), told: $("day-told"), newest: $("day-newest"), tally: $("day-tally"), fresh: $("fresh") }, blocks, earth), lives = drawLives($("lives"), years, week);

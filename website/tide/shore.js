@@ -559,7 +559,7 @@ async function act() {
 }
 async function begin() {
   begun = true;
-  try { await alone(async () => { priced(); await Promise.all([sketch(), document.fonts.load("20px Gabarito").catch(e => console.warn(e))]); Object.assign(due, { whole: false, rest: false }); share(); const hold = anchor(); await build(); hold(); stand(); show(); await painted(); document.documentElement.dataset.ready = "1"; }); } catch (e) { begun = false; throw e; } // (the next look begins again)
+  try { await alone(async () => { priced(); await Promise.all([sketch(), document.fonts.load("20px Gabarito").catch(e => console.warn(e))]); Object.assign(due, { whole: false, rest: false }); share(); const hold = anchor(); await build(); hold(); stand(); show(); await painted(); document.documentElement.dataset.ready = "1"; /** @type {any} */ (window).bitviewLaunch?.ready(); }); } catch (e) { begun = false; throw e; } // (the next look begins again)
   act(); lap();
 }
 /** Turned, resized, or the text made larger: the same moment on a beach of the new measures, you at the same price. */ let soon = 0, letters = tall.offsetWidth;

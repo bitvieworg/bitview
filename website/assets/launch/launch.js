@@ -1,6 +1,6 @@
 // @ts-check
 // A showcase's launch, loaded first in each head, holding the page only for what must come before it: bitviewLaunch,
-// whose ready() a data-wait page calls once drawn; on iOS's home screen the launch itself (app.js), and from a poster
+// whose ready() a page calls once its first screen is drawn; on iOS's home screen the launch itself (app.js), and from a poster
 // on Home its way in (arrives.js), written in parser-blocking for the first frame. Only iOS has a launch screen to hand
 // over from (navigator.standalone). The rest waits (late.js); the app's manifest is the page's HTML (scripts/home.mjs).
 (() => {
