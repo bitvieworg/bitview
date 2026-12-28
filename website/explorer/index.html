@@ -1438,7 +1438,13 @@
           text-decoration: underline dotted 1px;
           text-underline-offset: 5px;
         }
+        .how .usual {
+          font-size: 13px;
+          font-weight: 400;
+          text-decoration-color: var(--faint);
+        }
         .how button:is(:hover, [aria-pressed="true"]) {
+          text-decoration-color: currentColor;
           color: var(--ink);
           text-decoration-style: solid;
         }
@@ -2385,7 +2391,7 @@
         const all = [...what, ...how];
         if (!all.length) return "";
         const at = Math.max(0, all.findIndex((tag) => chosen === `${of} ${tag.name}`));
-        const button = (tag, i, mark = "") => `<button type="button" aria-pressed="${i === at}">${mark}${tag.name}</button>`;
+        const button = (tag, i, mark = "") => `<button type="button"${tag.usual ? ` class="usual"` : ""} aria-pressed="${i === at}">${mark}${tag.name}</button>`;
         // (Its colour is its kind's on the block's map.)
         const mark = (tag) => `<i style="--c:${KINDS.find(([id]) => flags[id] && tag.of.includes(id))?.[2] ?? OTHER}"></i>`;
         return `<div class="tags" data-of="${of}">
