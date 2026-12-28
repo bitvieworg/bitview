@@ -3006,7 +3006,8 @@
       }
 
       chartBox.addEventListener("keydown", (e) => {
-        if (!days) return;
+        // The browser's own: a step back, the page's zoom.
+        if (!days || e.metaKey || e.ctrlKey || e.altKey) return;
         const d = days, at = shownDay();
         const moves = { ArrowLeft: e.shiftKey ? -30 : -1, ArrowRight: e.shiftKey ? 30 : 1, Home: -Infinity, End: Infinity };
         if (e.key in moves) {
