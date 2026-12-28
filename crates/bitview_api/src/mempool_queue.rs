@@ -142,14 +142,15 @@ pub struct MempoolQueueBlock {
     pub kind: Vec<u8>,
 
     /// What the payment is, by number, the first of these that fits: 5 a token, as one of its `OP_RETURN` outputs is Runes,
-    /// Omni, Open Assets, Colu or CoinSpark; 6 a token written as an inscription, as BRC-20's are; an inscription whose
-    /// sender declares it 7 a picture, 8 text, 9 sound, 10 video, or 11 anything else, a page, a script, an unknown or a
-    /// broken type; 4 other data in an `OP_RETURN` output; 3 a CoinJoin by its looks; 2 a consolidation, at least five times
-    /// as many inputs as outputs; 1 a batch payout, the reverse; 0 none of these. An inscription or a CoinJoin isn't seen
-    /// before the coins it spends are known. The type is what the sender declares, not what the inscription holds, and
-    /// whether a token's own ledger accepts the payment isn't known here. Once it's in a block, `GET /api/txs/day/{date}`
-    /// and the series go by the same rules, but neither tells one inscription from another, and the series count a
-    /// consolidation or a batch payout whatever else the payment is.
+    /// Omni, Open Assets, Colu or CoinSpark; 6 a token written as an inscription, as BRC-20's are, if any of its
+    /// inscriptions is one; or else its first inscription, whose sender declares it 7 a picture, 8 text, 9 sound, 10 video,
+    /// or 11 anything else, a page, a script, an unknown or a broken type; 4 other data in an `OP_RETURN` output; 3 a
+    /// CoinJoin by its looks; 2 a consolidation, at least five times as many inputs as outputs; 1 a batch payout, the
+    /// reverse; 0 none of these. An inscription or a CoinJoin isn't seen before the coins it spends are known. The type is
+    /// what the sender declares, not what the inscription holds, and whether a token's own ledger accepts the payment isn't
+    /// known here. Once it's in a block, `GET /api/txs/day/{date}` and the series go by the same rules, but neither tells
+    /// one inscription from another, and the series count an inscription, an `OP_RETURN`, a consolidation or a batch payout
+    /// whatever else the payment is.
     #[serde(skip_serializing_if = "zeros")]
     pub tx_kind: Vec<u8>,
 

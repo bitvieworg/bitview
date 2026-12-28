@@ -74,21 +74,22 @@ All notable changes to Bitview will be documented in this file.
 ### API
 
 - `GET /api/mempool/queue`: every payment waiting in the next seven blocks and who signed it, for a picture that shows them
-  live. It knows a payment by its number, so it is small behind a proxy that compresses: 45 to 90 KB for the first answer, and
-  about 10 KB a minute for what changed since, `GET /api/mempool/queue/diff/{since}`. Bitview itself compresses nothing: one to
-  two megabytes, then about 60 KB a minute. `GET /api/mempool/queue/{version}/{payment}` turns a number into its transaction ID
+  live. It knows a payment by its number, so it is small behind a proxy that compresses: 45 to 82 KB for the first answer, and
+  about 10 KB a minute for what changed since, `GET /api/mempool/queue/diff/{since}`. Bitview itself compresses nothing: 1.2 to
+  1.4 MB, then 45 to 60 KB a minute. `GET /api/mempool/queue/{version}/{payment}` turns a number into its transaction ID
   and back.
   - Of a payment it tells its block, fee, size, minute and kind of address, at which rate it is packed when another pays for
     it, how much it sends at least (`sent_least`, by the rule told under Breaking Changes), and whether one address gets it all.
   - A person is a key that signed. Neither key nor address is told, only two bytes that keep one person looking the same,
     how old their address is and how many coins it still holds.
-  - `tx_kind` says what a payment is: plain, a token (Runes, or one written as an inscription), a picture, a text, sound or
-    video by the type its sender declares, other data, a CoinJoin, one paying many or many put into one. Once it's in
-    a block, `GET /api/txs/day/{date}` and the series go by the same rules, though neither tells one inscription from
-    another, and the series count one paying many, or many put into one, whatever else it is.
+  - `tx_kind` says what a payment is: plain, a token (Runes, or any inscription in it that is a token's), a picture, a text,
+    sound or video by the type its sender declares for its first inscription, other data, a CoinJoin, one paying many or many
+    put into one. Once it's in a block, `GET /api/txs/day/{date}` and the series go by the same rules, though neither tells one
+    inscription from another, and the series count an inscription, an `OP_RETURN`, one paying many, or many put into one,
+    whatever else it is.
   - A step says where each payment went that left: into which block, or replaced, or further back.
   - `GET /api/mempool/queue/diff/behind` gives everybody behind the seventh block, payments that look alike in one pile with
-    how many there are, and then the changes in the same way: about 43 KB compressed for 94,000 payments, then 2 to 3 KB a minute.
+    how many there are, and then the changes in the same way: about 40 KB compressed for 90,000 payments, then about 2 KB a minute.
 - `GET /api/txs/day/{date}`: each of `largest` says whether one address got everything (`all_to_one_address`): the
   sender may be moving their own bitcoin.
 - The descriptions of an address's whole transactions (`/api/address/{address}/txs`, `/txs/chain` and
