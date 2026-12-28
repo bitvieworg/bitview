@@ -93,16 +93,12 @@ Bitcoin data API at {BASE_URL}, read from a full node. {ACCESS} Plain HTTPS GETs
 Ids are snake_case metric names: request a likely one directly, as an unknown id returns 404 with the nearest ids and a wrong index 400 with the valid ones. (In a JSON bulk answer the unknown id's error stands in its place, with status 200.) Otherwise:\n\n\
 {flow}\n\
 {SERIES_RULE} `{SERIES}` maps the series by topic, for browsing.\n\n\
-The day of 2024 with the most fees, in one request:\n\n\
-```sh\n\
-curl -sG {BASE_URL}{compute} --data-urlencode 'formula=argmax(fees)' -d index=day1 -d start=2024-01-01 -d end=2025-01-01\n\
-```\n\n\
-Where no formula does it, fetch the rows and work it out in one `python3 -c`, with a `User-Agent` header of your own.\n\n\
+The day of 2024 with the most fees, in one request: `GET {compute}?formula=argmax(fees)&index=day1&start=2024-01-01&end=2025-01-01`. Where no formula does it, fetch the rows and work it out from them. A program that fetches sends a `User-Agent` header of its own.\n\n\
 Indexes:\n\n\
 {indexes}\n\
 Traps:\n\n\
 {traps}\
-- Answer in as few commands as you can: a formula or one bulk request before many, and a second between requests.\n\n\
+- Answer in as few requests as you can: a formula or one bulk request before many, and a second between requests.\n\n\
 ## Other endpoints\n\n\
 {others}\n\
 What each returns and takes: `{ENDPOINTS}`. Files under `references/` are also at {BASE_URL}/{SKILLS_PATH}/{SKILL}/references/. The full reference with response schemas: {BASE_URL}/llms-full.txt.\n",
