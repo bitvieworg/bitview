@@ -147,8 +147,8 @@ body:has(header .held) .brand { opacity: var(--dimmed); }
 .pic::before { content: ""; position: absolute; z-index: 1; inset: 0 0 auto; height: 4.5rem; background: linear-gradient(var(--sky) 20%, color-mix(in srgb, var(--sky) 76%, transparent) 50%, color-mix(in srgb, var(--sky) 26%, transparent) 78%, transparent); }
 /* (On Oops?'s ground, one colour, nothing is needed.) */
 [data-app=oops] > .pic::before { content: none; }
-/* (Nor over Size's orange, which stands whole under the line: the band melted its top.) */
-[data-app=size] > .pic::before { content: none; }
+/* (Over Size a low one, or it melted the orange's top: enough that no edge shows under a phone's clock, where the page's own colour ends.) */
+[data-app=size] > .pic::before { height: 1rem; }
 /* (Nor over the moon where it has a black sky of its own behind the line: the band took the Earth's top.) */
 @media (min-aspect-ratio: 1.2) and (height >= 600px) { [data-app=gain-loss] > .pic::before { content: none; } }
 /* (Its foot in its own light, so the words read whatever is drawn there.) */
