@@ -1,26 +1,9 @@
 // @ts-check
 // Studio's icons, and the small drawings of chart types, line shapes and marks, as SVG.
 
-// The style every icon is drawn to (scripts/icons-check.mjs measures them): a 16-unit grid, a unit a pixel, nothing scaled.
-// A 1.5 stroke has crisp edges at 2× only with its centre on .25 or .75: lines alone centre on 7.75, a framed drawing (FRAME) on 8.
-const STYLE = {
-  grid: 16,
-  stroke: 1.5,
-  snap: 0.25,
-  pad: 0.5,
-  radii: [1, 2],
-  minGap: 1,
-  angles: [0, 26.565, 45, 63.435, 90],
-  keyline: { circle: 13, min: 9 },
-  weight: [0.15, 1.8],
-};
-const ICON_EXEMPT = /** @type {Record<string, { rules: string[], why: string }>} */ ({
-  weight: { rules: ["stroke"], why: "it draws three stroke widths" },
-  star: { rules: ["angle"], why: "a five-point star's edges run at 36° and 72°" },
-  bolt: { rules: ["angle"], why: "a lightning bolt's diagonals lean 54° and its middle strokes are near vertical; at the table's 45° or 63° it reads as a shuriken or a stack of parallels" },
-});
-
-const svg = (body, attrs = `width="${STYLE.grid}" height="${STYLE.grid}"`) => `<svg viewBox="0 0 ${STYLE.grid} ${STYLE.grid}" ${attrs} fill="none" stroke="currentColor" stroke-width="${STYLE.stroke}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+// Every icon's style (the rest of it: scripts/icons-check.mjs): a 16-unit grid, a unit a pixel, nothing scaled.
+const GRID = 16, STROKE = 1.5;
+const svg = (body, attrs = `width="${GRID}" height="${GRID}"`) => `<svg viewBox="0 0 ${GRID} ${GRID}" ${attrs} fill="none" stroke="currentColor" stroke-width="${STROKE}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 const FRAME = '<rect x="2.25" y="2.75" width="11.5" height="10.5" rx="2"/>';
 const LENS = '<circle cx="7.25" cy="7.25" r="4.5"/><path d="m10.5 10.5 3.25 3.25"/>';
 const dot = (cx, cy, r = 1) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="currentColor" stroke="none"/>`;
@@ -152,7 +135,7 @@ const KEY_GLYPHS = /** @type {Record<string, string>} */ ({
   "↓": ARROW.down,
 });
 const keyGlyph = (/** @type {string} */ glyph) => (KEY_GLYPHS[glyph] ? svg(KEY_GLYPHS[glyph], 'class="key"') : "");
-const CHEVRON = `<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1.25 1.25 5 5l3.75-3.75" fill="none" stroke="currentColor" stroke-width="${STYLE.stroke}" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const CHEVRON = `<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1.25 1.25 5 5l3.75-3.75" fill="none" stroke="currentColor" stroke-width="${STROKE}" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const glyphSvg = (/** @type {string} */ body) => `<svg class="glyph" viewBox="0 0 16 12" aria-hidden="true">${body}</svg>`;
 const glyph = (type) => {
   const body = {
@@ -175,4 +158,4 @@ const shapeGlyph = (shape) => glyphSvg(`<path d="${{ straight: "M1.5 9.5l4-4 3 3
 const OUTLINE_GLYPH = glyphSvg('<path d="M1.5 9.5l4-4 3 3 6-6" stroke="currentColor" stroke-width="4" opacity=".3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M1.5 9.5l4-4 3 3 6-6" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>');
 const dashGlyph = (dash, gap) => glyphSvg(`${Array.from({ length: Math.floor((14 + gap) / (dash + gap)) }, (_, k) => `<rect x="${1 + k * (dash + gap)}" y="5" width="${dash}" height="2" fill="currentColor"/>`).join("")}`);
 
-export { CHEVRON, dashGlyph, glyph, glyphSvg, ICON_EXEMPT, ICONS, KEY_GLYPHS, keyGlyph, markBody, OUTLINE_GLYPH, shapeGlyph, STYLE };
+export { CHEVRON, dashGlyph, glyph, glyphSvg, GRID, ICONS, KEY_GLYPHS, keyGlyph, markBody, OUTLINE_GLYPH, shapeGlyph, STROKE };

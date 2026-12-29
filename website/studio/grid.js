@@ -7,16 +7,16 @@ import { columnWidth, indexed, PARTIAL as PARTIAL_SHARE, press, latestViewFrom }
 import { capitalized } from "/studio/words.js";
 import {
   acrossUnfit, applyTheme, asThen, cardsSeen, chart, chartById, chartNow, css, deleteChart, deleteFolder, dialogsShown,
-  discard, dismissPalette, drawCards, drawGallery, drawPresetMarks, drawYours, emptyYours, engine, FOLDER_ICONS,
+  client, discard, dismissPalette, drawCards, drawGallery, drawYours, emptyYours, engine, FOLDER_ICONS,
   folderAgain, folderMark, folderNow, fromUnfit, galleryAhead, galleryPlace, galleryShown, galleryTilesAhead,
   galleryTilesSeen, goTo, HEAT_PICTURE_AGG, HEAT_PICTURE_GRID, HEAT_PICTURE_ROWS, HEAT_TILE_COLUMNS,
-  heatKnown, heldUpright, home, homeAt, homeScroll, importCharts, inLibrary, isPreview, isYours, keepSidePresets,
+  heatKnown, heldUpright, home, homeAt, homeScroll, importCharts, indexAt, inLibrary, isPreview, isYours, keepSidePresets,
   keepsLeaving, keptAsEdited, keysNow, layoutOwed, leaveHome, leftView, leftWith, letterOf, library,
   libraryEdits, libraryStep, light, listedPreviews, listOwed, livePrice, loadPresets, minedHalvings, mostBars, MOTION,
   newDraft, notice, onRail, openChart, openView, paletteMarksSeen, phone, pickPreset, placeGallery, prefs, presetLabels,
   presetMarks, presets, presetsFailed, presetsMatching, pressedTile, previewCharts, previews, previousChart,
   profileColor, railed, railMenuKept, recentCharts, redoing, reduced, relayout, relist, renderCharts, save, savePrefs,
-  savePreviewsSoon, saveView, sectionMark, shelfRows, shelfScrolls, sideLight, sidePresets, started, storage, supportedIntervals,
+  savePresetMarks, savePreviewsSoon, saveView, sectionMark, shelfRows, shelfScrolls, sideLight, sidePresets, started, storage, supportedIntervals,
   thumbs, toast, touched, undoLibrary, viewOn, within, writeSideList, yourTilesSeen, zeroFit, THUMBS, PREVIEWS, SHELF,
   GALLERY_PAGE, MARK_VERSION, THUMB_POINTS,
 } from "/studio/app.js";
@@ -25,7 +25,7 @@ import {
 } from "/studio/dom.js";
 import { $, escapeHtml, typing } from "/studio/elements.js";
 import { DOORS, doorsKept, drawDoors, drawHorizon, drawTheme, GROUP_MARK, GROUP_OF, THEMES } from "/studio/home.js";
-import { inSlices, until, whenIdle } from "/studio/timing.js";
+import { inSlices, serial, until, whenIdle } from "/studio/timing.js";
 import { clamp, hashOf, lowerBound, uid, onScale, onScaleAll } from "/studio/math.js";
 import { clock, monthDay, monthName, monthYear } from "/modules/bitview-charts/dates.js";
 import { format, grouped, plural, precise } from "/studio/format.js";
@@ -38,8 +38,8 @@ import { FINE, INTERVAL_DAYS, INTERVAL_LABEL, INTERVAL_ORDER, rangeDays } from "
 import { stopCarrying, swallowClick } from "/studio/gestures.js";
 import {
   asked, baseOf, byColor, colorChain, cutsOf, defaultSize, drawSeries, edges, fitStrip, foldOf, hiddenPanes, forget,
-  gapped, info, ink, intervalsOf, load, loads, MIN_BAR_SPACING, paintOf, periodAmount, presetFirst, profiled, resolve,
-  retryInfo, sayScales, seriesIn, SIDES, unitFor,
+  gapped, info, ink, intervalsOf, load, loads, MIN_BAR_SPACING, paintOf, presetFirst, profiled, resolve,
+  retryInfo, runningPoint, sayScales, seriesIn, SIDES, unitFor,
 } from "/studio/chart.js";
 import {
   chartActions, choicePage, inputPage, openPage, renameChart, renameChartPage, searchCase, searchText, typedWords,
@@ -125,12 +125,15 @@ function retryFailed(data, index) {
   }
   return data.failed.length > 0;
 }
+/**
+ * The open chart's own data, or any chart's all in memory: asked once, not again at another interval. Not a finer
+ * interval's: only part of its history loads.
+ */
+const thumbHeld = (/** @type {Chart} */ doc) => !FINE.has(doc.index) && (doc.id === chart?.id || drawSeries(doc).every((name) => loads.has(`${name}@${doc.index}`)));
+const thumbIndex = async (/** @type {Chart} */ doc) => (thumbHeld(doc) ? doc.index : sampleable(doc, sampleIndex(doc, "month1", THUMB_POINTS)));
 /** @param {Chart} doc @returns {Promise<Thumb | null>} */
 async function drawThumb(doc) {
-  // The open chart's own data, or any chart's all in memory: asked once, not again at another interval. Not a finer
-    // interval's: only part of its history loads.
-  const held = !FINE.has(doc.index) && (doc.id === chart?.id || drawSeries(doc).every((name) => loads.has(`${name}@${doc.index}`)));
-  const index = held ? doc.index : await sampleable(doc, sampleIndex(doc, "month1", THUMB_POINTS));
+  const held = thumbHeld(doc), index = await thumbIndex(doc);
   // (Every layer asked, hidden ones too, on panes of its own: the chart's unsaid scales are said by what the chart shows.)
   const data = await resolve({ ...doc, index, panes: doc.panes.map((pane) => ({ ...pane })), layers: doc.layers.map(asShown), ...(held ? { id: `${doc.id}:mark` } : {}) });
   if (retryFailed(data, index)) return null;
@@ -714,7 +717,7 @@ function previewOf(doc, data, most = mostBars(), size = PREVIEW, heat = /** @typ
       }
       const drawLayer = ({ layer, unseen, scaled, bars, base, level, points, band, bands }) => {
         if (unseen) return;
-        const partial = periodAmount(layer) ? data.results.get(layer.id)?.values?.findLastIndex(Number.isFinite) ?? -1 : -1;
+        const partial = layer.type === "histogram" && stacked.has(layer.id) ? -1 : runningPoint(doc, data, layer);
         const across = acrossUnfit(doc, layer) ? [] : [...(layer.levels ?? []).map((item, i) => [String(i), item.value]), ...(layer.type === "baseline" ? [["base", base]] : [])];
         for (const [key, value] of across) {
           const yAt = y(scaled(value)), { color, dash, line } = lineLook(layer, key), [, , length, gap] = dashOf(dash);
@@ -2258,6 +2261,52 @@ const seePaletteMarks = (rows) => {
   }
 };
 const presetMarksAsked = /** @type {Set<number>} */ (new Set());
+/** The most series the server reads in one call, and values (16 bytes each, of 320,000); and series in a batch, well under what's kept in memory (KEPT_LOADS). */
+const MOST_TOGETHER = 32, MOST_VALUES = 20_000, MOST_A_BATCH = 64;
+/**
+ * What these charts' marks will read, asked for in as few calls as hold it (a search's presets read some sixty series),
+ * each kept as `load` keeps it. A call fails whole: its series are then asked for alone, and say their own failure.
+ * @param {Chart[]} docs
+ */
+async function readTogether(docs) {
+  /** @type {Map<string, Set<string>>} */
+  const wanted = new Map();
+  await Promise.all(docs.map(async (doc) => {
+    const index = await thumbIndex(doc);
+    // (A finer interval's is read in parts, by what the chart shows.)
+    if (!FINE.has(index)) for (const name of seriesIn(doc)) if (!loads.has(`${name}@${index}`) && intervalsOf(name)?.includes(index)) wanted.set(index, (wanted.get(index) ?? new Set()).add(name));
+  }));
+  for (const [index, all] of wanted) for (let names = [...all], most = clamp(Math.floor(MOST_VALUES / (indexAt(index, Date.now() / 1000) + 1)), 1, MOST_TOGETHER); names.length > 1; names = names.slice(most)) {
+    const some = names.slice(0, most), answer = client.getSeriesBulk({ series: /** @type {any} */ (some.join(",")), index: /** @type {"month1"} */ (index) });
+    some.forEach((name, k) => void load(name, index, false, null, undefined, answer.then((series) => series[k], () => client.seriesEndpoint(name, /** @type {"month1"} */ (index)).fetch())));
+  }
+}
+/** The marks in view, a batch read together; one gone from view before its turn isn't drawn. */
+const drawPresetMarks = serial(async () => {
+  while (presetMarkQueue.size || presetMarksAsked.size) {
+    const batch = /** @type {number[]} */ ([]), undrawn = (/** @type {number} */ i) => presets?.[i] && !presetMarks.has(presetMarkKey(i));
+    let read = /** @type {Set<string>} */ (new Set());
+    // (A batch that read more than is kept would push out its first series before their mark is drawn.)
+    for (const i of new Set([...presetMarkQueue, ...presetMarksAsked])) {
+      const all = undrawn(i) ? read.union(new Set(seriesIn(presetDoc(i)))) : read;
+      if (batch.length && all.size > MOST_A_BATCH) break;
+      batch.push(i);
+      read = all;
+    }
+    await readTogether(batch.filter(undrawn).map(presetDoc));
+    for (const i of batch) {
+      const queued = presetMarkQueue.delete(i), wanted = presetMarksAsked.delete(i) || queued;
+      if (!wanted || !undrawn(i)) continue;
+      const doc = presetDoc(i), key = presetMarkKey(i);
+      const drawing = doc.layers.length ? await drawThumb(structuredClone(doc)).catch(() => null) : NO_MARK;
+      if (!drawing) continue;
+      presetMarks.set(key, { lines: drawing.lines, washes: drawing.washes, dots: drawing.dots });
+      for (const [old] of presetMarks) if (presetMarks.size > 400) presetMarks.delete(old);
+      savePresetMarks();
+      for (const mark of all$(`[data-preset-mark="${i}"]`)) mark.outerHTML = presetMark(i);
+    }
+  }
+});
 /**
  * The sections the open preset is in are opened in the sidebar while it's the one open (less any closed there): shown,
  * never kept (`presetsOpen`).
@@ -3002,7 +3051,7 @@ function retryPlots() {
 export {
   allShelfSteps, arrive, batch, beginOnTime, besideItem, bringIn, bubblesAt, cancelPendingOpen, cardOf,
   cardQueue, CARDS, chartCounts, chartKeys, chartLabel, chartMark, chartMenu, chartPathRows, chartPick, childrenOf,
-  clearPicks, closeDialogs, depthOf, dialogOpeners, dialogScrims, dragSheet, drawPreview, drawThumb,
+  clearPicks, closeDialogs, depthOf, dialogOpeners, dialogScrims, dragSheet, drawPresetMarks, drawPreview, drawThumb,
   duplicateCharts, fillRow, fillSlot, folderActions, folderChoices, folderPath, folderRow, folderRows,
   forgetPaletteMarks, freshThumb, galleryFound, galleryQueue, gallerySeen, galleryWait, giveUpUnframed, go, gridActions,
   groupRows, groupShut, heatSamples, heightsSheet, isIn, itemOf, itemsOf, keepNaming,

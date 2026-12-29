@@ -1,5 +1,5 @@
 // @ts-check
-// Checks every icon against the style table in icons.js, and the icons drawn inline in the other pages:
+// Checks every icon against the style table below, and the icons drawn inline in the other pages:
 // stroke, pixel grid, corner radii, angles, padding, gaps between parts, ink weight.
 // Parts that touch count as one: a part that meets another is not measured against it again, so a near miss further along it
 // passes. (A part leaving another sideways is the house pattern; telling that from a parallel run is the sheet's job, by eye.)
@@ -8,14 +8,31 @@
 // Run: bun scripts/icons-check.mjs [name…]   Exits 1 when any icon fails.
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
-import { ICONS, ICON_EXEMPT, KEY_GLYPHS, STYLE } from "../website/studio/icons.js";
+import { GRID, ICONS, KEY_GLYPHS, STROKE } from "../website/studio/icons.js";
+
+// The style every icon is drawn to, beside its grid and stroke.
+// A 1.5 stroke has crisp edges at 2× only with its centre on .25 or .75: lines alone centre on 7.75, a framed drawing (FRAME) on 8.
+const STYLE = {
+  snap: 0.25,
+  pad: 0.5,
+  radii: [1, 2],
+  minGap: 1,
+  angles: [0, 26.565, 45, 63.435, 90],
+  keyline: { circle: 13, min: 9 },
+  weight: [0.15, 1.8],
+};
+const ICON_EXEMPT = /** @type {Record<string, { rules: string[], why: string }>} */ ({
+  weight: { rules: ["stroke"], why: "it draws three stroke widths" },
+  star: { rules: ["angle"], why: "a five-point star's edges run at 36° and 72°" },
+  bolt: { rules: ["angle"], why: "a lightning bolt's diagonals lean 54° and its middle strokes are near vertical; at the table's 45° or 63° it reads as a shuriken or a stack of parallels" },
+});
 
 /** @typedef {[number, number]} Pt */
 /** @typedef {{ t: "L" | "A" | "C", a: Pt, b: Pt, r?: number, c?: Pt, sweep?: number, k?: [Pt, Pt] }} Seg */
 /** @typedef {{ pts: Pt[], segs: Seg[], closed: boolean, w: number, fill: boolean, alpha: number, circle?: { c: Pt, rx: number, ry: number }, rect?: { rx: number } }} Part */
 
 const EPS = 0.01;
-const { stroke: STROKE, pad: PAD, snap: SNAP, radii: RADII, angles: ANGLES, minGap: GAP } = STYLE;
+const { pad: PAD, snap: SNAP, radii: RADII, angles: ANGLES, minGap: GAP } = STYLE;
 const rad = (/** @type {number} */ deg) => (deg * Math.PI) / 180;
 /** The least angle at which two strokes may meet (a tip, or two lines leaving one part): narrower is a hairpin or a notch, not a join. */
 const MIN_JOIN = rad(15);
@@ -178,7 +195,7 @@ const inside = (/** @type {Pt} */ p, /** @type {Pt[]} */ poly) => {
 /** How much of the grid the ink covers, in square units, sampled every 0.25. */
 const ink = (/** @type {Part[]} */ list) => {
   let sum = 0;
-  for (let y = 0.125; y < STYLE.grid; y += 0.25) for (let x = 0.125; x < STYLE.grid; x += 0.25) {
+  for (let y = 0.125; y < GRID; y += 0.25) for (let x = 0.125; x < GRID; x += 0.25) {
     let a = 0;
     for (const p of list) {
       if (p.alpha <= a) continue;
@@ -301,7 +318,7 @@ export const check = (body, exempt = /** @type {string[]} */ ([])) => {
   // Padding and size: the ink's box.
   const box = list.flatMap((p) => p.pts.map((q) => /** @type {Pt[]} */ ([[q[0] - p.w / 2, q[1] - p.w / 2], [q[0] + p.w / 2, q[1] + p.w / 2]])).flat());
   const [x0, x1, y0, y1] = [Math.min(...box.map((q) => q[0])), Math.max(...box.map((q) => q[0])), Math.min(...box.map((q) => q[1])), Math.max(...box.map((q) => q[1]))];
-  const edges = { left: x0, top: y0, right: STYLE.grid - x1, bottom: STYLE.grid - y1 };
+  const edges = { left: x0, top: y0, right: GRID - x1, bottom: GRID - y1 };
   for (const [side, v] of Object.entries(edges)) if (v < PAD - EPS) add("padding", `ink is ${v.toFixed(2)} from the ${side} edge, the table's padding is ${PAD}`);
   const [w, h] = [x1 - x0, y1 - y0];
   if (Math.max(w, h) < STYLE.keyline.min - EPS) add("size", `the drawing is ${Math.max(w, h).toFixed(1)} across, icons fill at least ${STYLE.keyline.min}`);
@@ -325,7 +342,7 @@ const inlineIcons = (file) => {
     if (!box) continue;
     const line = src.slice(0, m.index).split("\n").length;
     const problems = [];
-    if (box[1] !== String(STYLE.grid) || box[2] !== String(STYLE.grid)) problems.push(`viewBox ${box[1]}×${box[2]}, the table's grid is ${STYLE.grid}`);
+    if (box[1] !== String(GRID) || box[2] !== String(GRID)) problems.push(`viewBox ${box[1]}×${box[2]}, the table's grid is ${GRID}`);
     const sw = /stroke-width="([\d.]+)"/.exec(m[2]);
     if (!sw || Number(sw[1]) !== STROKE) problems.push(`stroke-width ${sw?.[1] ?? "unset"}, the table's is ${STROKE}`);
     // (A body made at run time is checked where its drawings are written: ICONS, KEY_GLYPHS, TRENDS.)
