@@ -1196,6 +1196,7 @@
           background: var(--tank);
           box-shadow: 0 0 0 1px var(--line);
           transition: box-shadow 120ms;
+          pointer-events: none; /* (its picture is drawn anew under a press, which is the link's) */
         }
         canvas {
           display: block;
@@ -2484,7 +2485,7 @@
         state.fees = fees;
         if (!state.booted) return;
         drawHome().catch(() => {});
-        if (state.view?.kind === "block" && /^next-\d+$/.test(state.view.ref)) viewQueued(Number(state.view.ref.slice(5)), true).catch(() => {});
+        if (state.view?.kind === "block" && /^next-\d+$/.test(state.view.ref)) viewQueued(Number(state.view.ref.slice(5))).catch(() => {});
         recheckTx().catch(() => {});
       });
       // Reads the newest blocks and draws them: as the page opens, then for each new block, by its hash (`watchTip`).
@@ -2518,7 +2519,9 @@
         const from = $("map")?.getBoundingClientRect();
         if (!shot || !bead || !from || state.view?.kind !== "home" || shot.nav !== navigations) return;
         const to = bead.getBoundingClientRect();
+        const strip = $("chain").getBoundingClientRect();
         if (from.bottom < 0 || to.top > innerHeight || from.top > innerHeight || to.bottom < 0) return;
+        if (to.left < strip.left || to.right > strip.right) return; // (swiped out of the strip)
         const { copy } = shot;
         Object.assign(copy.style, { position: "fixed", left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px`, height: `${from.height}px`, zIndex: 20, borderRadius: "2px", pointerEvents: "none", transformOrigin: "0 0" });
         document.body.append(copy);
@@ -2596,8 +2599,9 @@
         if (!state.next) v.first = next;
         const chain = await chainAround({ kind: "next" });
         if (state.view !== v) return;
-        $("view").innerHTML = `${chainView(chain)}
-          <div class="focus forming">
+        viewUnderChain(
+          chain,
+          `<div class="focus forming">
             <div class="lead">
               <p class="lead-kicker"><span class="chip live" id="forming">Forming</span></p>
               <p class="answer"><b id="answer">&nbsp;</b><span>${RATE_SAYS}</span></p>
@@ -2611,8 +2615,8 @@
           <section class="lower" aria-label="What it took to get in, each hour of the past week">
             <div class="sechead"><h2>The past week</h2></div>
             <figure class="week"><svg id="week" role="img" aria-label="Each hour's cheapest way into a block over the past week, against the next block's cheapest now"></svg><figcaption id="week-say">&nbsp;</figcaption></figure>
-          </section>`;
-        paintChain(chain);
+          </section>`,
+        );
         map.mount($("map"), (i, t) => go(url.tx(t.txid)));
         if (state.next) map.set(state.next.txs);
         drawForming();
@@ -2629,10 +2633,7 @@
         const v = state.view;
         const chain = await chainAround({ kind: "next" });
         if (state.view !== v || !$("chain")) return;
-        const was = chainState();
-        $("chain").outerHTML = chainView(chain);
-        paintChain(chain, was.scroll, was.drawn);
-        was.refocus();
+        drawChain(chain);
         drawForming();
         drawWeek();
       }
@@ -2763,51 +2764,51 @@
         }
         return cells;
       }
-      function chainView(cells) {
-        return `<nav class="chain" id="chain" aria-label="The chain around this block"><ol>${cells
+      const chainCells = (cells) =>
+        cells
           .map(
             (c) => `${c.kind === "next" ? `<li class="nowline" aria-hidden="true"></li>` : ""}<li class="cell ${c.kind}${c.on ? " on" : ""}" data-p="${c.p}">
               <a href="${c.href}"${c.on ? ` aria-current="page"` : ""} aria-label="${c.kind === "mined" ? `Block ${int(c.p)}` : c.kind === "next" ? "The block forming now" : `The ${nth(c.i + 1)} block to come`}">
                 <span class="ch">${int(c.p)}</span><span class="box"></span><span class="cf">${rateU(c.fee)}</span><span class="cm">median</span><span class="cw">${c.when}</span>
               </a></li>`,
           )
-          .join("")}</ol></nav>`;
+          .join("");
+      /** Draws a view under the chain. Drawn once more, the view keeps the chain on screen: where it was swiped to, under a finger too. */
+      function viewUnderChain(cells, html) {
+        const view = $("view");
+        if ($("chain") && (state.view.done || state.view.over)) while (view.lastChild !== $("chain")) view.lastChild.remove();
+        else {
+          view.innerHTML = `<nav class="chain" id="chain" aria-label="The chain around this block"><ol></ol></nav>`;
+          const ol = $("chain").firstElementChild;
+          let width = 0;
+          ol.addEventListener("scroll", () => placeNotch(ol), { passive: true });
+          new ResizeObserver(() => {
+            const on = ol.querySelector(".on");
+            if (on && ol.clientWidth !== width) ol.scrollLeft = on.offsetLeft - (ol.clientWidth - on.offsetWidth) / 2; // (new, or a phone turned)
+            width = ol.clientWidth;
+            placeNotch(ol);
+          }).observe(ol);
+        }
+        $("chain").insertAdjacentHTML("afterend", html);
+        drawChain(cells);
       }
-      function chainState() {
-        const nav = $("chain");
-        const focused = document.activeElement?.closest?.("#chain .cell")?.dataset.p;
-        return {
-          scroll: nav ? nav.querySelector("ol").scrollLeft : null,
-          drawn: new Map([...(nav?.querySelectorAll(".cell.mined") ?? [])].map((li) => [li.dataset.p, li.querySelector("canvas")])),
-          refocus: () => focused && $("chain")?.querySelector(`[data-p="${focused}"] a`)?.focus({ preventScroll: true }),
-        };
-      }
-      let chainWidth = 0; // as last drawn, by whichever strip was there
-      function paintChain(cells, keep = null, drawn = new Map()) {
-        const ol = $("chain")?.querySelector("ol");
-        if (!ol) return;
+      function drawChain(cells) {
+        const ol = $("chain").firstElementChild;
+        // (Drawn over, a view may have other colours: light or dark.)
+        const drawn = new Map(state.view.over ? [] : [...ol.querySelectorAll(".cell.mined")].map((li) => [li.dataset.p, li.querySelector("canvas")]));
+        redraw(ol, Object.assign(document.createElement("ol"), { innerHTML: chainCells(cells) }));
         for (const c of cells) {
           const box = ol.querySelector(`[data-p="${c.p}"] .box`);
           box.append(c.kind === "mined" ? (drawn.get(String(c.p)) ?? square(c.b, 56)) : c.kind === "next" ? formingSquare(56) : bandsOf(state.projected[c.i], 56));
         }
+        placeNotch(ol);
+      }
+      function placeNotch(ol) {
         const on = ol.querySelector(".on");
-        if (!on) return;
-        const centre = () => (ol.scrollLeft = on.offsetLeft - (ol.clientWidth - on.offsetWidth) / 2);
-        if (keep !== null) ol.scrollLeft = keep;
-        else centre();
-        const nav = ol.parentElement;
-        const place = () => {
-          const x = on.offsetLeft - ol.scrollLeft + on.offsetWidth / 2;
-          nav.style.setProperty("--at", `${x}px`);
-          nav.style.setProperty("--notch", x > 0 && x < nav.clientWidth ? 1 : 0);
-        };
-        ol.addEventListener("scroll", place, { passive: true });
-        new ResizeObserver(() => {
-          if (!ol.isConnected) return;
-          if (ol.clientWidth !== chainWidth) centre(); // (a phone turned)
-          chainWidth = ol.clientWidth;
-          place();
-        }).observe(ol);
+        const x = on ? on.offsetLeft - ol.scrollLeft + on.offsetWidth / 2 : 0;
+        const { style, clientWidth } = ol.parentElement;
+        style.setProperty("--at", `${x}px`);
+        style.setProperty("--notch", x > 0 && x < clientWidth ? 1 : 0);
       }
       function formingSquare(size) {
         if (!state.next || !showsNext()) return bandsOf(state.projected[0], size);
@@ -3007,7 +3008,7 @@
       const lensSwitch = `<div class="lens" id="lens" role="group" aria-label="Colour the map by"><button type="button" data-lens="fee" aria-pressed="true">Fee rate</button><button type="button" data-lens="kind" aria-pressed="false">Kind</button></div>`;
       const wide = (html) => html.replace("<div>", `<div class="wide">`);
 
-      async function viewQueued(n, again = false) {
+      async function viewQueued(n) {
         await ready;
         const b = state.projected[n];
         if (!b && !state.mempool) throw new Error("The blocks to come weren't read");
@@ -3015,9 +3016,9 @@
         const v = state.view;
         const chain = await chainAround({ kind: "ahead", i: n });
         if (state.view !== v) return;
-        const was = again ? chainState() : null;
-        $("view").innerHTML = `${chainView(chain)}
-          <div class="focus ahead">
+        viewUnderChain(
+          chain,
+          `<div class="focus ahead">
             <div class="lead">
                             <h2 class="lead-title">The ${nth(n + 1)} block to come</h2>
               <p class="lead-lede">In about ${span((n + 1) * 600)}, if the mempool stays as it is.</p>
@@ -3030,9 +3031,8 @@
             </div>
             <figure class="mapbox"><span class="bands" id="bands"></span>
               <figcaption class="caption"><span>Its fee rates, the cheapest at the top, as tall as it's full</span>${scaleKey()}</figcaption></figure>
-          </div>`;
-        paintChain(chain, was?.scroll ?? null);
-        was?.refocus();
+          </div>`,
+        );
         // Its card draws each of its transactions, as the home's does the forming block's: its bands are one colour when
         // the fees in it are within a few hundredths, as they are past the first block whenever the queue is cheap. (The
         // last, holding more than a block, has no transactions served: its bands.)
@@ -3070,8 +3070,9 @@
         const x = b.extras;
         const lone = b.tx_count === 1;
         const realized = profit - loss;
-        $("view").innerHTML = `${chainView(chain)}
-          <div class="focus">
+        viewUnderChain(
+          chain,
+          `<div class="focus">
             <div class="lead">
               <p class="lead-kicker">${copyPill(b.id)}</p>
               <div class="lead-head"><h2 class="lead-title">Block ${int(h)}</h2>${neighbours(h)}</div>
@@ -3099,7 +3100,8 @@
             <figure class="mapbox"><canvas id="map" role="img" aria-label="The block's transactions, each a tile as large as its size, coloured by its fee rate or its kind"></canvas>
               <figcaption class="caption">${lone ? "" : lensSwitch}<span id="legend">${scaleKey()}</span></figcaption></figure>
           </div>
-          ${lone ? "" : `<section class="lower"><div class="sechead"><h2>Inside</h2><p>by share of its space</p></div><div class="kinds" id="kinds">${`<div class="kind"><i></i><span>&nbsp;</span><b></b><em></em></div>`.repeat(5)}</div></section>`}`;
+          ${lone ? "" : `<section class="lower"><div class="sechead"><h2>Inside</h2><p>by share of its space</p></div><div class="kinds" id="kinds">${`<div class="kind"><i></i><span>&nbsp;</span><b></b><em></em></div>`.repeat(5)}</div></section>`}`,
+        );
         // The switch answers from the first paint: the map takes its choice once the block's kinds are in.
         let byKind = false;
         let paint = () => {};
@@ -3111,7 +3113,6 @@
             byKind = button.dataset.lens === "kind";
             paint();
           };
-        paintChain(chain);
         const { start, txs } = await txsOf(b);
         if (state.view !== v) return;
         map.mount($("map"), async (i) => {
@@ -3988,7 +3989,7 @@
         refresh &&= was.done;
         if (refresh) v.over = was;
         state.again = false;
-        const drawn = $("view").firstElementChild;
+        const drawn = $("view").lastElementChild;
         if (!refresh && (v.kind !== "tx" || (was?.kind !== "address" && was?.txid !== v.txid))) state.alike = new Map();
         const slow = refresh || setTimeout(() => state.view === v && $("view").classList.add("busy"), 250);
         v.painted = () => {
@@ -4009,7 +4010,7 @@
           v.failed = true;
           state.again = !isNowhere(e);
           if (!refresh || !state.again) fail(e);
-          else if ($("view").firstElementChild === drawn) state.view = was;
+          else if ($("view").lastElementChild === drawn) state.view = was;
         } finally {
           v.done = true;
           v.over = null;

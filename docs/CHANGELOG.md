@@ -75,8 +75,9 @@ All notable changes to Bitview will be documented in this file.
   a picture", and below it how it is made; a tap on any of them says what it means. A block's page also tells when its first
   payment follows BIP 54.
 - On a light page the Explorer's dear fees go on from red into a dark red: 48 and 124 sat/vB no longer look the same.
-- On a phone, swiping the Explorer's strip of blocks no longer makes the page wider than the screen. After a turn of the
-  phone the open block is back in the middle of that strip, and the past week's chart has its new width at once.
+- On a phone, swiping the Explorer's strip of blocks no longer makes the page wider than the screen. The strip stays
+  where it was swiped to, and under a finger, while the page brings itself up to date. After a turn of the phone the
+  open block is back in the middle of that strip, and the past week's chart has its new width at once.
 
 ## [v2026.12.6](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.6) - 2026-12-29
 
