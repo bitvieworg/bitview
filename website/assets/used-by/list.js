@@ -94,6 +94,9 @@
 //                    green on light and mint on dark
 //   algotrade       its header's mark, https://algotrade.io/assets/logo-small.svg (fetched 2026-12-28); its colours read
 //                    on both
+//   prudens          no wordmark file (its header sets the name as text): https://prudens.money/favicon.svg (fetched
+//                    2026-12-29), a light on a dark tile; dark is it as published, light its darkness kept and its
+//                    light cut out, so the wall's shape keeps it
 //
 // No logo here: none fetched, or none that reads at this size. The wall sets those names in a line of their own, under the
 // logos.
@@ -161,6 +164,7 @@ export const USERS = [
   { name: "4dan", url: "https://4dan.app/", logo: "4dan.png", mark: true, scale: 1.3 },
   { name: "All Of These Words", url: "https://charts.allofthesewords.com/" },
   { name: "The Economic Node", url: "https://theeconomicnode.com/" },
+  { name: "prudens.money", url: "https://prudens.money/", logo: "prudens.svg", dark: "prudens-dark.svg", mark: true },
   { name: "Ura Bot", url: "https://github.com/victorabarros/ura-bot" },
   { name: "analyst-weinstein", url: "https://github.com/dzianisv/skills/tree/HEAD/skills/analyst-weinstein" },
   { name: "kkdemian", url: "https://github.com/chuhemiao/portfolio" },
