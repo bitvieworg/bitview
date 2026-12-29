@@ -122,7 +122,8 @@ export class TimeAxis {
     const g = this.g, page = this.page, y = this.height / 2;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.fillStyle = theme.background;
-    g.fillRect(0, 0, this.width, this.height);
+    // (1 over for fractional pixel ratios.)
+    g.fillRect(0, 0, this.width + 1, this.height + 1);
     g.font = theme.font;
     g.fillStyle = theme.text;
     g.textAlign = "center";
