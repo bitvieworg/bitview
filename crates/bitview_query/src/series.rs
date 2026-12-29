@@ -38,7 +38,7 @@ pub use registry::{Answer, FormerIs, FormerSeries, Series, SeriesEntry, SeriesRe
 #[cfg(feature = "full-api")]
 pub use sentence::{Figure, day, grouped, is_plain, minute};
 #[cfg(feature = "full-api")]
-pub(crate) use sentence::price_words;
+pub(crate) use sentence::{no_price_words, price_accuracy};
 pub(crate) use registry::SeriesEntryLookup;
 pub use table::{row_key, row_key_name, row_key_weight};
 #[cfg(feature = "full-api")]

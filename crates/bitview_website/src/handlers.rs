@@ -17,11 +17,12 @@ use crate::{
 
 /// Addresses served elsewhere on the site, each old folder (a path from the root) with where its addresses go now: a
 /// link or a search result to the old address still arrives, and so does one written for another explorer's addresses.
-/// Each goes to a page the site serves (`check_moved`), under a folder that lists its addresses (page info) only to one
-/// it lists or one its rename record (moved.txt) sends on to; or to a site of its own.
+/// The first that fits an address wins. Each goes to a page the site serves (`check_moved`), under a folder that lists
+/// its addresses (page info) only to one it lists or one its rename record (moved.txt) sends on to; or to a site of its
+/// own.
 const MOVED: &[(&str, To)] = &[
-    ("series", To::Page("catalog")),
-    ("api-changes", To::Page("changes")),
+    ("series", To::Page("/catalog/")),
+    ("api-changes", To::Page("/changes/")),
     // The page's first name (29 October to 18 December 2026); its sections' addresses and its query (`?coins=awake`)
     // go along.
     ("compass", To::Under("pendulum")),
@@ -31,15 +32,18 @@ const MOVED: &[(&str, To)] = &[
     ("tx", To::Under("explorer/tx")),
     ("block", To::Under("explorer/block")),
     ("mempool-block", To::Under("explorer/mempool-block")),
-    // The old charts' addresses name nothing in Studio, which replaced them.
-    ("charts", To::Replaced("studio")),
+    // The old charts' addresses name nothing in Studio, which replaced them, but for those we gave out that it has the
+    // same chart of.
+    ("charts/market/price", To::Replaced("/studio/presets/price/in-dollars")),
+    ("charts/market/all-time-high/time-since", To::Replaced("/studio/presets/price/all-time-high-days-since")),
+    ("charts", To::Replaced("/studio/")),
     // Studio's presets' first addresses (October 2026), each to its place now, written as listed. One that has been
     // renamed since is found as the address under the new folder, in the folder's rename record (moved.txt).
     ("studio/chart", To::Under("studio/presets")),
     // Calendar's part on the pools (until 23 December 2026) is Miners' subject now.
-    ("calendar/pools", To::Page("miners")),
+    ("calendar/pools", To::Page("/miners/")),
     // The page about the Rust crates, under the project's first name (until 27 December 2026).
-    ("brk", To::Replaced("dev")),
+    ("brk", To::Replaced("/dev/")),
     ("stats", To::Site("https://stats.bitview.space/")),
 ];
 
@@ -47,9 +51,9 @@ const MOVED: &[(&str, To)] = &[
 enum To {
     /// The same place under the new folder, the query kept: a folder whose page makes the addresses under it.
     Under(&'static str),
-    /// The new folder's page, the query kept: the page reads the same one (Catalog's `?series=`, Changes' `?id=`).
+    /// The page now there, the query kept: the page reads the same one (Catalog's `?series=`, Changes' `?id=`).
     Page(&'static str),
-    /// The new folder's page alone: nothing of the old address names anything there.
+    /// The page now there alone: nothing of the old address names anything in it.
     Replaced(&'static str),
     /// Another site, from the folder's own address alone.
     Site(&'static str),
@@ -57,7 +61,7 @@ enum To {
 
 /// Panics, naming the entry, unless each of `MOVED` goes to a page the site serves: an `Under`'s folder is answered by
 /// a page that makes the addresses under it (`website::ROUTES`, its page info then saying which exist: `respond`), and
-/// a `Page`'s or `Replaced`'s folder page answers 200. Checked once, as the router starts, so no request asks it.
+/// a `Page`'s or `Replaced`'s page answers 200. Checked once, as the router starts, so no request asks it.
 pub(crate) fn check_moved(site: &Site) {
     let mut wrong = Vec::new();
     for (from, to) in MOVED {
@@ -69,7 +73,7 @@ pub(crate) fn check_moved(site: &Site) {
             ),
             To::Page(to) | To::Replaced(to) => (
                 to,
-                format!("/{to}/").parse::<Uri>().is_ok_and(|uri| {
+                to.parse::<Uri>().is_ok_and(|uri| {
                     respond(site, &uri, &HeaderMap::new(), &Said::PLAIN).is_ok_and(|answer| answer.status() == StatusCode::OK)
                 }),
                 "a page",
@@ -77,7 +81,7 @@ pub(crate) fn check_moved(site: &Site) {
             To::Site(_) => continue,
         };
         if !served {
-            wrong.push(format!("MOVED /{from}/ goes to /{to}/, which the site doesn't answer with {page}"));
+            wrong.push(format!("MOVED /{from}/ goes to {to}, which the site doesn't answer with {page}"));
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
@@ -124,8 +128,8 @@ fn moved(path: &str, query: Option<&str>) -> Option<String> {
         // A rest with an extension names no place: the target's fallback skips those too (`website::get_file`).
         To::Under(to) => (is_one_address(path) && Path::new(rest).extension().is_none())
             .then(|| with_query(&format!("/{to}/{rest}"), query)),
-        To::Page(to) => Some(with_query(&format!("/{to}/"), query)),
-        To::Replaced(to) => Some(format!("/{to}/")),
+        To::Page(to) => Some(with_query(to, query)),
+        To::Replaced(to) => Some(to.to_string()),
         To::Site(to) => rest.is_empty().then(|| to.to_string()),
     }
 }

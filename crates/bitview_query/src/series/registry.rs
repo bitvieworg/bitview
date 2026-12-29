@@ -795,7 +795,12 @@ impl<'a> Builder<'a> {
         let series = self.by_series.entry(name);
         // Counted once, in the first plugin publishing it.
         let first = matches!(series, hash_map::Entry::Vacant(_));
-        series.or_default().insert(SeriesEntry {
+        let series = series.or_default();
+        #[cfg(feature = "full-api")]
+        {
+            series.is_price |= db == bitview_plugin_price::ID.as_str();
+        }
+        series.insert(SeriesEntry {
             vec,
             index,
             available,

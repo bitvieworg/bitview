@@ -8,6 +8,22 @@ All notable changes to Bitview will be documented in this file.
 
 ## Unreleased
 
+### API
+
+- The series of addresses by balance (`balance_…`) say what is in them: every address counts, nothing is filtered out, and
+  those of exchanges, funds and other companies are in it too. The band of 1,000 to 10,000 BTC no longer calls its
+  addresses large holders. Distribution says the same.
+
+### MCP
+
+- A price is given with how near exchanges' it usually is in its own year, then that year's worst block: "In 2026 half the
+  blocks were within 0.11% of exchanges' prices, and the worst was 3.5% off." Today's price came with 2015's worst block,
+  33.8% off, and sounded doubtful. Several years' prices also name the worst of those years, and other figures made with
+  the price, which can rest on older ones as what holders paid does, the worst since 2015. The API's tables, rankings and
+  address histories say the same.
+- `/mcp` gives one short command for the Claude Code plugin, `claude plugin install bitview`: it's in the directory that
+  Claude Code comes with. Installs from this repository keep working.
+
 ### Website
 
 - On the blog: the first day with a million Bitcoin transactions, December 28, 2026, and how many of them carried Runes. A post can
@@ -19,6 +35,8 @@ All notable changes to Bitview will be documented in this file.
 - On Settled, the small heap in front is drawn to scale: as wide as what the last block added, and after each new trillion,
   for its first $10 billion, as what that trillion holds so far. The heading that compares the total with all bitcoins goes by
   what they are worth today, and the salt is sharper in every picture.
+- Links to the old charts of the price (`/charts/market/price`) and of the days since its all-time high open those charts
+  in Studio again, in place of an empty one.
 
 ## [v2026.12.6](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.6) - 2026-12-29
 
