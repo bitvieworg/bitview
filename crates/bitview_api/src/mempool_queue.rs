@@ -177,7 +177,8 @@ pub struct MempoolQueueBlock {
     pub face: String,
 
     /// How old the oldest address is that they signed for at the payment they stand at: 0 in no block yet, then 1 for the
-    /// last 6 blocks, 2 for 144, 3 for 4,320, 4 for 52,560, 5 for 262,800, 6 before. 4 for keys without an address.
+    /// last 6 blocks, 2 for 144, 3 for 4,320, 4 for 52,560, 5 for 262,800, 6 before. 4 for keys without an address. 7 if it
+    /// can't be read: `coins` may be too few then.
     #[serde(skip_serializing_if = "zeros")]
     pub age: Vec<u8>,
 

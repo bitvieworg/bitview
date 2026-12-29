@@ -6,6 +6,7 @@
 
 use std::{
     collections::VecDeque,
+    fmt::Display,
     sync::{Arc, OnceLock, mpsc::sync_channel},
     thread,
     time::{Duration, Instant},
@@ -34,11 +35,12 @@ const AGAIN: Duration = Duration::from_millis(100);
 /// Begins each version of the piles behind the seventh block, and alone asks for them from nothing.
 const BEHIND: &str = "behind";
 
-/// What the chain knows, read beside its writer. Each answer is of the chain at one tip, or none.
+/// What the chain knows, read beside its writer. Each answer is of the chain at one tip, or none while it stands at another
+/// or is being written.
 pub trait Chain {
     fn tip(&self) -> Option<(Height, BlockHash)>;
     /// The age of an address ([`bitview_api::MempoolQueueBlock::age`]) and how many coins it holds, at `tip`.
-    fn address(&self, tip: &BlockHash, address: &AddressBytes) -> Option<(u8, u32)>;
+    fn address(&self, tip: &BlockHash, address: &AddressBytes) -> Result<Option<(u8, u32)>, impl Display>;
 }
 
 /// Payments by their number in a table.

@@ -7,7 +7,8 @@ use std::{
 };
 
 use bitview_api::MempoolQueueStep;
-use bitview_primitives::{BlockHash, Height, VSize};
+use bitview_primitives::{AddressBytes, BlockHash, Height, OutputType, VSize};
+use tracing::warn;
 
 use super::{
     Chain, Payments, Queue, json,
@@ -22,6 +23,8 @@ const KEPT: usize = 60;
 const ASKED: usize = 3;
 /// The age of keys without an address: a grown-up's.
 const GROWN: u8 = 4;
+/// The age where the chain couldn't say it.
+const UNKNOWN: u8 = 7;
 
 /// What the last step left, of the queue or of the piles behind it.
 #[derive(Default)]
@@ -80,7 +83,7 @@ impl Told {
                 *at = n;
             }
             if table.people[who as usize].at == n && !self.said.contains_key(&address) {
-                let (age, coins) = chain.address(tip, &payment(n).address(signer))?;
+                let (age, coins) = hear(chain, tip, &payment(n).address(signer))?;
                 self.said.insert(address, Said { age, coins, tip: *tip });
             }
         }
@@ -121,11 +124,20 @@ impl Told {
             let Some(said) = self.said.get_mut(&address).filter(|said| said.tip != *tip) else { continue };
             any = true;
             let bytes = last.table.bags[n as usize].payment.address(signer);
-            let Some((age, coins)) = (Instant::now() < until).then(|| chain.address(tip, &bytes)).flatten() else { break };
+            let Some((age, coins)) = (Instant::now() < until).then(|| hear(chain, tip, &bytes)).flatten() else { break };
             *said = Said { age, coins, tip: *tip };
         }
         any
     }
+}
+
+/// The age and the coins of an address. One that can't be read holds nobody up: the log says so, and its age is told as not
+/// known until the chain is asked again, after the next block.
+fn hear(chain: &impl Chain, tip: &BlockHash, address: &AddressBytes) -> Option<(u8, u32)> {
+    chain.address(tip, address).unwrap_or_else(|error| {
+        warn!(%error, kind = %OutputType::from(address), "mempool queue: an address can't be read");
+        Some((UNKNOWN, 0))
+    })
 }
 
 /// How many payments wait behind the seventh block, and their size.

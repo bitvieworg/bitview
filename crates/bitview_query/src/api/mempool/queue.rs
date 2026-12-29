@@ -1,5 +1,7 @@
 //! What the queue's thread asks of the chain, and what its readers ask of it.
 
+use std::{fmt::Display, result::Result as StdResult};
+
 use bitview_api::{MempoolQueuePayment, NumberOrTxid};
 use bitview_mempool::{Chain, QueueSince};
 use bitview_primitives::{AddressBytes, BlockHash, Height, OutputType, TypeIndex};
@@ -66,7 +68,10 @@ impl Chain for Query {
     }
 
     // One at a time, so that the chain's writer, which waits for the same lock, waits for one at most.
-    fn address(&self, tip: &BlockHash, address: &AddressBytes) -> Option<(u8, u32)> {
-        self.age_and_coins(tip, address).ok()
+    fn address(&self, tip: &BlockHash, address: &AddressBytes) -> StdResult<Option<(u8, u32)>, impl Display> {
+        match self.age_and_coins(tip, address) {
+            Err(Error::StateUpdating(_)) => Ok(None),
+            answer => answer.map(Some),
+        }
     }
 }
