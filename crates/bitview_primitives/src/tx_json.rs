@@ -6,7 +6,7 @@
 use bitcoin::{Script, Witness};
 
 use crate::{
-    OutputType, RawPrevout, RawTx, RawWitness, SigOps32, Transaction, TxIn, TxIndex, TxOut,
+    OutputType, OutputTypeNormalized, RawPrevout, RawTx, RawWitness, SigOps32, Transaction, TxIn, TxIndex, TxOut,
     TxStatus, Txid,
     addr::write_address,
     bytes::{push_asm, push_hex, reversed_hex, write_hex},
@@ -338,7 +338,10 @@ fn write_txout_json(script: &Script, value: u64, out: &mut Vec<u8>) {
         None => push_asm(script, out),
     }
     out.extend_from_slice(b"\",\"scriptpubkey_type\":\"");
-    out.extend_from_slice(output_type.normalized().as_str().as_bytes());
+    // Esplora's word goes by the first byte: whatever follows OP_RETURN, the output can never be spent, and readers
+    // tell that by this word. Our own type is Core's, which calls one whose pushes don't parse nonstandard.
+    let word = if script.is_op_return() { OutputTypeNormalized::OpReturn } else { output_type.normalized() };
+    out.extend_from_slice(word.as_str().as_bytes());
     out.push(b'"');
     // As Esplora, P2PK has no address here; the pubkey hex stands for one only in the address
     // endpoints.

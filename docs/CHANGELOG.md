@@ -61,6 +61,8 @@ All notable changes to Bitview will be documented in this file.
   the code `state_updating`, as `/api/fees/now` already was: `/api/v1/fees/recommended`, `/precise` and `/mempool-blocks`,
   and `/api/fee-estimates`. They went on giving the last rates they had, however old. The first two do as mempool.space's.
   `/api/fees/now` no longer stops for a block that takes over five minutes to index, nor at once when the node restarts.
+- `scriptpubkey_type` is `op_return` for any output whose script opens with OP_RETURN, as Esplora and mempool.space have it.
+  One whose data doesn't parse, as in an early Rootstock tag, was `unknown`, though it can never be spent either.
 
 ### MCP
 
