@@ -24,8 +24,8 @@ export const POSTERS = {
   pendulum: { came: "2026-10-29T10:41Z", made: "a ball on a cord drawing in sand, for a mood that swings between fear and hope", see: { tall: [0.08, 0, 0.9, 0.63], broad: [0.21, 0, 0.82, 0.76] }, ink: "pale" },
   bedrock: { came: "2026-10-02T19:42Z", made: "page", see: { tall: [0.02, 0.14, 0.82, 0.45] } },
   explorer: { came: "2026-11-04T20:41Z", made: REMAKE, see: { tall: [0.15, 0.2, 0.7, 0.52] } },
-  // (Not its wide one in its own row: that is 126 KB.)
-  tide: { came: "2026-12-25T20:57Z", made: "page", see: { tall: [0.35, 0.2, 0.65, 0.66] }, ink: "day", news: { see: { wide: [0.1, 0.2, 0.85, 0.62] } } },
+  // (Its stones, the orange one among them, down to the fine gravel: the open water over them may go. Not its wide one in its own row: that is 126 KB.)
+  tide: { came: "2026-12-25T20:57Z", made: "page", see: { tall: [0.28, 0.33, 0.65, 0.6] }, ink: "day", news: { see: { wide: [0.1, 0.24, 0.85, 0.56] } } },
   size: { came: "2026-12-24T10:10Z", made: REMAKE, see: { tall: [0.03, 0, 0.95, 0.71], square: [0.28, 0, 0.71, 0.5] }, ink: "day" },
   rate: { came: "2026-12-01T20:37Z", made: REMAKE, see: { tall: [0.037, 0.055, 0.962, 0.457] } },
   stack: { came: "2026-10-23T16:11Z", made: "a stack of pancakes, for savings that pile up week by week", see: { tall: [0.03, 0.13, 0.97, 0.68], square: [0.19, 0.04, 0.81, 0.6], broad: [0.44, 0.19, 0.93, 0.82] } },
