@@ -21,6 +21,8 @@ All notable changes to Bitview will be documented in this file.
   33.8% off, and sounded doubtful. Several years' prices also name the worst of those years, and other figures made with
   the price, which can rest on older ones as what holders paid does, the worst since 2015. The API's tables, rankings and
   address histories say the same.
+- `/mcp` gives one short command for the Claude Code plugin, `claude plugin install bitview`: it's in the directory that
+  Claude Code comes with. Installs from this repository keep working.
 
 ### Website
 
