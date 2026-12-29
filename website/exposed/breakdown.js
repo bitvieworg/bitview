@@ -3,7 +3,7 @@ import { createChart, Levels } from "../modules/bitview-charts/index.js";
 import { Ends } from "../modules/bitview-charts/ends.js";
 import { BrokenBars } from "../modules/bitview-charts/broken.js";
 import { PointsAxis } from "../modules/bitview-charts/points.js";
-import { NAMES, label, addressBreakdown, description, atBlock } from "./data.js";
+import { NAMES, label, addressBreakdown, atBlock } from "./data.js";
 
 // The address breakdown (GET /api/address/breakdown) read once, held as one dense table, and summed along any of its
 // cuts: kind x exposed or hidden x the year last active x balance row, in BTC and in addresses; and the Exposed page's
@@ -93,8 +93,7 @@ export async function read() {
 
 /**
  * The section's notes, written in the page with their room kept (#notes): what the breakdown and the API serve put in
- * their places. Their figures are the API's to keep: the rule is the exposed supply's own description, and bare
- * multisig's bitcoin is its series at the breakdown's block.
+ * their places. Bare multisig's bitcoin is its series at the breakdown's block.
  * @param {Breakdown} breakdown
  */
 async function notes(breakdown) {
@@ -105,19 +104,11 @@ async function notes(breakdown) {
   };
   if (breakdown.zero) say("zeroes", ` The ${number(breakdown.zero)} addresses holding only zero-value outputs count with the smallest balances.`);
   else document.getElementById("zeroes")?.remove();
-  /** A note's served part; one that didn't load says so in its place. @param {string} what @param {Promise<string>} part */
-  const served = (what, part) => part.catch((/** @type {Error} */ error) => (console.error(error), `${what} didn't load: ${error.message}.`));
-  await Promise.all([
-    served("The counting rule", description("exposed_address_supply").then((described) => {
-      const said = /Counted per address\b.*?at block [\d,]+\./.exec(described);
-      if (!said) throw new Error("the description of exposed_address_supply no longer states it");
-      return said[0];
-    })).then((rule) => say("rule", rule)),
-    served("Bare multisig's bitcoin", atBlock("p2ms_supply", breakdown.height).then((held) => {
-      if (typeof held !== "number") throw new Error(`p2ms_supply at block ${breakdown.height} is ${held}`);
-      return `Its ${coins(held)} are counted in the total only.`;
-    })).then((multisig) => say("multisig", multisig)),
-  ]);
+  // (One that didn't load says so in its place.)
+  await atBlock("p2ms_supply", breakdown.height).then((held) => {
+    if (typeof held !== "number") throw new Error(`p2ms_supply at block ${breakdown.height} is ${held}`);
+    return `Its ${coins(held)} are counted in the total only.`;
+  }).catch((/** @type {Error} */ error) => (console.error(error), `Bare multisig's bitcoin didn't load: ${error.message}.`)).then((multisig) => say("multisig", multisig));
 }
 
 const whole = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });

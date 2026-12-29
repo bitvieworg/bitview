@@ -54,6 +54,7 @@
     <link rel="modulepreload" href="/exposed/story.js" />
     <link rel="modulepreload" href="/exposed/breakdown.js" />
     <link rel="modulepreload" href="/modules/bitview-charts/annotations.js" />
+    <link rel="modulepreload" href="/modules/bitview-charts/readable.js" />
     <link rel="modulepreload" href="/modules/bitview-charts/points.js" />
     <link rel="modulepreload" href="/modules/bitview-charts/timeline.js" />
     <link rel="modulepreload" href="/modules/bitview-charts/controller.js" />
@@ -475,9 +476,9 @@
       h1 { margin: 0; color: var(--ink); font: 600 17px/1 var(--unbounded); }
       /* (When the page's total is of: the date and time in UTC, then the block.) */
       #block { margin: 0; color: var(--soft); font-size: 12px; line-height: 1; white-space: nowrap; }
-      /* (Sized to its column, so the unit never wraps under the figure: 7,181,668 BTC runs about 6.5 of its em.) */
+      /* (Sized to its column, so the unit never runs past it: 5,433,036 BTC is 7.3 of its em.) */
       .lede { container-type: inline-size; }
-      .big { margin: 12px 0 0; color: var(--ink); font: 600 clamp(32px, min(9.6vw, 14.5cqi), 76px)/1 var(--unbounded); letter-spacing: -0.03em; white-space: nowrap; }
+      .big { margin: 12px 0 0; color: var(--ink); font: 600 clamp(32px, min(9.6vw, 13.6cqi), 76px)/1 var(--unbounded); letter-spacing: -0.03em; white-space: nowrap; }
       .big small { font-size: 0.4em; letter-spacing: 0; }
       .share { margin: 8px 0 0; color: var(--text); font-size: 14px; line-height: 1.35; max-width: 38em; text-wrap: balance; }
       /* (Its sentence lands with the data: on a phone it takes two lines, kept for it.) */
@@ -663,10 +664,15 @@
       /* Under the chart: what exposed and hidden mean, and the links down. */
       .after { max-width: 40em; margin-top: 18px; color: var(--text); font-size: 15px; }
       .after p { margin: 10px 0 0; }
-      .copy { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; background: color-mix(in oklab, var(--ink) 5%, var(--paper)); font-size: 13px; }
-      .copy span { flex: 1; min-width: 0; }
-      /* (As wide as its longest word, "Copy failed", from the start: a word that swaps in never rewraps the quote beside it.) */
-      .copy button { flex: none; min-width: 8em; min-height: 44px; padding: 0 16px; border: 0; border-radius: 8px; background: none; box-shadow: inset 0 0 0 1px var(--rule); color: var(--ink); font: 600 14px Inter, "Inter Fallback", system-ui, sans-serif; cursor: pointer; }
+      .cite { max-width: 34em; margin: 14px 0 0; color: var(--ink); font-size: 17px; line-height: 1.5; overflow-wrap: anywhere; }
+      .take { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+      /* (As wide as its longest word, "Copy failed", from the start: a word that swaps in never moves the button beside it.) */
+      .take button { min-width: 8em; min-height: 44px; padding: 0 18px; border: 0; border-radius: 8px; background: none; box-shadow: inset 0 0 0 1px var(--soft); color: var(--ink); font: 600 15px Inter, "Inter Fallback", system-ui, sans-serif; cursor: pointer; }
+      .take button:disabled { color: var(--soft); cursor: default; }
+      /* (Its longest is its name, "Save the chart".) */
+      #save { min-width: 9.5em; }
+      /* (Empty, it takes no room; never hidden, or a screen reader isn't told what comes in it.) */
+      #unsaved:empty { margin: 0; }
       /* A question a section: its name over a rule, the answer under it in the headline's type, then plain words. The
          sections it holds keep their own smaller names. */
       :is(.story > h2, #balsec .say > h2) { margin-top: 56px; padding-top: 12px; border-top: 2px solid var(--ink); color: var(--ink); font-size: 16px; line-height: 1.3; text-wrap: balance; }
@@ -1138,6 +1144,15 @@
       .step .what { margin: 2px 0 0; color: var(--text); font-size: 13px; line-height: 1.45; }
       .step h4 small a { color: inherit; }
       #method .note { max-width: 40em; }
+      #method .plain { color: var(--text); font-size: 15px; max-width: 34em; }
+      /* (A block a row: who counted under its day, then the two counts and what they are apart.) */
+      table.others { width: 100%; max-width: 40rem; margin-top: 14px; border-collapse: collapse; color: var(--ink); font-size: 13px; line-height: 1.45; font-variant-numeric: tabular-nums;
+        :is(th, td) { padding: 9px 0 9px 14px; border-bottom: 1px solid var(--rule); text-align: end; vertical-align: top; white-space: nowrap; }
+        :is(th, td):first-child { padding-left: 0; text-align: start; }
+        th { padding-block: 0 6px; border-bottom-color: var(--ink); color: var(--soft); font-weight: 500; }
+        b, small { display: block; } b { font-weight: 600; } small { color: var(--soft); font-size: 12px; } }
+      @media (min-width: 900px) { table.others { font-size: 15px; } }
+      @media (width < 375px) { table.others { font-size: 12px; :is(th, td) { padding-left: 8px; } } }
       #method .note b { color: var(--ink); font-weight: 600; }
       #method h3 { margin-top: 32px; }
       @media (min-width: 900px) {
@@ -1261,7 +1276,7 @@
         const newKey = () => String(Math.random()), keyInState = !store || !nav;
         // The page's sections, in its order, each at base + its name + "/" (home.mjs reads them from the page), and the
         // names they had once, by the old one ("" for the page itself).
-        const base = "/exposed/", names = ["growing-or-shrinking","what-moved-it","age-and-size","kinds","holdings","big-holders","kinds-over-time","never-spent","idle","oldest-coins","wakes","wake-blocks","flows","moved-coins","first-spends","arriving-exposed","addresses","post-quantum","today","my-coins","taproot","what-to-do","when","one-machine","while-it-moves","price","freeze","catch","should-it-freeze","satoshi","satoshis-blocks","fixing","moving","articles-differ","how-its-counted"], were = new Map([["atk","one-machine"],["bal","age-and-size"],["counted","how-its-counted"],["debate","should-it-freeze"],["figs","today"],["mine","my-coins"],["moves","while-it-moves"],["never","never-spent"],["numbers","articles-differ"],["oldest","oldest-coins"],["pace","growing-or-shrinking"],["pqh","post-quantum"],["tellh","satoshis-blocks"],["todo","what-to-do"],["turn","flows"],["where","moved-coins"],["why","what-moved-it"]]), ownHash = false;
+        const base = "/exposed/", names = ["growing-or-shrinking","what-moved-it","age-and-size","kinds","holdings","big-holders","kinds-over-time","never-spent","idle","oldest-coins","wakes","wake-blocks","flows","moved-coins","first-spends","arriving-exposed","addresses","post-quantum","today","my-coins","taproot","what-to-do","when","one-machine","while-it-moves","price","freeze","catch","should-it-freeze","satoshi","satoshis-blocks","fixing","moving","articles-differ","quote","how-its-counted"], were = new Map([["atk","one-machine"],["bal","age-and-size"],["counted","how-its-counted"],["debate","should-it-freeze"],["figs","today"],["mine","my-coins"],["moves","while-it-moves"],["never","never-spent"],["numbers","articles-differ"],["oldest","oldest-coins"],["pace","growing-or-shrinking"],["pqh","post-quantum"],["tellh","satoshis-blocks"],["todo","what-to-do"],["turn","flows"],["where","moved-coins"],["why","what-moved-it"]]), ownHash = false;
         // A hash the page doesn't own leaves the address while the page is still read, before the browser would scroll to
         // it on its own: one naming a section, or a name a section had (a link from before sections had addresses), for
         // the section's address; any other for the address alone, the page then going to the point it named itself.
@@ -1521,7 +1536,6 @@
           <p class="note"><b>Last active</b>: the year an address last spent, or was first paid if it never has. An address emptied and later paid counts from that payment. Being paid more doesn't move the year, so an address still being paid can show an old one.</p>
           <p class="note"><b>Holding</b>: what the address holds today.<span class="unsaid" id="zeroes"> The 782 addresses holding only zero-value outputs count with the smallest balances.</span></p>
           <p class="note"><b>Bare multisig</b> has no address, so it can't be sorted by kind, year or balance. <span class="unsaid" id="multisig">Its 64.6 BTC are counted in the total only.</span></p>
-          <p class="note unsaid" id="rule">Counted per address, not per key: an address whose key was made public by another address counts as hidden until it shows the key itself. Over all addresses, that left 2,832 BTC out of the exposed supply (0.04%) at block 979,786.</p>
         </div>
       </section>
 
@@ -1714,6 +1728,7 @@
           </ol></li>
           <li><a href="/exposed/moving/"><span class="q">Are people moving their coins?</span></a></li>
           <li><a href="/exposed/articles-differ/"><span class="q">Why do articles differ?</span></a></li>
+          <li><a href="/exposed/quote/"><span class="q">How do I quote it?</span></a></li>
         </ol>
         <p class="also"><a href="/exposed/growing-or-shrinking/">The charts ↑</a><a href="/exposed/how-its-counted/">How it's counted</a></p>
       </nav>
@@ -1928,15 +1943,47 @@
         <p class="live">Because they count different things, on different days.</p>
         <div class="room"><div class="held" id="stairs"></div><div class="held"><div class="hk"><span class="n" data-room="Pay to key alone"></span><span class="v" data-room="00.00M"></span><span class="split"></span></div><div class="hk"><span class="n" data-room="Add Taproot"></span><span class="v" data-room="00.00M"></span><span class="split"></span></div><div class="hk"><span class="n" data-room="Add bare multisig and every coin at an address that has spent"></span><span class="v" data-room="00.00M"></span><span class="split"></span></div></div></div>
         <p class="sub room"><span id="lately">&nbsp;</span><span data-room="It was 00.00M BTC a month ago, 00.00M a week ago and 00.00M now: an article's number depends on the day it was written."></span></p>
-        <p class="sub">To quote it:</p>
-        <p class="copy"><span class="room"><span id="copyline">&nbsp;</span><span data-room="“00,000,000 BTC (000% of all bitcoin) sat where its public key is on chain (addresses that have spent, Taproot, pay to key and bare multisig) at block 0,000,000, Sep 00, 0000, 00:00 UTC (Bitview).”"></span></span><button type="button" id="copy" disabled>Copy</button></p>
+      </section>
+
+      <section class="story" id="quote">
+        <h2>How do I quote it?</h2>
+        <p class="cite room"><span id="copyline">&nbsp;</span><span data-room="On September 00, 0000, 00.00 million bitcoin (00% of all) were exposed to a future quantum computer, because their public key or spending script is already on the blockchain. Source: Bitview, https://bitview.space/exposed/"></span></p>
+        <div class="take"><button type="button" id="copy" disabled>Copy</button><button type="button" id="save" disabled>Save the chart</button></div>
+        <p class="sub" id="unsaved" role="status"></p>
       </section>
 
       <div class="act" id="act4"><p></p><h2 id="how-its-counted">How it's counted</h2></div>
 
       <section class="story" id="method">
+      <h3 id="rule">The rule</h3>
+      <p class="note plain">A bitcoin counts as exposed once its own address has shown its public key, or the script that guards it, on the blockchain. Some kinds show it from the first payment (<a href="/exposed/taproot/">which&nbsp;↑</a>). The others show it when their address first spends, and from then on everything at that address counts. What can't be sorted counts as hidden, never as exposed.</p>
+      <!-- (As the code has it: OutputType in bitview_primitives, is_pubkey_exposed in bitview_plugin_addresses. The 2,832 BTC are of a
+           scan on Dec 12, 2026 of every key the chain had shown, for the key hash, script hash and SegWit key hash addresses.) -->
+      <div class="note"><p>Exactly:</p><ol>
+        <li>Pay to key and Taproot count once paid.</li>
+        <li>Key hash and script hash addresses, the SegWit ones too, count from their first spend, with everything they hold, whatever the script contains: a key a quantum computer could break, or none.</li>
+        <li>It goes by address, not by key. A key hash or script hash address that never spent, SegWit or not, stays hidden even when its key or script is public elsewhere: at another address or in another encoding, in a pay to key or multisig output, or on another chain. Keys shown elsewhere on Bitcoin's own chain would have added at least 2,832 BTC (0.04% of the exposed) at block 979,786, on Dec 12, 2026; that search left out SegWit script hash.</li>
+        <li>Bare multisig has no address and shows its keys at once, so it counts once paid: whole when each of its keys has a public key's first byte and length, not at all when one doesn't.</li>
+        <li>A pay to key output is told by its key's first byte and length, Taproot by the shape of its script. No key of any kind is checked against Bitcoin's curve.</li>
+        <li>Everything else counts as hidden; outputs of no known kind stand under “Other”.</li>
+        <li>All bitcoin means every coin but those Bitcoin Core drops as unspendable and the genesis block's 50 BTC: they are left out of both the count and the total.</li>
+      </ol></div>
+      <h3 id="others">Counted by others</h3>
+      <p class="note plain">Others read the blockchain themselves and count by nearly the same rule. On the same blocks, they and Bitview are less than 2 in 10,000 apart. ChainQuery counted the same fall in December 2026 (<a href="/exposed/growing-or-shrinking/">how&nbsp;it&nbsp;went&nbsp;↑</a>).</p>
+      <!-- (Each row is of one block and stays as it is: theirs as published, ours exposed_supply there, and in ChainQuery's rows
+           exposed_address_supply, which leaves out bare multisig as they do.) -->
+      <table class="others">
+        <thead><tr><th>In bitcoin</th><th>They count</th><th>Bitview</th><th>Apart</th></tr></thead>
+        <tbody>
+          <tr><td><b>Nov 30, 2026</b><a href="https://arxiv.org/abs/2612.26891">Kumar and Sahay</a><small>block 978,255</small></td><td>7,230,775</td><td>7,230,766</td><td>9</td></tr>
+          <tr><td><b>Dec 13, 2026</b><a href="https://delvingbitcoin.org/t/3834/15">ChainQuery</a><small>block 979,930</small></td><td>6,355,260</td><td>6,354,216</td><td>1,044</td></tr>
+          <tr><td><b>Dec 20, 2026</b><a href="https://delvingbitcoin.org/t/3834/15">ChainQuery</a><small>block 980,886</small></td><td>5,623,418</td><td>5,622,757</td><td>661</td></tr>
+          <tr><td><b>Dec 27, 2026</b><a href="https://delvingbitcoin.org/t/3834/35">ChainQuery</a><small>block 981,799</small></td><td>5,453,376</td><td>5,453,352</td><td>24</td></tr>
+        </tbody>
+      </table>
+      <p class="note">ChainQuery leaves out bare multisig, 51 to 58 BTC, so its rows stand beside Bitview's count without it. Project Eleven's count at block 980,116 (Dec 14, 2026) is within 0.007% of Bitview's, and Glassnode's three published figures, read on Dec 13, 2026, match it.</p>
+      <p class="note">One key can have several addresses, so a count by key instead of by address comes out a little higher: 0.08% to 0.12% in <a href="https://delvingbitcoin.org/t/3834/29">three published ones</a>. At block 981,048 over half of that is SegWit script hash, which the search in point 3 left out. Bitview made all these comparisons itself; none of the others has checked this page.</p>
       <h3>The words</h3>
-      <p class="note"><b class="x">Exposed</b>: some kinds show their key or script from the first payment, the others from the address's first spend (<a href="/exposed/taproot/">which ↑</a>). A script kind's coins count once their script shows, whether or not it holds a key a quantum computer could break. It's counted address by address, so an address whose key is public only because another address of the same key showed it counts as hidden. All bitcoin means the coins that can be spent: coins nobody can spend, the genesis block's 50 BTC among them, are left out of both the count and the total.</p>
       <p class="note"><b class="h">Hidden</b>: every other coin, all bitcoin less the exposed.</p>
       <p class="note"><b>Kinds of address</b>: Bitcoin has seven kinds of output that hold a key or a script; five have an address, and pay to key and bare multisig have none. Where this page counts addresses, each key paid by pay to key counts as one. This page calls each by a plain name and gives the short code (P2PKH and so on) that wallets and block explorers use. An address's first characters tell most of them apart: 1, 3, bc1q or bc1p.</p>
       <p class="note"><b>Last active</b>: as told <a href="/exposed/age-and-size/">under the age and size rulers</a>. It isn't the year the key was first shown.</p>
@@ -1947,7 +1994,7 @@
       <h3>Could ordinary computers break a key?</h3>
       <div class="note"><p><b>Not with today's computers.</b> The best published method needs about 300 billion billion billion billion steps for one key, and no shortcut is known.</p><p>What if one were found? A what-if, not a forecast, in two steps:</p><ol><li>Suppose a shortcut cut that to about a million billion billion steps (in cryptographers' terms, 80 bits of security).</li><li><span class="room"><span>Say each step costs as much as 30 of the guesses miners make to find a block. That's our own estimate, and it could be 3 times too high or too low. <span id="atkcostsay">&nbsp;</span></span><span><span data-room="Say each step costs as much as 30 of the guesses miners make to find a block. That's our own estimate, and it could be 3 times too high or too low. A key would then cost "></span><b data-room="000 BTC ($0.0M)"></b><span data-room=": breaking any address that holds more would pay, and those hold "></span><b data-room="00% to 00%"></b><span data-room=" of the exposed bitcoin."></span></span></span></li></ol><p class="room said"><span id="table86">&nbsp;</span><span data-room="Without a shortcut, there's one way to make each key cheaper: do much of the work once, in advance, and keep the results in a big table. Each key would then cost 00K BTC ($000M) at that price. But making the table costs more than breaking every exposed key one by one, so it wouldn't pay (Bernstein and Lange 2013)."></span></p><p>Breaking many keys is cheaper per key, because every Bitcoin key uses the same mathematical curve: after a thousand, the next costs about 1/56 of the first (Kuhn and Struik 2001).</p></div>
       <h3>The charts and lines</h3>
-      <p class="note">The top chart draws a point a week, each at the week's last block, so a peak inside a week doesn't show on it; a band is labelled when it holds at least 4% of all bitcoin and there's room, with its short code when its name doesn't fit; the key under the chart names every one. Two other trackers agree with this count: Project Eleven's at block 980,116 (Dec 14, 2026) is within 0.007% of ours, and Glassnode's three published figures, read on Dec 13, 2026, match ours.</p>
+      <p class="note">The top chart draws a point a week, each at the week's last block, so a peak inside a week doesn't show on it; a band is labelled when it holds at least 4% of all bitcoin and there's room, with its short code when its name doesn't fit; the key under the chart names every one.</p>
       <p class="note"><b>Is Bitcoin fixing it</b>: the post-quantum locks are scripts built on hash functions, which a quantum computer isn't known to break. QSB, PQB and Espresso's PQSB are three of them. Bitview finds them by the rule mempool.space uses (<a href="https://github.com/mempool/mempool/pull/7035">pull request 7035</a>) and counts a transaction if it made or spent one. Mempool.space's FAQ calls them “experimental research constructions”. BIP‑360 protects coins that sit still, but not a payment waiting for its block. BIP‑363's signatures protect that too, and are 9 to 90 times the size of today's. “In the software” is Bitcoin Core, which most of the network runs. Nine developers made post-quantum signatures <a href="https://delvingbitcoin.org/t/3166">their top priority</a> on Dec 3, 2026, and BIP‑363's authors include one of them; a version of its signatures runs on <a href="https://hashcover.org">SHRINCSnet</a>, a test network. BIP‑360 and BIP‑363 take no stance on coins nobody moves.</p>
       <p class="note"><b>Satoshi's coins</b>: the counter is the “extra nonce” in each block's first transaction, the one that pays the miner (the “coinbase”); Sergio Lerner named the miner “Patoshi”. The 4% left out is about 930 of the miner's blocks, which keeps out about 240 of other miners'. A block whose counter less its height matches one within 30 heights mined outside the pattern has been left out since December 2026. A few blocks of other miners may still be counted by mistake: about 2.5, by a test that disguises other miners' blocks as this miner's and counts how many get through. The chain shows a way of mining, not who mined.</p>
       <p class="note"><b>Do moved coins stay exposed</b>: everything that moved without reaching a hidden key counts as going to exposed. That includes fees and payments of no known kind, under 0.001% of what moved in 2026.</p>
@@ -1968,6 +2015,7 @@
         <li><a href="https://github.com/bitcoin/bips/blob/master/bip-0360.mediawiki">BIP‑360</a>, Pay-to-Merkle-Root (version 0.13.0); <a href="https://github.com/bitcoin/bips/blob/master/bip-0361.mediawiki">BIP‑361</a>, Post Quantum Migration and Legacy Signature Sunset; both as read on Dec 15, 2026, with <a href="https://github.com/bitcoin/bips/pull/2407">SHRINCS's BIP pull request</a> (its sizes from version 0.2.0). The developers' <a href="https://delvingbitcoin.org/t/3166">joint statement on post-quantum signature prioritization</a>, Dec 3, 2026; <a href="https://delvingbitcoin.org/t/3338">their design</a>, Dec 7, 2026, <a href="https://delvingbitcoin.org/t/3559">Hashcover</a>, Dec 11, 2026, <a href="https://delvingbitcoin.org/t/3789">Waystone</a>, their design's successor, Dec 17, 2026, and <a href="https://delvingbitcoin.org/t/3835">Hashstone</a>, Hashcover's, Dec 19, 2026, on Delving Bitcoin; Hashstone's <a href="https://gnusha.org/pi/bitcoindev/aysXmUJMDON9k32q@console/">post to the mailing list</a>, Dec 23, 2026, and <a href="https://hashcover.org">hashcover.org</a>.</li>
         <li>S. D. Lerner, “The Well Deserved Fortune of Satoshi Nakamoto”, 2013, and “The Return of the Deniers and the Revenge of Patoshi”, 2019, bitslog.com: the early-mining pattern.</li>
         <li>J. Lopp's list of the pattern's blocks, in jlopp/bitcoin-utils, and GPoet's count, in GPoet/patoshi-check (20,165 blocks and 1,008,252 BTC, as read on Dec 15, 2026), both on github.com: cross-checks for Bitview's own reading.</li>
+        <li>S. Kumar and M. Sahay, “Do Bitcoin Holders Move Quantum-Exposed Coins? Evidence from Key-Level Exposure and Flows, 2009–2026”, December 2026, <a href="https://arxiv.org/abs/2612.26891">arXiv:2612.26891</a>: their count by address. ChainQuery's counts, on Delving Bitcoin, December 2026: <a href="https://delvingbitcoin.org/t/3834/15">two blocks</a>, <a href="https://delvingbitcoin.org/t/3834/35">a third</a>, and the counts by key in the same thread.</li>
         <li>Project Eleven's published count of exposed bitcoin, at block 980,116 (mined Dec 14, 2026), and Glassnode's, as read on Dec 13, 2026.</li>
         <li>Everything else: data from Bitview's API, used as served or calculated from it, read at the block shown at the top. Each chart's Download data link gives its data.</li>
       </ul>
@@ -1987,6 +2035,7 @@
       import * as story from "/exposed/story.js";
       import * as breakdown from "/exposed/breakdown.js";
       import { Annotations } from "/modules/bitview-charts/annotations.js";
+      import { canvasReadable } from "/modules/bitview-charts/readable.js";
       import { PointsAxis } from "/modules/bitview-charts/points.js";
       const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
       /** Any CSS colour as the browser resolves it (a mix of the page's tokens), for canvas. @param {string} css */
@@ -2244,7 +2293,6 @@
       const told = (v) => (v >= 1e5 ? millions(v) : short(v));
       /** The top chart's unit: bitcoin, or a part of all bitcoin that week (the low then marked). @type {"btc" | "pct"} */
       let unit = "btc";
-      const inUnit = (/** @type {number} */ v, /** @type {number} */ i) => (unit === "pct" ? v / h.circulating[i] : v);
       yoursHeld = Object.fromEntries(Object.keys(STARTS).map((ks) => {
         const sum = (/** @type {Record<string, Float64Array>} */ of) => ks.split(" ").reduce((s, k) => s + of[k][last], 0), all = sum(h.whole), up = sum(h.exposed);
         return [ks, { all: told(all), up: told(up), down: told(all - up) }];
@@ -2279,17 +2327,17 @@
         t.reserve = (w) => after - rightBlank(w);
         return () => t.latest((t.width * (t.length - 1)) / (t.dataWidth - bleed));
       };
-      /** A waterline in #`box`, its horizon on #`sea`: exposed bitcoin kind by kind above the line and each hashed kind's
-       * hidden rest under it, in BTC. `off`: the bands switched off ("x" or "h", then the kind); `read`: the week a hand
-       * is on (null: none); `named`: whether a band's name is written on it, where it has room (its key names the
-       * rest).
-       * @param {{ box: string, sea: string, off: Set<string>, read: (i: number | null) => void, named: (id: string) => boolean }} of */
-      const waterline = ({ box: id, sea: seaId, off, read, named }) => {
+      /** A waterline in `box`, its horizon told on `around`: exposed bitcoin kind by kind above the line and each hashed
+       * kind's hidden rest under it, in BTC, or where `inShare` says so as a part of all bitcoin. `off`: the bands switched
+       * off ("x" or "h", then the kind); `read`: the week a hand is on (null: none); `named`: whether a band's name is
+       * written on it, where it has room (its key names the rest).
+       * @param {{ box: HTMLElement, around: HTMLElement, inShare: () => boolean, off: Set<string>, read: (i: number | null) => void, named: (id: string) => boolean }} of */
+      const waterline = ({ box, around, inShare, off, read, named }) => {
         /** @type {ReturnType<typeof createChart> | undefined} */
         let chart;
         /** @param {Record<string, string>} look */
         const draw = (look) => {
-          const box = $(id), H = box.clientHeight, at = kept(chart), room = 4;
+          const H = box.clientHeight, at = kept(chart), room = 4, pct = inShare();
           chart?.destroy(), box.replaceChildren();
           // What's on, stacked out from the line each way: a kind off leaves, the rest close up.
           const zero = new Float64Array(n);
@@ -2297,15 +2345,15 @@
             let foot = zero;
             return kinds.filter((k) => !off.has(side + k)).map((k) => {
               const v = seriesOf(side + k), from = foot;
-              return { k, from, to: (foot = Float64Array.from(from, (f, i) => f + sign * inUnit(v[i], i))), color: look[`${side}-${k}`] };
+              return { k, from, to: (foot = Float64Array.from(from, (f, i) => f + sign * (pct ? v[i] / h.circulating[i] : v[i]))), color: look[`${side}-${k}`] };
             });
           };
           const up = out(UP, "x", 1), down = out(DOWN, "h", -1);
-          const none = [...up, ...down].every((b) => b.to.every((v) => !v)), marked = unit === "pct" && up.length === UP.length;
-          read(null), $(seaId).classList.toggle("both", up.length > 0 && down.length > 0);
+          const none = [...up, ...down].every((b) => b.to.every((v) => !v)), marked = pct && up.length === UP.length;
+          read(null), around.classList.toggle("both", up.length > 0 && down.length > 0);
           const c = (chart = pageChart(box, look, { axis: wayWidth(), axisLeast: wayWidth() }));
           c.setTimes(Float64Array.from(h.date, (iso) => Date.parse(iso) / 1000));
-          const pane = c.addPane({ scale: { mode: "linear", top: (marked ? room + 22 : room) / H, bottom: 0, bounds: unit === "pct" ? [-1, 1] : undefined }, format: (v, step) => (none || (!v && !step) ? "" : unit === "pct" ? `${step ? Math.round(Math.abs(v) * 1e3) / 10 : Math.round(Math.abs(v) * 1e4) / 100}%` : compact(Math.abs(v))) });
+          const pane = c.addPane({ scale: { mode: "linear", top: (marked ? room + 22 : room) / H, bottom: 0, bounds: pct ? [-1, 1] : undefined }, format: (v, step) => (none || (!v && !step) ? "" : pct ? `${step ? Math.round(Math.abs(v) * 1e3) / 10 : Math.round(Math.abs(v) * 1e4) / 100}%` : compact(Math.abs(v))) });
           // The sea under the line, in the plot alone: the chart's ground is opaque (the library's), so a page wash beside it
           // would frame the plot as a pale box; the horizon alone runs past its edges.
           const sea = pane.addBand({ upper: zero, to: "foot", color: look.sea });
@@ -2318,7 +2366,7 @@
           // One scale both ways, fitted to what's on in the years on screen, from the zero line out. With both sides on, each
           // keeps the room of its name beside that line (.way-of), however little of it those years hold. Never finer than a
           // bitcoin, or than the hundredths of a percent its labels say: years with a speck of a kind read as nearly none.
-          const finest = unit === "pct" ? 0.001 : 1, least = up.length && down.length ? 20 / (H - room - 20) : 0, own = new Float64Array(2), ends = [hairlines[up.length - 1], hairlines.at(-1)];
+          const finest = pct ? 0.001 : 1, least = up.length && down.length ? 20 / (H - room - 20) : 0, own = new Float64Array(2), ends = [hairlines[up.length - 1], hairlines.at(-1)];
           sea.fit = (a, b, positive, out) => {
             own.fill(0);
             for (const edge of ends) edge?.extent(a, b, positive, own);
@@ -2331,10 +2379,11 @@
           // (The page's horizon and the sides' names on the chart's zero, in the frame that draws it: it moves with the years on
           // screen. On the device pixel zero lies in, so the line covers where the two colours blend.)
           let drawn = NaN;
-          const line = () => { const z = Math.floor(pane.scale.y(0) * devicePixelRatio) / devicePixelRatio; if (z !== drawn) horizon(seaId, (drawn = z)); };
+          const line = () => { const z = Math.floor(pane.scale.y(0) * devicePixelRatio) / devicePixelRatio; if (z !== drawn) around.style.setProperty("--line", `${(drawn = z)}px`); };
           c.onRange(line), c.onLayout(() => (pane.fit(c.time), line()));
           c.onCrosshair((index, _p, _y, input) => input && read(Number.isNaN(index) ? null : index));
           settle(c, "All years", edgeToEdge(c, box), at);
+          return c;
         };
         return { draw };
       };
@@ -2353,8 +2402,34 @@
         for (const o of $("herounit").querySelectorAll("button")) o.setAttribute("aria-pressed", String(o === b));
         top.draw(looks());
       });
-      const top = waterline({ box: "env", sea: "sea", off: heroOff, read: heroRead, named: (id) => seriesOf(id)[last] / supply >= 0.04 });
+      const top = waterline({ box: $("env"), around: $("sea"), inShare: () => unit === "pct", off: heroOff, read: heroRead, named: (id) => seriesOf(id)[last] / supply >= 0.04 });
       drawings.push(top.draw);
+      /** Off while a picture is made, so a second tap doesn't save a second file. @param {boolean} on */
+      const saving = (on) => Object.assign($("save"), { disabled: on, textContent: on ? "Saving…" : "Save the chart" });
+      // The picture to save: the same chart as the page opens it, whatever a hand has made of it since, and the news as the
+      // top tells it: the 30 days' change where it has a rank, else the amount alone.
+      $("save").onclick = async () => {
+        const say = (/** @type {string} */ what) => ($("unsaved").textContent = what), day = dated(y.block.time, true);
+        say("");
+        // (Checked in the tap itself: the browser asks the reader only then.)
+        if (!canvasReadable()) return say("A privacy setting in this browser keeps the picture from being saved. Allow it for this site and tap again, or take a screenshot of the top.");
+        saving(true);
+        try {
+          const { save } = await import("/exposed/save.js"), month = Math.abs(monthChange);
+          await save({
+            draw: (box, around) => waterline({ box, around, inShare: () => false, off: new Set(), read: () => {}, named: () => false }).draw(looks()),
+            colors: { ...looks(), exposed: resolved("exposed-ink"), hidden: resolved("hidden-ink") },
+            headline: [`${Math.round(shares[last] * 100)}% of all bitcoin is exposed`, "to a future quantum computer"],
+            line: `${story.million(exposed[last])} bitcoin${heroRank ? `, ${month >= 1e6 ? story.million(month) : btc.format(Math.round(month / 1e3) * 1e3)} ${monthChange < 0 ? "fewer" : "more"} than 30 days ago` : ""} · ${day}`,
+            name: `bitview-exposed-${new Date(y.block.time).toISOString().slice(0, 10)}.png`,
+          });
+        } catch (error) {
+          say(`The picture couldn't be made (${error instanceof Error ? error.message : error}). A screenshot of the top shows the same chart.`);
+        } finally {
+          saving(false);
+        }
+      };
+      saving(false);
       /** A move past its year's range, in words ("biggest rise in a year"); within it, none. @param {ReturnType<typeof ofYear>} m */
       const record = (m) => !m.unusual ? "" : m.now > m.high ? (m.now <= 0 ? "smallest fall in a year" : m.high < 0 ? "first rise in a year" : "biggest rise in a year")
         : m.now >= 0 ? "smallest rise in a year" : m.low > 0 ? "first fall in a year" : "biggest fall in a year";

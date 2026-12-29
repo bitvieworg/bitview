@@ -19,8 +19,7 @@
 // each: a series weighs 16 a day).
 // Who'd be first reads the exposed balances (about 30 KB), the hash price and how few addresses hold half; on-spend
 // the past year's running total (about 3,000). The address breakdown reads its route (about 300 KB), then, for its
-// notes, the exposed supply's description (about 1 KB) and bare multisig's supply at the breakdown's block (under
-// 100); a kind it picks, that kind's years last signed as all kinds' are read (about 160,000, once a kind).
+// notes, bare multisig's supply at the breakdown's block (under 100); a kind it picks, that kind's years last signed as all kinds' are read (about 160,000, once a kind).
 // The Satoshi section's (`pattern`): blocks 0 to 59,999, their counters in four reads (240,000 each: a counter weighs
 // 16 a block) and the list with their times in one (300,000: 1 and 4 a block), the list's coins at the latest block
 // (under 100) and what they moved over the past year, day by day (under 10,000).
@@ -134,8 +133,6 @@ const dayStarts = async (n, ids = []) => {
   if (more.some((g) => g.start !== start)) throw new Error(`exposed: ${ids}/day1 start on other days than first_height (${more.map((g) => g.start)}, ${start})`);
   return data.map((/** @type {number} */ height, i) => ({ height, date: iso(start + i), values: more.map((g) => g.data[i]) }));
 };
-/** A series' description, as the API serves it. @param {string} id */
-export const description = async (id) => /** @type {string} */ ((await get(id)).description);
 
 /** The kinds with an address, so a count of exposed addresses (bare multisig has none). */
 export const ADDRESSED = /** @type {const} */ (["p2pk", "p2tr", ...HASHED]);
