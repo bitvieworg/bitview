@@ -76,11 +76,11 @@ You can run all of bitview.space on your own Mac or Linux machine, beside your o
 | **Free disk** | About 260 GiB for Bitview, which keeps about 200 of it after the first sync, and 850 GiB for Bitcoin Core (December 2026). Both grow: [today's figures](https://bitview.space/self-host/). Keep 65 GB free after that: some upgrades need it for a few minutes. With less, the upgrade says what is missing and waits. |
 | **Time** | About half an hour for Bitview's first sync on a recent Mac [with a fast SSD](https://bitview.space/benchmarks/) |
 
-Install [Rust](https://rustup.rs), then build Bitview and start it (on Linux, install a C compiler and Git first: `sudo apt install build-essential git` on Debian or Ubuntu):
+Install [Rust](https://rustup.rs), then build Bitview and start it (on Linux, install a C compiler first: `sudo apt install build-essential` on Debian or Ubuntu):
 
 <!-- install -->
 ```bash
-rustup update && RUSTFLAGS="-C target-cpu=native" cargo install --locked bitviewd --tag v2026.12.6 --git https://github.com/bitvieworg/bitview
+rustup update && RUSTFLAGS="-C target-cpu=native" cargo install --locked bitviewd
 bitviewd
 ```
 <!-- /install -->

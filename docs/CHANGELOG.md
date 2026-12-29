@@ -94,6 +94,8 @@ All notable changes to Bitview will be documented in this file.
 - On a phone, swiping the Explorer's strip of blocks no longer makes the page wider than the screen. The strip stays
   where it was swiped to, and under a finger, while the page brings itself up to date. After a turn of the phone the
   open block is back in the middle of that strip, and the past week's chart has its new width at once.
+- The install command is `cargo install --locked bitviewd` again, from crates.io, and needs no Git. The one on `/dev/` now
+  also builds for your machine's own processor, as on `/self-host/`.
 
 ## [v2026.12.6](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.6) - 2026-12-29
 
