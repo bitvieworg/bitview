@@ -1,6 +1,6 @@
 # Bitview
 
-> Bitview is a free, open-source Bitcoin data server: on-chain metrics, blocks, mempool and mining data, with charts and an API, at bitview.space or beside your own Bitcoin Core node. 34529 on-chain time-series and 154 API operations.
+> See Bitcoin for yourself: free charts of price, fees, mining, holders and other on-chain data, an explorer for every block, transaction and address, and an open API, all open source, so you can run it yourself. 34529 on-chain time-series and 154 API operations.
 
 ## API
 

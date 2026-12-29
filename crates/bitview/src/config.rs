@@ -7,6 +7,7 @@ use bitview_server::{
     CdnCacheMode, DEFAULT_BIND, DEFAULT_MAX_UTXOS, DEFAULT_MAX_WEIGHT, Port, PublicUrl,
     ServerConfig, SiteUrl, build_version,
 };
+use bitview_catalog::SHORT;
 use bitview_error::{Error, IoAt, Result};
 use bitview_logger::log_to;
 use bitview_reader::Reader;
@@ -337,7 +338,7 @@ impl Config {
         let v = env!("CARGO_PKG_VERSION");
 
         println!("{} {}", bold(command), gray(v));
-        println!("Self-hosted Bitcoin data platform built on Bitview");
+        println!("{SHORT}");
         println!();
         println!("{}", bold("USAGE:"));
         println!(

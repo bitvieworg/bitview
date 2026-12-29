@@ -68,9 +68,9 @@ impl ClientOutputPaths {
 mod client_paths;
 mod constants;
 mod generators;
+mod hand_written;
 mod model;
 mod openapi;
-mod site_pages;
 #[cfg(test)]
 mod tests;
 mod topological;
@@ -80,7 +80,7 @@ pub use client_paths::*;
 pub use generators::write_if_changed;
 pub(crate) use generators::*;
 pub(crate) use openapi::*;
-pub use site_pages::fill_site_pages;
+pub use hand_written::{Field, fill_hand_written};
 pub use types::*;
 
 use constants::*;

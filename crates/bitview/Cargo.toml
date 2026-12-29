@@ -17,6 +17,7 @@ series = []
 
 [dependencies]
 bitview_alloc = { workspace = true }
+bitview_catalog = { workspace = true }
 bitview_exit = { workspace = true }
 bitview_plugin = { workspace = true }
 bitview_query = { workspace = true }

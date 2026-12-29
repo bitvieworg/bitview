@@ -3,6 +3,7 @@
 use std::net::Ipv6Addr;
 
 use axum::{Router, body::Bytes, routing::MethodRouter};
+use bitview_catalog::SHORT;
 use serde_json::{Value, json, to_vec};
 
 use super::{PATH, SUPPORTED_PROTOCOL_VERSIONS, page};
@@ -18,9 +19,6 @@ pub const ROUTE_ALIASES: &[RouteAlias] = &[RouteAlias {
     earlier: "/mcp/.well-known/ai-catalog.json",
     current: |uri| Some(uri.query().map_or_else(|| CATALOG_PATH.to_owned(), |query| format!("{CATALOG_PATH}?{query}"))),
 }];
-/// The server's one line, in its card and in the MCP Registry's server.json, which bindgen writes from it.
-pub const DESCRIPTION: &str =
-    "Bitcoin on-chain metrics (MVRV, realized price), blocks, mempool, fees and mining. Free, no API key.";
 
 /// The card at `/mcp/server-card` and the catalog naming it at the origin's `/.well-known/ai-catalog.json`.
 pub fn router(display_name: &str, site_url: &str, public_url: &str, logo_url: &str) -> Router {
@@ -29,7 +27,7 @@ pub fn router(display_name: &str, site_url: &str, public_url: &str, logo_url: &s
         "$schema": "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",
         "name": server_name(display_name, site_url),
         "title": display_name,
-        "description": DESCRIPTION,
+        "description": SHORT,
         "version": env!("CARGO_PKG_VERSION"),
         "websiteUrl": public_url,
         "icons": [{ "src": logo_url, "mimeType": "image/png", "sizes": ["512x512"] }],

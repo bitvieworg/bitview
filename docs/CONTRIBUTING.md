@@ -40,7 +40,8 @@ change to a price or to anything computed from one.
 | If you changed | Also |
 |---|---|
 | Anything a user can notice | Add a line to [the changelog](./CHANGELOG.md), under Unreleased. A public name of a crate that goes is named there, with what replaces it |
-| A series, a route or an answer's fields | Run `cargo bindgen` and commit what it rewrites: the clients, the command line, the assistants' guides. Never edit those files by hand; the list is `GENERATED_OUTPUTS` in [`bindgen.rs`](../crates/bitview_devtools/src/bin/bindgen.rs) |
+| A series, a route or an answer's fields | Run `cargo bindgen` and commit what it rewrites: the clients, the command line, the assistants' guides. Never edit those files by hand; the lists are `GENERATED_OUTPUTS` and `HAND_WRITTEN` (filled in place) in [`bindgen.rs`](../crates/bitview_devtools/src/bin/bindgen.rs) |
+| What Bitview says it is | Edit [`description.rs`](../crates/bitview_catalog/src/description.rs), run `cargo bindgen` and commit what it rewrites: Home, About's heading and the READMEs and manifests among them. About's share card shows the heading: `bun scripts/home.mjs --pictures --only about` |
 | What an answer holds | Check [how long it may be cached](../crates/bitview_server/README.md#caching): one declared settled stays in a CDN until the next release. If an assistant's tool gives that answer, update its description in [`designed.rs`](../crates/bitview_server/src/mcp/designed.rs) by hand |
 | What a plugin stores, or how it computes it | Raise the version its `import` gives that series, so that old data is computed again. The version in `STORAGE` (`lib.rs`) does it for the whole plugin |
 
