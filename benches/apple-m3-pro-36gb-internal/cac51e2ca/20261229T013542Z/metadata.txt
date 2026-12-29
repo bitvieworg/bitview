@@ -23,4 +23,4 @@ data_path=/Users/mbp/.bitview.noindex
 cache_budget=134217728
 locked=true
 model=MacBook Pro
-beside=page preview servers and the T3 app, nearly idle; no restart before (up 6 days), file cache emptied
+beside=A few small web servers and a coding app stayed open, nearly idle. The Mac wasn't restarted before this run; its file cache was emptied instead

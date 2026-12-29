@@ -239,6 +239,8 @@ function factsOf(info, folder) {
         : (number("rayon_threads") ?? Infinity) < number("parallelism")
           ? `rayon pool of ${number("rayon_threads")} threads on ${number("parallelism")} CPUs`
           : null,
+    // What else ran beside a counted run, or was unlike the others, in a sentence for the page; absent: nothing.
+    beside: said("beside"),
   };
 }
 /** A capacity recording (metadata.txt and capacity.csv, a load driver's). */
@@ -328,7 +330,7 @@ function shownRun(r, drawn, { releases, committed }) {
   const h = r.host;
   return {
     label: r.label, revision: r.revision, version: r.dirty ? null : releases.get(r.revision) ?? null, committed_at: committed.get(r.revision) ?? null, dirty: r.dirty, started_at: r.started_at, build: r.build, profile: r.profile,
-    left_out: r.left_out, locked: r.locked, resumed: r.resumed, status: r.status, silent_payments: r.silent_payments,
+    left_out: r.left_out, ...(r.beside && { beside: r.beside }), locked: r.locked, resumed: r.resumed, status: r.status, silent_payments: r.silent_payments,
     host: { model: h.model, cpu: h.cpu, ram_bytes: h.ram_bytes, cores: h.cores, storage: h.storage?.split(" ")[0] ?? null },
     chain_height: r.chain_height, tip: r.tip, indexed: r.indexed && [r.indexed[0], tenth(r.indexed[1])],
     duration_s: r.duration_s, indexingEnd_s: tenth(r.indexingEnd_s), years: r.years, cycles: r.cycles,
