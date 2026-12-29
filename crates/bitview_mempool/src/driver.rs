@@ -174,6 +174,7 @@ impl Mempool {
             .tick(&self.state, observed.min_fee, observed.incremental_fee, &observed.modified_fees);
         if coherent {
             self.observed_at = Some(observed_at);
+            self.read_only.load().heard.store(Some(Arc::new(observed_at)));
             let now = Timestamp::now();
             if now.saturating_sub(*self.observed_time) > GAP {
                 self.state.followed_since = now;

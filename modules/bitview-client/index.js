@@ -9627,7 +9627,7 @@ class BitviewClient extends BitviewClientBase {
   VERSION = "v2026.12.6";
 
   /** The client's content stamp: the SHA-256 of `core.js`, then this file with this value empty, so any other byte of either changes it. */
-  static HASH = "4fb2a2966284ac5a18fa58f0253730f36d0c12db9017b094a058e11b6380345d";
+  static HASH = "5731cd41d17148e0352a045ae5788ed668a7858ef8f982a0e0d3b30e3c30cde7";
 
   INDEXES = /** @type {const} */ ([
     "minute10",
@@ -12749,6 +12749,8 @@ class BitviewClient extends BitviewClientBase {
    *
    * The next blocks as they'd be mined from the transactions waiting now, each with its size, transaction count and fees. Up to eight are projected, as mempool.space does. Every block, block 0 the next, is packed much as Bitcoin Core packs a block (whole CPFP chunks by feerate, in dependency order, within Core's default weight and sigop budgets), ranked by the node's signed modified fees (including `prioritisetransaction`), with paid fees in the statistics. One thing differs from Core: a large transaction, or group of linked ones, that just misses takes the place of the last smaller ones when it pays more than they do together. The last block holds whatever is left: more than a block when the mempool is busy. `GET /api/mempool-blocks/{index}` serves each with its transactions, except such a last one.
    *
+   * Once the server's Bitcoin node hasn't given its mempool for 5 minutes, the answer is a 503 with the code `state_updating` rather than old rates. That can last: `node_silent_since` of `GET /api/server/sync` says whether the node is silent, and since when.
+   *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-mempool-blocks-fees)*
    *
    * Endpoint: `GET /api/v1/fees/mempool-blocks`
@@ -12768,6 +12770,8 @@ class BitviewClient extends BitviewClientBase {
    * Recommended fees
    *
    * The fee rate to pay for a transaction to confirm in the next block, within half an hour or within an hour, in whole sat/vB (satoshis per virtual byte). `economyFee` is for one that can wait, and `minimumFee` is the lowest rate the mempool takes, rounded up to a whole sat/vB, so at least 1. `hourFee` is no promise of an hour: it is worked out from the middle rates of the next three projected blocks, and is lower when they aren't full. When the third block's middle rate is under `minimumFee`, it is `minimumFee`, so it can be 1 here and 1.6 in `GET /api/v1/fees/precise`, whose `minimumFee` can be far under 1. From 19 November to 17 December 2026 it was enough for a block within the hour 82.8% of the time.
+   *
+   * Once the server's Bitcoin node hasn't given its mempool for 5 minutes, the answer is a 503 with the code `state_updating` rather than old rates. That can last: `node_silent_since` of `GET /api/server/sync` says whether the node is silent, and since when.
    *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-recommended-fees)*
    *
@@ -12789,6 +12793,8 @@ class BitviewClient extends BitviewClientBase {
    *
    * The fee rate to pay for a transaction to confirm in the next block, within half an hour or within an hour, in sat/vB (satoshis per virtual byte) to three decimals. The fields are those of `GET /api/v1/fees/recommended`, but, as mempool.space does it, `fastestFee` has 0.5 sat/vB added and is at least 1, and `halfHourFee` has 0.25 added and is at least 0.5; the others can be under 1 sat/vB. `hourFee` is no promise of an hour: it is worked out from the middle rates of the next three projected blocks, and is lower when they aren't full. From 19 November to 17 December 2026 it was enough for a block within the hour 70.6% of the time; the one of `GET /api/v1/fees/recommended`, never under 1 and most often the higher of the two, 82.8%.
    *
+   * Once the server's Bitcoin node hasn't given its mempool for 5 minutes, the answer is a 503 with the code `state_updating` rather than old rates. That can last: `node_silent_since` of `GET /api/server/sync` says whether the node is silent, and since when.
+   *
    * *[Mempool.space docs](https://mempool.space/docs/api/rest#get-recommended-fees-precise)*
    *
    * Endpoint: `GET /api/v1/fees/precise`
@@ -12808,6 +12814,8 @@ class BitviewClient extends BitviewClientBase {
    * Fee estimates by blocks to wait
    *
    * The fee rate to pay, in sat/vB (satoshis per virtual byte), by how many blocks a payment can wait: 1 to 25, 144 (about a day), 504 (about three and a half days) and 1008 (about a week). None of them is a promise. The form is Esplora's, for wallets and libraries written for it. The rates are those of `GET /api/v1/fees/precise`, shared out over the blocks: 1 and 2 are its `fastestFee`, 3 to 5 its `halfHourFee`, 6 to 25 its `hourFee`, 144 and 504 its `economyFee`, 1008 its `minimumFee`. A far target is no forecast: it says what is low now, down to the least the mempool takes, and can be too little if fees rise while the payment waits. `GET /api/fees/now` has prices of its own, and says how often those were enough.
+   *
+   * Once the server's Bitcoin node hasn't given its mempool for 5 minutes, the answer is a 503 with the code `state_updating` rather than old rates. That can last: `node_silent_since` of `GET /api/server/sync` says whether the node is silent, and since when.
    *
    * *[Esplora docs](https://github.com/Blockstream/esplora/blob/master/API.md#get-fee-estimates)*
    *
@@ -12837,7 +12845,9 @@ class BitviewClient extends BitviewClientBase {
    *
    * `minutes` is a range, `early` to `late`, then the `likely` time. It is given for the next three blocks only (`block` 0 to 2), and null there too when the range would be over 6 hours wide. If it is null on the first row, no time can be told for now: the server hasn't followed the mempool for the whole of the last hour, because it has just started or its node stopped answering for a while. `late` is a stricter mark than `within_hour`: a row at that price can say over 60 minutes. `GET /api/tx/{txid}/progress` says how often such times were right and where they are weakest.
    *
-   * For the moment between a new block and the mempool following it, the answer is a 503 with the code `state_updating`: ask again a second later. It is the same while a node just started loads its mempool, and once the server's node hasn't answered for 5 minutes, which can last: `node_silent_since` of `GET /api/server/sync` says whether the node is silent, and since when.
+   * For the moment between a new block and the mempool following it, the answer is a 503 with the code `state_updating`: ask again a second later. It is the same until a server just started has its first mempool.
+   *
+   * Once the server's Bitcoin node hasn't given its mempool for 5 minutes, the answer is a 503 with the code `state_updating` rather than old rates. That can last: `node_silent_since` of `GET /api/server/sync` says whether the node is silent, and since when.
    *
    * Endpoint: `GET /api/fees/now`
    * @param {object} [options]

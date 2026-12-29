@@ -11,7 +11,6 @@
 
 use std::{collections::HashMap, path::PathBuf, sync::Arc, time::Instant};
 
-use arc_swap::ArcSwap;
 use bitview_exit::Exit;
 use bitview_rpc::Client;
 use bitview_primitives::{MempoolEntryInfo, Timestamp, Txid};
@@ -108,14 +107,13 @@ pub struct Mempool {
 
 impl Mempool {
     pub fn new(client: &Client) -> Self {
-        let first = ReadOnlyState::default();
         Self {
             client: client.clone(),
             state: State::default(),
             rebuilder: Rebuilder::default(),
             read_only: ReadOnlyMempool {
-                observed: first.observed.clone(),
-                current: Arc::new(ArcSwap::from_pointee(first)),
+                observed: Arc::default(),
+                current: Arc::default(),
                 audits: Arc::default(),
                 queue: Arc::default(),
                 queue_behind: Arc::default(),

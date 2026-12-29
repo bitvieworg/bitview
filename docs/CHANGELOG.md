@@ -57,6 +57,10 @@ All notable changes to Bitview will be documented in this file.
 - `GET /api/fee-estimates`: the fee rate to pay by how many blocks a payment can wait (1 to 25, 144, 504, 1008), in
   Esplora's form, so wallets and libraries written for Esplora find it. The rates are those of
   `/api/v1/fees/precise`, shared out over the targets.
+- Once the server's node hasn't given its mempool for five minutes, every answer that says what to pay now is a 503 with
+  the code `state_updating`, as `/api/fees/now` already was: `/api/v1/fees/recommended`, `/precise` and `/mempool-blocks`,
+  and `/api/fee-estimates`. They went on giving the last rates they had, however old. The first two do as mempool.space's.
+  `/api/fees/now` no longer stops for a block that takes over five minutes to index, nor at once when the node restarts.
 
 ### MCP
 

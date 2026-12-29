@@ -3,28 +3,37 @@ use bitview_api::{FeeEstimates, PreciseRecommendedFees, RateNow};
 use bitview_primitives::{FeeRate, Timestamp};
 
 use super::progress::{NEAR, crowd, minutes};
-use crate::{JsonBody, PendingView, ReadOnlyState, json, snapshot::BlockStats};
+use crate::{JsonBody, PendingView, ReadOnlyState, json, snapshot::{BlockStats, Snapshot}};
 
 /// The size of the payment [`ReadOnlyState::rates_now`] is worked out for (vB): it spends one coin and
 /// makes two.
 const SIZE: f64 = 140.0;
 
 impl ReadOnlyState {
+    /// The projection, for an answer that says what to pay now: `StateUpdating` before the first one, and once the
+    /// node has given no pool for five minutes ([`Self::followed`]), as rates of then say nothing of now.
+    fn projection_now(&self) -> Result<&Snapshot> {
+        let snapshot = self.snapshot();
+        snapshot.ensure_projection()?;
+        if !self.followed() {
+            return Err(Error::updating());
+        }
+        Ok(snapshot)
+    }
+
     /// mempool.space's whole-sat/vB recommendations (`/api/v1/fees/recommended`), as JSON.
     pub fn fees_json(&self) -> Result<JsonBody> {
-        self.snapshot().fees_json()
+        Ok(self.projection_now()?.fees_json())
     }
 
     /// mempool.space's precise recommendations (`/api/v1/fees/precise`).
     pub fn precise_fees(&self) -> Result<PreciseRecommendedFees> {
-        let snapshot = self.snapshot();
-        snapshot.ensure_projection()?;
-        Ok(snapshot.fees.precise.clone())
+        Ok(self.projection_now()?.fees.precise.clone())
     }
 
     /// [`Self::precise_fees`] as JSON.
     pub fn precise_fees_json(&self) -> Result<JsonBody> {
-        self.snapshot().precise_fees_json()
+        Ok(self.projection_now()?.precise_fees_json())
     }
 
     /// [`Self::precise_fees`] by Esplora's confirmation targets (`/api/fee-estimates`), as JSON.
@@ -34,8 +43,8 @@ impl ReadOnlyState {
 
     /// What a payment made now would get at each fee rate: [`Self::outlook`]'s place and time, but
     /// behind all who pay the same, not half of them. `lows` as there. `StateUpdating` when `view`
-    /// settles anything (a newer block took part of the line), and once the node hasn't answered for
-    /// five minutes ([`Self::followed`]): a price of then says nothing of now.
+    /// settles anything (a newer block took part of the line), and once the node has given no pool for
+    /// five minutes ([`Self::followed`]).
     pub fn rates_now(
         &self,
         view: &PendingView,
@@ -84,13 +93,11 @@ impl ReadOnlyState {
     }
 
     pub fn block_stats(&self) -> Result<Vec<BlockStats>> {
-        let snapshot = self.snapshot();
-        snapshot.ensure_projection()?;
-        Ok(snapshot.block_stats.clone())
+        Ok(self.projection_now()?.block_stats.clone())
     }
 
     /// Every projected block's stats (`/api/v1/fees/mempool-blocks`), as JSON.
     pub fn mempool_blocks_json(&self) -> Result<JsonBody> {
-        self.snapshot().blocks_json()
+        Ok(self.projection_now()?.blocks_json())
     }
 }

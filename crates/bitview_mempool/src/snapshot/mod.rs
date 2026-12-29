@@ -160,34 +160,28 @@ impl Snapshot {
     }
 
     /// mempool.space's `/api/v1/fees/recommended` body.
-    pub(crate) fn fees_json(&self) -> Result<JsonBody> {
-        self.ensure_projection()?;
-        Ok(self
-            .fees_json
+    pub(crate) fn fees_json(&self) -> JsonBody {
+        self.fees_json
             .get_or_init(|| json::body(&self.fees.whole))
-            .clone())
+            .clone()
     }
 
     /// mempool.space's `/api/v1/fees/precise` body.
-    pub(crate) fn precise_fees_json(&self) -> Result<JsonBody> {
-        self.ensure_projection()?;
-        Ok(self
-            .precise_fees_json
+    pub(crate) fn precise_fees_json(&self) -> JsonBody {
+        self.precise_fees_json
             .get_or_init(|| json::body(&self.fees.precise))
-            .clone())
+            .clone()
     }
 
     /// mempool.space's `/api/v1/fees/mempool-blocks` body.
-    pub(crate) fn blocks_json(&self) -> Result<JsonBody> {
-        self.ensure_projection()?;
-        Ok(self
-            .blocks_json
+    pub(crate) fn blocks_json(&self) -> JsonBody {
+        self.blocks_json
             .get_or_init(|| {
                 let blocks: Vec<MempoolBlock> =
                     self.block_stats.iter().map(MempoolBlock::from).collect();
                 json::body(&blocks)
             })
-            .clone())
+            .clone()
     }
 
     /// Freeze the served blocks' bodies (block 0 first), each with its digests, before
