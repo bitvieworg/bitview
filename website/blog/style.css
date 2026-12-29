@@ -196,7 +196,8 @@ figure.chart figcaption { order: -1; margin: 0 0 2px; font-size: 15px; line-heig
 /* A picture that opens a part, over its heading: to a phone's edges, elsewhere as wide as the text; where there's room for both,
    beside its words, whole in the window: from the screen's left edge on a tablet, in a column as wide as the two on a laptop. */
 .picture { position: relative; }
-.picture img { display: block; width: 100%; height: auto; }
+.picture :is(img, canvas) { display: block; width: 100%; height: auto; }
+.picture canvas { aspect-ratio: 4 / 5; }
 .part.lead + .part.pictured { margin-top: 28px; }
 .part:not(.lead) + .part.pictured:has(> h2) { margin-top: 64px; padding-top: 0; border: 0; }
 .part + .part.pictured > h2 { margin-top: 24px; }
@@ -214,11 +215,13 @@ figure.chart figcaption { order: -1; margin: 0 0 2px; font-size: 15px; line-heig
 }
 @media (600px <= width < 1080px) { .page .picture { margin-left: calc(-1 * var(--left)); } }
 @media (width >= 1080px) { .page:has(.pictured) { --beside: min(440px, var(--tall)); --between: 60px; } }
-/* A still of the post's film, pressed anywhere, opens the film on X. Its sign hangs from the lower edge, clear of the picture's own words. */
-.picture > a::before { content: ""; position: absolute; right: 16px; bottom: -24px; width: 48px; height: 48px; border-radius: 50%; border: 3px solid var(--ground); background: var(--ink); }
-.picture > a::after { content: ""; position: absolute; right: 31px; bottom: -8px; width: 15px; height: 16px; background: var(--ground); clip-path: polygon(8% 0, 100% 50%, 8% 100%); }
+/* A still of the post's film, pressed anywhere, opens the film on X; a film the page draws itself plays, its sign gone while it does. The sign hangs from the lower edge, clear of the picture's own words. */
+.picture > :is(a, button)::before { content: ""; position: absolute; right: 16px; bottom: -24px; width: 48px; height: 48px; border-radius: 50%; border: 3px solid var(--ground); background: var(--ink); }
+.picture > :is(a, button)::after { content: ""; position: absolute; right: 31px; bottom: -8px; width: 15px; height: 16px; background: var(--ground); clip-path: polygon(8% 0, 100% 50%, 8% 100%); }
 .picture > a { display: block; }
-.picture > a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.picture > button { position: absolute; inset: 0; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
+.picture[data-plays] > button::before, .picture[data-plays] > button::after { opacity: 0; }
+.picture > :is(a, button):focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 
 /* The way in to what a part tells of. */
 .words .go { display: flex; flex-wrap: wrap; gap: 0 24px; margin-top: 8px; font-weight: 600; }
