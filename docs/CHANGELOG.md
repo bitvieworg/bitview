@@ -10,6 +10,9 @@ All notable changes to Bitview will be documented in this file.
 
 ### Website
 
+- On the blog: the first day with a million Bitcoin transactions, December 28, 2026, and how many of them carried Runes. A post can
+  now hold a table, a still that opens its film on X, and a chart of one series less another.
+- Hold a finger or the mouse on any of the blog's charts, and each line says its value on that day.
 - Home opens with nine apps in turn, two more than before: Size and Distribution, each with a night picture of its own, the
   orange under a lamp and the mountain in lit lines. The arrows at the sides can be read on every picture.
 - On Settled, the small heap in front is drawn to scale: as wide as what the last block added, and after each new trillion,
