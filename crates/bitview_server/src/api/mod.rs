@@ -16,7 +16,7 @@ use serde_json::Value;
 
 use super::AppState;
 use crate::{
-    Error, error::changes_hint, extended::TransformResponseExtended, former_routes, params::Empty,
+    Error, error::changes_hint, extended::TransformResponseExtended, former_names, former_routes, params::Empty,
     request_state::RequestState,
 };
 
@@ -110,6 +110,16 @@ impl ApiRoutes for ApiRouter<AppState> {
         .fold(router, |router, add| add(router));
         #[cfg(feature = "full-api")]
         let router = oracle::add_routes(router);
+        // Where programs look for the document when nobody told them.
+        let router = ["/.well-known/openapi.json", "/api/openapi.json", "/api/v1/openapi.json"]
+            .into_iter()
+            .fold(router, |router, guess| router.route(guess, get(|| async { Redirect::permanent("/openapi.json") })));
+        // Any method, as below. (The audit's own route further down says more than the record.)
+        let router = (former_names::gone_addresses().into_iter())
+            .filter(|(was, _)| was != GONE_AUDIT)
+            .fold(router, |router, (was, said)| {
+                router.route(&was, any(move || { let said = said.clone(); async { Error::not_found(said) } }))
+            });
 
         router
             .api_route(
@@ -155,13 +165,9 @@ impl ApiRoutes for ApiRouter<AppState> {
                     },
                 ),
             )
-            .route(
-                "/.well-known/openapi.json",
-                get(|| async { Redirect::permanent("/openapi.json") }),
-            )
             // Any method, as below. Its caller, v2026.12's `bitviewd-sync`, reads a 404 as an audit it can skip.
             .route(
-                "/api/server/audit/{hash}",
+                GONE_AUDIT,
                 any(|| async {
                     Error::new(
                         StatusCode::GONE,
@@ -188,6 +194,8 @@ impl ApiRoutes for ApiRouter<AppState> {
             })
     }
 }
+
+const GONE_AUDIT: &str = "/api/server/audit/{hash}";
 
 async fn unknown(uri: Uri, RequestState(state): RequestState) -> Error {
     let Some(address) = former_routes::instead(&uri) else {

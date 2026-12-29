@@ -85,7 +85,8 @@ impl Coinbase {
     /// `tags_push` is either a direct push length (`<= 0x4b`) or
     /// `OP_PUSHDATA1 (0x4c)` followed by a length byte. `tags_bytes` is
     /// split on `0x0F` and each segment is sanitized to ASCII alphanumeric
-    /// plus space.
+    /// plus space. An empty one keeps its place, as in mempool.space's answer:
+    /// the second is the miner.
     ///
     /// Any structural mismatch (truncation, missing fields) returns `None`.
     /// `OP_PUSHDATA2`/`OP_PUSHDATA4` are not handled: OCEAN's tag lists fit in 255 bytes.
@@ -117,7 +118,7 @@ impl Coinbase {
         }
 
         let tag_bytes = &scriptsig[tag_start..tag_start + tags_len];
-        let names: Vec<String> = tag_bytes
+        let names = tag_bytes
             .split(|&b| b == 0x0f)
             .map(|seg| {
                 seg.iter()
@@ -125,10 +126,8 @@ impl Coinbase {
                     .map(|&b| b as char)
                     .collect::<String>()
             })
-            .filter(|s| !s.trim().is_empty())
             .collect();
-
-        if names.is_empty() { None } else { Some(names) }
+        Some(names)
     }
 
     /// Whether the scriptsig's tag after the height reads `Sv2/pool/miner/` (either name may be

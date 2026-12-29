@@ -17,7 +17,7 @@ use axum::{
 use bitview_primitives::Index;
 use bitview_query::{Error as QueryError, FormerIs, FormerSeries};
 
-use crate::canonical_url::{canonical, linked};
+use crate::{canonical_url::{canonical, linked}, former_routes::ROUTE_ALIASES};
 
 /// The query parameters v0.11 and v0.12 also read under another name in `/api/{area}/`, with the
 /// name read now; a parameter renamed later adds its former name here.
@@ -105,6 +105,28 @@ pub fn by_index(error: QueryError, name: &str, index: Index) -> QueryError {
         }
         (error, _) => error,
     }
+}
+
+/// The addresses the record holds as gone, each with what its 404 says to ask now. Those of a route alias aren't here: they
+/// answer, or say what to ask by the request's own values.
+pub fn gone_addresses() -> Vec<(String, String)> {
+    let answered = |was: &str| ROUTE_ALIASES.iter().any(|alias| was.starts_with(alias.earlier.trim_end_matches("/{*rest}")));
+    (bitview_website::former_names().lines())
+        .filter_map(|line| {
+            let mut columns = line.split('\t');
+            let (was, now, note) = (columns.next()?, columns.next()?, columns.nth(3)?);
+            if !was.starts_with('/') || was == now || answered(was) {
+                return None;
+            }
+            let ask = match (now, note) {
+                ("-", "") => return None,
+                ("-", note) => note.to_owned(),
+                (now, "") => now.to_owned(),
+                (now, note) => format!("{now} ({note})"),
+            };
+            Some((was.to_owned(), format!("This URL is gone. Instead: {ask}")))
+        })
+        .collect()
 }
 
 /// On a refused request, the address it was read as: its error quotes it (`json_error`), since the

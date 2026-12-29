@@ -41,7 +41,6 @@ impl ReadOnlyMempool {
 /// constructs this under one chain pin, without calling Core.
 pub struct MinedBlock {
     pub hash: BlockHash,
-    pub parent: BlockHash,
     pub height: Height,
     pub timestamp: Timestamp,
     pub weight: Weight,
@@ -60,7 +59,8 @@ pub struct MinedTransaction {
 }
 
 impl Capture {
-    fn anchor(&self) -> BlockHash {
+    /// The tip the captured pool was read at: it expected the block mined on that one.
+    pub fn anchor(&self) -> BlockHash {
         self.state.tip().expect("a capture has a loaded pool")
     }
 
@@ -69,8 +69,8 @@ impl Capture {
         self.state.pool.as_ref().expect("a capture has a pool").txs.contains(txid)
     }
 
-    /// A later chain publication cannot supply a missing or differently anchored capture.
-    pub fn compare(self, block: &MinedBlock) -> Option<Audit> {
-        (self.anchor() == block.parent).then(|| compare::compare(&self, block))
+    /// `block` is the one mined on the capture's [anchor](Self::anchor).
+    pub fn compare(self, block: &MinedBlock) -> Audit {
+        compare::compare(&self, block)
     }
 }
