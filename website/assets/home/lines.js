@@ -13,7 +13,7 @@ import { percent as rounded } from "/distribution/shares.js";
 import { completed } from "/assets/days.js";
 import { usualFee } from "/assets/fee.js";
 import { COUNTRIES, countryOf } from "/assets/pools/places.js";
-import { trillions } from "/settled/words.js";
+import { dollars as worth, trillions } from "/settled/words.js";
 import { AGES } from "/patina/data.js";
 
 const whole = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }), usd = (/** @type {number} */ v, places = 0) => "$" + (places ? v.toFixed(places) : whole.format(v)), percent = (/** @type {number} */ part, places = 0) => (part * 100).toFixed(places) + "%";
@@ -70,10 +70,10 @@ export const LINES = {
     read: async () => { const far = Math.round(await price()) - Math.round(await day("bedrock_mobile_capital_floor_p95")); return [far < 0 ? "" : usd(far)]; } },
   pendulum: { asks: "Is the market fearful or hopeful?", says: (at) => `*${at}_ of 100_* for mood, ${at === 50 ? "halfway" : `closer to ${at < 50 ? "fear" : "hope"}`}`, read: async () => [Math.round(await day("mobile_pendulum_index"))] },
   explorer: { asks: "When will my payment go through?", says: (cost) => `*${cost.replace("under ", "_under _")}* to send a payment`, read: async () => { const [fees, p] = await Promise.all([json("/api/v1/fees/precise"), price()]), cost = usualFee(fees) * p; return [cost < 0.005 ? "under $0.01" : usd(cost, 2)]; } },
-  tide: { asks: "Which payments go through next?", says: (many) => `*${many}* payments waiting`, read: async () => [whole.format(sure((await json("/api/mempool")).count, "count"))] },
+  tide: { asks: "Which payments go through next?", says: (many) => `*${many}* bitcoin payment${many === "1" ? "" : "s"} waiting, and a new one can still go first`, read: async () => [whole.format(sure((await json("/api/mempool")).count, "count"))] },
   // (No figure to read: the picture is drawn to its price. $10 of a $49,583 bitcoin is one part in 4,958, a ball 17 times less wide: beside an orange of 8 cm, 4.7 mm. It stays a peppercorn from $30,000 a bitcoin, 5.6 mm, to $150,000, 3.2 mm; a pea is 8.)
   size: { asks: "How big is one bitcoin?", says: "If *$10* is a peppercorn, a bitcoin is an orange" },
-  oracle: { asks: "What is one bitcoin worth?", says: (p) => `*${p}* for one bitcoin`, read: async () => [usd(await price())] },
+  oracle: { asks: "What is one bitcoin worth?", says: (p) => `*${p}* for one bitcoin, read from payments alone`, read: async () => [usd(await price())] },
   // (Its board shows the figure: here it is only heard, home.css.)
   rate: { asks: "How much bitcoin is $100?", says: (much) => `*${much}* What $100 buys in bitcoin`, read: async () => [(100 / (await price())).toPrecision(3)] },
   // (The plan its page opens with, by the page's own reckoning and at its price, the day's, not the second's: who taps the figure finds it there.)
@@ -92,11 +92,13 @@ export const LINES = {
       const [[first, most], [second, less]] = [...blocks].sort((a, b) => b[1] - a[1]), brief = (/** @type {string} */ country) => (country === COUNTRIES.US ? "America" : country);
       return first === COUNTRIES.CN || first === COUNTRIES.US ? [percent(most / all), percent(less / all), brief(second), brief(first)] : null;
     } },
-  satoshi: { asks: "Did Satoshi leave a fortune?", says: (left) => `*${left}* bitcoin, likely Satoshi’s`, read: async () => [`${((await tip("patoshi_supply")) / 1e6).toFixed(2)}_ million_`] },
+  // (Unspent alone is counted, and the last of it was mined on 3 May 2010: "since 2010" stays true whatever moves.)
+  satoshi: { asks: "Did Satoshi leave a fortune?", says: (left) => `*${left.replace(/\s(.*)/, "_ $1_")}* in bitcoin, likely Satoshi’s, unspent since 2010`, read: async () => { const [left, p] = await Promise.all([tip("patoshi_supply"), price()]); return [worth(left * p)]; } },
   // (Never the total alone: most of it is change, or money going round.)
   // (Its two rows on top hold no more: "since 2009" stands on its cards alone.)
   settled: { asks: "How much has bitcoin settled?", tells: (all) => moved(all, ""), says: (all) => moved(all, " since 2009"), read: async () => [trillions(await tip("transfer_volume_cumulative_usd"))] },
-  hourglass: { asks: "How much bitcoin is still to come?", says: (part) => `*${part}* of all bitcoin is still to come`, read: async () => { const made = await day("circulating_supply"); return [percent(1 - made / (made + (await day("unmined_supply"))))]; } },
+  // (The last of it comes about 2140: "over 100 years" is right until 2039.)
+  hourglass: { asks: "How much bitcoin is still to come?", says: (part) => `*${part}* of bitcoin is still to come, and will take over 100 years`, read: async () => { const made = await day("circulating_supply"); return [percent(1 - made / (made + (await day("unmined_supply"))))]; } },
   calendar: { asks: "What did bitcoin cost on any day?", says: (p) => `*${p}* today. And on your last birthday?`, else: "Its price on your last birthday", today: true, read: async () => [usd(await price())] }, // (The live one: the last day's close is yesterday's until the day's first block.)
   // (April 26, 2016: 0.0001 bitcoin sent for a fee of 291.24. Long over: nothing to read.)
   oops: { asks: "What are the largest fees ever?", says: "*$136,257* paid to send 5 cents" },

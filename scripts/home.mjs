@@ -140,6 +140,7 @@ const ten = JSON.parse(readFileSync(join(REPO, "scripts", "home-top.json"), "utf
     if (!LINES[app]) missing.push(`lines.js: no line for ${app}`);
     else if (!asks(app).endsWith("?")) missing.push(`lines.js: ${app}'s question ("asks") is no question: "${asks(app)}"`);
     if (LINES[app]?.read && !(app in said)) missing.push(`lines.js: ${app}'s figures were never read: is ${SERVER} up?`);
+    if (!POSTERS[app].made) missing.push(`home-rows.mjs: ${app} doesn't say where its picture comes from (POSTERS, \`made: "page"\`, or why it was made apart)`);
     if (!existsSync(join(HOME, "titles", `${app}.svg`))) missing.push(`titles/${app}.svg: no such file`);
   }
   // When each came, held against the history: within a day of its page's first commit, whatever it was called then. A new look doesn't make an app new.

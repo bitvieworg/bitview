@@ -20,7 +20,7 @@ export const T = 1e12;
 const cut = (/** @type {number} */ v, /** @type {number} */ places) => (Math.floor(v * 10 ** places + 1e-6) / 10 ** places).toFixed(places);
 /** Never rounded up to a trillion that isn't there yet. (An amount and its word are never parted: a no-break space.) */
 export const trillions = (/** @type {number} */ v) => `$${cut(v / T, 2)}\u00a0trillion`;
-const dollars = (/** @type {number} */ v) => (v >= T ? trillions(v) : v >= 1e9 ? `$${Math.floor(v / 1e9)}\u00a0billion` : v >= 1e6 ? `$${Math.floor(v / 1e6)}\u00a0million` : `$${Math.round(v).toLocaleString("en-US")}`);
+export const dollars = (/** @type {number} */ v) => (v >= T ? trillions(v) : v >= 1e9 ? `$${Math.floor(v / 1e9)}\u00a0billion` : v >= 1e6 ? `$${Math.floor(v / 1e6)}\u00a0million` : `$${Math.round(v).toLocaleString("en-US")}`);
 const nth = (/** @type {number} */ n) => n + /** @type {Record<string, string>} */ ({ one: "st", two: "nd", few: "rd", other: "th" })[new Intl.PluralRules("en", { type: "ordinal" }).select(n)];
 /** How many heaps all bitcoin would make. @param {number} worth */
 const heaps = (worth) => { const n = worth / T; return n >= 0.9 && n <= 1.1 ? "about one heap" : `${Number(n.toFixed(1))}\u00a0${n < 1 ? "of a heap" : "heaps"}`; };

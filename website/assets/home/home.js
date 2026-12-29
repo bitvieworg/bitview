@@ -16,23 +16,24 @@ hero(big, under, reduced, first.promise);
 let above = true;
 new IntersectionObserver(([it]) => { above = it.isIntersecting; }).observe(under);
 
-// ── The sentences: read as one comes near, and anew every minute the page is seen. One that can't be read leaves the figure that stands ──
+// ── The sentences: read as one comes near, and anew every minute the page is seen. One that can't be read leaves the figure that stands, but for one that is true only now (`today` in lines.js): that goes ──
 
 /** Which were asked for, and when each has been said, or couldn't be. */
 const told = /** @type {Map<string, Promise<void>>} */ (new Map());
 const tell = (/** @type {string} */ app) => { told.set(app, say(app)); };
 async function say(/** @type {string} */ app) {
   try {
-    const { figures, sentence } = await import("./lines.js"); // (asked for with the first sentence: with its dozen modules it stood in the first picture's way)
-    const its = await figures(app), words = [false, true].map((top) => sentence(app, its, top));
+    const { LINES, figures, sentence } = await import("./lines.js"); // (asked for with the first sentence: with its dozen modules it stood in the first picture's way)
+    const its = await figures(app)?.catch((error) => { if (!LINES[app].today) throw error; unread(app, error); return null; }), words = [false, true].map((top) => sentence(app, its, top));
     for (const it of all(`[data-line="${app}"]`)) { const now = words[Number(it.matches(".show *"))]; if (it.innerHTML !== now) it.innerHTML = now; }
     got.set(app, its ?? null);
     for (const it of all(`[data-drawn="${app}"]`)) draw(it);
     for (const it of all(`[data-views][data-app="${app}"]`)) look(it);
     if (app === "rate") await flaps();
     if (app === "calendar") await squares();
-  } catch (error) { console.warn(`${app}: its figure couldn't be read`, error); }
+  } catch (error) { unread(app, error); }
 }
+const unread = (/** @type {string} */ app, /** @type {unknown} */ error) => console.warn(`${app}: its figure couldn't be read`, error);
 /** Rate's board shows what its caption says, whatever that is: the last known figure, the one the page was left with, a new one. */
 async function flaps() {
   const { show } = await import("./board.js"), figure = $('[data-line="rate"] b').textContent ?? "";
