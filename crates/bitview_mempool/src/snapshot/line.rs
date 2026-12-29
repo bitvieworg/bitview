@@ -5,7 +5,7 @@
 use std::cmp::Reverse;
 
 use bitview_api::{MempoolPosition, RateNow, TxBump};
-use bitview_primitives::{FeeRate, Sats, Timestamp, VSize, Weight};
+use bitview_primitives::{FeeRate, Sats, Timestamp, VSize, Weight, Weight32};
 use rustc_hash::FxHashMap;
 
 use super::{Snapshot, TxIndex, partition::MAX_WEIGHT};
@@ -36,6 +36,11 @@ impl Snapshot {
     /// Each waiting transaction's chunk rate, its size and when it came.
     pub(crate) fn waiting(&self) -> impl Iterator<Item = (FeeRate, VSize, Timestamp)> {
         self.waiting.iter().map(|tx| (tx.rate, tx.vsize, tx.came))
+    }
+
+    /// Each waiting transaction's chunk rate and its weight.
+    pub(crate) fn waiting_weights(&self) -> impl Iterator<Item = (FeeRate, Weight32)> {
+        self.waiting.iter().map(|tx| (tx.rate, tx.weight))
     }
 
     /// What a transaction pays and its size.

@@ -80,6 +80,12 @@ mined then reads vanished.
 Restored pending records are trusted while Core still lists their txids. A same-txid witness swap
 during downtime is accepted without refreshing the restored body.
 
+## The record of each minute
+
+`ReadOnlyMempool::keep_minutes`, run on a thread of its own, writes the pool's totals down once a minute:
+how many wait, what came in, the fees, the rate in the middle of the next block and how much waits at each
+level of rates. `src/minutes.rs` says the files' layout.
+
 ## Read API
 
 On a loaded `ReadOnlyState`:

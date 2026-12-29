@@ -19,9 +19,9 @@ const MAX_CAPTURE_AGE: Duration = Duration::from_secs(15);
 
 /// Owned pre-block publication and receipt clocks, retained across the chain update.
 pub struct Capture {
-    state: Arc<ReadOnlyState>,
+    pub(crate) state: Arc<ReadOnlyState>,
     pub age: Duration,
-    receipt: Timestamp,
+    pub(crate) receipt: Timestamp,
 }
 
 impl ReadOnlyMempool {
