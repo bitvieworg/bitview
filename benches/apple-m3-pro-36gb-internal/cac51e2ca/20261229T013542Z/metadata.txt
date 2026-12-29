@@ -1,0 +1,26 @@
+version=2026.12.5
+revision=cac51e2caacab7e3ea36f5a97275a447619540db
+dirty=false
+profile=release
+rustc=rustc 1.100.1 (20ddd0171 2026-11-25)
+rustflags=-C target-cpu=apple-m3
+target=aarch64-apple-darwin
+hostname=iBook.local
+cpu=Apple M3 Pro
+ram_bytes=38654705664
+storage=internal APPLE SSD AP2048Z
+blocks_storage=internal APPLE SSD AP2048Z
+data_volume=1523479142400/1995218165760
+blocks_volume=1523479142400/1995218165760
+internal_volume=1523479142400/1995218165760
+parallelism=12
+rayon_threads=12
+started_at_unix=1798508142
+chain_height=982087
+start=fresh
+blocks_path=/Users/mbp/Library/Application Support/Bitcoin/blocks
+data_path=/Users/mbp/.bitview.noindex
+cache_budget=134217728
+locked=true
+model=MacBook Pro
+beside=page preview servers and the T3 app, nearly idle; no restart before (up 6 days), file cache emptied
