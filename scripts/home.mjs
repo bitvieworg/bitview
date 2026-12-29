@@ -174,7 +174,6 @@ const ten = JSON.parse(readFileSync(join(REPO, "scripts", "home-top.json"), "utf
     if (!place.test(now)) throw new Error(`No ${place} in ${PAGE}: is it Home?`);
     now = now.replace(place, () => text);
   }
-  now = now.replace(/(<meta property="og:title" content=")[^"]*/, (_, tag) => tag + /<title>([^<]*)/.exec(now)?.[1]);
   if (now !== html) {
     if (check) problems.push("index.html isn't what Home's lists say now: run bun scripts/home.mjs");
     else (writeFileSync(PAGE, now), (html = now), console.log(`index.html written: ${APPS.length} apps`));

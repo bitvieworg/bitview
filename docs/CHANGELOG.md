@@ -8,6 +8,13 @@ All notable changes to Bitview will be documented in this file.
 
 ## Unreleased
 
+### Description
+
+- Bitview has one description everywhere: "See Bitcoin for yourself". Home, About, the API's and assistants' texts,
+  `bitviewd --help`, the READMEs and the packages say it from one place.
+- In Rust, `bitview_server::MCP_DESCRIPTION` is now `bitview_catalog::SHORT`, and `bitview_bindgen::fill_site_pages` is
+  `fill_hand_written`.
+
 ### API
 
 - The series of addresses by balance (`balance_…`) say what is in them: every address counts, nothing is filtered out, and

@@ -4,6 +4,7 @@ mod compact;
 
 use aide::openapi::{Contact, Info, License, OpenApi, Tag};
 use axum::body::Bytes;
+use bitview_catalog::SENTENCE;
 use serde_json::{Map, Value, to_value, to_vec};
 
 use crate::prepared_json::PreparedJson;
@@ -198,9 +199,7 @@ pub fn create_openapi(max_weight: usize, max_utxos: usize) -> OpenApi {
     let info = Info {
         title: "Bitview".to_string(),
         description: Some(
-            r#"Bitview is a free, open-source Bitcoin data server: on-chain metrics, blocks, mempool and mining data, with charts and an API, at bitview.space or beside your own Bitcoin Core node.
-
-API for querying Bitcoin blockchain data, mempool state, and on-chain series.
+            [SENTENCE, "\n\n", r#"API for querying Bitcoin blockchain data, mempool state, and on-chain series.
 
 ### Features
 
@@ -265,8 +264,8 @@ A request past one of these caps is refused with a 400, and `x-limits` (in this 
 ### Links
 
 - [GitHub](https://github.com/bitvieworg/bitview)
-- [Bitview Studio](https://bitview.space/studio/) - Charts of any series, built on this API"#
-                .to_string(),
+- [Bitview Studio](https://bitview.space/studio/) - Charts of any series, built on this API"#]
+                .concat(),
         ),
         // (The API's release, not the build's commit (/version's): the docs made from it stay as they are.)
         version: format!("v{}", env!("CARGO_PKG_VERSION")),

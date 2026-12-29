@@ -65,8 +65,6 @@ mod starting;
 mod state;
 
 pub use answer::CdnCacheMode;
-#[cfg(feature = "full-api")]
-pub use mcp::DESCRIPTION as MCP_DESCRIPTION;
 pub use api::ApiRoutes;
 pub use former_names::former_series;
 

@@ -1,5 +1,6 @@
 #![doc = include_str!("../README.md")]
 
+mod description;
 mod group;
 mod json_type;
 mod retired;
@@ -10,6 +11,7 @@ mod sheet;
 mod tree_branch;
 mod tree_node;
 
+pub use description::*;
 pub use group::*;
 pub use json_type::*;
 pub use retired::*;

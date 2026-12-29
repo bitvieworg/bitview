@@ -198,6 +198,7 @@ name = "bitview"
 version = "2026.12.6"
 dependencies = [
  "bitview_alloc",
+ "bitview_catalog",
  "bitview_error",
  "bitview_exit",
  "bitview_logger",

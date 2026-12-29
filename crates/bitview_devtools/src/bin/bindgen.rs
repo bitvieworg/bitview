@@ -8,11 +8,12 @@ use std::{
 };
 
 use aide::axum::ApiRouter;
-use bitview_bindgen::{ClientOutputPaths, fill_site_pages, generate_clients, write_if_changed};
+use bitview_bindgen::{ClientOutputPaths, Field, fill_hand_written, generate_clients, write_if_changed};
+use bitview_catalog::{LINE, SENTENCE, SHORT};
 use bitview_devtools::{catalog_faults, import, workspace_root};
 use bitview_plugin_pools::MEMBERS;
 use bitview_query::SeriesRegistry;
-use bitview_server::{ApiRoutes, DEFAULT_MAX_UTXOS, DEFAULT_MAX_WEIGHT, MCP_DESCRIPTION, finish_openapi};
+use bitview_server::{ApiRoutes, DEFAULT_MAX_UTXOS, DEFAULT_MAX_WEIGHT, finish_openapi};
 use serde_json::{json, to_string, to_string_pretty};
 
 #[cfg(unix)]
@@ -21,8 +22,31 @@ use std::os::unix::process::CommandExt;
 use std::process::exit;
 
 const SUPPORT_PAGE: &str = "website/support/index.html";
-/// Hand-written site pages with blocks bindgen fills.
-const SITE_PAGES: &[&str] = &[SUPPORT_PAGE];
+const HOME_PAGE: &str = "website/index.html";
+const ABOUT_PAGE: &str = "website/about/index.html";
+const WEB_MANIFEST: &str = "website/manifest.webmanifest";
+const DAEMON_CRATE: &str = "crates/bitviewd/Cargo.toml";
+const CLIENT_CRATE: &str = "crates/bitview_client/Cargo.toml";
+const CLI_CRATE: &str = "crates/bitview_cli/Cargo.toml";
+const PYTHON_PROJECT: &str = "packages/bitview_client/pyproject.toml";
+
+/// Hand-written files with fields or marked blocks bindgen fills.
+const HAND_WRITTEN: &[&str] = &[
+    SUPPORT_PAGE,
+    HOME_PAGE,
+    ABOUT_PAGE,
+    WEB_MANIFEST,
+    DAEMON_CRATE,
+    CLIENT_CRATE,
+    CLI_CRATE,
+    PYTHON_PROJECT,
+    "docs/README.md",
+    "modules/bitview-client/README.md",
+    "packages/bitview_client/README.md",
+    "crates/bitviewd/README.md",
+    "crates/bitview_client/README.md",
+    "crates/bitview_cli/README.md",
+];
 
 /// Which pools' blocks count under another pool, and from which heights, for the Miners page.
 const TEMPLATE_MEMBERS: &str = "website/miners/members.js";
@@ -31,14 +55,13 @@ const TEMPLATE_MEMBERS: &str = "website/miners/members.js";
 const MCP_LOGO: &str = "crates/bitview_server/mcp/logo.png";
 const PLUGIN_ICON: &str = "plugins/bitview/.claude-plugin/icon.png";
 
-/// Every generated file, relative to the workspace root (and to the check's output root).
+/// Every wholly generated file, relative to the workspace root (and to the check's output root).
 const GENERATED_OUTPUTS: &[&str] = &[
     "crates/bitview_server/mcp/server.json",
     "crates/bitview_client/src/generated.rs",
     "crates/bitview_cli/src/generated.rs",
     "modules/bitview-client/core.js",
     "modules/bitview-client/index.js",
-    SUPPORT_PAGE,
     TEMPLATE_MEMBERS,
     "packages/bitview_client/bitview_client/__init__.py",
     "website/llms.txt",
@@ -125,7 +148,7 @@ fn generate(check: bool, scope: OutputScope) -> Result<()> {
     let output_root = if check {
         let root = imported.dir.join("generated");
         // Generation only updates these committed files, so the check starts from them.
-        for path in SITE_PAGES {
+        for path in HAND_WRITTEN {
             let copy = root.join(path);
             fs::create_dir_all(copy.parent().unwrap())?;
             fs::copy(workspace_root.join(path), copy)?;
@@ -143,7 +166,7 @@ fn generate(check: bool, scope: OutputScope) -> Result<()> {
         &output_paths,
     )?;
     if matches!(scope, OutputScope::All) {
-        fill_site_pages(&SITE_PAGES.iter().map(|path| output_root.join(path)).collect::<Vec<_>>())?;
+        fill_hand_written(&HAND_WRITTEN.iter().map(|path| (output_root.join(path), fields(path))).collect::<Vec<_>>())?;
         generate_registry_manifest(&output_root)?;
         generate_template_members(&output_root)?;
         let icon = output_root.join(PLUGIN_ICON);
@@ -184,12 +207,35 @@ fn output_paths(root: &Path, scope: OutputScope) -> ClientOutputPaths {
         .llm_manifest(root.join("crates/bitview_server/mcp/manifest.json"))
 }
 
+/// The fields of a hand-written file that say what Bitview is; its marked blocks are found by their markers.
+fn fields(path: &str) -> Vec<Field> {
+    let field = |before, after, value: String| Field { before, after, value };
+    let quoted = |before, value| field(before, "\"", value);
+    let sentence = SENTENCE.to_owned();
+    match path {
+        HOME_PAGE => vec![
+            field("<title>", "</title>", format!("Bitview: {LINE}. Charts, explorer, API")),
+            quoted(r#"<meta name="description" content=""#, sentence.clone()),
+            quoted(r#"<meta property="og:title" content=""#, format!("Bitview: {LINE}")),
+            quoted(r#"<meta property="og:description" content=""#, sentence.clone()),
+            quoted(r#""name": "Bitview", "description": ""#, sentence),
+        ],
+        ABOUT_PAGE => vec![field("<h1>", "</h1>", format!("{LINE}."))],
+        WEB_MANIFEST => vec![quoted(r#""description": ""#, sentence)],
+        DAEMON_CRATE => vec![quoted("description = \"", sentence)],
+        CLIENT_CRATE => vec![quoted("description = \"", format!("Synchronous Rust client for Bitview. {sentence}"))],
+        CLI_CRATE => vec![quoted("description = \"", format!("Generated command-line client for Bitview. {sentence}"))],
+        PYTHON_PROJECT => vec![quoted("description = \"", format!("Python client for Bitview. {sentence} Formerly brk-client."))],
+        _ => Vec::new(),
+    }
+}
+
 fn generate_registry_manifest(root: &Path) -> Result<()> {
     let mut contents = to_string_pretty(&json!({
         "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
         "name": "space.bitview/bitview",
         "title": "Bitview",
-        "description": MCP_DESCRIPTION,
+        "description": SHORT,
         "version": env!("CARGO_PKG_VERSION"),
         "websiteUrl": "https://bitview.space/mcp",
         "icons": [{
@@ -240,6 +286,7 @@ fn generate_template_members(root: &Path) -> Result<()> {
 fn verify_outputs(generated_root: &Path, workspace_root: &Path, scope: OutputScope) -> Result<()> {
     let stale: Vec<&str> = GENERATED_OUTPUTS
         .iter()
+        .chain(HAND_WRITTEN)
         .copied()
         .filter(|path| matches!(scope, OutputScope::All) || path.ends_with(".rs"))
         .filter(|path| {
