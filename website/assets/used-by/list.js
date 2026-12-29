@@ -97,6 +97,16 @@
 //   prudens          no wordmark file (its header sets the name as text): https://prudens.money/favicon.svg (fetched
 //                    2026-12-29), a glowing light on a dark tile; dark is it as published, light the light alone, its
 //                    disc and rim drawn flat without tile or glow, so the wall's one colour keeps it
+//   onchainmind     its header's mark, https://onchainmind.io/_ocm/mark.png (fetched 2026-12-29, as all below), set to
+//                    56 px tall, its thin lines made three times as opaque so they hold at this size; reads on both
+//   trendonset      its header's mark, https://trendonset.net/favicon.svg, black bars on a yellow tile: dark is it as
+//                    published, light the bars alone, all in their black, so the wall's one colour keeps them
+//   trdesk          its header's inline SVG mark at https://trdesk.com/on-chain, without its name set as text; its
+//                    green reads on both
+//   perly           https://charts.perly.io/brand/perly-mark.svg, a pale pearl: dark is it as published, light its
+//                    disc flat in its rim's colour with the glint cut out, so the wall's one colour keeps it
+//   estrategiabitcoin  https://estrategiabitcoin.com.br/assets/marca/logo.png (its header's), set to 56 px tall: dark is
+//                    it as published, light its yellow and its white ₿ cut out, so the wall's shape keeps the flag
 //
 // No logo here: none fetched, or none that reads at this size. The wall sets those names in a line of their own, under the
 // logos.
@@ -124,6 +134,7 @@ export const USERS = [
   { name: "CriptoNoticias", url: "https://www.criptonoticias.com/", logo: "criptonoticias.png" },
   { name: "Newhedge", url: "https://newhedge.io/", logo: "newhedge.svg", dark: "newhedge-dark.svg", scale: 0.85 },
   { name: "Axel Adler Jr", url: "https://axeladlerjr.com/", logo: "axeladlerjr.svg", dark: "axeladlerjr-dark.svg", scale: 0.9 },
+  { name: "On-Chain Mind", url: "https://onchainmind.io/", logo: "onchainmind.png", mark: true, scale: 1.2 },
   { name: "Timechain Index", url: "https://timechainindex.com/" },
   { name: "Secret Satoshis", url: "https://secretsatoshis.com/" },
   { name: "Bitcoin Addict Thailand", url: "https://www.bitcoinaddict.com/", logo: "bitcoinaddict.png", dark: "bitcoinaddict-dark.png", scale: 1.35 },
@@ -165,6 +176,13 @@ export const USERS = [
   { name: "All Of These Words", url: "https://charts.allofthesewords.com/" },
   { name: "The Economic Node", url: "https://theeconomicnode.com/" },
   { name: "prudens.money", url: "https://prudens.money/", logo: "prudens.svg", dark: "prudens-dark.svg", mark: true },
+  { name: "TRdesk", url: "https://trdesk.com/", logo: "trdesk.svg", mark: true },
+  { name: "Perly Charts", url: "https://charts.perly.io/", logo: "perly.svg", dark: "perly-dark.svg", mark: true },
+  { name: "trendonset", url: "https://trendonset.net/en/", logo: "trendonset.svg", dark: "trendonset-dark.svg", mark: true },
+  { name: "Estratégia Bitcoin", url: "https://estrategiabitcoin.com.br/", logo: "estrategiabitcoin.png", dark: "estrategiabitcoin-dark.png", mark: true },
+  { name: "The Daily Ledger", url: "https://unclejim7.github.io/The-Daily-Ledger/" },
+  { name: "market-lab", url: "https://nilsonjacobcosta.github.io/market-lab/monitor/terminal-bitcoin/" },
+  { name: "Radar Bitcoin", url: "https://t.me/radar_bitcoin_br" },
   { name: "Ura Bot", url: "https://github.com/victorabarros/ura-bot" },
   { name: "analyst-weinstein", url: "https://github.com/dzianisv/skills/tree/HEAD/skills/analyst-weinstein" },
   { name: "kkdemian", url: "https://github.com/chuhemiao/portfolio" },
@@ -184,4 +202,6 @@ export const USERS = [
   { name: "MVRV Z-Score Dashboard", url: "https://github.com/timinguniq/mvrv" },
   { name: "KryptoSteuerTool", url: "https://github.com/MaximilianMueller2/KryptoSteuerTool" },
   { name: "bitcoin-workbench", url: "https://github.com/VincenzoImp/bitcoin-workbench" },
+  { name: "tradespace", url: "https://github.com/kygura/tradespace" },
+  { name: "The Orange Line", url: "https://github.com/TheOrangeLineBTC/TheOrangeLine" },
 ];
