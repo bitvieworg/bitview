@@ -95,8 +95,8 @@
 //   algotrade       its header's mark, https://algotrade.io/assets/logo-small.svg (fetched 2026-12-28); its colours read
 //                    on both
 //   prudens          no wordmark file (its header sets the name as text): https://prudens.money/favicon.svg (fetched
-//                    2026-12-29), a light on a dark tile; dark is it as published, light its darkness kept and its
-//                    light cut out, so the wall's shape keeps it
+//                    2026-12-29), a glowing light on a dark tile; dark is it as published, light the light alone, its
+//                    disc and rim drawn flat without tile or glow, so the wall's one colour keeps it
 //
 // No logo here: none fetched, or none that reads at this size. The wall sets those names in a line of their own, under the
 // logos.
