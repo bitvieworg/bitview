@@ -33,6 +33,10 @@ All notable changes to Bitview will be documented in this file.
   what they are worth today, and the salt is sharper in every picture.
 - Links to the old charts of the price (`/charts/market/price`) and of the days since its all-time high open those charts
   in Studio again, in place of an empty one.
+- The page “Any second now” is now called Soon, at `/soon/`. Old links to the page and its sections still work.
+- On Home, Soon now shows the sun from its own page, light by day and dark by night, with a ray for each minute since the
+  last Bitcoin block. The old picture was an eclipse with a short film. The preview of a shared link shows a real wait: the
+  40 minutes before block 981,483, on December 24, 2026.
 
 ## [v2026.12.6](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.6) - 2026-12-29
 

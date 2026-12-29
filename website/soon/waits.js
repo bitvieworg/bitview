@@ -2,6 +2,7 @@
 // The past year's waits between blocks, and how long this one has lasted.
 import { answered, json } from "/assets/read.js";
 
+/** The wait its share card shows, in minutes: the one for block 981,483, on Christmas Eve 2026, 40 min 14 s by the chain's own times. */ export const POSED = 2414 / 60;
 const YEAR = 365 * 86_400, ENOUGH = 57_000; // seconds; and more blocks than a year brings (52,000 or so)
 const TIMES = "series/timestamp/height"; // each block's own time, seconds
 let skew = 0; // how far the server's clock is ahead of this device's, ms: the wait is counted by the server's, whatever the phone thinks the time is

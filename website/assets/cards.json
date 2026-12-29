@@ -15,7 +15,7 @@
     "vintages": { "url": "/vintages/", "own": true },
     "size": { "url": "/size/", "own": true },
     "satoshi": { "url": "/satoshi/", "own": true },
-    "any-second-now": { "url": "/any-second-now/", "own": true },
+    "soon": { "url": "/soon/", "own": true },
     "patina": { "url": "/patina/", "own": true },
     "distribution": { "url": "/distribution/", "own": true },
     "lost": { "url": "/lost/", "own": true },
