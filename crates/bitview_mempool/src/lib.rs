@@ -38,7 +38,7 @@ pub use api::{
 };
 pub use chain_waker::ChainWaker;
 pub use json::JsonBody;
-pub use queue::{Chain, Queue, QueueSince};
+pub use queue::{Chain, Queue, QueueSince, Said};
 pub use read_only::ReadOnlyMempool;
 use snapshot::Snapshot;
 pub use state::ReadOnlyState;

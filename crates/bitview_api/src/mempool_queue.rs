@@ -62,8 +62,8 @@ pub struct MempoolQueueStep {
     #[serde(skip_serializing_if = "MempoolQueueChanges::is_empty")]
     pub at: MempoolQueueChanges,
 
-    /// The people whose `age` changed. After a block it and `coins` come a step later or two: the first tells them as they
-    /// were.
+    /// The people whose `age` changed. After a block with more to look up than fits in 4 seconds, some stay as they were for
+    /// a step or more, and their `coins` too.
     #[serde(skip_serializing_if = "MempoolQueueChanges::is_empty")]
     pub age: MempoolQueueChanges,
 

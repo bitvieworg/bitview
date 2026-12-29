@@ -1,17 +1,20 @@
 //! What a step leaves behind it, for the queue and for the piles alike: the next version, and how the people look.
 
 use std::{
-    collections::{HashMap, VecDeque},
+    collections::{HashMap, VecDeque, hash_map::Entry},
     sync::{Arc, OnceLock},
-    time::Instant,
 };
 
 use bitview_api::MempoolQueueStep;
-use bitview_primitives::{AddressBytes, BlockHash, Height, OutputType, VSize};
+use bitview_primitives::{BlockHash, Height, VSize};
+use rustc_hash::FxHashMap;
 use tracing::warn;
 
 use super::{
-    Chain, Payments, Queue, json,
+    Chain, Payments, Queue, Said,
+    asking::Asking,
+    json,
+    payment::Payment,
     signed::{Address, Signer},
     table::{BLOCKS, Table},
 };
@@ -23,23 +26,23 @@ const KEPT: usize = 60;
 const ASKED: usize = 3;
 /// The age of keys without an address: a grown-up's.
 const GROWN: u8 = 4;
-/// The age where the chain couldn't say it.
-const UNKNOWN: u8 = 7;
 
 /// What the last step left, of the queue or of the piles behind it.
 #[derive(Default)]
 pub struct Told {
     pub last: Option<Arc<Queue>>,
     /// What the chain said of each address in use.
-    pub said: HashMap<Address, Said>,
+    heard: HashMap<Address, Heard>,
+    /// The tip the chain was last asked at.
+    tip: BlockHash,
 }
 
-/// The age and the coins of an address at `tip`.
-#[derive(Clone, Copy)]
-pub struct Said {
-    age: u8,
-    coins: u32,
+struct Heard {
+    said: Said,
+    /// The tip it is true at.
     tip: BlockHash,
+    /// How many coins it still holds once all that waits is through, as of the last step that knew; none until it's told.
+    left: Option<u32>,
 }
 
 impl Told {
@@ -71,36 +74,61 @@ impl Told {
         queue
     }
 
-    /// Tells the table how its people look: how old the oldest address is that they signed for at the payment they stand
-    /// at, and how many coins theirs still hold once all that waits is through. What the chain said at an earlier tip will
-    /// do, as asking takes seconds after a block: [`Self::ask`] makes up for it.
-    pub fn look(&mut self, table: &mut Table, tip: &BlockHash, addrs: &AddrTracker, chain: &impl Chain) -> Option<()> {
-        let mut newest: HashMap<Address, u32> = HashMap::new();
-        for (n, who, signer, address) in signed(table) {
-            let payment = |n: u32| &table.bags[n as usize].payment;
-            let at = newest.entry(address).or_insert(n);
-            if payment(n).came() > payment(*at).came() {
-                *at = n;
+    /// Whether the chain said how each who signed `payment` looks; it's asked about the new and those a block may have
+    /// changed ([`Self::follow`]). A payment is told once it did, so that nobody is taken for somebody else. Where the time
+    /// is over, the new wait for a next step, and the others stay as they were told till then.
+    pub fn knows(&mut self, payment: &Payment, asking: &mut Asking<impl Chain>) -> bool {
+        payment.signers.iter().filter_map(|signer| Some((signer, signer.address?))).all(|(signer, address)| {
+            let known = self.heard.get(&address);
+            if known.is_some_and(|heard| heard.tip == asking.tip) {
+                return true;
             }
-            if table.people[who as usize].at == n && !self.said.contains_key(&address) {
-                let (age, coins) = hear(chain, tip, &payment(n).address(signer))?;
-                self.said.insert(address, Said { age, coins, tip: *tip });
+            match asking.of(&payment.address(signer)) {
+                Some(said) => {
+                    let left = known.and_then(|heard| heard.left);
+                    self.heard.insert(address, Heard { said, tip: asking.tip, left });
+                    true
+                }
+                None => known.is_some_and(|heard| heard.left.is_some()),
+            }
+        })
+    }
+
+    /// Tells the table how its people look: how old the oldest address is that they signed for at the payment they stand
+    /// at, and how many coins theirs still hold once all that waits is through.
+    pub fn look(&mut self, table: &mut Table, addrs: &AddrTracker) {
+        let mut newest: HashMap<Address, u32> = HashMap::new();
+        for (n, _, signer, address) in signed(table) {
+            let payment = |n: u32| &table.bags[n as usize].payment;
+            match newest.entry(address) {
+                Entry::Occupied(mut at) => {
+                    if payment(n).came() > payment(*at.get()).came() {
+                        at.insert(n);
+                    }
+                }
+                Entry::Vacant(at) => {
+                    at.insert(n);
+                    let heard = self.heard.get_mut(&address).expect("known");
+                    // What it held before a block and what waits after it don't add up.
+                    if heard.tip == self.tip {
+                        let waits = addrs.get(&payment(n).address(signer)).map(|entry| &entry.stats);
+                        let (comes, goes) = waits.map_or((0, 0), |stats| (stats.funded_txo_count, stats.spent_txo_count));
+                        heard.left = Some((heard.said.coins + comes).saturating_sub(goes));
+                    }
+                }
             }
         }
+        self.heard.retain(|address, _| newest.contains_key(address));
 
-        let mut in_use = HashMap::new();
         let mut looks = vec![(None, 0u32); table.people.len()];
-        for (n, who, signer, address) in signed(table).filter(|&(n, who, ..)| table.people[who as usize].at == n) {
-            let said = self.said[&address];
-            in_use.insert(address, said);
+        for (n, who, _, address) in signed(table).filter(|&(n, who, ..)| table.people[who as usize].at == n) {
+            let heard = &self.heard[&address];
             let look = &mut looks[who as usize];
-            look.0 = look.0.max(Some(said.age));
+            look.0 = look.0.max(Some(heard.said.age));
             // An address counts once, for the first who stands at the newest payment it pays for.
             if newest.get(&address) == Some(&n) {
                 newest.remove(&address);
-                let waits = addrs.get(&table.bags[n as usize].payment.address(signer)).map(|entry| &entry.stats);
-                let (comes, goes) = waits.map_or((0, 0), |stats| (stats.funded_txo_count, stats.spent_txo_count));
-                look.1 = look.1.saturating_add((said.coins + comes).saturating_sub(goes));
+                look.1 = look.1.saturating_add(heard.left.expect("told"));
             }
         }
         for (somebody, (age, coins)) in table.people.iter_mut().zip(looks) {
@@ -112,32 +140,37 @@ impl Told {
                 100.. => 3,
             };
         }
-        self.said = in_use;
-        Some(())
     }
 
-    /// Asks the chain, until `until`, about the addresses it last spoke of at another tip than `tip`. Whether there were any.
-    pub fn ask(&mut self, tip: &BlockHash, chain: &impl Chain, until: Instant) -> bool {
-        let Some(last) = &self.last else { return false };
-        let mut any = false;
-        for (n, _, signer, address) in signed(&last.table) {
-            let Some(said) = self.said.get_mut(&address).filter(|said| said.tip != *tip) else { continue };
-            any = true;
-            let bytes = last.table.bags[n as usize].payment.address(signer);
-            let Some((age, coins)) = (Instant::now() < until).then(|| hear(chain, tip, &bytes)).flatten() else { break };
-            *said = Said { age, coins, tip: *tip };
+    /// After a block: what the chain said before it still holds for all whom it left as they were. Who was in no block yet
+    /// has no number the chain could name, and is asked about again.
+    pub fn follow(&mut self, asking: &mut Asking<impl Chain>) {
+        let since = self.tip;
+        if since == asking.tip {
+            return;
         }
-        any
+        let known = self.heard.iter_mut().filter(|(_, heard)| heard.tip == since);
+        let mut same: FxHashMap<_, _> =
+            known.filter_map(|(&(kind, _), heard)| Some(((kind, heard.said.number?), &mut heard.tip))).collect();
+        let changed = |kind, number| {
+            same.remove(&(kind, number));
+        };
+        let followed = match asking.chain.changed(&since, &asking.tip, changed) {
+            Ok(Some(followed)) => followed,
+            Ok(None) => {
+                asking.moved = true;
+                return;
+            }
+            Err(error) => {
+                warn!(%error, "mempool queue: who changed with a block can't be read, so everybody is asked about");
+                false
+            }
+        };
+        self.tip = asking.tip;
+        if followed {
+            same.into_values().for_each(|tip| *tip = asking.tip);
+        }
     }
-}
-
-/// The age and the coins of an address. One that can't be read holds nobody up: the log says so, and its age is told as not
-/// known until the chain is asked again, after the next block.
-fn hear(chain: &impl Chain, tip: &BlockHash, address: &AddressBytes) -> Option<(u8, u32)> {
-    chain.address(tip, address).unwrap_or_else(|error| {
-        warn!(%error, kind = %OutputType::from(address), "mempool queue: an address can't be read");
-        Some((UNKNOWN, 0))
-    })
 }
 
 /// How many payments wait behind the seventh block, and their size.

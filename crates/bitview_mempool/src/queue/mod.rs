@@ -13,10 +13,11 @@ use std::{
 };
 
 use bitview_api::{MempoolQueuePayment, MempoolQueueStep, NumberOrTxid};
-use bitview_primitives::{AddressBytes, BlockHash, Height, Transaction, VSize};
+use bitview_primitives::{AddressBytes, BlockHash, Height, OutputType, Transaction, TypeIndex, VSize};
 
 use crate::{ReadOnlyMempool, state::Pool};
 
+mod asking;
 mod behind;
 mod front;
 mod payment;
@@ -39,8 +40,30 @@ const BEHIND: &str = "behind";
 /// or is being written.
 pub trait Chain {
     fn tip(&self) -> Option<(Height, BlockHash)>;
-    /// The age of an address ([`bitview_api::MempoolQueueBlock::age`]) and how many coins it holds, at `tip`.
-    fn address(&self, tip: &BlockHash, address: &AddressBytes) -> Result<Option<(u8, u32)>, impl Display>;
+    fn address(&self, tip: &BlockHash, address: &AddressBytes) -> Result<Option<Said>, impl Display>;
+    /// Names each address, by its kind and number, of which it says something else at `tip` than at `since`, and maybe more
+    /// than once. Not those without a number at `since`. False if it can't tell, as `since` was replaced.
+    fn changed(
+        &self,
+        since: &BlockHash,
+        tip: &BlockHash,
+        each: impl FnMut(OutputType, TypeIndex),
+    ) -> Result<Option<bool>, impl Display>;
+}
+
+/// What the chain says of an address.
+#[derive(Clone, Copy)]
+pub struct Said {
+    /// Its number among those of its kind; none before it's in a block.
+    pub number: Option<TypeIndex>,
+    /// [`bitview_api::MempoolQueueBlock::age`].
+    pub age: u8,
+    /// How many it holds.
+    pub coins: u32,
+}
+
+impl Said {
+    const UNKNOWN: Self = Self { number: None, age: 7, coins: 0 };
 }
 
 /// Payments by their number in a table.
@@ -129,15 +152,15 @@ fn json(step: &MempoolQueueStep) -> Arc<[u8]> {
 impl ReadOnlyMempool {
     /// Keeps the queue for as long as the process lives.
     pub fn keep_queue(&self, chain: &(impl Chain + Sync)) -> ! {
-        // On a thread of its own: after a block the chain is asked of some thousand people more, and the queue never waits
-        // for it. While it's busy it takes no other step.
+        // On a thread of its own: with hundreds of thousands waiting a step takes seconds, and the queue never waits for it.
+        // While it's busy it takes no other step.
         let (to_behind, steps) = sync_channel::<(Arc<Pool>, Arc<Queue>)>(0);
         thread::scope(|scope| {
             scope.spawn(move || {
                 let mut behind = Behind::default();
                 for (pool, front) in steps {
-                    if let Some(told) = behind.step(pool, &front, chain) {
-                        self.queue_behind.store(Some(told));
+                    if let Some(queue) = behind.step(pool, &front, chain) {
+                        self.queue_behind.store(Some(queue));
                     }
                 }
             });
@@ -145,14 +168,12 @@ impl ReadOnlyMempool {
             loop {
                 let started = Instant::now();
                 let pool = self.load().pool.clone();
-                let told = pool.and_then(|pool| Some((front.step(&pool, chain)?, pool)));
-                let Some((queue, pool)) = told else {
+                let Some((queue, pool)) = pool.and_then(|pool| Some((front.step(&pool, chain)?, pool))) else {
                     thread::sleep(AGAIN);
                     continue;
                 };
                 self.queue.store(Some(queue.clone()));
                 let _ = to_behind.try_send((pool, queue));
-                front.ask(chain, started + EVERY);
                 thread::sleep(EVERY.saturating_sub(started.elapsed()));
             }
         })

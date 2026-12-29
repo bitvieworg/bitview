@@ -34,6 +34,16 @@ All notable changes to Bitview will be documented in this file.
   miner, and block 982153 left it empty.
 - When two blocks come within a moment of each other, the first is compared with what was expected of it (its audit). Such a
   block had none.
+- `GET /api/mempool/queue` says `age` 7 of somebody whose address Bitview can't read. One such address held up the whole
+  queue before, for as long as its payment waited and without a word; now the log says so.
+- After a block, `GET /api/mempool/queue` tells `age` and `coins` right at once, in both its lists, or a step or more later
+  if there is more to look up than fits in 4 seconds. Before, `coins` were for one step what somebody held before the
+  block, less only what still waited after it: whoever had just paid seemed to have it back, and lost it again 5 seconds
+  later.
+- `GET /api/mempool/queue/diff/behind` has its next step sooner after a block. Bitview looked up everybody there again
+  before it, 2 seconds for 7,900 people and more the more there are. Now it looks up only newcomers and those whose
+  addresses are in the block, turn another `age` with it or were in no block before. After a start with a very full mempool
+  both lists fill up step by step, where nobody was told before all were looked up.
 
 ### MCP
 

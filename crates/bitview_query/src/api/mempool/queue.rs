@@ -3,11 +3,11 @@
 use std::{fmt::Display, result::Result as StdResult};
 
 use bitview_api::{MempoolQueuePayment, NumberOrTxid};
-use bitview_mempool::{Chain, QueueSince};
-use bitview_primitives::{AddressBytes, BlockHash, Height, OutputType, TypeIndex};
+use bitview_mempool::{Chain, QueueSince, Said};
+use bitview_primitives::{AddrTypeId, AddressBytes, BlockHash, Height, OutputType, TypeIndex};
 use vecdb::{ReadMode, ReadableVec};
 
-use crate::{Error, Query, Result};
+use crate::{Error, OptionData, Query, Result};
 
 /// The steps an address's age is told in: how many of the last blocks it is first seen in.
 const AGES: [usize; 5] = [6, 144, 4_320, 52_560, 262_800];
@@ -27,9 +27,7 @@ impl Query {
             .ok_or_else(|| Error::NotFound("No such payment in this version of the queue, or the version is too old".into()))
     }
 
-    /// How old an address is, as [`MempoolQueueBlock::age`](bitview_api::MempoolQueueBlock::age) tells it, and how many
-    /// coins it holds, at `tip`.
-    fn age_and_coins(&self, tip: &BlockHash, bytes: &AddressBytes) -> Result<(u8, u32)> {
+    fn said_of(&self, tip: &BlockHash, bytes: &AddressBytes) -> Result<Said> {
         // Once without the lock of the addresses' state, which the chain's writer waits for: what the index has on disk
         // is in memory when it's read again under it.
         let pin = self.pin_safe_lengths()?;
@@ -39,11 +37,43 @@ impl Query {
         if pin.tip() != *tip {
             return Err(Error::updating());
         }
-        let Some(index) = stats.type_index else { return Ok((0, 0)) };
+        let Some(index) = stats.type_index else { return Ok(Said { number: None, age: 0, coins: 0 }) };
         let blocks = usize::from(pin.lengths().height);
         let since = |last| self.first_address(bytes.into(), Height::from(blocks.saturating_sub(last)));
         let older = AGES.iter().take_while(|last| since(**last).is_none_or(|first| index < first)).count();
-        Ok((1 + older as u8, stats.funded_txo_count - stats.spent_txo_count))
+        let coins = stats.funded_txo_count - stats.spent_txo_count;
+        Ok(Said { number: Some(index), age: 1 + older as u8, coins })
+    }
+
+    /// Names each address that a block after `since` pays or spends from, and each that turns another age by `tip`.
+    fn changed_since(
+        &self,
+        since: &BlockHash,
+        tip: &BlockHash,
+        mut each: impl FnMut(OutputType, TypeIndex),
+    ) -> Result<bool> {
+        let pin = self.pin_safe_lengths()?;
+        if pin.tip() != *tip {
+            return Err(Error::updating());
+        }
+        let since = match self.height_by_hash_at(since, &pin) {
+            Err(Error::NotFound(_)) => return Ok(false),
+            height => usize::from(height?) + 1,
+        };
+        let lengths = pin.lengths();
+        let blocks = usize::from(lengths.height);
+        for height in since..blocks {
+            let block = self.block_columns(height.into(), lengths)?;
+            block.spent.iter().zip(block.spent_numbers).for_each(|(spent, number)| each(spent.output_type, number));
+            block.types.into_iter().zip(block.numbers).for_each(|(kind, number)| each(kind, number));
+        }
+        for kind in AddrTypeId::ALL.iter().map(|kind| kind.output_type()) {
+            for last in AGES {
+                let first = |blocks: usize| self.first_address(kind, blocks.saturating_sub(last).into()).data();
+                (usize::from(first(since)?)..first(blocks)?.into()).for_each(|number| each(kind, number.into()));
+            }
+        }
+        Ok(true)
     }
 
     /// The first address of its type that is first seen in the block at `height` or later.
@@ -62,16 +92,30 @@ impl Query {
     }
 }
 
+/// None while the chain stands elsewhere than asked about.
+fn unless_updating<T>(answer: Result<T>) -> Result<Option<T>> {
+    match answer {
+        Err(Error::StateUpdating(_)) => Ok(None),
+        answer => answer.map(Some),
+    }
+}
+
 impl Chain for Query {
     fn tip(&self) -> Option<(Height, BlockHash)> {
         self.tip_block()
     }
 
     // One at a time, so that the chain's writer, which waits for the same lock, waits for one at most.
-    fn address(&self, tip: &BlockHash, address: &AddressBytes) -> StdResult<Option<(u8, u32)>, impl Display> {
-        match self.age_and_coins(tip, address) {
-            Err(Error::StateUpdating(_)) => Ok(None),
-            answer => answer.map(Some),
-        }
+    fn address(&self, tip: &BlockHash, address: &AddressBytes) -> StdResult<Option<Said>, impl Display> {
+        unless_updating(self.said_of(tip, address))
+    }
+
+    fn changed(
+        &self,
+        since: &BlockHash,
+        tip: &BlockHash,
+        each: impl FnMut(OutputType, TypeIndex),
+    ) -> StdResult<Option<bool>, impl Display> {
+        unless_updating(self.changed_since(since, tip, each))
     }
 }
