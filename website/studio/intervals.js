@@ -16,8 +16,8 @@ const INTERVAL_ORDER = INTERVALS.flatMap(([, items]) => items.map(([id]) => id))
 const intervalFits = (/** @type {string | undefined} */ limit, /** @type {string} */ index) => !limit || INTERVAL_ORDER.indexOf(index) <= INTERVAL_ORDER.indexOf(limit);
 const INTERVAL_LABEL = Object.fromEntries(INTERVALS.flatMap(([, items]) => items));
 // Hundreds of thousands of points each: loaded in chunks, as far back as the view goes.
-const FINE = new Set(["minute10", "minute30", "hour1", "hour4", "hour12"]);
 const FINE_STEP = { minute10: 600, minute30: 1800, hour1: 3600, hour4: 14400, hour12: 43200 };
+const FINE = new Set(Object.keys(FINE_STEP));
 const CHUNK = 8000;
 // The widest view (four points a pixel at most) and room each side to reach out from.
 const FIRST_CHUNKS = 3;
