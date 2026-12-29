@@ -44,6 +44,9 @@ All notable changes to Bitview will be documented in this file.
   before it, 2 seconds for 7,900 people and more the more there are. Now it looks up only newcomers and those whose
   addresses are in the block, turn another `age` with it or were in no block before. After a start with a very full mempool
   both lists fill up step by step, where nobody was told before all were looked up.
+- `GET /api/mempool/queue` tells the first who signs for a script's address (`3…` or a long `bc1q…`) by that address, no
+  longer by the key. So the `face` can be told from the address alone, before anything is paid from it, and is the same
+  wherever the address signs. Two keys can thus be one person, and one key several.
 
 ### MCP
 

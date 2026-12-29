@@ -1,5 +1,5 @@
 //! Who signed a payment, by one rule: a person is a key in the script, or handed in beside it, for which a signature
-//! handed in verifies.
+//! handed in verifies. The first who signs for a script's hash is told by that address ([`signers`]).
 //!
 //! No script is run, so a key whose signature the script drops unread is named too: it did sign. A key alone needs no
 //! check, as no node passes on a payment with a failing signature. Held against running every script of a day's 1,212,561
@@ -29,7 +29,7 @@ const CHECKS: u32 = 1_500;
 static SECP: LazyLock<Secp256k1<VerifyOnly>> = LazyLock::new(Secp256k1::verification_only);
 
 /// A key as its own address carries it: the 20-byte hash behind `1…` and `bc1q…`, after zeros, or the key itself behind
-/// `bc1p…`.
+/// `bc1p…`. Or a script's hash as its address carries it, `3…` or a long `bc1q…`.
 pub type Person = [u8; 32];
 
 pub type Address = (OutputType, AddrHash);
@@ -48,7 +48,10 @@ pub struct Signer {
 }
 
 /// Everybody who signed `tx`, input by input and in each script's order, and what each signed for, once for an address.
-/// Nobody before all that it spends is known.
+/// Nobody before all that it spends is known. The first for an address that is a script's hash is told by it: its keys are
+/// in no block before it's spent from, and so it's the same person before and after, wherever it stands in a payment. A key
+/// that signs for several such addresses is several people: 1 in 4,300 over 72 blocks, one of them 700 in one payment. Not
+/// in Taproot, where that is common, as who mints tokens signs with one key for hundreds of addresses, each used once.
 pub fn signers(tx: &Transaction) -> (Vec<Person>, Vec<Signer>) {
     let (mut people, mut all) = Default::default();
     if !tx.is_resolved() {
@@ -61,8 +64,9 @@ pub fn signers(tx: &Transaction) -> (Vec<Person>, Vec<Signer>) {
         let prevout = txin.prevout.as_ref().expect("resolved");
         let script = &prevout.script_pubkey;
         let (persons, key_only) = of_input(tx, input, script, &mut signing);
-        for person in persons {
-            if told.insert((person, script)) {
+        for key in persons {
+            if told.insert((key, script)) {
+                let person = script_hash(script).filter(|hash| !known.contains_key(hash)).unwrap_or(key);
                 let who = *known.entry(person).or_insert_with(|| {
                     people.push(person);
                     people.len() as u32 - 1
@@ -175,6 +179,11 @@ fn annex(witness: &Witness) -> Option<Annex<'_>> {
 /// What a script pushes, in order.
 fn pushes(script: &Script) -> Vec<&[u8]> {
     script.instructions().map_while(Result::ok).filter_map(|part| part.push_bytes().map(|bytes| bytes.as_bytes())).collect()
+}
+
+fn script_hash(script: &Script) -> Option<Person> {
+    let hash = if script.is_p2sh() { 2..22 } else if script.is_p2wsh() { 2..34 } else { return None };
+    Some(padded(&script.as_bytes()[hash]))
 }
 
 fn padded(bytes: &[u8]) -> Person {
