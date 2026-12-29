@@ -658,7 +658,8 @@ In short, since v2026.12.3:
   start v2026.12.3 again, which still runs on the same data. Until it is ready every request gets 503, and
   `localhost:3110` says how far it is: a script or a load balancer waits for `/health` to answer 200.
 - **Before bitcoin had a price,** at the blocks up to 74,640 (16 August 2010), the price and what is worked out from it are
-  now empty (`null`). It read 0 dollars, or a profit nobody had.
+  now empty (`null`). It read 0 dollars, or a profit nobody had. Days before 16 August 2010 have no candle any more, where
+  they had one of zeros. A program that reads every candle from 2009 on has to skip those days.
 
 ### Known faults in this release
 

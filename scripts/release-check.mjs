@@ -15,7 +15,9 @@
 //
 // What may differ: a corrected number, when its series is named under "Series values" in the release's part of
 // docs/CHANGELOG.md, or when it rests on the price, in the rows where the price moved (PRICE_MOVED). A name or an address
-// may go only if asking for it still says what to ask instead. Anything else that goes on purpose needs a row in KNOWN.
+// may go only if asking for it still says what to ask instead. Anything else that goes on purpose needs a row in KNOWN, and
+// so does a value of another form (a number that is null now, a list that is an object), beside its series' name under
+// "Series values": it breaks programs, so the release first says it in plain words at its top.
 // The price itself may not: every block's and every day's is the last release's, unless NEW_PRICE_RULE says who agreed.
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -252,6 +254,12 @@ function corrected() {
   });
 }
 
+/** What a value is to a program that reads it. @param {any} value @returns {string} */
+const form = (value) =>
+  Array.isArray(value) ? `[${[...new Set(value.map(form))].sort()}]` : value && typeof value === "object" ? `{${Object.keys(value).sort()}}` : value === null ? "null" : typeof value;
+/** Whether a program that read `was` stops at `is`. (One that read nulls can read a value there; an empty list has no items to tell a form by.) @param {any} was @param {any} is */
+const breaks = (was, is) => was !== null && !(Array.isArray(was) && Array.isArray(is) && !(was.length && is.length)) && form(was) !== form(is);
+
 /** @param {number[]} heights */
 async function promisesKept(heights) {
   const read = async (/** @type {string} */ server) => {
@@ -293,7 +301,8 @@ async function promisesKept(heights) {
 
   // Each series three ways: all its months, its last 400 days, and 400 of its blocks, each request at another place in the
   // second half of the chain (in the first, most series are still empty). A request takes 640 rows of the widest series.
-  // (A day after its end, a month or day has all its blocks, on both servers.)
+  // (A day after its end, a month or day has all its blocks, on both servers.) The months begin with the chain; a series
+  // without them is asked for its first 400 rows too.
   const today = new Date(Date.now() - DAY), days = Math.floor(today.getTime() / DAY) - FIRST_DAY, late = heights.slice(heights.length / 2);
   /** @type {Record<string, (request: number) => [start: number, end: number]>} */
   const ROWS = {
@@ -307,12 +316,14 @@ async function promisesKept(heights) {
   const both = [...series.values()].flatMap(({ name, indexes }) => {
     const shared = indexes.filter((index) => last.get(name)?.indexes.includes(index)), rows = shared.filter((index) => ROWS[index]);
     // (A series by transaction or by address has none of the three: its first rows.)
-    return (rows.length ? rows : shared.slice(0, 1)).map((index) => ({ name, index }));
+    const asked = (rows.length ? rows : shared.slice(0, 1)).map((index) => ({ name, index, first: false }));
+    return rows.length && !rows.includes("month1") ? [...asked, { name, index: rows[0], first: true }] : asked;
   });
-  for (const [index, some] of Map.groupBy(both, ({ index }) => index)) {
+  for (const some of Map.groupBy(both, ({ index, first }) => `${index} ${first}`).values()) {
+    const [{ index, first }] = some;
     let request = 0;
     for (const names of together(some.map(({ name }) => name))) {
-      const [start, end] = ROWS[index]?.(request++) ?? [0, 1_000];
+      const [start, end] = first ? [0, 400] : ROWS[index]?.(request++) ?? [0, 1_000];
       const [before, after] = await Promise.all([values(LAST, names, index, start, end), values(SERVER, names, index, start, end)]);
       for (const [name, was] of before) {
         const is = after.get(name) ?? [];
@@ -320,6 +331,8 @@ async function promisesKept(heights) {
           report(`${name} by ${index}`, `has ${is.length} rows from ${start} on, not ${was.length}`);
           continue;
         }
+        const turned = was.findIndex((value, n) => breaks(value, is[n]));
+        if (turned >= 0) report(`${form(was[turned])} is now ${form(is[turned])}`, `in ${name} by ${index}, first in row ${start + turned}. Say it in plain words under "In short", then give it a row in KNOWN`);
         const differs = was.flatMap((value, n) => (JSON.stringify(value) === JSON.stringify(is[n]) || Math.abs(is[n] / value - 1) <= (LAST_DIGITS.get(name) ?? NaN) ? [] : [n]));
         if (!differs.length || fine.some((pattern) => pattern.test(name))) continue;
         const elsewhere = differs.filter((n) => !PRICE_MOVED(index, start + n, is[n])), n = elsewhere[0] ?? differs[0];

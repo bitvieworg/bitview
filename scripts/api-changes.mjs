@@ -71,6 +71,9 @@ const CHANGED = [
 ];
 /** Rows that correct the record of a release already out, set at each run: one that holds them already stays as it is. @type {Row[]} */
 const CORRECTED = [
+  ["price_ohlc", "price_ohlc", "check", "", "2026.12.4", "null before the first price, on 16 August 2010, where it was four zeros. Before 0.13.0 it gave objects, not arrays"],
+  ["/api/mempool-blocks/{index}", "/api/mempool-blocks/{index}", "check", "", "0.14.0", "of each transaction its txid, fee, vsize and values alone: /api/tx/{txid} has the rest"],
+  ["/api/mempool-blocks/{index}/diff/{since}", "/api/mempool-blocks/{index}/diff/{since}", "check", "", "0.14.0", "of each transaction its txid, fee, vsize and values alone: /api/tx/{txid} has the rest"],
   ["/api/metric/{metric}/{index}", "/api/series/{metric}/{index}/data", "check", "", "0.13.0", "the values alone, as before, where /api/series/{metric}/{index} answers an object around them"],
   ["/api/metrics/bulk", "/api/series/bulk", "check", "", "0.13.0", "an object for each series, its values in data, where there was a list of values"],
   ["/api/vecs/query", "/api/series/bulk", "check", "", "0.13.0", "an object for each series, its values in data, where there was a list of values; one series alone is /api/series/{series}/{index}/data"],
