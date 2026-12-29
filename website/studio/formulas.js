@@ -1,6 +1,6 @@
 // @ts-check
 import { bandNames, inBands } from "/studio/bands.js";
-import { chart, engine, EXAMPLE, flowsAt, indexAt, supportedIntervals, timeAt, tree, windowTooLong } from "/studio/app.js";
+import { chart, engine, EXAMPLE, indexAt, spansAt, supportedIntervals, timeAt, tree, windowTooLong } from "/studio/app.js";
 import { isSeriesName } from "/studio/catalog-walk.js";
 import { escapeHtml } from "/studio/elements.js";
 import { grouped } from "/studio/format.js";
@@ -843,12 +843,12 @@ const spanDaysOf = (node) => {
   const a = spanDaysOf(node.a), b = spanDaysOf(node.b);
   return { "+": a + b, "-": a - b, "*": a * b, "/": a / b, "^": a ** b }[/** @type {string} */ (node.op)] ?? Infinity;
 };
-/** @type {Map<string, { days: number, two: boolean, flow?: boolean }[]>} */
+/** @type {Map<string, { days: number, two: boolean, flow?: boolean, yearly?: boolean }[]>} */
 const windowsSeen = new Map();
 function windowsOf(/** @type {string} */ formula) {
   let windows = windowsSeen.get(formula);
   if (windows) return windows;
-  const found = /** @type {{ days: number, two: boolean, flow?: boolean }[]} */ ([]);
+  const found = /** @type {{ days: number, two: boolean, flow?: boolean, yearly?: boolean }[]} */ ([]);
   /** @param {any} node */
   const walk = (node) => {
     if (!node || typeof node !== "object") return;
@@ -856,7 +856,7 @@ function windowsOf(/** @type {string} */ formula) {
       const [arity, , , run, , usual] = FUNCTIONS[node.f] ?? [];
       if (arity >= 2 && run !== null) {
         const span = node.args.length === arity ? node.args[arity - 1] : null;
-        found.push({ days: span ? spanDaysOf(span) : usual ? 0 : Infinity, two: TWO_POINTS.has(node.f) && Boolean(span), flow: node.f === "flow" });
+        found.push({ days: span ? spanDaysOf(span) : usual ? 0 : Infinity, two: TWO_POINTS.has(node.f) && Boolean(span), flow: node.f === "flow", yearly: node.f === "cagr" || node.f === "volatility" });
       }
       if (node.f === "drawdown" || node.f === "rebase" || node.f === "halving" || node.f === "year") found.push({ days: Infinity, two: false });
       if (node.f === "shift") found.push({ days: shiftSpan(node.args[1])?.unit === "halving" ? Infinity : Math.abs(spanDaysOf(node.args[1])), two: false });
@@ -870,7 +870,7 @@ function windowsOf(/** @type {string} */ formula) {
   windowsSeen.set(formula, (windows = found));
   return windows;
 }
-const computableAt = (/** @type {string} */ formula, /** @type {string} */ id) => flowsAt(formula, id) && windowsOf(formula).every(({ days, two }) => (!FINE.has(id) || (Number.isFinite(days) && windowPoints(days, id) < CHUNK)) && (!two || windowPoints(days, id) >= 2));
+const computableAt = (/** @type {string} */ formula, /** @type {string} */ id) => spansAt(formula, id) && windowsOf(formula).every(({ days, two }) => (!FINE.has(id) || (Number.isFinite(days) && windowPoints(days, id) < CHUNK)) && (!two || windowPoints(days, id) >= 2));
 /** @param {string[]} formulas */
 const unfitHere = (formulas) => {
   if (formulas.every((formula) => computableAt(formula, chart.index))) return "";

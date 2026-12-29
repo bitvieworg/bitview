@@ -18,7 +18,7 @@ import {
 } from "/studio/dom.js";
 import { $, escapeHtml, typing } from "/studio/elements.js";
 import { linkUnheard } from "/studio/presses.js";
-import { blockFigure, drawPulse, GROUP_OF, GROUPS, liveFigure, priceFigure, takeHome } from "/studio/home.js";
+import { blockFigure, drawPulse, GROUPS, liveFigure, priceFigure, takeHome } from "/studio/home.js";
 import { motionClock } from "/modules/bitview-motion/clock.js";
 import { reduced as motionReduced, whenReduced } from "/modules/bitview-motion/reduced.js";
 import { until, whenIdle, serial } from "/studio/timing.js";
@@ -41,8 +41,8 @@ import {
   presetSize, SIZE_NAMES, SIZE_SHORT, SIZES, TEXT_SIZE, THROUGH, TOOLS,
 } from "/studio/tools.js";
 import {
-  AVERAGES, CADENCE, CHUNK, FINE, fitsFrom, flowFits, HALVING_BLOCKS, INTERVAL_DAYS, INTERVAL_LABEL,
-  INTERVAL_ORDER, intervalFits, INTERVALS, KNOWN_HALVINGS, MOST_CHUNKS, RANGES, spanDays, windowPoints,
+  AVERAGES, CADENCE, CHUNK, FINE, fitsFrom, flowFits, HALVING_BLOCKS, INTERVAL_BLOCKS, INTERVAL_DAYS, INTERVAL_LABEL,
+  INTERVAL_ORDER, intervalFits, INTERVALS, KNOWN_HALVINGS, MOST_CHUNKS, RANGES, spanDays, spanFits, windowPoints,
 } from "/studio/intervals.js";
 import {
   alpha, amountOn, applyRange, asked, autoScale, bandAt, baseOf, bubbleAt, Bubbles, build,
@@ -213,16 +213,45 @@ withRest(() => client.getVersion().then((said) => {
   $("home-version").textContent = studioVersion;
 }).catch(() => {}).then(() => studioVersion || $("home-version").remove()));
 
-const timeAt = (/** @type {string} */ index, /** @type {number} */ i) => indexToDate(/** @type {"day1"} */ (index), i).getTime() / 1000;
 /** @type {Map<string, number[]>} */
 const indexTimes = new Map();
+/** (Unread, offline or the status failing: its height from the last halving known, at ten minutes a block.) */
+const tipNow = () => liveHeight || KNOWN_HALVINGS.length * HALVING_BLOCKS + (Date.now() / 1000 - KNOWN_HALVINGS[KNOWN_HALVINGS.length - 1]) / 600;
+/** When a block comes, or came, at ten minutes a block from the tip. */
+const timeOfBlock = (/** @type {number} */ height, most = Infinity) => Date.now() / 1000 + (height - Math.min(tipNow(), most)) * 600;
+/** An epoch's start as read, else an estimate: the one after the last read is still to come till its data is in. */
+const timeAt = (/** @type {string} */ index, /** @type {number} */ i) => {
+  const blocks = INTERVAL_BLOCKS[index], starts = indexTimes.get(index);
+  return blocks ? starts?.[i] ?? timeOfBlock(i * blocks, starts && starts.length * blocks - 1) : indexToDate(/** @type {"day1"} */ (index), i).getTime() / 1000;
+};
+/** @type {Map<string, Promise<unknown>>} */
+const startsAsked = new Map();
+/** The starts of an interval counted in blocks, read (again) once a series holds more of them than are known. */
+async function readStarts(/** @type {string} */ index, /** @type {number} */ count) {
+  if (!INTERVAL_BLOCKS[index] || (indexTimes.get(index)?.length ?? 0) >= count) return;
+  const asked = startsAsked.get(index) ?? client.seriesEndpoint("timestamp", /** @type {"day1"} */ (index)).fetch().then(({ data }) => indexTimes.set(index, /** @type {number[]} */ ([...data]))).finally(() => startsAsked.delete(index));
+  startsAsked.set(index, asked);
+  await asked;
+}
 function timesAt(/** @type {string} */ index, /** @type {number} */ start, /** @type {number} */ count) {
+  if (INTERVAL_BLOCKS[index]) return Array.from({ length: count }, (_, k) => timeAt(index, start + k));
   const times = indexTimes.get(index) ?? [];
   indexTimes.set(index, times);
   for (let i = times.length; i < start + count; i++) times.push(timeAt(index, i));
   return times.slice(start, start + count);
 }
-const indexAt = (/** @type {string} */ index, /** @type {number} */ time) => dateToIndex(/** @type {"day1"} */ (index), new Date(Math.max(time, timeAt(index, 0)) * 1000));
+const indexAt = (/** @type {string} */ index, /** @type {number} */ time) => {
+  const blocks = INTERVAL_BLOCKS[index];
+  if (!blocks) return dateToIndex(/** @type {"day1"} */ (index), new Date(Math.max(time, timeAt(index, 0)) * 1000));
+  const starts = indexTimes.get(index) ?? [], next = timeAt(index, starts.length);
+  return Math.max(0, time < next && starts.length ? lowerBound(starts, time + 1) - 1 : starts.length + Math.floor((time - next) / (blocks * 600)));
+};
+/** The time `bars` on from the point holding `time`, by the interval's own steps (counted in blocks: from `time` itself); before its first point, by its usual one. */
+const timeOn = (/** @type {string} */ index, /** @type {number} */ time, /** @type {number} */ bars) => {
+  const at = indexAt(index, time), whole = Math.floor(bars), timeOf = (/** @type {number} */ i) => (i >= 0 ? timeAt(index, i) : timeAt(index, 0) + i * INTERVAL_DAYS[index] * 86400);
+  const from = timeOf(at + whole);
+  return (INTERVAL_BLOCKS[index] ? time - timeOf(at) : 0) + from + (bars - whole) * (timeOf(at + whole + 1) - from);
+};
 /**
  * The light theme turns Bitview's lightness over one curve (its band narrowed and raised; the warm hues lifted less,
  * else they'd go brown); a person's own color stays exactly as picked, in either theme.
@@ -255,8 +284,6 @@ function colorName(color) {
   colorNames.set(key, capitalized(best.name));
   return capitalized(best.name);
 }
-/** @param {Layer} layer */
-const secondColor = (layer) => ((other) => (other && other !== layer.color ? other : layer.color === "red" ? "green" : "red"))(layer.type === "cloud" ? ownerOf(layer)?.layers.find((item) => item.id === layer.from?.[1])?.color : undefined);
 /** @type {Map<string, { to: string, kind: boolean, before: Record<string, any>, after: Record<string, any> }>} */
 const looksLeft = new Map();
 /** @param {Layer} layer @param {(layer: Layer) => void} edit */
@@ -292,8 +319,6 @@ const markFor = (doc, formula) => {
 };
 /** @param {Chart} doc @param {Layer} trend */
 const refsFor = (doc, trend) => doc.layers.filter((layer) => !layer.from && !placedOn(layer) && !heatLike(layer) && !trend.from?.includes(layer.id) && !readsOf(layer, doc).has(trend.letter));
-/** @param {Chart} doc @param {Layer} trend */
-const refFor = (doc, trend) => ((refs) => (refs.find((layer) => layer.type === "candles" || /^price/.test(layer.series ?? "")) ?? refs[0])?.id)(refsFor(doc, trend).filter((layer) => oneScale(layer, trend)));
 /** @param {Layer} layer */
 const formulaLine = (layer) => (layer.type === "signal" ? signalLine(layer) : ((result) => (result?.values ? `Formula · ${UNIT_NAMES[unitFor(layer, result)] ?? "Number"}` : "Formula"))(resolved?.results.get(layer.id)));
 /** @param {ArrayLike<number> | undefined} values @returns {{ at: number, to: number, was: number, since: number }[]} */
@@ -410,8 +435,6 @@ function cumulativeLayer(/** @type {Chart} */ doc, /** @type {Layer} */ layer) {
 }
 const zeroFit = (/** @type {Chart} */ doc, /** @type {Layer} */ layer, /** @type {number} */ mode, /** @type {boolean} */ stacked) => mode === 0 && (stacked || layer.fit === "zero" || (automaticZero(doc, layer, stacked) && cumulativeLayer(doc, layer)));
 /** @param {Layer} layer */
-const signedSignal = (layer) => layer.type === "signal" && Boolean(resolved?.results.get(layer.id)?.values?.some((/** @type {number} */ value) => value < 0));
-/** @param {Layer} layer */
 /** @type {Map<string, string>} */
 const letterTones = new Map();
 function letterChip(layer, tip = false) {
@@ -430,15 +453,15 @@ function letterChip(layer, tip = false) {
 }
 const formatName = (layer, result) => (layer.format ? FORMATS.find(([format]) => format === layer.format)?.[1] ?? "Number" : `Automatic (${UNIT_NAMES[unitFor({ ...layer, format: undefined }, result)] ?? "Number"})`);
 /** @param {string} formula @param {string} index */
-const flowsAt = (formula, index) => windowsOf(formula).every(({ days, flow }) => !flow || flowFits(days, index));
+const spansAt = (formula, index) => windowsOf(formula).every(({ days, flow, yearly }) => (!flow || flowFits(days, index)) && spanFits(yearly ? INTERVAL_DAYS[index] : days, index));
 /**
- * Whether an interval holds all of `doc`: every layer's limit, every series' own and every formula's flows. (Read by a
+ * Whether an interval holds all of `doc`: every layer's limit, every series' own and every formula's spans. (Read by a
  * link's look before the rest loads.)
  * @param {Chart} [doc] @returns {(index: string) => boolean}
  */
 function supportedIntervals(doc = chart) {
   const lists = seriesIn(doc).map(intervalsOf).filter((ids) => ids !== undefined), formulas = doc.layers.flatMap((layer) => layer.formula ? [layer.formula] : []);
-  return (id) => doc.layers.every((layer) => intervalFits(layer.maxInterval, id)) && lists.every((indexes) => indexes.includes(id)) && formulas.every((formula) => flowsAt(formula, id));
+  return (id) => doc.layers.every((layer) => intervalFits(layer.maxInterval, id)) && lists.every((indexes) => indexes.includes(id)) && formulas.every((formula) => spansAt(formula, id));
 }
 const windowTooLong = (/** @type {string} */ f, /** @type {string} */ span, /** @type {number} */ days, /** @type {string} */ index, /** @type {boolean} */ beyond, /** @type {boolean} */ shift) =>
   beyond && FINE.has(index) && !(shift && days > (Date.now() / 1000 - timeAt("day1", 0)) / 86400)
@@ -448,7 +471,8 @@ const windowTooLong = (/** @type {string} */ f, /** @type {string} */ span, /** 
 function averageFor(doc, pane, span = pane?.average ?? "") {
   if (!pane || !Object.hasOwn(AVERAGES, span)) return { span: "", active: "", name: "", points: 1, disabled: "" };
   const days = spanDays(span), points = windowPoints(days, doc.index), blocked = averageBlocked(doc, pane);
-  const disabled = blocked || (points <= 1 ? `At ${INTERVAL_LABEL[doc.index]}, ${AVERAGES[span]} changes nothing: choose a longer span`
+  const disabled = blocked || (!spanFits(days, doc.index) ? `${INTERVAL_LABEL[doc.index]}s vary in length`
+    : points <= 1 ? `At ${INTERVAL_LABEL[doc.index]}, ${AVERAGES[span]} changes nothing: choose a longer span`
     : FINE.has(doc.index) && points >= CHUNK ? windowTooLong("Average", span, days, doc.index, true, false).message : "");
   return { span, active: disabled ? "" : span, name: disabled ? "" : AVERAGES[span], points, disabled };
 }
@@ -469,11 +493,7 @@ function spanParts(from, to, index = shownIndex()) {
 let EXAMPLE = "sma(A, 200d)";
 
 const minedHalvings = () => [...KNOWN_HALVINGS, ...Array.from({ length: Math.max(0, Math.floor(liveHeight / HALVING_BLOCKS) - KNOWN_HALVINGS.length) }, (_, k) => (liveAt || Date.now() / 1000) - (liveHeight - (KNOWN_HALVINGS.length + k + 1) * HALVING_BLOCKS) * 600)];
-const nextHalvings = (count = 3) => {
-  // (The tip unread, offline or the status failing: its height from the last halving known, at ten minutes a block.)
-  const now = Date.now() / 1000, tip = liveHeight || KNOWN_HALVINGS.length * HALVING_BLOCKS + (now - KNOWN_HALVINGS[KNOWN_HALVINGS.length - 1]) / 600;
-  return Array.from({ length: count }, (_, k) => ((n) => ({ n, time: now + (n * HALVING_BLOCKS - tip) * 600 }))(Math.floor(tip / HALVING_BLOCKS) + 1 + k));
-};
+const nextHalvings = (count = 3) => Array.from({ length: count }, (_, k) => ((n) => ({ n, time: timeOfBlock(n * HALVING_BLOCKS) }))(Math.floor(tipNow() / HALVING_BLOCKS) + 1 + k));
 /** @param {string} name @param {Set<string>} used @param {string} [asked] @returns {Partial<Layer>} */
 function firstLook(name, used, asked) {
   const type = known.get(name)?.type ?? "", unit = type ? unitOf(type) : units.get(name), { look, told } = seriesLook(name, asked);
@@ -500,12 +520,6 @@ const fromSpan = (layer, doc = ownerOf(layer)) => (layer.from ?? []).flatMap((id
 const fromShort = (layer, doc = chart) => {
   const ids = layer.from ?? [], members = (doc?.layers ?? []).filter((other) => ids.includes(other.id)), first = members[0];
   return ids.length < 2 ? (layer.type === "cloud" ? "Pick what it's between" : "Select two layers") : members.some((other) => !oneScale(other, first)) ? ONE_SCALE : layer.type !== "trend" || doc?.layers.some((other) => !other.from && !placedOn(other) && !ids.includes(other.id) && (!first || oneScale(other, first))) ? "" : layer.ref && doc?.layers.some((other) => other.id === layer.ref) ? FLIP_APART : TREND_FLIP;
-};
-/** @param {Layer} item */
-const memberable = (item, /** @type {Layer | null} */ self = null, /** @type {Layer | null} */ on = null) => !item.from && !placedOn(item) && !heatLike(item) && item !== self && !(self && readsOf(item).has(self.letter)) && (!on || oneScale(item, on));
-const trendShort = () => {
-  const bases = chart.layers.filter((layer) => !layer.from && !placedOn(layer));
-  return bases.length < 3 ? "Needs three layers: two to follow and a third that flips it" : bases.some((layer) => bases.filter((other) => oneScale(other, layer)).length >= 3) ? "" : "Needs three layers in one pane, on one side";
 };
 const fromUnfit = (/** @type {Chart} */ doc, /** @type {Layer} */ layer) => {
   const pane = doc.panes.find((item) => item.id === layer.pane);
@@ -1769,11 +1783,7 @@ function viewAsLeft(left, index, times) {
   return { from: Math.min(placeOf(start), to - 1), to };
 }
 function viewTimes(left) {
-  const timeOf = (/** @type {number} */ i) => (i >= 0 ? timeAt(left.index, i) : timeAt(left.index, 0) + i * INTERVAL_DAYS[left.index] * 86400);
-  const at = (/** @type {[number, number]} */ [time, bars]) => {
-    const place = indexAt(left.index, time) + bars, i = Math.floor(place);
-    return timeOf(i) + (place - i) * (timeOf(i + 1) - timeOf(i));
-  };
+  const at = (/** @type {[number, number]} */ [time, bars]) => timeOn(left.index, time, bars);
   return { start: at(left.from), end: at(left.to) };
 }
 function linkView(/** @type {boolean} */ on) {
@@ -5991,12 +6001,6 @@ $("inspector").addEventListener("focusout", (event) => {
 withRest(() => {
   inspector.sliders($("inspector"), { valueOf: (id) => ((layers) => (layers.length ? inspector.sharedBy(layers, SLIDERS[id].of) ?? SLIDERS[id].of(layers[0]) : undefined))(inspector.inHand()), set: inspector.setSlider });
 });
-function colorPane(/** @type {HTMLElement} */ anchor, /** @type {string} */ color, /** @type {string} */ target, /** @type {() => void} */ back) {
-  menus.showMenu(anchor, `<div class="field belt-pop color-pop color-pane"><span><button type="button" class="cap small" data-pane-back="1" aria-label="Bitview's colors" data-tip="Bitview's colors">${ICONS.back}</button>Custom</span><div class="color-box">${inspector.planeHtml(color, target)}${inspector.hexField(target, color)}</div></div>`, ({ paneBack }) => paneBack && back(), null, anchor.closest("#belt") ? pen.beltSide() : "");
-  menus.setMenuBack(back);
-  inspector.drawPlanes();
-  inspector.planeOf(target)?.focus({ preventScroll: true });
-}
 document.addEventListener("keydown", (event) => {
   const field = /** @type {HTMLInputElement} */ (event.target);
   if (!field.matches?.("#inspector .color-editor .hex") || composing(event) || (event.key !== "Enter" && event.key !== "Escape")) return;
@@ -6047,13 +6051,6 @@ withRest(() => {
     const name = /** @type {string} */ (plane.dataset.plane);
     inspector.pickPress(event, plane, "picking", (/** @type {PointerEvent} */ point) => inspector.pickAt(name, point.clientX, point.clientY));
   });
-});
-const formulaFit = new ResizeObserver(([entry]) => {
-  const textarea = /** @type {HTMLTextAreaElement} */ (entry.target);
-  if (Math.round(entry.contentRect.width) === Number(textarea.dataset.fitWidth)) return;
-  textarea.dataset.fitWidth = String(Math.round(entry.contentRect.width));
-  textarea.style.height = "auto";
-  textarea.style.height = `${textarea.scrollHeight}px`;
 });
 withRest(() => {
   $("inspector").addEventListener("scroll", inspector.placeAssist, true);
@@ -7978,20 +7975,6 @@ function railMenuKept(/** @type {HTMLElement} */ item) {
   menus.pinFlyout();
   menus.focusMenu();
 }
-/** @param {HTMLElement} anchor */
-function menuNameOf(anchor) {
-  const chartName = (/** @type {string | undefined} */ id) => ((doc) => (doc ? titleOf(doc) : ""))(chartById(id ?? ""));
-  if (anchor.id === "chart-more") return titleOf(chart);
-  const item = /** @type {HTMLElement | null} */ (anchor.closest("#chart-list") ? anchor.closest("#chart-list > *")?.querySelector(".nav-item, .list-head-name") ?? null : null);
-  const at = (item ?? /** @type {HTMLElement | null} */ (anchor.closest("[data-home-card], [data-preset], [data-grid-folder], .layer-row[data-layer], [data-pane-menu]")))?.dataset ?? {};
-  if (at.openChart || at.homeCard) return chartName(at.openChart ?? at.homeCard);
-  if (at.openPreset !== undefined || at.preset !== undefined) return titleOf(presetDoc(Number(at.openPreset ?? at.preset)));
-  if (at.folderItem || at.gridFolder) return folderById(at.folderItem ?? at.gridFolder)?.name ?? "";
-  if (at.sectionItem) return /** @type {string} */ (JSON.parse(at.sectionItem).at(-1));
-  if (at.groupItem) return GROUP_OF[/** @type {Group} */ (at.groupItem)][0];
-  if (at.layer) return ((layer) => (layer ? labelOf(layer) : ""))(layerById(at.layer));
-  return at.paneMenu ? `Pane ${chart.panes.findIndex((pane) => pane.id === at.paneMenu) + 1}` : "";
-}
 /** @param {string} id @returns {Action[]} */
 function folderFlyout(id) {
   const counts = grid.chartCounts(), own = () => grid.folderRows(id, false, true).filter((row) => row.key !== "toggle" && row.key !== "view");
@@ -9236,11 +9219,11 @@ export {
   bubbleRing, buildAsked, carded, buildChart, byBlock, byKeys, byTouch, canLook, canTravel, capturing,
   cardsSeen, catalogIndex, catalogIntervals, changesOf, chart, chartAgain, chartById, chartHeight, chartImage, chartNow, chartSans,
   chartShot, chartShown, chartSize, CHART_TEXT, chartWindow, windowComing, windowFamilies, chooseDrawings, chosen, clearLayerPicks, clearLook, client, closePreview, CLOUD,
-  cohortColor, cohortName, cohortShort, cohortWho, colorName, colorPane, commit, comparePeriods, crossMoved, css,
+  cohortColor, cohortName, cohortShort, cohortWho, colorName, commit, comparePeriods, crossMoved, css,
   dataRevision, dateGoes, DEFAULTS, deleteChart, deleteFolder, dialogsShown, discard, dismissPalette, displayed, draft,
   drafts, drawCards, drawGallery, drawingsHidden, drawTrail, drawVersion, drawYours, editChart, edits,
-  EMPTY, emptyYours, engine, EXAMPLE, exporting, firstForm, firstLook, fitMargins, flowsAt, FOLDER_ICONS, folderAgain,
-  folderMark, folderNow, footPinned, formatName, formulaFit, formulaLine, fromLetters, fromShort, fromSpan, fromUnfit,
+  EMPTY, emptyYours, engine, EXAMPLE, exporting, firstForm, firstLook, fitMargins, FOLDER_ICONS, folderAgain,
+  folderMark, folderNow, footPinned, formatName, formulaLine, fromLetters, fromShort, fromSpan, fromUnfit,
   galleryAhead, galleryPlace, galleryShown, galleryTilesAhead, galleryTilesSeen, gesturePointer, goneLayer, goTo,
   goToDate, goToTime, grow, handsHeld, HEAT_AGES, HEAT_COHORTS, HEAT_HOLDERS, HEAT_PICTURE_AGG,
   HEAT_PICTURE_GRID, HEAT_PICTURE_ROWS, HEAT_TILE_COLUMNS, heatAt, heatCohort, heatKnown, heldUpright, hideBelt,
@@ -9249,22 +9232,22 @@ export {
   keepSidePresets, keepsLeaving, keepStretch, keptAsEdited, keyAway, keysNow, keyTime, keyValue, labelTyping,
   layerPicks, layersBatch, layoutOwed, leaveHome, leftView, leftWith, lensAt, letterChip, letterOf,
   library, libraryEdits, libraryStep, light, linkView, listedPreviews, listOwed, LIVE, liveHeight, livePrice,
-  loadPresets, lookDoc, lookShown, magnifying, markFor, markPicks, marksOf, measure, measurer, measuring, memberable,
-  menuNameOf, minedHalvings, morphFrom, mostBars, MOTION, motionsSized, moving, navBar, navigations, newDraft, nextHalvings,
+  loadPresets, lookDoc, lookShown, magnifying, markFor, markPicks, marksOf, measure, measurer, measuring,
+  minedHalvings, morphFrom, mostBars, MOTION, motionsSized, moving, navBar, navigations, newDraft, nextHalvings,
   normalize, noteUse, notice, openChart, openingView, openPalette, openView, ownerOf, paintNavigator,
   onRail, railed, paletteMarksSeen, paletteOnField, paletteOpenings, panelShown, paneShowing, pathResume, pending, pendingRoute, phone,
   pickPreset, picks, placeGallery, placing, pointedLayer, pointerOnChart, prefs, presetLabels, presetMarks, presets,
   presetsFailed, presetsMatching, pressedTile, previewCharts, previews, previousChart, profileColor, profileLit,
-  laidOut, layOutLegends, putViews, quick, quickHide, quickShow, quickWorks, railMenu, railMenuKept, reaching, readOnly, readPresetList, recent,
-  recentCharts, redoing, redoLast, reduced, refFor, refresh, refsFor, rekey, relayout, relist, remember, removedNames,
+  laidOut, layOutLegends, putViews, quick, quickHide, quickShow, quickWorks, railMenu, railMenuKept, reaching, readOnly, readPresetList, readStarts, recent,
+  recentCharts, redoing, redoLast, reduced, refresh, refsFor, rekey, relayout, relist, remember, removedNames,
   renderBelt, renderCharts, renderLayers, renderPalette, reshape, reshaped, resolved, retryPresets, revision, ROUTED,
-  rowSizes, SANS, save, savePrefs, savePresetMarks, savePreviewsSoon, saveView, say, secondColor, sectionMark, select, selected,
+  rowSizes, SANS, save, savePrefs, savePresetMarks, savePreviewsSoon, saveView, say, sectionMark, select, selected,
   selectingArea, seriesCount, setSingleKeys, SHARE, sharedTops, SHARES_IMAGES, SHEET_SHARE, shelfRows, shelfScrolls,
   showGuide, showList, showLook, shownDrawings, shownOklch, shownView, showPalette, showRange, showShortcuts, sideLight,
-  sidePresets, signalShown, signedSignal, sizeChart, sizeHeld, SLIDERS, SPAN, spanKey, spanParts, spotlight,
+  sidePresets, signalShown, sizeChart, sizeHeld, SLIDERS, SPAN, spanKey, spanParts, spansAt, spotlight,
   STACKED_ONLY, started, startLabel, startTyping, storage, studioVersion, supportedIntervals, submenus, subSetups, syncUndo, tabletHead,
-  tagLit, takenAt, takeUp, takeView, thumbs, timeAt, timesAt, toast, togglePanel, toggleSidebar, tokensMedia, tokensNow,
-  tool, toolKept, touched, track, tree, trendShort, typingIn, undoLast, undoLibrary, undoToast, UNREAD,
+  tagLit, takenAt, takeUp, takeView, thumbs, timeAt, timeOn, timesAt, toast, togglePanel, toggleSidebar, tokensMedia, tokensNow,
+  tool, toolKept, touched, track, tree, typingIn, undoLast, undoLibrary, undoToast, UNREAD,
   updatePaletteKeys, updateRowChanges, used, viewed, VIEWED, viewMoving, viewOn, viewsNow, viewTimes, widest,
   windowTooLong, within, writeSideList, writing, yourTilesSeen, zeroFit, THUMBS, PRESET_MARKS, validDrawingKey, validChartMark, validThumb, PREVIEWS, validPreview, SHELF, GALLERY_PAGE, SIDE_PRESETS, MARK_VERSION, validLevel, validLines, validMark, validYs, MARK_KINDS, PLOT_NEEDS, THUMB_POINTS, isPath, USED, keepFocus, nodeAt, aheadOf, bezierOf, logRows, placingPath, fullOn, writeEntry,
 };

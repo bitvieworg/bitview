@@ -1,12 +1,13 @@
 // @ts-check
 // Menus, the toolbar, sharing, importing and exporting.
 import {
-  atWindow, BOLD, byTouch, chart, chartImage, commit, css, engine, hideTip, library, listedPreviews, loadPresets,
-  measure, menuNameOf, MOTION, navigations, notice, onRail, openView, phone, railed, railMenu, reduced, resolved, revision, ROUTED,
+  atWindow, BOLD, byTouch, chart, chartById, chartImage, commit, css, engine, hideTip, library, listedPreviews, loadPresets,
+  measure, MOTION, navigations, notice, onRail, openView, phone, railed, railMenu, reduced, resolved, revision, ROUTED,
   saveView, SHARES_IMAGES, shownView, showRange, storage, submenus, supportedIntervals, toast, UNREAD,
 } from "/studio/app.js";
 import { all$, closest, drawKeys, holdPage, KEY_STEPS, keyText, stepIn, keyOf, restoreFocus, cutFade, fadeOut, fixedOrigin, placeFixed } from "/studio/dom.js";
 import { $, escapeHtml } from "/studio/elements.js";
+import { GROUP_OF } from "/studio/home.js";
 import { clamp } from "/studio/math.js";
 import { grouped, plural } from "/studio/format.js";
 import { ICONS } from "/studio/icons.js";
@@ -26,12 +27,13 @@ import {
 import { headMenu, pageTitle } from "/studio/command.js";
 import { chartPathRows, isIn, sideKey, treeOf } from "/studio/grid.js";
 import { tick } from "/studio/presets-edit.js";
-import { labelOf, titleOf } from "/studio/looks.js";
+import { labelOf, layerById, titleOf } from "/studio/looks.js";
 import { typedFrom } from "/studio/toolbar.js";
 import { lookFields, linkDates, dateText, BASE32 } from "/studio/charts-read.js";
-import { folderById, presetEdited, presetLink } from "/studio/preset-charts.js";
+import { folderById, presetDoc, presetEdited, presetLink } from "/studio/preset-charts.js";
 /** @import { Chart, Layer } from "/studio/vocabulary.js" */
 /** @import { Action } from "/studio/command.js" */
+/** @import { Group } from "/studio/home.js" */
 
 // A redraw (the inspector's) puts a new opener in its place, by the same id.
 const ownerNow = () => (menuOwner && !menuOwner.isConnected && menuOwner.id ? document.getElementById(menuOwner.id) : menuOwner);
@@ -95,6 +97,20 @@ function showMenu(anchor, html, onPick, /** @type {{ x: number, y: number } | nu
   settleMenu(menu);
   if (!flyout) (byTouch ? menu : first)?.focus({ preventScroll: true });
   if (first && menu.scrollHeight > menu.clientHeight) first.scrollIntoView({ block: "nearest" });
+}
+/** @param {HTMLElement} anchor */
+function menuNameOf(anchor) {
+  const chartName = (/** @type {string | undefined} */ id) => ((doc) => (doc ? titleOf(doc) : ""))(chartById(id ?? ""));
+  if (anchor.id === "chart-more") return titleOf(chart);
+  const item = /** @type {HTMLElement | null} */ (anchor.closest("#chart-list") ? anchor.closest("#chart-list > *")?.querySelector(".nav-item, .list-head-name") ?? null : null);
+  const at = (item ?? /** @type {HTMLElement | null} */ (anchor.closest("[data-home-card], [data-preset], [data-grid-folder], .layer-row[data-layer], [data-pane-menu]")))?.dataset ?? {};
+  if (at.openChart || at.homeCard) return chartName(at.openChart ?? at.homeCard);
+  if (at.openPreset !== undefined || at.preset !== undefined) return titleOf(presetDoc(Number(at.openPreset ?? at.preset)));
+  if (at.folderItem || at.gridFolder) return folderById(at.folderItem ?? at.gridFolder)?.name ?? "";
+  if (at.sectionItem) return /** @type {string} */ (JSON.parse(at.sectionItem).at(-1));
+  if (at.groupItem) return GROUP_OF[/** @type {Group} */ (at.groupItem)][0];
+  if (at.layer) return ((layer) => (layer ? labelOf(layer) : ""))(layerById(at.layer));
+  return at.paneMenu ? `Pane ${chart.panes.findIndex((pane) => pane.id === at.paneMenu) + 1}` : "";
 }
 /** @param {HTMLElement} anchor @param {(Action | false | null | undefined)[]} rows */
 function menuOf(anchor, rows, /** @type {{ x: number, y: number } | null} */ point = null, side = "", { heads = false, title = "", hover: asFlyout = false, named = "", back = /** @type {(() => void) | undefined} */ (undefined) } = {}) {

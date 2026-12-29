@@ -4,11 +4,11 @@ import { placeIndex, press } from "/modules/bitview-charts/index.js";
 import { capitalized } from "/studio/words.js";
 import {
   acrossUnfit, afterHands, byBlock, byTouch, chart, chartById, chooseDrawings, chosen, clearLayerPicks, client,
-  cohortName, colorName, colorPane, commit, DEFAULTS, dismissPalette, EXAMPLE, firstLook, formatName, formulaFit,
+  cohortName, colorName, commit, DEFAULTS, dismissPalette, EXAMPLE, firstLook, formatName,
   fromLetters, fromShort, fromUnfit, handsHeld, holding, home, indexCatalog, isOhlc, layerPicks, layersBatch,
-  letterChip, markFor, markPicks, marksOf, memberable, minedHalvings, MOTION, notice, openPalette, ownerOf, panelShown,
-  paneShowing, phone, profileColor, recent, reduced, refFor, refsFor, remember, removedNames, renderBelt, renderLayers,
-  reshape, resolved, say, secondColor, select, selected, seriesCount, showList, shownOklch, signedSignal, SLIDERS,
+  letterChip, markFor, markPicks, marksOf, minedHalvings, MOTION, notice, openPalette, ownerOf, panelShown,
+  paneShowing, phone, profileColor, recent, reduced, refsFor, remember, removedNames, renderBelt, renderLayers,
+  reshape, resolved, say, select, selected, seriesCount, showList, shownOklch, SLIDERS,
   STACKED_ONLY, toast, track, tree, undoToast, widest, keepFocus, nodeAt,
 } from "/studio/app.js";
 import { isSeriesName } from "/studio/catalog-walk.js";
@@ -29,7 +29,7 @@ import {
   TWO_OR_ONE, typeName, TYPES, WIDTHS, paints, setShown,
 } from "/studio/vocabulary.js";
 import {
-  FINE, flowFits, INTERVAL_DAYS, INTERVAL_LABEL, INTERVAL_ORDER, spanDays, SPANS, windowPoints,
+  FINE, flowFits, INTERVAL_DAYS, INTERVAL_LABEL, INTERVAL_ORDER, spanDays, spanFits, SPANS, windowPoints,
 } from "/studio/intervals.js";
 import { gamma, inside, limit, maxChroma, oklchToHex, oklchToLinear, SWATCHES } from "/studio/color.js";
 import {
@@ -49,7 +49,7 @@ import { recommendedCards } from "/studio/grid.js";
 import {
   heatGrid, heatPath, heatSection,
 } from "/studio/heatmaps.js";
-import { exportData, letGo, menuOf, showMenu } from "/studio/menus.js";
+import { exportData, letGo, menuOf, setMenuBack, showMenu } from "/studio/menus.js";
 import { ordersOf, refocus, slideLayers, tick } from "/studio/presets-edit.js";
 import { lineAt, lineLook, lineDefaults, named, modeOf, paneMode, labelOf, fromName, layerById, gradientCss, mixedOf, rangeOf, levelSteps, fadingOf, faintOf } from "/studio/looks.js";
 import { presetsSettled } from "/studio/preset-charts.js";
@@ -60,6 +60,15 @@ import { readsOf } from "/studio/charts-read.js";
 
 /** @param {Layer} layer */
 const stackedIn = (layer, doc = chart) => summed(doc.panes.find((pane) => pane.id === layer.pane));
+
+/** @param {Layer} item */
+const memberable = (item, /** @type {Layer | null} */ self = null, /** @type {Layer | null} */ on = null) => !item.from && !placedOn(item) && !heatLike(item) && item !== self && !(self && readsOf(item).has(self.letter)) && (!on || oneScale(item, on));
+/** @param {Layer} layer */
+const secondColor = (layer) => ((other) => (other && other !== layer.color ? other : layer.color === "red" ? "green" : "red"))(layer.type === "cloud" ? ownerOf(layer)?.layers.find((item) => item.id === layer.from?.[1])?.color : undefined);
+/** @param {Chart} doc @param {Layer} trend */
+const refFor = (doc, trend) => ((refs) => (refs.find((layer) => layer.type === "candles" || /^price/.test(layer.series ?? "")) ?? refs[0])?.id)(refsFor(doc, trend).filter((layer) => oneScale(layer, trend)));
+/** @param {Layer} layer */
+const signedSignal = (layer) => layer.type === "signal" && Boolean(resolved?.results.get(layer.id)?.values?.some((/** @type {number} */ value) => value < 0));
 
 /** @param {Pane} pane */
 const modesFor = (pane) => (summed(pane) ? [] : pane.stack ? [0, 1] : [0, 1, 2, 3]);
@@ -905,6 +914,12 @@ function underColorMenu(/** @type {HTMLElement} */ button) {
     editById(id, (item) => setColor(item, "under", color));
   }, () => ((now) => now && underColorMenu(now))($("color-select-under")), "Under its levels");
 }
+function colorPane(/** @type {HTMLElement} */ anchor, /** @type {string} */ color, /** @type {string} */ target, /** @type {() => void} */ back) {
+  showMenu(anchor, `<div class="field belt-pop color-pop color-pane"><span><button type="button" class="cap small" data-pane-back="1" aria-label="Bitview's colors" data-tip="Bitview's colors">${ICONS.back}</button>Custom</span><div class="color-box">${planeHtml(color, target)}${hexField(target, color)}</div></div>`, ({ paneBack }) => paneBack && back(), null, anchor.closest("#belt") ? beltSide() : "");
+  setMenuBack(back);
+  drawPlanes();
+  planeOf(target)?.focus({ preventScroll: true });
+}
 function colorMenu(/** @type {HTMLElement} */ anchor, /** @type {string} */ current, /** @type {string} */ target, /** @type {(color: string) => void} */ apply, again = () => colorMenu(anchor, current, target, apply), title = "") {
   const own = !SWATCHES.includes(current);
   vividAhead();
@@ -1206,6 +1221,13 @@ const usesOf = (node) => [
 ];
 /** @type {Element | null} */
 let formulaFitted = null;
+const formulaFit = new ResizeObserver(([entry]) => {
+  const textarea = /** @type {HTMLTextAreaElement} */ (entry.target);
+  if (Math.round(entry.contentRect.width) === Number(textarea.dataset.fitWidth)) return;
+  textarea.dataset.fitWidth = String(Math.round(entry.contentRect.width));
+  textarea.style.height = "auto";
+  textarea.style.height = `${textarea.scrollHeight}px`;
+});
 function updateFormula(layer) {
   const textarea = $("formula");
   if (!textarea) return;
@@ -1466,7 +1488,7 @@ function callHelp(/** @type {string} */ text, /** @type {number} */ caret) {
 function spansFor(f) {
   const shift = ["change", "diff", "shift"].includes(f), loaded = FINE.has(chart.index) ? resolved?.times.length ?? 0 : Infinity;
   // A shift by halvings, each cycle from its first point: not at a fine interval, which loads part of history.
-  const fit = SPANS.map(([span, words]) => /** @type {[string, string, number]} */ ([span, words, windowPoints(spanDays(span), chart.index)])).filter(([span, , points]) => (f === "flow" ? flowFits(spanDays(span), chart.index) : shift ? spanDays(span) >= 0.9 * INTERVAL_DAYS[chart.index] && !(f === "shift" && FINE.has(chart.index) && span.endsWith("halving")) : points >= 2) && points <= loaded);
+  const fit = SPANS.map(([span, words]) => /** @type {[string, string, number]} */ ([span, words, windowPoints(spanDays(span), chart.index)])).filter(([span, , points]) => (spanFits(spanDays(span), chart.index) || (f === "shift" && span.endsWith("halving"))) && (f === "flow" ? flowFits(spanDays(span), chart.index) : shift ? spanDays(span) >= 0.9 * INTERVAL_DAYS[chart.index] && !(f === "shift" && FINE.has(chart.index) && span.endsWith("halving")) : points >= 2) && points <= loaded);
   return fit.map(([span, words, points]) => ({ insert: span, title: span, text: chart.index === "day1" ? words : `${words} · ${grouped.format(points)} points at ${INTERVAL_LABEL[chart.index]}`, group: "Spans" }));
 }
 const PERCENTS = /** @type {[number, string][]} */ ([[5, "near the bottom"], [25, "the lower quartile"], [50, "the median"], [75, "the upper quartile"], [95, "near the top"]]);

@@ -13,8 +13,8 @@ import {
   chartShown, displayed, draft, EMPTY, engine, exporting, fitMargins, footPinned, fromShort, fromUnfit, goneLayer, grow,
   heatKnown, home, hoverTime, indexAt, indexCatalog, keepStretch, keyAway, keyTime, keyValue, layerPicks, light,
   liveHeight, lookDoc, lookShown, morphFrom, mostBars, MOTION, motionsSized, navBar, openingView, paintNavigator,
-  panelShown, pending, placing, pointedLayer, pointerOnChart, profileColor, profileLit, reaching, reduced, resolved,
-  rowSizes, selected, shownOklch, signalShown, sizeChart, sizeHeld, SPAN, spanKey, spanParts, spotlight, submenus,
+  panelShown, pending, placing, pointedLayer, pointerOnChart, profileColor, profileLit, reaching, readStarts, reduced, resolved,
+  rowSizes, selected, shownOklch, signalShown, sizeChart, sizeHeld, SPAN, spanKey, spanParts, spansAt, spotlight, submenus,
   subSetups, tagLit, timeAt, timesAt, tokensNow, tool, updateRowChanges, viewMoving, viewTimes, widest, windowTooLong,
   within, keepFocus, heatAt,
 } from "/studio/app.js";
@@ -33,7 +33,7 @@ import {
   asRows, drawnInto, paneGradient, placedOn, resultText, rowLayers, rowsLevel, signedMeasure, summed, stretchResult, TWO_KEPT, paints,
 } from "/studio/vocabulary.js";
 import {
-  CADENCE, CHUNK, FINE, FINE_STEP, FIRST_CHUNKS, INTERVAL_DAYS, INTERVAL_LABEL, INTERVAL_ORDER, KEPT_CHUNKS,
+  CADENCE, CHUNK, FINE, FINE_STEP, FIRST_CHUNKS, INTERVAL_BLOCKS, INTERVAL_DAYS, INTERVAL_LABEL, INTERVAL_ORDER, KEPT_CHUNKS,
   MOST_CHUNKS, outreaches, rangeDays, spanDays,
 } from "/studio/intervals.js";
 import {
@@ -141,15 +141,15 @@ async function refetchTail(endpoint, index, held, to = undefined) {
 function load(name, index, fresh = false, span = /** @type {Span | null} */ (null), signal = /** @type {AbortSignal | undefined} */ (undefined), read = /** @type {Promise<any> | undefined} */ (undefined)) {
   if (span) return loadSpan(name, index, span, fresh, signal);
   const key = `${name}@${index}`;
-  const times = (/** @type {number} */ start, /** @type {number} */ count) => timesAt(index, start, count);
+  const times = async (/** @type {number} */ start, /** @type {number} */ count) => (await readStarts(index, start + count), timesAt(index, start, count));
   return cachedLoad(loads, key, fresh, KEPT_LOADS, async (cached, stop) => {
     askedAt.set(key, liveHeight);
     const endpoint = client.seriesEndpoint(name, /** @type {"day1"} */ (index));
     const held = fresh && cached ? await cached.catch(() => null) : null;
     const joined = await refetchTail(endpoint, index, held);
-    if (joined && held) return { start: joined.start, data: joined.data, times: held.times.slice(0, joined.keep).concat(times(joined.tail.start, joined.tail.data.length)), version: joined.version };
+    if (joined && held) return { start: joined.start, data: joined.data, times: held.times.slice(0, joined.keep).concat(await times(joined.tail.start, joined.tail.data.length)), version: joined.version };
     const response = await (read ?? endpoint.fetch({ signal: stop }));
-    return { start: response.start, data: response.data, times: times(response.start, response.data.length), version: response.version };
+    return { start: response.start, data: response.data, times: await times(response.start, response.data.length), version: response.version };
   }, undefined, signal);
 }
 /** @type {WeakMap<Promise<unknown>, { stop: AbortController, wanting: Set<AbortSignal> }>} */
@@ -525,6 +525,7 @@ async function resolve(doc, fresh = false, signal = /** @type {AbortSignal | und
     });
     const key = [frame.id, layer.formula, doc.index, ...inputs, ...[...refsOf(node, "reads")].map((name) => (bySeries.get(name)?.values ? idOf(bySeries.get(name)?.values) : "-"))].join("|");
     return kept(layer, key, () => {
+      if (INTERVAL_BLOCKS[doc.index] && !spansAt(layer.formula ?? "", doc.index)) throw failing(`Not at ${INTERVAL_LABEL[doc.index]}: they vary in length, so no number of them is a set span`, `Not at ${INTERVAL_LABEL[doc.index]}`);
       const value = evaluate(node, length, (name, kind) => {
         if (kind === "date") return timelineOf(times);
         if (kind === "series") {

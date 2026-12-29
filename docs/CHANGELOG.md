@@ -10,6 +10,9 @@ All notable changes to Bitview will be documented in this file.
 
 ### Website
 
+- Studio has two more intervals: Epoch (2,016 blocks, from one difficulty change to the next), between 1W and 1M, and
+  Halving, with the years. Every series that has them can be drawn by them, the price as candles too, and a link can ask for
+  them. They vary in length, so averages and formulas over a set span, such as 30 days, aren't offered there.
 - Studio's search: "Latest" for a series counted per period (fees, transactions, revenue) is the day so far, as its
   daily chart shows. It was the week so far: fees read 4.71 BTC on a day at 2.12.
 - Studio's search reads its found presets' small charts together: 5 or 6 requests for "mvrv", not 61.

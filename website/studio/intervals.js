@@ -8,9 +8,9 @@
 const INTERVALS = [
   ["Minutes", [["minute10", "10m"], ["minute30", "30m"]]],
   ["Hours", [["hour1", "1h"], ["hour4", "4h"], ["hour12", "12h"]]],
-  ["Days", [["day1", "1D"], ["day3", "3D"], ["week1", "1W"]]],
+  ["Days", [["day1", "1D"], ["day3", "3D"], ["week1", "1W"], ["difficulty_epoch", "Epoch"]]],
   ["Months", [["month1", "1M"], ["month3", "3M"], ["month6", "6M"]]],
-  ["Years", [["year1", "1Y"], ["year10", "10Y"]]],
+  ["Years", [["year1", "1Y"], ["halving_epoch", "Halving"], ["year10", "10Y"]]],
 ];
 const INTERVAL_ORDER = INTERVALS.flatMap(([, items]) => items.map(([id]) => id));
 const intervalFits = (/** @type {string | undefined} */ limit, /** @type {string} */ index) => !limit || INTERVAL_ORDER.indexOf(index) <= INTERVAL_ORDER.indexOf(limit);
@@ -29,14 +29,20 @@ const KEPT_CHUNKS = 150;
 const RANGES = [["3m", "3M", 91], ["1y", "1Y", 365], ["4y", "4Y", 1461], ["8y", "8Y", 2922], ["max", "Max", 0]];
 const rangeDays = (/** @type {string} */ id) => RANGES.find(([range]) => range === id)?.[2] ?? 0;
 const DEFAULT_RANGE = "8y";
-const SPAN_DAYS = { hour: 1 / 24, day: 1, week: 7, month: 365.25 / 12, year: 365.25, halving: (210_000 * 600) / 86400 };
+const HALVING_BLOCKS = 210_000;
+// Counted in blocks, so begun and ended at no set date: each one's start is read from the chain's own series (see
+// readStarts), and no span of days is a number of them.
+const INTERVAL_BLOCKS = /** @type {Record<string, number | undefined>} */ ({ difficulty_epoch: 2016, halving_epoch: HALVING_BLOCKS });
+const SPAN_DAYS = { hour: 1 / 24, day: 1, week: 7, month: 365.25 / 12, year: 365.25, halving: (HALVING_BLOCKS * 600) / 86400 };
 const SPAN_LETTERS = { h: "hour", d: "day", w: "week", mo: "month", y: "year", halving: "halving" };
-const INTERVAL_DAYS = { ...Object.fromEntries(Object.entries(FINE_STEP).map(([index, step]) => [index, step / 86400])), day1: 1, day3: 3, week1: 7, month1: SPAN_DAYS.month, month3: 3 * SPAN_DAYS.month, month6: 6 * SPAN_DAYS.month, year1: SPAN_DAYS.year, year10: 10 * SPAN_DAYS.year };
+const INTERVAL_DAYS = { ...Object.fromEntries(Object.entries(FINE_STEP).map(([index, step]) => [index, step / 86400])), day1: 1, day3: 3, week1: 7, month1: SPAN_DAYS.month, month3: 3 * SPAN_DAYS.month, month6: 6 * SPAN_DAYS.month, year1: SPAN_DAYS.year, year10: 10 * SPAN_DAYS.year, difficulty_epoch: 14, halving_epoch: SPAN_DAYS.halving };
 // Calendar-total differences need aligned whole-year samples.
 const flowFits = (/** @type {number} */ days, /** @type {string} */ index) => {
   const periods = days / INTERVAL_DAYS[index], whole = Math.round(periods);
   return (index === "year1" || index === "year10") && whole > 0 && Math.abs(periods - whole) < 1e-9;
 };
+/** Whether a window of `days` is a number of points: none (0) and all of history (Infinity) always are. */
+const spanFits = (/** @type {number} */ days, /** @type {string} */ index) => !INTERVAL_BLOCKS[index] || days === 0 || days === Infinity;
 // One at least: a window shorter than the interval is the series as it is.
 const windowPoints = (/** @type {number} */ days, /** @type {string} */ index) => Math.max(1, Math.round(days / INTERVAL_DAYS[index]));
 const spanDays = (/** @type {string} */ span) => {
@@ -51,11 +57,11 @@ const outreaches = (/** @type {Vector} */ x, /** @type {number} */ points) => {
   return first >= 0 && last - first < points;
 };
 const fitsFrom = (/** @type {number} */ days, /** @type {string} */ index) => /** @type {string} */ (INTERVAL_ORDER.slice(INTERVAL_ORDER.indexOf(index) + 1).find((other) => !FINE.has(other) || windowPoints(days, other) < CHUNK));
-const CADENCE = { minute10: "Every 10 minutes", minute30: "Every 30 minutes", hour1: "Hourly", hour4: "Every 4 hours", hour12: "Every 12 hours", day1: "Daily", day3: "Every 3 days", week1: "Weekly", month1: "Monthly", month3: "Quarterly", month6: "Every 6 months", year1: "Yearly", year10: "By decade" };
+const CADENCE = { minute10: "Every 10 minutes", minute30: "Every 30 minutes", hour1: "Hourly", hour4: "Every 4 hours", hour12: "Every 12 hours", day1: "Daily", day3: "Every 3 days", week1: "Weekly", difficulty_epoch: "By difficulty epoch", month1: "Monthly", month3: "Quarterly", month6: "Every 6 months", year1: "Yearly", halving_epoch: "By halving", year10: "By decade" };
 // The next halving is an estimate (a block every ten minutes from the tip's), drawn as one.
-const KNOWN_HALVINGS = [1354116278, 1468082773, 1589225023, 1713571767], HALVING_BLOCKS = 210_000;
+const KNOWN_HALVINGS = [1354116278, 1468082773, 1589225023, 1713571767];
 export {
   AVERAGES, CADENCE, CHUNK, DEFAULT_RANGE, FINE, FINE_STEP, FIRST_CHUNKS, fitsFrom, flowFits, HALVING_BLOCKS,
-  INTERVAL_DAYS, INTERVAL_LABEL, INTERVAL_ORDER, intervalFits, INTERVALS, KEPT_CHUNKS, KNOWN_HALVINGS, MOST_CHUNKS,
-  outreaches, rangeDays, RANGES, SPAN_DAYS, SPAN_LETTERS, spanDays, SPANS, windowPoints,
+  INTERVAL_BLOCKS, INTERVAL_DAYS, INTERVAL_LABEL, INTERVAL_ORDER, intervalFits, INTERVALS, KEPT_CHUNKS, KNOWN_HALVINGS, MOST_CHUNKS,
+  outreaches, rangeDays, RANGES, SPAN_DAYS, SPAN_LETTERS, spanDays, spanFits, SPANS, windowPoints,
 };

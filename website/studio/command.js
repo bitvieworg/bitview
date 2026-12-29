@@ -14,7 +14,7 @@ import {
   previousChart, quick, quickHide, quickShow, quickWorks, recentCharts, redoLast, renderPalette, reshape,
   resolved, revision, say, selected, seriesCount, setSingleKeys, SHARE, sharedTops, SHARES_IMAGES, SHEET_SHARE,
   showGuide, showLook, showPalette, showShortcuts, signalShown, STACKED_ONLY, startTyping, studioVersion, supportedIntervals, tabletHead,
-  takeUp, timeAt, toast, togglePanel, toggleSidebar, tokensMedia, tool, toolKept, trendShort, undoLast,
+  takeUp, timeAt, toast, togglePanel, toggleSidebar, tokensMedia, tool, toolKept, undoLast,
   updatePaletteKeys, used, chartWindow, nodeAt, placingPath, fullOn,
 } from "/studio/app.js";
 import { aside, isSeriesName } from "/studio/catalog-walk.js";
@@ -30,7 +30,7 @@ import { dashGlyph, glyph, glyphSvg, ICONS, markBody, OUTLINE_GLYPH, shapeGlyph 
 import {
   belowOf, BUBBLE_HIDE, BUBBLE_HIDES, BUBBLE_SIZE, BUBBLE_SIZES, dashOf, defaultOpacity, fittable, follows, FORMULA_MAX,
   GRADIENT_LEAST, GRADIENT_MOST, heatLike, hideText, hollowOf, LINED, makeLayer, MARK_PLACES, markable, MAX_LEVELS,
-  drawnInto, gradable, MAX_PANES, measured, MODES, modesOf, nameLayer, paneGradient, newPaneIn, OPACITIES, opacityOf, OUTLINED, OUTLINES, ownGradient, outlinable, placedOn, placeName, resultText,
+  drawnInto, gradable, MAX_PANES, measured, MODES, modesOf, nameLayer, paneGradient, newPaneIn, oneScale, OPACITIES, opacityOf, OUTLINED, OUTLINES, ownGradient, outlinable, placedOn, placeName, resultText,
   seriesLooked, SHAPES, STACKS, stretchResult, summed, typeName, TYPES, setPlace, paints,
 } from "/studio/vocabulary.js";
 import {
@@ -312,6 +312,10 @@ const PANE_HEIGHTS = [
   { key: "equal", label: "Equal pane heights", text: "Makes every pane the same height", verb: "Apply", set: (/** @type {Pane} */ pane) => (pane.size = 1) },
   { key: "reset", label: "Reset pane heights", text: "Restores the default heights: a tall first pane and shorter panes below", verb: "Reset", set: (/** @type {Pane} */ pane) => delete pane.size },
 ];
+const trendShort = () => {
+  const bases = chart.layers.filter((layer) => !layer.from && !placedOn(layer));
+  return bases.length < 3 ? "Needs three layers: two to follow and a third that flips it" : bases.some((layer) => bases.filter((other) => oneScale(other, layer)).length >= 3) ? "" : "Needs three layers in one pane, on one side";
+};
 const setPaneHeights = (/** @type {(pane: Pane) => void} */ set) => commit((doc) => doc.panes.forEach(set), { quiet: true });
 const scalePane = () => chart.panes.find((item) => item.id === layerById(selected)?.pane) ?? chart.panes[0];
 
