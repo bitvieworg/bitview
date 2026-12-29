@@ -15,6 +15,9 @@ All notable changes to Bitview will be documented in this file.
 - On Settled, the small heap in front is drawn to scale: as wide as what the last block added, and after each new trillion,
   for its first $10 billion, as what that trillion holds so far. The heading that compares the total with all bitcoins goes by
   what they are worth today, and the salt is sharper in every picture.
+- Any second now's picture on Home is its page's own sun, light by day and dark by night, with a ray for each minute since the
+  last Bitcoin block. It was an eclipse drawn apart from the page, and its film is gone. Its share card shows a wait that
+  happened: the 40 minutes before block 981,483, on December 24, 2026.
 
 ## [v2026.12.6](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.6) - 2026-12-29
 

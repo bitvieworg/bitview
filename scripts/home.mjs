@@ -22,7 +22,7 @@
 //   bun scripts/home.mjs --pictures [server]   also makes the share cards again (a Chromium: CHROMIUM=path, if not found), shot from this checkout's pages with bitview.space's data (server serves only the figures' check); an API answer that fails, fails the run
 //   ... --pictures --data URL                    shot with that server's data instead (a page reading what bitview.space doesn't serve yet)
 //   bun scripts/home.mjs --icons [server]      also makes Bitview's icon and the favicon again, the cards left
-//   ... --pictures --only ID                     that page's card alone
+//   ... --pictures --only ID                     that page's card alone, and its pictures on Home where its own code draws them (scripts/pictures/)
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, posix, relative, resolve } from "node:path";
@@ -39,7 +39,7 @@ import { postersIn } from "./home-pictures.mjs";
 import { BIG, PLACES, big, both, chosen, logo } from "./home-big.mjs";
 import { correction, generate } from "../modules/lean-qr/2.7.3/index.mjs";
 import { ADDRESS } from "../website/assets/donate.js";
-import { APPS, POSTERS, drawnOnce, proportions, rows } from "./home-rows.mjs";
+import { APPS, POSTERS, SUN, drawnOnce, proportions, rows } from "./home-rows.mjs";
 import { ROOM_PAGE, withPapers, withRoom } from "./exposed-room.mjs";
 import { LEGAL, withLegal } from "./legal.mjs";
 
@@ -68,11 +68,15 @@ const WAS = { pendulum: "compass", stack: "dca", catalog: "explorer", globe: "pl
 const git = (...args) => { const { exitCode, stdout, stderr } = Bun.spawnSync(["git", ...args], { cwd: REPO }); if (exitCode !== 0) throw new Error(`git ${args[0]}: ${stderr}`); return String(stdout).trim(); };
 
 let html = readFileSync(PAGE, "utf8");
+/** The apps whose pictures on Home their page's own code draws, each with what it needs to know of them (scripts/pictures/APP.js): made with --pictures, as the cards are, so that they show what the page does. (Any second now's rays: one square for every place, the sun as large as it.) */
+const OWN = { "any-second-now": { sun: SUN, over: [["rays", { width: 1200, height: 1200, sun: [0.5, 0.5, 0.5, SUN.tall[3]], rays: 60 }, [1]]] } };
 /** How long a shot waits for its page to say drawn, and for one that threw to say it anyway (from its load). */
 const DRAW_LIMIT = 60_000, DRAW_GRACE = 5_000;
 
 /** What's wrong, all of it, said at the end. @type {string[]} */
 const problems = [];
+/** Whether a path is in the website folder (not in a sibling that starts with its name). */
+const inSite = (/** @type {string} */ at) => at === SITE || at.startsWith(SITE + "/");
 
 // ── Home, written from its lists ──
 
@@ -119,6 +123,11 @@ const said = existsSync(FIGURES) ? JSON.parse(readFileSync(FIGURES, "utf8")) : {
   const now = `{\n${Object.keys(LINES).filter((line) => line in said).map((line) => `${JSON.stringify(line)}: ${JSON.stringify(said[line])}`).join(",\n")}\n}\n`;
   if (!check && (!existsSync(FIGURES) || readFileSync(FIGURES, "utf8") !== now)) writeFileSync(FIGURES, now), console.log("scripts/home-figures.json written");
 }
+// (Before Home is laid out by them.)
+{
+  const drawn = Object.keys(OWN).filter((app) => pictures && (!ONLY || app === ONLY));
+  if (drawn.length) await browse(new Map(drawn.flatMap((app) => /** @type {[string, string][]} */ ([[`/_pictures/${app}.js`, readFileSync(join(REPO, "scripts", "pictures", `${app}.js`), "utf8")], [`/_pictures/${app}.html`, `<!doctype html><script type="module">import drawing from "./${app}.js"; window.drawing = drawing;</script>`]]))), async (port, origin) => { for (const app of drawn) await makeOwn(port, origin, app); });
+}
 /** The apps opened most on bitview.space, most first, as counted for the latest numbered release: written anew with the next one, never by the page. @type {string[]} */
 const ten = JSON.parse(readFileSync(join(REPO, "scripts", "home-top.json"), "utf8"));
 {
@@ -155,8 +164,8 @@ const ten = JSON.parse(readFileSync(join(REPO, "scripts", "home-top.json"), "utf
   const { css, html: all } = rows({ ten, above, begins, pins: pins(said.miners), named: onHome, view, title, wide, posters, said: (line) => sentence(line, said[line]), written: (line) => sentence(line, LINES[line].today ? null : said[line]), figures: (line) => said[line], wrong: (what) => void problems.push(what) });
   await posters.keep();
   const top = big(posters, Object.fromEntries(BIG.map((app) => [app, { name: onHome(app), title: (above.includes(app) ? drawnOnce(title(app), app) : title(app)).replace("<svg", `<svg style="--shape:${proportions(title(app)).ratio.toFixed(2)}"`), said: sentence(app, said[app], true) }])));
-  // (The picture a page begins with where its card grows into it, as the page has it, for grow.js to ask for ahead.)
-  const begin = APPS.filter((app) => POSTERS[app].lies).map((app) => `<template id="begins-${app}">${/<picture>[\s\S]*?<\/picture>/.exec(readFileSync(join(SITE, app, "index.html"), "utf8"))?.[0] ?? (problems.push(`/${app}/ begins with no <picture>, and its card grows into one (lies in home-rows.mjs)`), "")}</template>`).join("");
+  // (The picture a page begins with where its card grows into it, as the page has it, for grow.js to ask for ahead. One that draws it itself has none.)
+  const begin = APPS.filter((app) => POSTERS[app].lies && !(app in OWN)).map((app) => `<template id="begins-${app}">${/<picture>[\s\S]*?<\/picture>/.exec(readFileSync(join(SITE, app, "index.html"), "utf8"))?.[0] ?? (problems.push(`/${app}/ begins with no <picture>, and its card grows into one (lies in home-rows.mjs)`), "")}</template>`).join("");
   const parts = /** @type {[RegExp, string][]} */ ([[/<template id="first">[\s\S]*?<\/script>(\s*<noscript><style>[^<]*<\/style><\/noscript>)?/, chosen(posters, readFileSync(join(REPO, "scripts", "home-day.js"), "utf8"))], [/<style id="rows">[\s\S]*?<\/style>/, `<style id="rows">${css}</style>`], [/<header class="top">[\s\S]*?<\/header>/, `<header class="top">${logo("a")}</header>`], [/<main>[\s\S]*<\/main>/, `<main>\n${top}\n${all}\n${everyApp(APPS, onHome)}${begin}</main>`], [/<nav class="ends"[\s\S]*?<\/nav>/, foot()]]);
   let now = html;
   for (const [place, text] of parts) {
@@ -575,8 +584,6 @@ const write = (marker, source, blocks) => {
 const sources = new Map();
 for (const at of new Set([PAGE, join(SITE, "404.html"), ...pages.map((file) => join(SITE, file))]))
   if (existsSync(at)) sources.set(at, at === PAGE ? html : readFileSync(at, "utf8"));
-/** Whether a path is in the website folder (not in a sibling that starts with its name). */
-const inSite = (/** @type {string} */ at) => at === SITE || at.startsWith(SITE + "/");
 const label = (/** @type {string} */ at) => relative(SITE, at);
 
 // ── Every file a page preloads, there (a font or module renamed would leave the hint asking for nothing) ──
@@ -930,7 +937,7 @@ function serveSite(/** @type {Map<string, string>} */ own) {
   return Bun.serve({ port: 0, idleTimeout: 120, async fetch(req) {
     const { pathname, search } = new URL(req.url), path = decodeURIComponent(pathname);
     const made = own.get(path);
-    if (made !== undefined) return new Response(made, { headers: { "content-type": "text/html; charset=utf-8" } });
+    if (made !== undefined) return new Response(made, { headers: { "content-type": `text/${path.endsWith(".js") ? "javascript" : "html"}; charset=utf-8` } });
     let file = resolve(SITE, "." + path);
     if (inSite(file) && !existsSync(file) && !path.startsWith("/api/") && !/\.[a-z0-9]+$/i.test(path))
       for (let dir = dirname(file); dir.startsWith(SITE + "/"); dir = dirname(dir)) if (existsSync(join(dir, "index.html"))) { file = dir; break; }
@@ -953,8 +960,6 @@ function serveSite(/** @type {Map<string, string>} */ own) {
 
 /** The cards and icons: a Chromium, headless, each page's screen as a dark one with less motion. */
 async function makePictures() {
-  const binary = process.env.CHROMIUM ?? ["/Applications/Chromium.app/Contents/MacOS/Chromium", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/chromium", "/usr/bin/google-chrome"].find(existsSync);
-  if (!binary) return void problems.push("No Chromium for --pictures or --icons: set CHROMIUM to one");
   // (Bitview's icon at 512 px, the favicon at 16, 32 and 48, clear around it: pages of their own.)
   const icon = readFileSync(join(SITE, "assets", "favicon", "app-icon.svg"), "utf8").replace("<svg", '<svg width="512" height="512"');
   const favicon = readFileSync(join(SITE, "assets", "favicon", "favicon.svg"), "utf8"), sizes = [16, 32, 48];
@@ -962,18 +967,7 @@ async function makePictures() {
     ["/_pictures/icon.html", `<!doctype html><style>body { margin: 0 } svg { display: block }</style>${icon}`],
     ...sizes.map((size) => [`/_pictures/favicon-${size}.html`, `<!doctype html><style>html, body { margin: 0; background: transparent } svg { display: block }</style>${favicon.replace("<svg", `<svg width="${size}" height="${size}"`)}`]),
   ]);
-  const site = serveSite(/** @type {Map<string, string>} */ (own)), origin = String(site.url).replace(/\/$/, "");
-  const profile = mkdtempSync(join(tmpdir(), "home-pictures-"));
-  /** @type {ReturnType<typeof Bun.spawn> | null} */
-  let browser = null;
-  try {
-    browser = Bun.spawn([binary, "--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--hide-scrollbars", "about:blank"], { stderr: "ignore", stdout: "ignore" });
-    let port = "";
-    for (let tries = 0; !port && tries < 100; tries++) {
-      await Bun.sleep(100);
-      if (existsSync(join(profile, "DevToolsActivePort"))) port = readFileSync(join(profile, "DevToolsActivePort"), "utf8").split("\n")[0];
-    }
-    if (!port) return void problems.push("The Chromium for --pictures didn't start");
+  await browse(/** @type {Map<string, string>} */ (own), async (port, origin) => {
     // (Bitview's icon, at 512 px: a home screen's 180, a manifest's 512.)
     if (!ONLY || ONLY === "bitview") {
       const tab = await screen(port, `${origin}/_pictures/icon.html`, [512, 512], 1);
@@ -1014,6 +1008,26 @@ async function makePictures() {
       }
     }
     if (shot.length) console.log(`cards: ${shot.length - missed.length} of ${shot.length} made in ${((performance.now() - started) / 1000).toFixed(1)} s${missed.length ? `; NOT made, their old picture kept: ${missed.join(", ")}` : ""}`);
+  });
+}
+
+/** A Chromium, headless, on this checkout's website (`serveSite`), for as long as `work` takes. @param {Map<string, string>} own @param {(port: string, origin: string) => Promise<void>} work */
+async function browse(own, work) {
+  const binary = process.env.CHROMIUM ?? ["/Applications/Chromium.app/Contents/MacOS/Chromium", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/chromium", "/usr/bin/google-chrome"].find(existsSync);
+  if (!binary) return void problems.push("No Chromium for --pictures or --icons: set CHROMIUM to one");
+  const site = serveSite(own), origin = String(site.url).replace(/\/$/, "");
+  const profile = mkdtempSync(join(tmpdir(), "home-pictures-"));
+  /** @type {ReturnType<typeof Bun.spawn> | null} */
+  let browser = null;
+  try {
+    browser = Bun.spawn([binary, "--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--hide-scrollbars", "about:blank"], { stderr: "ignore", stdout: "ignore" });
+    let port = "";
+    for (let tries = 0; !port && tries < 100; tries++) {
+      await Bun.sleep(100);
+      if (existsSync(join(profile, "DevToolsActivePort"))) port = readFileSync(join(profile, "DevToolsActivePort"), "utf8").split("\n")[0];
+    }
+    if (!port) return void problems.push("The Chromium for --pictures didn't start");
+    await work(port, origin);
   } catch (error) {
     problems.push(`--pictures: ${/** @type {Error} */ (error).message}`);
   } finally {
@@ -1045,6 +1059,29 @@ async function makeCard(/** @type {string} */ port, /** @type {string} */ origin
   } finally {
     await tab.close();
   }
+}
+
+/** An app's pictures on Home, drawn by its page's own code, by day and by night: upright and wide, each still whole and light (`first`), the upright one twice as sharp too, and what the page lays over them by a figure (`over`). Their ground is the page's. */
+async function makeOwn(/** @type {string} */ port, /** @type {string} */ origin, /** @type {string} */ app) {
+  const head = readFileSync(join(SITE, app, "index.html"), "utf8"), { sun, over } = /** @type {any} */ (OWN)[app];
+  const SHAPES = [["tall", { width: 800, height: 1200, sun: sun.tall, rays: 0 }, [1, 2]], ["wide", { width: 1280, height: 720, sun: sun.wide, rays: 0 }, [1]], ...over];
+  await Promise.all([["light", false], ["dark", true]].map(async ([look, night]) => {
+    const ground = tags(head, "meta").find((tag) => tag.name === "theme-color" && tag.media?.includes(String(look)))?.content;
+    if (!ground) throw new Error(`/${app}/: no theme-color for ${look}, which is the ground of its picture on Home`);
+    const tab = await screen(port, `${origin}/_pictures/${app}.html`, [64, 64], 1);
+    try {
+      for (const [shape, of, sizes] of SHAPES) for (const sharp of sizes) {
+        const { exceptionDetails, result } = await tab.send("Runtime.evaluate", { expression: `drawing(${JSON.stringify({ ...of, sharp, night, ground })}).toDataURL("image/png")`, returnByValue: true });
+        if (exceptionDetails) throw new Error(`${app}'s picture: ${thrownBy(exceptionDetails)}`);
+        const png = Buffer.from(result.value.slice(result.value.indexOf(",") + 1), "base64"), keep = async (/** @type {string} */ name, /** @type {number} */ quality) => { await Bun.write(join(HOME, "posters", `${app}-${name}.webp`), await new Bun.Image(png).webp({ quality }).bytes()); };
+        await keep(`${shape}-${look}${sharp > 1 ? "-sharp" : ""}`, 86);
+        if (sharp === 1 && shape in sun) await keep(`first-${shape}-${look}`, 30);
+      }
+    } finally {
+      await tab.close();
+    }
+  }));
+  console.log(`made ${app}'s pictures on Home`);
 }
 
 /** An ICO of PNGs, one a size (each square): its header, a directory entry each (256 px said as 0), then the PNGs. */
