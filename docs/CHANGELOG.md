@@ -47,6 +47,9 @@ All notable changes to Bitview will be documented in this file.
 
 ### Website
 
+- Sponsors shows what Jameson Lopp, James Check of Checkonchain and Bitwise wrote about Bitview or with its data: who each is,
+  the day, and a link to where it stands, in place of the six quotes before. The words are at `/sponsors/others-words/` and in
+  its Markdown too, and the page can be read without JavaScript, where it showed almost nothing.
 - On the blog: the first day with a million Bitcoin transactions, December 28, 2026, and how many of them carried Runes. A post can
   now hold a table, a chart of one series less another, and its film: drawn live on the page from the same numbers, no video, or a
   still that opens it on X.

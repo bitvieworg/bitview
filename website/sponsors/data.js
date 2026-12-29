@@ -1,6 +1,7 @@
 // The Sponsors page's own facts: the goal, who funds it month by month, and the dated measurements it shows, each with
-// its date and source. Who sponsors (name, site, logo) is assets/sponsors/list.js and who uses Bitview is
-// assets/used-by/list.js; neither is copied here. Every amount is rounded as the page shows it.
+// its date and source. Who sponsors (name, site, logo) is assets/sponsors/list.js, who uses Bitview is
+// assets/used-by/list.js, and what others say of it is assets/quotes/list.js; none is copied here. Every amount is
+// rounded as the page shows it.
 
 /** The month the page calls "this month", the reader's own; the first and last months the funding chart shows. */
 const now = new Date();
@@ -66,24 +67,6 @@ export const SELF = {
   then: { started_at: 1790417444, duration_s: 20960, peak_bytes: 12754788080 },
   packages: { what: "Packages the code pulls in", before: "590", after: "263", when: "end of 2025 to December 2026" },
 };
-
-/** Voices, verbatim ("…" marks a cut), each linked to its post; `at` is the post's date, `user` a name in
- * assets/used-by/list.js when the voice speaks for a project, whose mark it's shown with. */
-export const VOICES = [
-  { who: "Jameson Lopp", at: "2026-05-18", url: "https://x.com/lopp/status/2056409360390041814",
-    text: "…an excellent Bitcoin metrics site with over 22,000 charts. Even better, it's all open source so you can run your own version locally." },
-  { who: "Checkmatey", of: "Checkonchain", user: "Checkonchain", at: "2026-03-23", url: "https://x.com/_Checkmatey_/status/2036212180144783867",
-    text: "If you're a student of Bitcoin data, Bitcoin Research Kit is an invaluable resource. Checkonchain has been extracting all our onchain data using a self-hosted instance since late last year, and it has changed everything for us. Every onchain metric you could possibly ask for, and more." },
-  { who: "Sparrow Wallet", user: "Sparrow Wallet", at: "2026-05-21", url: "https://x.com/SparrowWallet/status/2057417442133999930", fact: true,
-    text: "Offers bitview.space as a fee rate source, since Sparrow 2.5.0." },
-  { who: "Darkfost", at: "2026-09-19", url: "https://x.com/Darkfost_Coc/status/2101388128829215010",
-    text: "Personally, I love using Bitview's data. It's very accurate, and the charts are always designed to track how the market evolves…" },
-  { who: "profchaine", of: "Papang Labs", user: "Papang Labs", at: "2026-11-16", url: "https://x.com/profchaine/status/2122295939003998542",
-    text: "…switching is a pain even when the alternative is free and better. … Fwiw we use @_bitview_ at @PapangLabs and it's been genuinely useful." },
-  { who: "TXMC", at: "2026-12-02", url: "https://x.com/TXMCtrades/status/2128257826527269170",
-    text: "You've built a fantastic platform" },
-];
-export const OLD_NAME = "Some posts use Bitview's earlier name, Bitcoin Research Kit (BRK).";
 
 export const PERKS = [
   "Thanks by name, with your logo if you want, on this page, in the GitHub README and in the API docs.",
