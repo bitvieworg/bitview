@@ -16,6 +16,8 @@ All notable changes to Bitview will be documented in this file.
 - Every address gone since v0.12.2 says what to ask now, such as `/api/urpd/{cohort}/{day}` for
   `/api/series/cost-basis/{cohort}/{date}`. `/api/metrics/search/{words}`, v0.1's search, answers again.
 - `/api/openapi.json` and `/api/v1/openapi.json` lead to `/openapi.json`.
+- `extras.pool.minerNames` of an Ocean block keeps an empty name in its place, as mempool.space does: the second is the
+  miner, and block 982153 left it empty.
 
 ### MCP
 
