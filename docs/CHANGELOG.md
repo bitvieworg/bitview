@@ -26,6 +26,10 @@ All notable changes to Bitview will be documented in this file.
 
 ### Website
 
+- On the blog: the first day with a million Bitcoin transactions, December 28, 2026, and how many of them carried Runes. A post can
+  now hold a table, a chart of one series less another, and its film: drawn live on the page from the same numbers, no video, or a
+  still that opens it on X.
+- Hold a finger or the mouse on any of the blog's charts, and each line says its value on that day.
 - Home opens with nine apps in turn, two more than before: Size and Distribution, each with a night picture of its own, the
   orange under a lamp and the mountain in lit lines. The arrows at the sides can be read on every picture.
 - On Settled, the small heap in front is drawn to scale: as wide as what the last block added, and after each new trillion,
@@ -33,6 +37,11 @@ All notable changes to Bitview will be documented in this file.
   what they are worth today, and the salt is sharper in every picture.
 - Links to the old charts of the price (`/charts/market/price`) and of the days since its all-time high open those charts
   in Studio again, in place of an empty one.
+- The page “Any second now” is now called Soon, at `/soon/`. Old links to the page and its sections still work, and posts
+  that shared the page still find its picture, as do again those that shared Pendulum when it was called Compass.
+- On Home, Soon now shows the sun from its own page, light by day and dark by night, with a ray for each minute since the
+  last Bitcoin block. The old picture was an eclipse with a short film. The preview of a shared link shows a real wait: the
+  40 minutes before block 981,483, on December 24, 2026.
 - Pendulum shows a whole year at once: every day is a square in the color of its mood, and under it stands each mood's share
   of that year beside its share of all years. Every year since 2011 is there, at `/pendulum/years/`; a touched day becomes
   the page's day.

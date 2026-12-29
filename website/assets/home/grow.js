@@ -97,7 +97,7 @@ function lift(card) {
   box.className = "grow"; box.inert = true; box.style.opacity = ".001"; box.style.top = `${scrollY}px`;
   box.innerHTML = '<div class="dim"></div><div class="cut"><b></b><div class="lies"></div><i></i></div><div class="said"></div><div class="there"><i class="poster"></i></div>';
   const [dim, cut, said, there] = /** @type {HTMLElement[]} */ ([...box.children]), [above, pic, veil] = /** @type {HTMLElement[]} */ ([...cut.children]), c = card.getBoundingClientRect(), f = frame.getBoundingClientRect(), w = card.offsetWidth, h = card.offsetHeight;
-  if (!top) said.append(again(card, (it) => { it.querySelectorAll("img:not(.rank img), .t, .over, .board, .flag").forEach((x) => x.remove()); it.style.cssText = `position:absolute;top:0;left:0;width:${w}px;height:${h}px;max-width:none;scale:none`; })); // (pressed, as the card is, its copy would be made smaller twice)
+  if (!top) said.append(again(card, (it) => { it.querySelectorAll("img:not(.rank img), .t, .over, .board, .flag, .rays").forEach((x) => x.remove()); it.style.cssText = `position:absolute;top:0;left:0;width:${w}px;height:${h}px;max-width:none;scale:none`; })); // (pressed, as the card is, its copy would be made smaller twice)
   document.body.append(box);
   // Where all of it is: the frame (f), the card (c), the picture as it lies in the frame, and the screen (o), W by H; up: how far that begins above the page's top edge.
   if (lands) there.classList.add(`${card.dataset.lies}-lies`);
@@ -122,7 +122,7 @@ function lift(card) {
     const copy = /** @type {HTMLElement} */ (it.cloneNode(true)), looks = getComputedStyle(it), [x, y, w, h] = ["x", "y", "w", "h"].map((v) => Number(looks.getPropertyValue(`--row-${v}`)));
     copy.style.cssText = `left:${100 * x}%;top:${100 * y}%;width:${100 * w}%;height:${100 * h}%`; pic.append(copy);
   }
-  for (const it of frame.querySelectorAll(".flag")) {
+  for (const it of frame.querySelectorAll(".flag, .rays")) {
     const copy = /** @type {HTMLElement} */ (it.cloneNode(true)), looks = getComputedStyle(it), [x, y, unit] = ["at-x", "at-y", "unit"].map((v) => Number(looks.getPropertyValue(`--${v}`)));
     copy.style.cssText = `display:${looks.display};left:${100 * x}%;top:${100 * y}%;width:${68.5 * unit}%`; pic.append(copy);
   }

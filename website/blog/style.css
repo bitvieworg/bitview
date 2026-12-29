@@ -192,3 +192,62 @@ figure.chart figcaption { order: -1; margin: 0 0 2px; font-size: 15px; line-heig
 
 /* A link in a post's words. */
 .words a { overflow-wrap: anywhere; text-underline-offset: 3px; }
+
+/* A picture that opens a part, over its heading: to a phone's edges, elsewhere as wide as the text; where there's room for both,
+   beside its words, whole in the window: from the screen's left edge on a tablet, in a column as wide as the two on a laptop. */
+.picture { position: relative; }
+.picture :is(img, canvas) { display: block; width: 100%; height: auto; }
+.picture canvas { aspect-ratio: 4 / 5; }
+.part.lead + .part.pictured { margin-top: 28px; }
+.part:not(.lead) + .part.pictured:has(> h2) { margin-top: 64px; padding-top: 0; border: 0; }
+.part + .part.pictured > h2 { margin-top: 24px; }
+.part + .part.pictured > h2 + .words > p:first-child { margin-top: 12px; }
+@media (width < 600px) { .page .picture { margin-inline: calc(-1 * var(--left)) calc(-1 * var(--right)); } }
+@media (width >= 600px) {
+  .page:has(.pictured) { --measure: 960px; --tall: calc(75svh - 24px); --beside: calc(min(46vw, var(--tall)) - var(--left)); --between: 32px; }
+  .page:has(.pictured) .part:not(.pictured) > :not(figure) { max-width: 630px; }
+  .part.pictured { display: grid; grid-template: auto auto / var(--beside) 1fr; align-content: center; column-gap: var(--between); }
+  .part.lead + .part.pictured { margin-top: 44px; }
+  .part:not(.lead) + .part.pictured:has(> h2) { margin-top: 96px; }
+  .part + .part.pictured > h2 { align-self: end; margin-top: 0; }
+  .pictured > .picture { grid-row: 1 / 3; align-self: center; }
+  .pictured > .wall { grid-column: 1 / -1; }
+}
+@media (600px <= width < 1080px) { .page .picture { margin-left: calc(-1 * var(--left)); } }
+@media (width >= 1080px) { .page:has(.pictured) { --beside: min(440px, var(--tall)); --between: 60px; } }
+/* A still of the post's film, pressed anywhere, opens the film on X; a film the page draws itself plays, its sign gone while it does. The sign hangs from the lower edge, clear of the picture's own words. */
+.picture > :is(a, button)::before { content: ""; position: absolute; right: 16px; bottom: -24px; width: 48px; height: 48px; border-radius: 50%; border: 3px solid var(--ground); background: var(--ink); }
+.picture > :is(a, button)::after { content: ""; position: absolute; right: 31px; bottom: -8px; width: 15px; height: 16px; background: var(--ground); clip-path: polygon(8% 0, 100% 50%, 8% 100%); }
+.picture > a { display: block; }
+.picture > button { position: absolute; inset: 0; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
+.picture[data-plays] > button::before, .picture[data-plays] > button::after { opacity: 0; }
+.picture > :is(a, button):focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+
+/* The way in to what a part tells of. */
+.words .go { display: flex; flex-wrap: wrap; gap: 0 24px; margin-top: 8px; font-weight: 600; }
+.words .go a { padding-block: 9px; color: var(--live); text-underline-offset: 4px; }
+/* A table: what it counts at the left, how many at the right. */
+.words table { width: 100%; margin-top: 12px; border-collapse: collapse; font-variant-numeric: lining-nums tabular-nums; }
+.words :is(th, td) { padding: 11px 0; border-bottom: 1px solid var(--rule); line-height: 1.3; font-weight: inherit; text-align: left; vertical-align: baseline; }
+.words th { white-space: nowrap; }
+.words td { padding-left: 16px; text-align: right; color: var(--ink); }
+/* A picture's colours, each a link. */
+.words .key { margin-top: 12px; }
+.words .key a { display: flex; align-items: center; gap: 12px; min-height: 46px; padding-block: 8px; line-height: 1.3; border-bottom: 1px solid var(--rule); color: var(--ink); text-decoration: none; }
+.words .key a::before { content: ""; flex: none; width: 16px; height: 16px; background: var(--key); }
+
+/* Home's apps, each its picture, its name and its question, one link. */
+.wall { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px 8px; margin-top: 24px; }
+.wall a { display: block; font-size: 13px; line-height: 1.3; color: var(--soft); text-decoration: none; }
+.wall img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; object-position: 50% 20%; }
+.wall b { display: block; margin-top: 7px; font-size: 15px; font-weight: 600; color: var(--ink); }
+.wall span { display: block; }
+.wall a:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+@media (width >= 600px) { .wall { grid-template-columns: repeat(5, 1fr); gap: 24px 12px; } }
+@media (width >= 1080px) { .wall { grid-template-columns: repeat(6, 1fr); margin-top: 40px; } }
+@media (hover: hover) { .wall a:hover b, .words .key a:hover { text-decoration: underline; text-underline-offset: 3px; } }
+
+/* On the index a picture stands smaller, beside nothing, its film left to its post. */
+.stream .picture { width: min(100%, 300px); margin: 16px 0 0; }
+.stream .picture > a { pointer-events: none; }
+.stream .picture > a::before, .stream .picture > a::after { content: none; }

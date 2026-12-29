@@ -26,6 +26,12 @@ const MOVED: &[(&str, To)] = &[
     // The page's first name (29 October to 18 December 2026); its sections' addresses and its query (`?coins=awake`)
     // go along.
     ("compass", To::Under("pendulum")),
+    // The same: its first name (24 to 29 December 2026).
+    ("any-second-now", To::Under("soon")),
+    // The two pages' first release cards, which posts from then name. (`/card/compass/`, a card made on demand, goes
+    // where its page did.)
+    ("assets/cards/compass.jpg", To::Replaced("/assets/cards/pendulum.jpg")),
+    ("assets/cards/any-second-now.jpg", To::Replaced("/assets/cards/soon.jpg")),
     // The explorer's places (`page_info/explorer.rs`), at the root on mempool.space and the explorers that copy its
     // addresses.
     ("address", To::Under("explorer/address")),
@@ -118,7 +124,7 @@ pub(crate) fn file_handler(site: &Site, headers: &HeaderMap, uri: &Uri, said: &S
 /// Where a request under a moved page's old folder goes now: the new page whatever follows the folder, or the same
 /// place under the new folder when the address is written the one way (no other spelling names anything there).
 /// From the path as sent (still percent-encoded), so what it encodes stays encoded in `Location`.
-fn moved(path: &str, query: Option<&str>) -> Option<String> {
+pub fn moved(path: &str, query: Option<&str>) -> Option<String> {
     let (to, rest) = MOVED.iter().find_map(|(from, to)| {
         let rest = path.strip_prefix('/')?.strip_prefix(from)?;
         (rest.is_empty() || rest.starts_with('/'))

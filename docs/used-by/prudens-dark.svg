@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <radialGradient id="light" cx="32" cy="32" r="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0.000" stop-color="#fffdf8" stop-opacity="0.982"/>
+      <stop offset="0.062" stop-color="#fffbf4" stop-opacity="0.971"/>
+      <stop offset="0.125" stop-color="#fff6e5" stop-opacity="0.918"/>
+      <stop offset="0.172" stop-color="#ffeed0" stop-opacity="0.836"/>
+      <stop offset="0.219" stop-color="#ffe5b9" stop-opacity="0.732"/>
+      <stop offset="0.250" stop-color="#ffe0ad" stop-opacity="0.666"/>
+      <stop offset="0.281" stop-color="#ffdea9" stop-opacity="0.621"/>
+      <stop offset="0.300" stop-color="#ffe0ad" stop-opacity="0.630"/>
+      <stop offset="0.308" stop-color="#ffe3b4" stop-opacity="0.662"/>
+      <stop offset="0.317" stop-color="#ffe3b4" stop-opacity="0.630"/>
+      <stop offset="0.338" stop-color="#ffdeac" stop-opacity="0.505"/>
+      <stop offset="0.375" stop-color="#ffd9a3" stop-opacity="0.328"/>
+      <stop offset="0.437" stop-color="#ffd69d" stop-opacity="0.171"/>
+      <stop offset="0.531" stop-color="#ffd49a" stop-opacity="0.083"/>
+      <stop offset="0.656" stop-color="#ffd398" stop-opacity="0.041"/>
+      <stop offset="0.812" stop-color="#ffd398" stop-opacity="0.020"/>
+      <stop offset="0.938" stop-color="#ffd397" stop-opacity="0.012"/>
+      <stop offset="1.000" stop-color="#ffd397" stop-opacity="0.000"/>
+    </radialGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="#0A0E10"/>
+  <rect width="64" height="64" rx="14" fill="url(#light)"/>
+</svg>

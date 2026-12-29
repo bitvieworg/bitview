@@ -332,7 +332,7 @@ clears); avoid reflecting programmatic calls. A programmatic
   each `{ at, position, color, text, textColor, size, priority }` at a point (its index), `"above"` it (a candle's
   high), `"below"` it (its low) or `"on"` it: a dot in its color (radius 3.5, times `size`; 0: none), ringed in the
   ground, resting on the point from its side (on it: centered), several at a point stacked away from it; its words just
-  past its dot (on it: under it; at the timeline's ends, moved along it to stay a little within them), in a tag's pill
+  past its dot (on it: under it, or over it where the pane ends first; at the timeline's ends, moved along it to stay a little within them), in a tag's pill
   of its color (or `textColor`) as it is, its words on it as a tag's (see `inkOn`, with a whisper of its hue where that
   still reads 4.5:1, else moved toward pure white or black as far as that takes); placed past its dot, over the series,
   outlined: a pill of the ground edged in that color, its words in it, kept at 4.5:1 or more. Where words crowd at the

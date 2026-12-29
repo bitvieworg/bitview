@@ -424,12 +424,21 @@ export class Annotations {
     this.#along(k, l0, r0);
     const top = this.#span[0], bottom = this.#span[1], gap = gapOf(this.annotations[k]);
     if (!Number.isFinite(top)) return false;
-    const columns = this.#spansOver(l, w);
+    const columns = this.#spansOver(l, w), name = columns && this.annotations[k].at === undefined, over = !name || !this.#between(k, 0), below = !name || !this.#between(k, 1);
     for (let out = 0; out <= outs; out++) {
       const above = top - gap - out * STEP - h, under = bottom + gap + out * STEP;
-      if (this.#clear(l, above, w, h, CLEAR, gridded, columns) && this.#take(l, above)) return true;
-      if (this.#clear(l, under, w, h, CLEAR, gridded, columns) && this.#take(l, under)) return true;
+      if (over && this.#clear(l, above, w, h, CLEAR, gridded, columns) && this.#take(l, above)) return true;
+      if (below && this.#clear(l, under, w, h, CLEAR, gridded, columns) && this.#take(l, under)) return true;
     }
+    return false;
+  }
+
+  /** Whether another line in #spans (#spansOver) reaches further up (`side` 0) or down (1) than `k`'s own: a name on that side would read as that line's. @param {number} k @param {0 | 1} side */
+  #between(k, side) {
+    const own = this.#lines[k], spans = this.#spans, sign = side ? 1 : -1;
+    let reach = -Infinity;
+    for (let s = 0; s < this.#shownCount; s++) if (this.#shown[s] === own) reach = sign * spans[2 * s + side];
+    for (let s = 0; s < this.#shownCount; s++) if (this.#shown[s] !== own && this.pane.series[this.#shown[s]] instanceof Line && sign * spans[2 * s + side] > reach) return true;
     return false;
   }
 

@@ -11,8 +11,7 @@ import * as sounds from "./sound.js";
 
 const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
 const clock = dial($("dial"), { now: waits.now });
-const POSED = 19.5; // the wait its share card and Home's pictures show, in rays (scripts/home.mjs marks both)
-const posed = ["card", "picture"].some((mark) => mark in document.documentElement.dataset);
+const posed = "card" in document.documentElement.dataset; // (scripts/home.mjs marks it)
 const LOOK = 10_000, AWAY = 60_000, SAID = 9_000, CHECK = 10; // how often it asks for what changes without a block, after how long away it no longer goes by the last block it knew; how long it speaks of a block that came; minutes of waiting after which it asks whether the server itself is behind
 const at = (/** @type {number} */ ms) => hours(local(ms));
 
@@ -44,7 +43,7 @@ function words() {
   if (!known) return [...always, `on average. ${Date.now() - answered > LOOK ? "The last block can’t be read yet. Trying again." : ANY}`];
   if (unsure) return [`Bitview’s last block is ${minutes(w)} old. Is there a newer one?`, "Bitview can’t tell", `${unsure.since ? `It has heard nothing from its Bitcoin node since ${at(unsure.since)}` : "It is still catching up"}${bell ? ", so the bell may come late" : ", so this timer may be wrong"}.`];
   const rings = bell ? `It rings once when ${payment ? "your payment is in a block" : "it comes"}, if this page stays open and the sound on.` : stopped;
-  if (w < LONG || !waits.count()) return [...always, `on average. ${rings || ANY}`]; // (whether a long one is rare, only the year tells: until it's in, what stands there from the start is true too)
+  if (posed || w < LONG || !waits.count()) return [...always, `on average. ${rings || ANY}`]; // (its card asks nobody whether it's stuck: its wait is long over; whether a long one is rare, only the year tells: until it's in, what stands there from the start is true too)
   const n = waits.reached(w), lead = `${minutes(w)} without a Bitcoin block?`;
   if (clock.waited() > waits.record()) return [lead, "Is it stuck?", rings || `Bitcoin hasn’t been without a block for this long since ${year(clock.waited())}.`];
   return [lead, n >= RARE ? "It isn’t stuck" : "That’s rare", rings || (n ? `Waits this long ${often(w)}. ${average}` : `It’s the longest wait since ${dated(waits.lastAs(clock.waited()).at, true)}. ${average}`)];
@@ -105,8 +104,8 @@ async function land(/** @type {string} */ id) {
   const { at, rate } = await find(id); if (!bell || payment !== id) return; // (the bell may have been set anew meanwhile)
   if (at) { due = true; toll(); announce("Your payment is in a block."); } else if (rate === undefined) off(UNKNOWN);
 }
-/** Where the wait is counted from. (Its pictures always show the same wait: a picture is no timer.) */
-const from = () => (posed ? clock.time() - POSED * 60_000 : waits.last());
+/** Where the wait is counted from. (Its card always shows the same wait: a picture is no timer.) */
+const from = () => (posed ? clock.time() - waits.POSED * 60_000 : waits.last());
 /** Reads a new block. One that comes while the page is watched counts from now, any other, like the old ones of a server that catches up, from the minute its maker wrote on it. The bell rings for a new block alone, never for an answer that comes back. @param {string} [hash] @returns whether that one is among those read */
 async function look(hash) {
   const live = known && !gone && !away && !document.hidden && Date.now() - answered < 2.5 * LOOK, first = !known;

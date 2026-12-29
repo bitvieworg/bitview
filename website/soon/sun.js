@@ -86,9 +86,9 @@ export function sun(width, height, sharp, share, ground, night, begin) {
 
   return {
     still: still.canvas, ink, disc: middle,
-    /** @param {CanvasRenderingContext2D} g its middle at 0, 0 @param {number} minutes so many rays @param {number} there how much of its light, 0 to 1 @param {number} flare how much brighter, as a block comes: 0 to 1 @param {number} start where the last block stands, from the top */
-    draw(g, minutes, there, flare, start = 0) {
-      rays(minutes);
+    /** @param {CanvasRenderingContext2D} g its middle at 0, 0 @param {number} minutes so many rays @param {number} there how much of its light, 0 to 1 @param {number} flare how much brighter, as a block comes: 0 to 1 @param {number} start where the last block stands, from the top @param {number} shown how many of the rays are drawn: none for Home's picture, whose light is that of a wait being counted */
+    draw(g, minutes, there, flare, start = 0, shown = minutes) {
+      rays(shown);
       g.save(); g.globalAlpha = 0.3 + 0.7 * there; lay(g, still.canvas);
       if (night) g.globalCompositeOperation = "lighter";
       g.beginPath(); g.rect(-width / 2, -height / 2, width, height); g.arc(0, 0, from, 0, TURN, true); g.clip("evenodd");

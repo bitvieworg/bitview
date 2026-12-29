@@ -5,8 +5,16 @@
 <id>https://bitview.space/blog/</id>
 <link rel="alternate" type="text/html" href="https://bitview.space/blog/" />
 <link rel="self" type="application/atom+xml" href="https://bitview.space/blog/feed.xml" />
-<updated>2026-12-27T00:00:00Z</updated>
+<updated>2026-12-28T00:00:00Z</updated>
 <author><name>Bitview</name></author>
+<entry>
+<title>The first day with a million Bitcoin transactions</title>
+<id>https://bitview.space/blog/million-transactions-in-a-day/</id>
+<link rel="alternate" type="text/html" href="https://bitview.space/blog/million-transactions-in-a-day/" />
+<published>2026-12-28T00:00:00Z</published>
+<updated>2026-12-28T00:00:00Z</updated>
+<summary>There were 1,005,818 on December 28, 2026. About three in four carried Runes, a kind of token recorded inside Bitcoin transactions.</summary>
+</entry>
 <entry>
 <title>Two in three bitcoin transactions carry a mark Bitcoin Core now ignores</title>
 <id>https://bitview.space/blog/marked-replaceable/</id>
