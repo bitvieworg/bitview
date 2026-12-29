@@ -16,7 +16,7 @@ arguments, configuration files, logging, signal handling, and serving.
 
 - macOS or Linux, with `bitviewd` run as the same user as Bitcoin Core: Core lets no other user
   read its files, [unless you open them](https://bitview.space/self-host/when-it-goes-wrong/)
-- On Linux, a C compiler and Git (`sudo apt install build-essential git` on Debian or Ubuntu)
+- On Linux, a C compiler (`sudo apt install build-essential` on Debian or Ubuntu)
 - Rust, from [rustup.rs](https://rustup.rs)
 - Bitcoin Core on mainnet, testnet3, testnet4, public signet or regtest with
   `server=1` in `bitcoin.conf`. Bitview's mining templates are available on
@@ -44,7 +44,7 @@ fee estimates stand still for that time too. On a Mac, go by `df -h`: Finder als
 
 <!-- install -->
 ```bash
-rustup update && RUSTFLAGS="-C target-cpu=native" cargo install --locked bitviewd --tag v2026.12.6 --git https://github.com/bitvieworg/bitview
+rustup update && RUSTFLAGS="-C target-cpu=native" cargo install --locked bitviewd
 ```
 <!-- /install -->
 
