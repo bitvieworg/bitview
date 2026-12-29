@@ -26,8 +26,8 @@ pub struct DayTxs {
     /// The `every`-th transaction of the day in the chain's order, the one `every` further on, and
     /// so on. `every` grows with a day that isn't over, so only a closed day keeps its rows
     pub sample: DayTxSample,
-    /// The 150 whose `sent` is largest, largest first. As that can be mostly change, they needn't be
-    /// the day's largest payments
+    /// The 150 whose `sent_least` is largest, largest first, of equals the earlier. Those that sent
+    /// all to one address are among them: `all_to_one_address` tells them
     pub largest: Vec<DayTx>,
 }
 
@@ -50,6 +50,20 @@ pub enum DayTxKind {
 impl DayTxKind {
     /// In the order that decides.
     pub const ALL: [Self; 4] = [Self::Token, Self::Inscription, Self::OpReturn, Self::Plain];
+
+    /// The first that fits a transaction: whether one of its `OP_RETURN` outputs is a token's, whether it carries an
+    /// inscription, and whether it has an `OP_RETURN` output at all.
+    pub fn first(token: bool, inscription: bool, op_return: bool) -> Self {
+        if token {
+            Self::Token
+        } else if inscription {
+            Self::Inscription
+        } else if op_return {
+            Self::OpReturn
+        } else {
+            Self::Plain
+        }
+    }
 }
 
 /// A day's transactions of one kind
@@ -92,6 +106,19 @@ pub struct DayTx {
     /// Sats it sent at most: change to a new address counts too
     #[schemars(example = 3_999_999_993_826u64)]
     pub sent: Sats,
+    /// A careful low figure for the bitcoin this payment sent to other addresses. What went back to an
+    /// address it came from is left out, and so is anything locked in a message (`OP_RETURN`), which
+    /// nobody receives. If at most a hundredth of what addresses received came back and two or more
+    /// others got something, the largest share is left out too, as it may be the sender's change. It
+    /// isn't a guarantee: the chain doesn't say who owns an address, so some of the rest may be the
+    /// sender's own. In sats
+    #[schemars(example = 3_333_334_747_515u64)]
+    pub sent_least: Sats,
+    /// Whether one address got everything that didn't come back to one it spent from, and at most a
+    /// hundredth of what addresses received did. `sent_least` is then all of `sent`, and the sender may
+    /// be moving their own. An output without an address (bare multisig, an unknown script) counts as
+    /// one here
+    pub all_to_one_address: bool,
     /// How many different addresses it sent them to, a new one for its change among them. An output
     /// without an address (bare multisig, an unknown script) counts in `sent` and not here, so this
     /// can be 0 beside it

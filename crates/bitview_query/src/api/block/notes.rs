@@ -1,7 +1,6 @@
 use bitcoin::{Script, script::Instruction};
 use bitview_api::BlockNotes;
-use bitview_plugin_indexer::is_rune;
-use bitview_primitives::{BlockHash, Height, OutputType, RawTx};
+use bitview_primitives::{BlockHash, Height, OutputType, RawTx, is_rune};
 
 use super::header::HEADER_SIZE;
 use crate::{Error, Query, ReadPin, Result};

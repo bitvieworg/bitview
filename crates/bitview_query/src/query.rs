@@ -52,7 +52,7 @@ pub(crate) struct QueryInner<'a> {
     /// The bytes Bitview's own data takes on disk as the daemon last measured them; 0 until then.
     data_bytes: AtomicU64,
     #[cfg(feature = "full-api")]
-    mempool: Option<ReadOnlyMempool>,
+    pub(crate) mempool: Option<ReadOnlyMempool>,
     #[cfg(feature = "full-api")]
     pub(crate) live_oracle: PublicationCache<bitview_oracle::Oracle>,
     /// What `IndexerRead::week_of_lows` lists.

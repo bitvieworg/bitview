@@ -3369,7 +3369,7 @@ pub struct BitviewClient {
 }
 
 impl BitviewClient {
-    pub const VERSION: &'static str = "v2026.12.5";
+    pub const VERSION: &'static str = "v2026.12.6";
 
     pub fn new(base_url: impl Into<String>) -> Self {
         let base = Arc::new(BitviewClientBase::new(base_url));
@@ -5266,6 +5266,42 @@ impl BitviewClient {
         ))
     }
 
+    /// Payments in the next seven blocks and who signed them
+    ///
+    /// Every payment waiting in the next seven blocks, block by block, and everybody who signed one, as a list of one step from nothing: `GET /api/mempool/queue/diff/{since}` then gives the steps after it, a new one every 5 seconds, so ask for this once and follow. A payment is known by its number, not its ID: `GET /api/mempool/queue/{version}/{payment}` turns one into the other. A person is a key that signed: one in the script, or handed in beside it, for which a signature in the payment holds. Of a 2-of-3 those are the two who signed. No key or address is told, only what a picture of somebody needs: the last two bytes of what the key's own address carries, how old the address is that they signed for, and how many coins it still holds. The same two bytes are the same key or chance, never proof of the same person. One to two megabytes, a tenth of it or less where a proxy compresses it.
+    ///
+    /// Endpoint: `GET /api/mempool/queue`
+    pub fn get_mempool_queue(&self) -> Result<Vec<MempoolQueueStep>> {
+        self.base.get_json("/api/mempool/queue")
+    }
+
+    /// Changes to the payments in the next seven blocks
+    ///
+    /// Every step after the one you hold, oldest first; pass its `to` as `since`. An empty list if there is none yet, with `304` for `If-None-Match`. There is a new one every 5 seconds, if anything changed. On mainnet something always does: no step for more than 30 seconds means that this server has lost its node or is behind the chain, and what you hold grows old. The last 60 are kept: for an older `since`, another server's or one from before a restart, the answer is the one step of `GET /api/mempool/queue`, which has no `from` and replaces all you hold. After each step compare its `sum` with yours: if they differ, ask for the whole again. `behind` as `since` gives all who wait behind the seventh block, those that look alike in one pile, as one step from nothing whose `to` begins with `behind`: go on with that. What follows `behind-` is the `to` of the queue at the same moment; after a block its steps may pause for some seconds while the queue's go on. If the answer had a `bitview-origin` header, several servers share this address: go on at the URL it names, as numbers and versions are one server's own.
+    ///
+    /// Endpoint: `GET /api/mempool/queue/diff/{since}`
+    pub fn get_mempool_queue_diff(&self, since: &str) -> Result<Vec<MempoolQueueStep>> {
+        self.base
+            .get_json(&format!("/api/mempool/queue/diff/{}", path_segment(since)))
+    }
+
+    /// Payment by its number in the queue, or its ID
+    ///
+    /// A payment of the queue by its `number` in the version you hold (the `to` of your last step), or by its transaction ID: both, to turn one into the other. Of a pile behind the seventh block only the one that came first is known. `404` if that version has no such payment, and once three newer ones are out: take the steps since, then ask with the number it has now.
+    ///
+    /// Endpoint: `GET /api/mempool/queue/{version}/{payment}`
+    pub fn get_mempool_queue_payment(
+        &self,
+        version: &str,
+        payment: NumberOrTxid,
+    ) -> Result<MempoolQueuePayment> {
+        self.base.get_json(&format!(
+            "/api/mempool/queue/{}/{}",
+            path_segment(version),
+            path_segment(payment)
+        ))
+    }
+
     /// Next block template
     ///
     /// A template for the next block, ready for a miner to complete (BIP 22), built by Bitview from the mempool. Its transactions are projected block 0's in its order, as `GET /api/mempool-blocks/0` serves them, every parent before its children. It holds `version`, `previousblockhash`, `transactions` (each with `data`, `txid`, `hash`, `depends`, `fee`, `sigops`, `weight`), `coinbasevalue` (the subsidy plus the transactions' fees), `target`, `bits`, `curtime`, `mintime` (the tip's median time past plus one, raised by BIP 94 and BIP 54 at a retarget's edges, as Bitcoin Core computes it), `height`, `default_witness_commitment` and the rest, the format pools and mining software read. A complete block once a miner adds a coinbase paying `coinbasevalue` and carrying `default_witness_commitment`. Built once per projection of block 0 and dated as the request arrives (`curtime`), always on the current tip: `503` for the moment after a new block, until block 0 is projected on it. Bitcoin Core doesn't validate it first: check it as any template from a third party. Only on mainnet and regtest: 404 elsewhere.
@@ -5547,7 +5583,7 @@ impl BitviewClient {
 
     /// A day's transactions
     ///
-    /// What a UTC day's transactions were for and what they sent at most: totals of four kinds (tokens, inscriptions, other `OP_RETURN` data, plain ones), an even sample of up to 4,000, and the 150 whose `sent` is largest, each with the others of them it spends from. `sent` is an upper limit: all that didn't go back to an address the transaction spent from, so change to a new address counts too, as the chain doesn't tell it from a payment. It can be most of the figure, so the 150 needn't be the day's largest payments. Only where several people spend in one transaction can it be too low: what comes back to any address spent from is left out, also when another of them paid it.
+    /// What a UTC day's transactions were for and what they sent at most: totals of four kinds (tokens, inscriptions, other `OP_RETURN` data, plain ones), an even sample of up to 4,000, and the 150 whose `sent_least` is largest, each with the others of them it spends from. `sent` is an upper limit: all that didn't go back to an address the transaction spent from, so change to a new address counts too, as the chain doesn't tell it from a payment. It can be most of the figure. Only where several people spend in one transaction can it be too low: what comes back to any address spent from is left out, also when another of them paid it. `sent_least` is a careful low figure: if at most a hundredth of what addresses received came back and two or more others got something, the largest share is left out too, as it may be the sender's change. It isn't a guarantee, as the chain doesn't say who owns an address. `all_to_one_address` marks those that sent everything to one address: the sender may be moving their own.
     ///
     /// Days are on the running maximum of block times, as in the series by day, so a block's own `time` can fall in the day before, or be earlier than the block before it. A closed day always gives the same rows; while a day isn't over, `last` is the latest block and the sample changes with each one. Coinbases are left out. Each kind is counted after the ones before it, so `inscription` and `op_return` can be below `inscription_tx_count` and `op_return_tx_count`, which counts coinbases too, while `plain` equals `plain_tx_count` over the day. Planned for January 2027: the kind `inscription` splits into `inscription_token` (an inscription that is text with the keys `p` and `tick`, as BRC-20's are) and `inscription_other`, and `inscription` goes away. 404 for a day without a block yet.
     ///

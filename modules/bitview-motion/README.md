@@ -2,14 +2,11 @@
 
 Motion for the browser as functions of elapsed time, never of frames: springs, flick glides, a velocity tracker, a
 frame clock that stays steady when the browser rounds its timers, and `prefers-reduced-motion` read once. No
-dependencies, no build, typed by JSDoc. It is what [bitview-charts](https://www.npmjs.com/package/bitview-charts) pans
+dependencies, no build, typed by JSDoc. It is what [bitview-charts](../bitview-charts) pans
 and flicks with, and what the pages of [bitview.space](https://bitview.space) move with.
 
-[npm](https://www.npmjs.com/package/bitview-motion) | [Source](https://github.com/bitvieworg/bitview/tree/main/modules/bitview-motion)
-
-```sh
-npm install bitview-motion
-```
+Nothing to install: import it from the site, as below, where it follows each release. To stay on one version, copy the
+folder from a [release](https://github.com/bitvieworg/bitview/releases). It is not on npm.
 
 A box that springs 200 px to the right, going a little past it and back:
 
@@ -18,7 +15,7 @@ A box that springs 200 px to the right, going a little past it and back:
 ```
 
 ```js
-import { spring, motionTime } from "bitview-motion";
+import { spring, motionTime } from "https://bitview.space/modules/bitview-motion/index.js";
 
 const box = document.querySelector("#box");
 const path = spring({ from: 0, to: 200, duration: 600, bounce: 0.3 }); // where it is, for any time
@@ -31,7 +28,7 @@ requestAnimationFrame(function frame(now) {
 });
 ```
 
-Each module can be imported alone too: `bitview-motion/physics.js`, `clock.js` and `reduced.js`.
+Each module can be imported alone too: `physics.js`, `clock.js` and `reduced.js`, beside `index.js`.
 
 - `spring({ from, to, velocity?, duration?, bounce?, rest? })`: Apple's spring (WWDC23 10158), `bounce` between -1
   and 1, neither included (0, critically damped). Returns `{ at(t), velocity(t), done(t) }`, `t` in ms since it began.

@@ -44,6 +44,8 @@ mod mempool;
 #[cfg(feature = "full-api")]
 mod mempool_block;
 #[cfg(feature = "full-api")]
+mod mempool_queue;
+#[cfg(feature = "full-api")]
 mod mempool_txids;
 #[cfg(feature = "full-api")]
 pub(crate) mod mining;

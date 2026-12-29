@@ -4,6 +4,7 @@ mod audit_file;
 mod block;
 mod coins;
 mod cpfp;
+mod day_payment;
 mod day_txs;
 mod facts;
 mod json;

@@ -511,8 +511,8 @@ const MUST_FIND = {
 };
 
 /** Paths whose answers depend on the process or the clock, not only the chain and the mempool (which the restart
- * keeps): every other answer must be the same after the restart. */
-const LIVE = /^\/(health$|api\/server\/|api\/mempool\/recent$)/;
+ * keeps; a version of the queue has a name of its process): every other answer must be the same after the restart. */
+const LIVE = /^\/(health$|api\/server\/|api\/mempool\/(recent|queue\/[^/]+\/[^/]+)$)/;
 
 /** @param {any} schema */
 const refName = (schema) => schema?.$ref?.split("/").pop();
@@ -663,7 +663,9 @@ async function plan({ spec, leaves }, { byType, byName, byPath, times }) {
     for (const [url, sure] of made) urls.push([path, url, sure && !NO_DATA_OFF_MAINNET.has(path)]);
   }
   if (missing.size) return fail(`no value for:\n  ${[...missing].join("\n  ")}\n(add each to the values in scripts/regtest-gate.mjs)`);
-  return urls;
+  // The last three versions of the queue are held, 15 seconds at least: what names one is asked first.
+  const names = (/** @type {Request} */ [path]) => Number(path.startsWith("/api/mempool/queue/"));
+  return urls.sort((a, b) => names(b) - names(a));
 }
 
 /**
@@ -686,7 +688,9 @@ async function ask(round, urls, still) {
     const asking = path.endsWith("/ranking") ? ranked.then(() => get(url)) : get(url);
     if (path.endsWith("/ranking")) ranked = asking.then(() => {});
     const res = await asking;
-    if (!LIVE.test(path)) hashes.set(url, Bun.hash(`${res.status}\n${res.body}`));
+    // The whole queue is compared too, but for its version's name: that is the process's.
+    const same = path === "/api/mempool/queue" ? res.body.replace(/"to":"[^"]*"/, "") : res.body;
+    if (!LIVE.test(path)) hashes.set(url, Bun.hash(`${res.status}\n${same}`));
     if (res.status >= 200 && res.status < 300) {
       const must = MUST_FIND[path];
       if (!must) found.add(path);
@@ -893,6 +897,17 @@ async function run() {
     return "none";
   };
 
+  /** The queue's version, once the pending payment stands in it. */
+  const queueVersion = async () => {
+    let version = "";
+    await until("the pending payment in the queue", SYNC_SECONDS, async () => {
+      const res = await get("/api/mempool/queue");
+      version = res.status === 200 ? parsed("/api/mempool/queue", res.body)?.[0]?.to : "";
+      return Boolean(version) && ok(`/api/mempool/queue/${version}/${pending}`);
+    });
+    return version;
+  };
+
   /** The values of a walk, from this chain and this process: a path's i-th request takes the i-th value of each list
    * (wrapping), so lists line up: the tip with its payment. @returns {Promise<ChainValues>} */
   const values = async () => ({
@@ -942,6 +957,9 @@ async function run() {
       "/api/series/last-time": { series: ["supply,tx_count"], value: [1, 1e15] },
       // The latest row, and one no chain has.
       "/api/series/{series}/{index}/ranking": { at: [-1, 1e15] },
+      // A version the server holds, and one it doesn't; a payment by its number, and by its ID.
+      "/api/mempool/queue/diff/{since}": { since: [await queueVersion(), "none", "behind"] },
+      "/api/mempool/queue/{version}/{payment}": { version: [await queueVersion()], payment: [0, pending] },
       // Asked without a limit, a history has to fit in one answer, and it goes on from the address's own payments alone.
       "/api/address/{address}/history": {
         address: reuseAddresses,

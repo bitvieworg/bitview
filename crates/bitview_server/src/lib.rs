@@ -208,6 +208,8 @@ pub async fn app(query: &AsyncQuery, config: ServerConfig) -> Result<Router> {
         #[cfg(feature = "full-api")]
         mempool_txid_bodies: Arc::new(Semaphore::new(2)),
         #[cfg(feature = "full-api")]
+        mempool_queue_bodies: Arc::new(Semaphore::new(RawBodyPermit::BODY_UNITS)),
+        #[cfg(feature = "full-api")]
         mempool_block_bodies: Arc::new(Semaphore::new(2)),
         #[cfg(feature = "full-api")]
         mempool_block_diff_bodies: Arc::new(Semaphore::new(2)),

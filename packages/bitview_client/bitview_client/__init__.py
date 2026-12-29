@@ -86,6 +86,8 @@ OpReturnOutputIndex = TypeIndex
 EmptyScriptOutputIndex = TypeIndex
 # A transaction ID: its hash.
 Txid = str
+# A payment of the queue, by its number there or its transaction ID.
+NumberOrTxid = Union[int, Txid]
 # Raw transaction version: the protocol's 32 bits read unsigned, as Esplora reports them.
 # Unlike TxVersion (u8, indexed), this preserves non-standard values
 # used in coinbase txs for miner signaling/branding.
@@ -221,6 +223,9 @@ Minute30 = int
 Minute10 = int
 # A merkle tree node: a double-SHA256 hash, hex-encoded in Bitcoin's display byte order.
 MerkleNode = str
+# Who changed, and to what: two rows of the same length. The first has their numbers, each as the step from the one
+# before, the second what is now true of each.
+MempoolQueueChanges = List[List[int]]
 # A projected mempool block's position, as `/api/v1/fees/mempool-blocks` lists them: 0 is the
 # next block.
 MempoolBlockIndex = int
@@ -250,6 +255,9 @@ HistoryOrder = Literal["newest", "oldest"]
 Hex = str
 # A block height: how many blocks came before it.
 Height = int
+# A block found: its height; 1 if it took more than half of block 1, else 0; and how many payments it took that never
+# waited here.
+MempoolQueueFound = List[Union[Height, int]]
 # A difficulty adjustment, written as an array (as mempool.space does): `[timestamp, height, difficulty, adjustment]`.
 DifficultyAdjustmentEntry = List[Union[Timestamp, Height, float]]
 # The server's health: `healthy` whenever it answers.
@@ -439,6 +447,13 @@ class RankedRow(TypedDict):
     value: float
     txid: Optional[Txid]
 
+class MempoolQueuePayment(TypedDict):
+    """
+    A payment of a version of the queue: its number and its ID. Returned by `GET /api/mempool/queue/{version}/{payment}`.
+    """
+    number: int
+    txid: Txid
+
 class TxReplacement(TypedDict):
     """
     What took a payment's place, and where that one stands.
@@ -572,6 +587,46 @@ class MempoolTxSummary(_MempoolTxSummaryRequired, total=False):
         value_returned: The part of `value` (sats) that goes back to an address the transaction was spent from: most likely change, or somebody paying themselves. Change sent to a fresh address can't be told apart and counts as sent. Scripts are compared, so an output without an address counts too. In projected mempool blocks only, and left out while an output the transaction spends isn't known yet
     """
     value_returned: Optional[Sats]
+
+class MempoolQueueBlock(TypedDict, total=False):
+    """
+    What is new in one of the next blocks: a column a fact, a value a payment. Then the people who signed, one after
+    another over all these payments, and a value for each who is new.
+
+    Attributes:
+        vsize: Weight over 4, rounded up.
+        fee: Sats.
+        rate: Sats for 1,000 vB, where the payment is packed by another rate than its own fee over its size, as one that spends from it pays for both. 0 where it isn't.
+        more: Behind the seventh block: how many more payments than one are in the pile.
+        sent_least: The sats it sends to others at least. What goes back to an address it spends from doesn't count; and where at most a hundredth of all does and several addresses get something, the largest share doesn't either, as it may be change.
+        all_to_one_address: 1 where one address gets all that doesn't go back, else 0.
+        first_seen: The minute this server's node first saw it (Unix time over 60), each as the step from the one before.
+        kind: The kind of address most of its coins come from, by number: 0 `1…`, 1 `3…`, 2 `bc1q…`, 3 a long `bc1q…`, 4 `bc1p…`, 5 none of these, 6 keys without an address.
+        tx_kind: What the payment is, by number, the first of these that fits: 5 a token, as one of its `OP_RETURN` outputs is Runes, Omni, Open Assets, Colu or CoinSpark; 6 a token written as an inscription, as BRC-20's are, if any of its inscriptions is one; or else its first inscription, whose sender declares it 7 a picture, 8 text, 9 sound, 10 video, or 11 anything else, a page, a script, an unknown or a broken type; 4 other data in an `OP_RETURN` output; 3 a CoinJoin by its looks; 2 a consolidation, at least five times as many inputs as outputs; 1 a batch payout, the reverse; 0 none of these. An inscription or a CoinJoin isn't seen before the coins it spends are known. The type is what the sender declares, not what the inscription holds, and whether a token's own ledger accepts the payment isn't known here. Once it's in a block, `GET /api/txs/day/{date}` and the series go by the same rules, but neither tells one inscription from another, and the series count an inscription, an `OP_RETURN`, a consolidation or a batch payout whatever else the payment is.
+        taproot_key_only: 1 where somebody signed and all did by their address's Taproot key alone, no script told.
+        look: The last hex digit of its ID, all in one text.
+        signers: How many people signed it.
+        who: Each who signed: 0 somebody new, who gets the next number; 1 the same as the one before, in the block before too; else their number and 2. The numbers are those from before this step.
+        face: Of each somebody new, the last four hex digits of what their key's own address carries: its hash, or the key itself in a Taproot one. All in one text.
+        age: How old the oldest address is that they signed for at the payment they stand at: 0 in no block yet, then 1 for the last 6 blocks, 2 for 144, 3 for 4,320, 4 for 52,560, 5 for 262,800, 6 before. 4 for keys without an address.
+        coins: How many coins those addresses still hold once all that waits is through: 0 none, 1 up to 9, 2 up to 99, 3 more. An address counts for one person: the first who signed for it at the newest payment it pays for, if they stand there.
+    """
+    vsize: List[VSize]
+    fee: List[Sats]
+    rate: List[int]
+    more: List[int]
+    sent_least: List[Sats]
+    all_to_one_address: List[int]
+    first_seen: List[int]
+    kind: List[int]
+    tx_kind: List[int]
+    taproot_key_only: List[int]
+    look: str
+    signers: List[int]
+    who: List[int]
+    face: str
+    age: List[int]
+    coins: List[int]
 
 class MempoolInfo(TypedDict):
     """
@@ -1085,6 +1140,28 @@ class MerkleProof(TypedDict):
     block_height: Height
     merkle: List[MerkleNode]
     pos: int
+
+# One step of the queue: what happened since the one before to the payments waiting in the next seven blocks, and to
+# those who signed them. `GET /api/mempool/queue` answers with one, from nothing; `GET /api/mempool/queue/diff/{since}`
+# with all after yours.
+#
+# Hold two lists: the payments, block by block, and the people, each numbered from 0. A person is a key that signed, in
+# the order the payments first name them. Take a step in this order:
+# 1. Without `from`, start with both lists empty.
+# 2. For each of `found` whose second number is 1, every payment outside block 1 moves up a block. Then `gone` leave and
+#    `moved` stand in another block, by the numbers you hold.
+# 3. Put the payments of each block in the order of the numbers you hold, those that moved there among them: one from a
+#    nearer block stands before those already there. Behind them add the new ones of each of `blocks`, and number both
+#    lists again: a person whom no payment names any more is gone.
+# 4. Set `rate`, `at`, `age` and `coins`, by the new numbers.
+#
+# A list with nothing in it is left out, and so is a column of zeros. Pass over names you don't know: more may come.
+#
+# All who wait behind the seventh block come in steps of the same kind, for whoever asks with `behind` as `since`. There
+# each payment of the lists is a pile: all by the same first signer, with the same `vsize`, `fee`, `kind`, `tx_kind` and
+# `look`, with how many `more` than one. `more` stands where `rate` does, in `sum` too, and nothing else is told of a
+# pile. Its one block is all that is behind the seventh.
+MempoolQueueStep = TypedDict("MempoolQueueStep", {"from": Optional[str], "to": str, "found": List[MempoolQueueFound], "undone": List[Height], "gone": MempoolQueueChanges, "moved": MempoolQueueChanges, "rate": MempoolQueueChanges, "more": MempoolQueueChanges, "at": MempoolQueueChanges, "age": MempoolQueueChanges, "coins": MempoolQueueChanges, "rest": List[Union[int, VSize]], "sum": int, "blocks": List[MempoolQueueBlock]}, total=False)
 
 class DifficultyEntry(TypedDict):
     """
@@ -1705,6 +1782,8 @@ class DayTx(TypedDict):
         tx_index: Its number in the whole chain: `GET /api/tx-index/{index}` gives its ID
         time: Its block's header time, in Unix seconds: it can fall in the day before
         sent: Sats it sent at most: change to a new address counts too
+        sent_least: A careful low figure for the bitcoin this payment sent to other addresses. What went back to an address it came from is left out, and so is anything locked in a message (`OP_RETURN`), which nobody receives. If at most a hundredth of what addresses received came back and two or more others got something, the largest share is left out too, as it may be the sender's change. It isn't a guarantee: the chain doesn't say who owns an address, so some of the rest may be the sender's own. In sats
+        all_to_one_address: Whether one address got everything that didn't come back to one it spent from, and at most a hundredth of what addresses received did. `sent_least` is then all of `sent`, and the sender may be moving their own. An output without an address (bare multisig, an unknown script) counts as one here
         addresses: How many different addresses it sent them to, a new one for its change among them. An output without an address (bare multisig, an unknown script) counts in `sent` and not here, so this can be 0 beside it
         input_value: Sats in all it spent: the sum of its inputs
         spends: The others of `largest` it spends outputs of, directly. That can be change the other sent back to itself. Empty for most
@@ -1713,6 +1792,8 @@ class DayTx(TypedDict):
     kind: DayTxKind
     time: Timestamp
     sent: Sats
+    sent_least: Sats
+    all_to_one_address: bool
     addresses: int
     input_value: Sats
     spends: List[DayTxSpend]
@@ -1730,7 +1811,7 @@ class DayTxs(TypedDict):
         kinds: The same by kind: all four, `token` first, adding up to the day
         every: The sample holds one transaction in this many
         sample: The `every`-th transaction of the day in the chain's order, the one `every` further on, and so on. `every` grows with a day that isn't over, so only a closed day keeps its rows
-        largest: The 150 whose `sent` is largest, largest first. As that can be mostly change, they needn't be the day's largest payments
+        largest: The 150 whose `sent_least` is largest, largest first, of equals the earlier. Those that sent all to one address are among them: `all_to_one_address` tells them
     """
     first: Height
     last: Height
@@ -7541,7 +7622,7 @@ def __getattr__(name: str) -> Any:
 class BitviewClient(BitviewClientBase):
     """A method per API endpoint, and the typed series tree."""
 
-    VERSION = "v2026.12.5"
+    VERSION = "v2026.12.6"
 
     INDEXES = [
       "minute10",
@@ -9533,6 +9614,30 @@ class BitviewClient(BitviewClientBase):
         Endpoint: `GET /api/mempool-blocks/{index}/diff/{since}`"""
         return self.get_json(f'/api/mempool-blocks/{_segment(index)}/diff/{_segment(since)}')
 
+    def get_mempool_queue(self) -> List[MempoolQueueStep]:
+        """Payments in the next seven blocks and who signed them.
+
+        Every payment waiting in the next seven blocks, block by block, and everybody who signed one, as a list of one step from nothing: `GET /api/mempool/queue/diff/{since}` then gives the steps after it, a new one every 5 seconds, so ask for this once and follow. A payment is known by its number, not its ID: `GET /api/mempool/queue/{version}/{payment}` turns one into the other. A person is a key that signed: one in the script, or handed in beside it, for which a signature in the payment holds. Of a 2-of-3 those are the two who signed. No key or address is told, only what a picture of somebody needs: the last two bytes of what the key's own address carries, how old the address is that they signed for, and how many coins it still holds. The same two bytes are the same key or chance, never proof of the same person. One to two megabytes, a tenth of it or less where a proxy compresses it.
+
+        Endpoint: `GET /api/mempool/queue`"""
+        return self.get_json('/api/mempool/queue')
+
+    def get_mempool_queue_diff(self, since: str) -> List[MempoolQueueStep]:
+        """Changes to the payments in the next seven blocks.
+
+        Every step after the one you hold, oldest first; pass its `to` as `since`. An empty list if there is none yet, with `304` for `If-None-Match`. There is a new one every 5 seconds, if anything changed. On mainnet something always does: no step for more than 30 seconds means that this server has lost its node or is behind the chain, and what you hold grows old. The last 60 are kept: for an older `since`, another server's or one from before a restart, the answer is the one step of `GET /api/mempool/queue`, which has no `from` and replaces all you hold. After each step compare its `sum` with yours: if they differ, ask for the whole again. `behind` as `since` gives all who wait behind the seventh block, those that look alike in one pile, as one step from nothing whose `to` begins with `behind`: go on with that. What follows `behind-` is the `to` of the queue at the same moment; after a block its steps may pause for some seconds while the queue's go on. If the answer had a `bitview-origin` header, several servers share this address: go on at the URL it names, as numbers and versions are one server's own.
+
+        Endpoint: `GET /api/mempool/queue/diff/{since}`"""
+        return self.get_json(f'/api/mempool/queue/diff/{_segment(since)}')
+
+    def get_mempool_queue_payment(self, version: str, payment: NumberOrTxid) -> MempoolQueuePayment:
+        """Payment by its number in the queue, or its ID.
+
+        A payment of the queue by its `number` in the version you hold (the `to` of your last step), or by its transaction ID: both, to turn one into the other. Of a pile behind the seventh block only the one that came first is known. `404` if that version has no such payment, and once three newer ones are out: take the steps since, then ask with the number it has now.
+
+        Endpoint: `GET /api/mempool/queue/{version}/{payment}`"""
+        return self.get_json(f'/api/mempool/queue/{_segment(version)}/{_segment(payment)}')
+
     def get_block_template(self) -> BlockTemplate:
         """Next block template.
 
@@ -9747,7 +9852,7 @@ class BitviewClient(BitviewClientBase):
     def get_day_txs(self, date: Date) -> DayTxs:
         """A day's transactions.
 
-        What a UTC day's transactions were for and what they sent at most: totals of four kinds (tokens, inscriptions, other `OP_RETURN` data, plain ones), an even sample of up to 4,000, and the 150 whose `sent` is largest, each with the others of them it spends from. `sent` is an upper limit: all that didn't go back to an address the transaction spent from, so change to a new address counts too, as the chain doesn't tell it from a payment. It can be most of the figure, so the 150 needn't be the day's largest payments. Only where several people spend in one transaction can it be too low: what comes back to any address spent from is left out, also when another of them paid it.
+        What a UTC day's transactions were for and what they sent at most: totals of four kinds (tokens, inscriptions, other `OP_RETURN` data, plain ones), an even sample of up to 4,000, and the 150 whose `sent_least` is largest, each with the others of them it spends from. `sent` is an upper limit: all that didn't go back to an address the transaction spent from, so change to a new address counts too, as the chain doesn't tell it from a payment. It can be most of the figure. Only where several people spend in one transaction can it be too low: what comes back to any address spent from is left out, also when another of them paid it. `sent_least` is a careful low figure: if at most a hundredth of what addresses received came back and two or more others got something, the largest share is left out too, as it may be the sender's change. It isn't a guarantee, as the chain doesn't say who owns an address. `all_to_one_address` marks those that sent everything to one address: the sender may be moving their own.
 
         Days are on the running maximum of block times, as in the series by day, so a block's own `time` can fall in the day before, or be earlier than the block before it. A closed day always gives the same rows; while a day isn't over, `last` is the latest block and the sample changes with each one. Coinbases are left out. Each kind is counted after the ones before it, so `inscription` and `op_return` can be below `inscription_tx_count` and `op_return_tx_count`, which counts coinbases too, while `plain` equals `plain_tx_count` over the day. Planned for January 2027: the kind `inscription` splits into `inscription_token` (an inscription that is text with the keys `p` and `tick`, as BRC-20's are) and `inscription_other`, and `inscription` goes away. 404 for a day without a block yet.
 
