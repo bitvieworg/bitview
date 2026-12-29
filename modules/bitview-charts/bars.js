@@ -56,7 +56,7 @@ export class Bars extends Line {
    */
   draw(g, time, scale, x0, x1, dpr) {
     if (!this.values.length) return;
-    const colors = this.pointColors(), palette = this.pointPalette(), partial = time.spacing >= OWN_FROM ? this.partialAt() : -1;
+    const colors = this.pointColors(), palette = this.pointPalette(), partial = this.partialAt();
     // (Hollow: the edge's colour over the whole box, the fill inside it.)
     const inner = this.edge ? -1 : 0;
     if (time.spacing < OWN_FROM) this.#farthest(time, scale, Math.floor(x0) - 3, Math.ceil(x1) + 3);
@@ -105,7 +105,7 @@ export class Bars extends Line {
     if (pad < 0) return;
     for (let x = Math.floor(x0 - pad) - 1; x <= Math.ceil(x1 + pad) + 1; x++) {
       const far = FAR[x - FAR_FROM];
-      if (far < 0 || (colors && colors[far] !== pass)) continue;
+      if (far < 0 || far === skip || (only >= 0 && far !== only) || (colors && colors[far] !== pass)) continue;
       const y = scale.y(values[far]);
       barShape(g, x - pad, 1 + 2 * pad, y, baseY, Math.sign(values[far] - base), dpr, pad, 0);
     }

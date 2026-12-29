@@ -38,8 +38,8 @@ import { FINE, INTERVAL_DAYS, INTERVAL_LABEL, INTERVAL_ORDER, rangeDays } from "
 import { stopCarrying, swallowClick } from "/studio/gestures.js";
 import {
   asked, baseOf, byColor, colorChain, cutsOf, defaultSize, drawSeries, edges, fitStrip, foldOf, hiddenPanes, forget,
-  gapped, info, ink, intervalsOf, load, loads, MIN_BAR_SPACING, paintOf, periodAmount, presetFirst, profiled, resolve,
-  retryInfo, sayScales, seriesIn, SIDES, unitFor,
+  gapped, info, ink, intervalsOf, load, loads, MIN_BAR_SPACING, paintOf, presetFirst, profiled, resolve,
+  retryInfo, runningPoint, sayScales, seriesIn, SIDES, unitFor,
 } from "/studio/chart.js";
 import {
   chartActions, choicePage, inputPage, openPage, renameChart, renameChartPage, searchCase, searchText, typedWords,
@@ -717,7 +717,7 @@ function previewOf(doc, data, most = mostBars(), size = PREVIEW, heat = /** @typ
       }
       const drawLayer = ({ layer, unseen, scaled, bars, base, level, points, band, bands }) => {
         if (unseen) return;
-        const partial = periodAmount(layer) ? data.results.get(layer.id)?.values?.findLastIndex(Number.isFinite) ?? -1 : -1;
+        const partial = layer.type === "histogram" && stacked.has(layer.id) ? -1 : runningPoint(doc, data, layer);
         const across = acrossUnfit(doc, layer) ? [] : [...(layer.levels ?? []).map((item, i) => [String(i), item.value]), ...(layer.type === "baseline" ? [["base", base]] : [])];
         for (const [key, value] of across) {
           const yAt = y(scaled(value)), { color, dash, line } = lineLook(layer, key), [, , length, gap] = dashOf(dash);

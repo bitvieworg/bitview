@@ -13,6 +13,8 @@ All notable changes to Bitview will be documented in this file.
 - Studio has two more intervals: Epoch (2,016 blocks, from one difficulty change to the next), between 1W and 1M, and
   Halving, with the years. Every series that has them can be drawn by them, the price as candles too, and a link can ask for
   them. They vary in length, so averages and formulas over a set span, such as 30 days or a year, aren't offered there.
+- In Studio, the last bar of a series counted per period (fees, transactions) is paler while its period still runs, and its
+  value reads "so far". Stacked bars keep their colours, and say it in the value alone.
 - Studio's dates under a close-up at 3D or 1W are those of the points they stand under. They could be days early: Nov 19
   under the point of Nov 21.
 - Studio's search: "Latest" for a series counted per period (fees, transactions, revenue) is the day so far, as its

@@ -56,9 +56,9 @@ import {
   legendShown, levelOf, levelsKept, levelTags, lightBubble, lightLegend, lightRows, litLayer, liveColumn, lookKey,
   mapResult, marginsOf, markLegends, markSignals, MIN_BAR_SPACING, nameAxis, namePointed, NO_FORMAT, noValues, oklchOf,
   overviewSource, overviewSpan, paintedLayers, paintOf, paintPoint, paintProfileItems, paintSeries, paintSig, paletteOf,
-  PANE, paneRect, PERCENT_FORMAT, periodAmount, pinCross, placeBrush, placeFoot, placeFull, placePlotKeys, pointLabel,
+  PANE, paneRect, PERCENT_FORMAT, pinCross, placeBrush, placeFoot, placeFull, placePlotKeys, pointLabel,
   prefetch, presetFits, presetShown, presetSpan, presetWindow, pressed, putBack, rangeText, reachOut, readPoint, refreshFailed, rescan, resolve, respot,
-  retryInfo, reveal, rightShare, samePaint, sayScales, sayValue, SCALE_MODES, seriesIn, seriesPane, seriesValue, seriesY, setColumn, setGap, setReserve,
+  retryInfo, reveal, rightShare, runningPoint, samePaint, sayScales, sayValue, SCALE_MODES, seriesIn, seriesPane, seriesValue, seriesY, setColumn, setGap, setReserve,
   setPresetShown, settled, Shading, SHARE_FORMAT, showDates, shownDates, shownIndex, shownSpan, showSpan,
   showsPreset, showTimes, SIDES, sizeKeeping, sizePanes, spanned, spanOf, spans, stackBands, stale, Standard,
   stretchAcross, stretchDrawn, stretchNow, strip, styleSeries, tagAt, unitFor, units, updateLegends, updateReadout,
@@ -390,13 +390,14 @@ const cohortName = (/** @type {string} */ id) => heatCohort(id)?.shown ?? id;
 const cohortWho = (/** @type {string} */ id) => heatCohort(id)?.who ?? id;
 /** @param {string} id */
 const cohortShort = (id) => heatCohort(id)?.brief ?? id;
-function cumulativeLayer(/** @type {Chart} */ doc, /** @type {Layer} */ layer) {
-  const runningTotal = (/** @type {string} */ name) => known.get(name)?.accumulation === "cumulative";
+/** Whether a layer is a series of this published `accumulation`, or a formula of them that still is one. */
+function accumulates(/** @type {Chart} */ doc, /** @type {Layer} */ layer, /** @type {"cumulative" | "flow"} */ sort) {
+  const ofSort = (/** @type {string} */ name) => known.get(name)?.accumulation === sort;
   const roles = new Map();
   /** @param {Node} node @returns {"constant" | "total" | null} */
   const kind = (node) => {
     if (node.k === "num") return "constant";
-    if (node.k === "series") return runningTotal(node.v) ? "total" : null;
+    if (node.k === "series") return ofSort(node.v) ? "total" : null;
     if (node.k === "ref") {
       const source = doc.layers.find((item) => item.letter === node.v);
       return source ? role(source) : null;
@@ -409,12 +410,12 @@ function cumulativeLayer(/** @type {Chart} */ doc, /** @type {Layer} */ layer) {
       if (node.op === "*") return a && b && a !== b ? "total" : null;
       return node.op === "/" && a === "total" && b === "constant" ? "total" : null;
     }
-    if (node.k === "call") return isBandSum(node.f) ? kind(bandSum(node)) : node.f === "sum" && node.args.length === 1 ? "total" : null;
+    if (node.k === "call") return isBandSum(node.f) ? kind(bandSum(node)) : (sort === "flow" ? node.f === "flow" : node.f === "sum" && node.args.length === 1) ? "total" : null;
     return null;
   };
   /** @param {Layer} item @returns {"constant" | "total" | null} */
   const role = (item) => {
-    if (item.series) return runningTotal(item.series) ? "total" : null;
+    if (item.series) return ofSort(item.series) ? "total" : null;
     const had = roles.get(item.id);
     if (had !== undefined) return had;
     if (!item.formula) return null;
@@ -428,7 +429,7 @@ function cumulativeLayer(/** @type {Chart} */ doc, /** @type {Layer} */ layer) {
   };
   return role(layer) === "total";
 }
-const zeroFit = (/** @type {Chart} */ doc, /** @type {Layer} */ layer, /** @type {number} */ mode, /** @type {boolean} */ stacked) => mode === 0 && (stacked || layer.fit === "zero" || (automaticZero(doc, layer, stacked) && cumulativeLayer(doc, layer)));
+const zeroFit = (/** @type {Chart} */ doc, /** @type {Layer} */ layer, /** @type {number} */ mode, /** @type {boolean} */ stacked) => mode === 0 && (stacked || layer.fit === "zero" || (automaticZero(doc, layer, stacked) && accumulates(doc, layer, "cumulative")));
 /** @param {Layer} layer */
 /** @type {Map<string, string>} */
 const letterTones = new Map();
@@ -2811,7 +2812,7 @@ function buildChart(doc, data, refit) {
     const lineWidth = /** @type {any} */ (layer.width ?? (stack ? STACK_WIDTH : undefined));
     const shown = paints(layer) && !signal;
     const tags = { hidden: !shown, tag: shown && !foldedLayers.has(layer.id), priceLine: Boolean(layer.priceLine) && shown && !stack, format: format.value, outline: Boolean(layer.outline) && shown && OUTLINED.has(layer.type) ? css("--surface") : null };
-    const partial = periodAmount(layer);
+    const partial = runningPoint(doc, data, layer) >= 0;
     const stroke = { width: lineWidth ?? LINE_WIDTH, dash: dashFor(lineWidth, layer.dash), steps: lineTypeOf(layer) === LINE_TYPE.WithSteps, curve: lineTypeOf(layer) === LINE_TYPE.Curved, marker: MARKER.radius, stroke: true, dots: 0, partial };
     const pane = paneIndex.get(layer.pane) ?? 0;
     const candles = layer.type === "candles" && result?.opens;
@@ -2877,9 +2878,10 @@ function buildChart(doc, data, refit) {
       const zones = (/** @type {(look: Record<string, string>) => Record<string, string>} */ part) => (zoned ? zoned.map((step) => ({ value: step.value, ...part(looks(ink(step.color))) })) : null);
       const gradient = (/** @type {(look: Record<string, string>) => string} */ part) => (lookTable ? new Gradient(lookTable.map(part), lo, hi) : null);
       const lineZones = zones((look) => ({ color: lineOf(look) })), lineGradient = gradient(lineOf);
+      // (A stack's bars reach the base behind each other: paler, one's colour would show through the next.)
       const [kind, look] = layer.type === "dots" ? ["line", { line: { color: paint.color, width: LINE_WIDTH, dash: [], steps: false, curve: false, marker: MARKER.radius, stroke: false, dots: radius, zones: null, gradient: lineGradient, partial: false } }]
         : layer.type === "area" || stackedLine ? ["band", { line: { ...stroke, color: paint.line, zones: lineZones, gradient: lineGradient }, band: { gradient: gradient((look) => look.fill), gradientFade: gradient((look) => look.fade), color: paint.fill, fade: paint.fade, below: null, belowFade: null, base: 0, to: layer.fill === "above" && !stackedLine ? "top" : "foot", steps: stroke.steps, curve: stroke.curve, zones: zones((look) => ({ color: look.fill, fade: look.fade })) } }]
-        : layer.type === "histogram" ? ["bars", { bars: { color: paint.color, base, radius: stack ? 0 : BAR_CORNER, partial, gradient: lineGradient } }]
+        : layer.type === "histogram" ? ["bars", { bars: { color: paint.color, base, radius: stack ? 0 : BAR_CORNER, partial: partial && !stack, gradient: lineGradient } }]
         : layer.type === "baseline" ? ["band", { line: { ...stroke, color: paint.under, zones: [{ value: base, color: paint.line }], gradient: null }, band: { gradient: null, gradientFade: null, color: paint.fill, fade: paint.fade, below: paint.below, belowFade: paint.belowFade, base, to: "base", steps: stroke.steps, curve: stroke.curve, zones: null } }]
         : ["line", { line: { ...stroke, color: paint.color, zones: lineZones, gradient: lineGradient } }];
       series = standard(/** @type {"line" | "band" | "bars"} */ (kind), again);
@@ -9210,7 +9212,7 @@ const starting = navigate(start().catch((error) => {
   document.documentElement.removeAttribute("data-drawing");
 })();
 export {
-  acrossUnfit, afterHands, answers, applyPanel, applyTheme, asThen, atWindow, averageFor, bandLit, beltStop, BOLD, boxing,
+  accumulates, acrossUnfit, afterHands, answers, applyPanel, applyTheme, asThen, atWindow, averageFor, bandLit, beltStop, BOLD, boxing,
   bubbleRing, buildAsked, carded, buildChart, byBlock, byKeys, byTouch, canLook, canTravel, capturing,
   cardsSeen, catalogIndex, catalogIntervals, changesOf, chart, chartAgain, chartById, chartHeight, chartImage, chartNow, chartSans,
   chartShot, chartShown, chartSize, CHART_TEXT, chartWindow, windowComing, windowFamilies, chooseDrawings, chosen, clearLayerPicks, clearLook, client, closePreview, CLOUD,
