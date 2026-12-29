@@ -15,6 +15,7 @@ mod website;
 
 pub(crate) use error::Error;
 pub use cards::{Card, ROUTE as CARD_ROUTE, Recipe as CardRecipe, card, recipe as card_recipe};
+pub use handlers::moved;
 pub use router::router;
 pub use said::Said;
 pub use website::{content_type, former_names};
