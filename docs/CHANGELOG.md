@@ -8,6 +8,12 @@ All notable changes to Bitview will be documented in this file.
 
 ## Unreleased
 
+### API
+
+- The series of addresses by balance (`balance_…`) say what is in them: every address counts, nothing is filtered out, and
+  those of exchanges, funds and other companies are in it too. The band of 1,000 to 10,000 BTC no longer calls its
+  addresses large holders. Distribution says the same.
+
 ### MCP
 
 - A price is given with how near exchanges' it usually is in its own year, then that year's worst block: "In 2026 half the

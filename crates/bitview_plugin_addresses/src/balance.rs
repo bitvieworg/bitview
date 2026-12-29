@@ -278,7 +278,9 @@ impl BalanceVecs {
 /// capital share denominator.
 #[derive(Traversable)]
 pub struct Balances<M: StorageMode = Rw> {
-    /// Address balance bands classify addresses by their aggregate balance.
+    /// Address balance bands sort addresses by how much each holds. Every address that holds coins is in one, nothing is
+    /// filtered out: those of exchanges, funds and other companies are there too, and one address of an exchange can
+    /// hold the bitcoin of many people.
     #[traversable(flatten)]
     #[traversable(lead = "Addresses, each with a balance of")]
     pub bands: AmountRange<BalanceVecs<M>, ZeroBalanceVecs<M>>,
