@@ -84,6 +84,7 @@ All notable changes to Bitview will be documented in this file.
 - An address where nothing is has a search over all pages, which also opens a block, a transaction or an address.
 - Tide's beach looks like real shingle now, and nothing covers the large stones or your own. A stone you touch says how
   much bitcoin it moves at least, with what may be change left out.
+- Donations have a page of their own, `/donate/`: the address, its QR code, and a button that opens it in a wallet app.
 - A link to Bitview's home shows a new picture: its name in tall letters, with its logo and things from its pages on top
   and behind.
 - Lost, Exposed, Any second now and Benchmarks stay right when the year turns. On January 1, Lost would still have ended
