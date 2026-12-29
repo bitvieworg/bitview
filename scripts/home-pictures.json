@@ -1,5 +1,5 @@
 {
-"numbers": {"studio":{"poster":"43eb74f97e38","front":"78b9ee895b5c"},"exposed":{"poster":"6e83137a1568","front":"0767f4734c6e"},"pendulum":{"poster":"1b8204126f6b","front":"c00f8604d4c5"},"bedrock":{"poster":"8d6352001be4","front":"8cfd85da595d"},"explorer":{"poster":"1a7a47aa6451","front":"15f8bb7c7873"},"trail":{"poster":"82bba2d95717","front":"65618682c84f"},"bottoms":{"poster":"64c519eea883","front":"79896699f7fd"},"growth":{"poster":"f8bc68f6c46b","front":"baaf09ab5418"},"oracle":{"poster":"cb80a522667d","front":"b8808c31ff26"},"miners":{"poster":"9b5c8e04b7f8","front":"b12fefe48c68"}},
+"numbers": {"studio":{"poster":"43eb74f97e38","front":"78b9ee895b5c"},"exposed":{"poster":"6e83137a1568","front":"0767f4734c6e"},"pendulum":{"poster":"1b8204126f6b","front":"c00f8604d4c5"},"bedrock":{"poster":"8d6352001be4","front":"8cfd85da595d"},"explorer":{"poster":"1a7a47aa6451","front":"15f8bb7c7873"},"trail":{"poster":"82bba2d95717","front":"65618682c84f"},"bottoms":{"poster":"64c519eea883","front":"79896699f7fd"},"growth":{"poster":"f8bc68f6c46b","front":"baaf09ab5418"},"catalog":{"poster":"d0c995c37576","front":"f0c1ea645af0"},"oracle":{"poster":"cb80a522667d","front":"b8808c31ff26"}},
 "made": {
 "posters/small/any-second-now-tall.webp": ["8814765a58be 640 82","9a5d75521552"],
 "posters/small/midlines-tall.webp": ["f43cb65c8336 640 82","03a41480de75"],
@@ -31,8 +31,8 @@
 "posters/small/trail-tall-light-480.webp": ["1084b5056296 480 70","8875b970d8bc"],
 "posters/small/bottoms-tall-480.webp": ["64c519eea883 480 70","184459074a56"],
 "posters/small/growth-tall-480.webp": ["f8bc68f6c46b 480 70","a6fb6978dcbc"],
+"posters/small/catalog-tall-480.webp": ["d0c995c37576 480 70","f53674983dcc"],
 "posters/small/oracle-tall-480.webp": ["cb80a522667d 480 70","3592242faa8a"],
-"posters/small/miners-tall-480.webp": ["9b5c8e04b7f8 480 70","6df23a3398b5"],
 "posters/small/settled-wide-light.webp": ["9480f63a1255 640 82","7df1b722464d"],
 "posters/small/settled-wide-light-1320.webp": ["9480f63a1255 1320 68","0e7ed4577456"],
 "posters/small/settled-wide-dark.webp": ["ccb046ccafe5 640 82","5490b097adcd"],
@@ -110,13 +110,13 @@
 "posters/ten/exposed.webp": ["080db173b507","7a563dc3bfed"],
 "posters/ten/pendulum.webp": ["a763820458ee","51e4107f0423"],
 "posters/ten/bedrock.webp": ["73255d6a53f5","9bdc6a2e5463"],
-"posters/ten/explorer.webp": ["dec6ed54f16b","d4be484b1f08"],
+"posters/ten/explorer.webp": ["1ad219276fbc","8bdbfc9ec7d3"],
 "posters/ten/trail.webp": ["776bd5f008d6","b31d7ed5c4dc"],
 "posters/ten/trail-day.webp": ["776bd5f008d6","df6516a1e711"],
 "posters/ten/bottoms.webp": ["88a45f14f449","227c9fd9d513"],
 "posters/ten/growth.webp": ["612e37e38ac5","331651ed8ef9"],
-"posters/ten/oracle.webp": ["13e1eade790c","e58a06b65832"],
-"posters/ten/miners.webp": ["c00fd568c301","22b828a6b1f1"]
+"posters/ten/catalog.webp": ["5e67ccc6e23f","d81bea8d4b4c"],
+"posters/ten/oracle.webp": ["fcd06b0c0b5c","36333629c9ec"]
 },
 "posters/any-second-now-first-tall.webp": {"of":"0e73c393ea2f","width":800,"height":1200,"top":[43,22,21],"foot":[8,7,12],"tiny":"UklGRqAAAABXRUJQVlA4IJQAAABwBACdASoQABgAPrVInkmnJCKhMAgA4BaJZgC7G1MAVIoINXemWLkF4FxYAAD+9LPhG77W4D64cYJ3IVXzvb4Ujvprntnm0gPKgpNJerG+kSY9aVbFiV9XpUk14CtTmQwogATeJdRxns9G5IL020eIXHuJPm4jmHmtlelkCXyHyQXYc+dZGvCH/Xy8wahsHzpGwgAA"},
 "posters/any-second-now-first-wide.webp": {"of":"6df7eed20e22","width":1280,"height":720,"top":[31,18,17],"foot":[8,7,12],"tiny":"UklGRlIAAABXRUJQVlA4IEYAAAAQAgCdASoQAAkAAoBCJQAB8AIRsQ6BkAgAAP78qqb+/ZxppdQwh7efSCcGfwOuLTuIHrXNALhTSD7CNe2H74AMc/VwBGgA"},
