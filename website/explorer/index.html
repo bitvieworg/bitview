@@ -2803,13 +2803,7 @@
           let width = 0;
           ol.addEventListener("scroll", () => placeNotch(ol), { passive: true });
           new ResizeObserver(() => {
-            const on = ol.querySelector(".on");
-            // (New, or a phone turned. Unscrollable for that moment: an iPhone's strip still gliding would glide on from there.)
-            if (on && ol.clientWidth !== width) {
-              ol.style.overflowX = "hidden";
-              ol.scrollLeft = on.offsetLeft - (ol.clientWidth - on.offsetWidth) / 2;
-              ol.style.overflowX = "";
-            }
+            if (ol.clientWidth !== width) centreChain(ol); // (new, or a phone turned)
             width = ol.clientWidth;
             placeNotch(ol);
           }).observe(ol);
@@ -2817,8 +2811,17 @@
         $("chain").insertAdjacentHTML("afterend", html);
         drawChain(cells);
       }
+      /** The open block in the middle; without one, as home while the block being formed isn't told, the newest. */
+      function centreChain(ol) {
+        const on = ol.querySelector(".on");
+        // (Unscrollable for that moment: an iPhone's strip still gliding would glide on from there.)
+        ol.style.overflowX = "hidden";
+        ol.scrollLeft = on ? on.offsetLeft - (ol.clientWidth - on.offsetWidth) / 2 : ol.scrollWidth;
+        ol.style.overflowX = "";
+      }
       function drawChain(cells) {
         const ol = $("chain").firstElementChild;
+        const open = () => !!ol.querySelector(".on"), was = open();
         // (Drawn over, a view may have other colours: light or dark.)
         const drawn = new Map(state.view.over ? [] : [...ol.querySelectorAll(".cell.mined")].map((li) => [li.dataset.p, li.querySelector("canvas")]));
         redraw(ol, Object.assign(document.createElement("ol"), { innerHTML: chainCells(cells) }));
@@ -2826,6 +2829,7 @@
           const box = ol.querySelector(`[data-p="${c.p}"] .box`);
           box.append(c.kind === "mined" ? (drawn.get(String(c.p)) ?? square(c.b, 56)) : c.kind === "next" ? formingSquare(56) : bandsOf(state.projected[c.i], 56));
         }
+        if (open() !== was) centreChain(ol); // (home's forming block came, or is no longer told)
         placeNotch(ol);
       }
       function placeNotch(ol) {
