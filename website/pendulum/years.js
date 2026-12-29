@@ -45,19 +45,19 @@ function sharesMarkup(/** @type {Days | null} */ d, /** @type {Year} */ { year, 
   const counts = STATES.map(() => 0);
   if (d) for (let day = first; day <= last; day++) counts[d.state[day]]++;
   const own = d && percents(counts.map((n) => ({ share: n / (last - first + 1) }))), usual = d && cellWords(d).shares;
-  const bar = (/** @type {string} */ name, /** @type {number | undefined} */ n) => `<i class="${name}" style="--n: ${n ?? 0}"><b>${n === undefined ? "" : `${n}<small>%</small>`}</b></i>`;
+  const bar = (/** @type {string} */ name, /** @type {number | undefined} */ n, some = false) => `<i class="${name}" style="--n: ${n ?? 0}"><b>${n === undefined ? "" : `${some && !n ? "&lt;1" : n}<small>%</small>`}</b></i>`;
   return `<ul class="key"><li class="own">${year}</li><li class="usual">All years</li><li>% of days</li></ul>
-    <ul class="bars" style="--top: ${Math.max(1, ...(own ?? []), ...(usual ?? []))}">${ORDER.map((i) => `<li style="--c: ${colorOf(i)}"><span>${STATES[i].name}</span>${bar("own", own?.[i])}${bar("usual", usual?.[i])}</li>`).join("")}</ul>
+    <ul class="bars" style="--top: ${Math.max(1, ...(own ?? []), ...(usual ?? []))}">${ORDER.map((i) => `<li style="--c: ${colorOf(i)}"><span>${STATES[i].name}</span>${bar("own", own?.[i], counts[i] > 0)}${bar("usual", usual?.[i])}</li>`).join("")}</ul>
     <p class="since">${d ? `All years: since ${yearAt(d.first)}, with recent days counting more.` : "&nbsp;"}</p>`;
 }
 
 /**
- * A year's days and its moods' shares, in `root`: `pick` makes a day the page's (`say` false while a key repeats), `say` speaks
- * a year turned to.
- * @param {HTMLElement} root @param {{ pick: (day: number, say?: boolean) => void, say: (words: string) => void }} page
+ * A year's days and its moods' shares, in `root`: `pick` makes a day the page's (`say` false while a key repeats), `pause` stops
+ * its play, `say` speaks a year turned to.
+ * @param {HTMLElement} root @param {{ pick: (day: number, say?: boolean) => void, pause: () => void, say: (words: string) => void }} page
  * @returns {(d: Days, day: number) => void} tells it the page's days and the day shown
  */
-export function showYears(root, { pick, say }) {
+export function showYears(root, { pick, pause, say }) {
   const at = (/** @type {string} */ part) => /** @type {HTMLElement} */ (root.querySelector(part));
   const calendar = at(".days"), shares = at(".shares"), read = at(".read"), choice = /** @type {HTMLSelectElement} */ (at("select"));
   const turns = /** @type {NodeListOf<HTMLButtonElement>} */ (root.querySelectorAll("[data-turn]"));
@@ -90,11 +90,13 @@ export function showYears(root, { pick, say }) {
     mark(resting());
   }
 
-  choice.addEventListener("change", () => open(Number(choice.value)));
+  /** By hand: a play under way would turn it back at its next day. */
+  const turnTo = (/** @type {number} */ year) => (pause(), open(year));
+  choice.addEventListener("change", () => turnTo(Number(choice.value)));
   // (Not `disabled`, which would drop the focus of whoever turns to the last one.)
   for (const turn of turns) turn.addEventListener("click", () => {
     if (turn.ariaDisabled === "true") return;
-    open(shown.year + Number(turn.dataset.turn));
+    turnTo(shown.year + Number(turn.dataset.turn));
     say(String(shown.year));
   });
 
@@ -124,7 +126,12 @@ export function showYears(root, { pick, say }) {
     if (d && stepOf(e)) pick(day);
   });
 
-  const offer = (/** @type {number} */ from, /** @type {number} */ to) => (choice.innerHTML = Array.from({ length: to - from + 1 }, (_, i) => `<option value="${to - i}">${to - i}</option>`).join(""));
+  let offered = "";
+  /** (Written only for a new year: at each block, an open list would close.) */
+  function offer(/** @type {number} */ from, /** @type {number} */ to) {
+    const years = Array.from({ length: to - from + 1 }, (_, i) => `<option value="${to - i}">${to - i}</option>`).join("");
+    if (years !== offered) choice.innerHTML = offered = years;
+  }
   const now = new Date().getUTCFullYear();
   offer(now, now);
   open(now);

@@ -8,7 +8,56 @@ All notable changes to Bitview will be documented in this file.
 
 ## Unreleased
 
+### API
+
+- The series of addresses by balance (`balance_…`) say what is in them: every address counts, nothing is filtered out, and
+  those of exchanges, funds and other companies are in it too. The band of 1,000 to 10,000 BTC no longer calls its
+  addresses large holders. Distribution says the same.
+
+### MCP
+
+- A price is given with how near exchanges' it usually is in its own year, then that year's worst block: "In 2026 half the
+  blocks were within 0.11% of exchanges' prices, and the worst was 3.5% off." Today's price came with 2015's worst block,
+  33.8% off, and sounded doubtful. Several years' prices also name the worst of those years, and other figures made with
+  the price, which can rest on older ones as what holders paid does, the worst since 2015. The API's tables, rankings and
+  address histories say the same.
+- `/mcp` gives one short command for the Claude Code plugin, `claude plugin install bitview`: it's in the directory that
+  Claude Code comes with. Installs from this repository keep working.
+
+### Website
+
+- Home opens with nine apps in turn, two more than before: Size and Distribution, each with a night picture of its own, the
+  orange under a lamp and the mountain in lit lines. The arrows at the sides can be read on every picture.
+- On Settled, the small heap in front is drawn to scale: as wide as what the last block added, and after each new trillion,
+  for its first $10 billion, as what that trillion holds so far. The heading that compares the total with all bitcoins goes by
+  what they are worth today, and the salt is sharper in every picture.
+- Links to the old charts of the price (`/charts/market/price`) and of the days since its all-time high open those charts
+  in Studio again, in place of an empty one.
+- Pendulum shows a whole year at once: every day is a square in the color of its mood, and under it stands each mood's share
+  of that year beside its share of all years. Every year since 2011 is there, at `/pendulum/years/`; a touched day becomes
+  the page's day.
+- With Pendulum's price chart focused, the browser's own shortcuts work again: Back by Alt and the left arrow, the page's zoom.
+
+## [v2026.12.6](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.6) - 2026-12-29
+
 ### Breaking Changes
+
+#### API
+
+- `GET /api/txs/day/{date}` ranks its 150 `largest` by `sent_least`, a new field of each, no longer by `sent`. `sent` can
+  be mostly change, so the 150 were often not the day's largest payments (a known fault of v2026.12.5). `sent_least` is
+  a careful low figure, not a guarantee: what goes back to an address the payment spends from is left out, and if at most a
+  hundredth of what addresses receive goes back and two or more others get something, the largest share too, as it may be
+  the sender's change. The totals, the kinds and the sample are as before.
+
+#### JavaScript
+
+- The JavaScript client and `quickmatch-js` are no longer published on npm, where 0.14.0 stays the last version. There is
+  nothing to install instead: a web page imports `https://bitview.space/modules/bitview-client/index.js`, or the same path
+  on your own Bitview, so client and server always match. For Node.js, Bun or a bundler, or to stay on one version, copy
+  the files from a release (`modules/bitview-client/README.md`). TypeScript needs `allowJs` for the copied files: their types
+  are in their comments, and there is no `index.d.ts` any more. `bitview-charts` and `bitview-motion` come the same way and
+  were never on npm: a package of that name there is not ours.
 
 #### Crates
 
@@ -28,16 +77,13 @@ All notable changes to Bitview will be documented in this file.
 - Hourglass is a new glass, drawn like a photograph, with sand that falls grain by grain. "See it fill from 2009" shows all
   the years in five seconds: how fast it went at first, how the neck closes by half at each halving, and how little moves
   today. The glass can no longer be turned by hand.
-- Pendulum shows a whole year at once: every day is a square in the color of its mood, and under it stands each mood's share
-  of that year beside its share of all years. Every year since 2011 is there, at `/pendulum/years/`; a touched day becomes
-  the page's day.
-- With Pendulum's price chart focused, the browser's own shortcuts work again: Back by Alt and the left arrow, the page's zoom.
 - On an iPhone, swiping back from an app shows Home under the finger at once. It was a bare colored ground for a moment.
 - The page about the Rust crates, `/brk/`, is gone. Its address opens `/dev/`, which names the crates to start from.
 - A shared link to Any second now no longer shows how long it had been since the last block when its picture was made.
 - A shared link to Miners no longer shows the blocks of the hour its picture was made in, but how much of the week's new
   bitcoin the largest mining groups made.
-- A shared link to the blog, the API or Benchmarks is titled like the other pages': the page's name, then Bitview.
+- A shared link to the blog, the API, Benchmarks or the MCP server's page is titled like the other pages': the page's
+  name, then Bitview.
 - Bitview has a new home page. Every app has its own picture, with its figure of the moment, and a tapped picture grows
   until it is the page it opens. On a slow phone line the first picture is there in about a second, where it took three.
 - Home opens with another app each day, the same one for everybody, and whoever comes back the same day begins after
@@ -70,6 +116,7 @@ All notable changes to Bitview will be documented in this file.
 - An address where nothing is has a search over all pages, which also opens a block, a transaction or an address.
 - Tide's beach looks like real shingle now, and nothing covers the large stones or your own. A stone you touch says how
   much bitcoin it moves at least, with what may be change left out.
+- Donations have a page of their own, `/donate/`: the address, its QR code, and a button that opens it in a wallet app.
 - A link to Bitview's home shows a new picture: its name in tall letters, with its logo and things from its pages on top
   and behind.
 - Lost, Exposed, Any second now and Benchmarks stay right when the year turns. On January 1, Lost would still have ended
@@ -79,6 +126,25 @@ All notable changes to Bitview will be documented in this file.
 
 ### API
 
+- `GET /api/mempool/queue`: every payment waiting in the next seven blocks and who signed it, for a picture that shows them
+  live. It knows a payment by its number, so it is small behind a proxy that compresses: 45 to 82 KB for the first answer, and
+  about 10 KB a minute for what changed since, `GET /api/mempool/queue/diff/{since}`. Bitview itself compresses nothing: 1.2 to
+  1.4 MB, then 45 to 60 KB a minute. `GET /api/mempool/queue/{version}/{payment}` turns a number into its transaction ID
+  and back.
+  - Of a payment it tells its block, fee, size, minute and kind of address, at which rate it is packed when another pays for
+    it, how much it sends at least (`sent_least`, by the rule told under Breaking Changes), and whether one address gets it all.
+  - A person is a key that signed. Neither key nor address is told, only two bytes that keep one person looking the same,
+    how old their address is and how many coins it still holds.
+  - `tx_kind` says what a payment is: plain, a token (Runes, or any inscription in it that is a token's), a picture, a text,
+    sound or video by the type its sender declares for its first inscription, other data, a CoinJoin, one paying many or many
+    put into one. Once it's in a block, `GET /api/txs/day/{date}` and the series go by the same rules, though neither tells one
+    inscription from another, and the series count an inscription, an `OP_RETURN`, one paying many, or many put into one,
+    whatever else it is.
+  - A step says where each payment went that left: into which block, or replaced, or further back.
+  - `GET /api/mempool/queue/diff/behind` gives everybody behind the seventh block, payments that look alike in one pile with
+    how many there are, and then the changes in the same way: about 40 KB compressed for 90,000 payments, then about 2 KB a minute.
+- `GET /api/txs/day/{date}`: each of `largest` says whether one address got everything (`all_to_one_address`): the
+  sender may be moving their own bitcoin.
 - The descriptions of an address's whole transactions (`/api/address/{address}/txs`, `/txs/chain` and
   `/txs/chain/{after_txid}`) name the two smaller lists, `/txs/brief` and `/txs/summary`, and say what each leaves out:
   about 140 bytes a transaction, where a whole one can take tens of KB.

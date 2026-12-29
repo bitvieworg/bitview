@@ -28,7 +28,7 @@ pub struct AddressesHolding {
     _10_btc: LazyPerBlock<Count, State>,
     #[traversable(lead = "100 BTC or more.", choice = "100 BTC or more")]
     _100_btc: LazyPerBlock<Count, State>,
-    #[traversable(lead = "1,000 BTC or more, often called whale addresses, or whales.", choice = "1,000 BTC or more")]
+    #[traversable(lead = "1,000 BTC or more, often called whale addresses.", choice = "1,000 BTC or more")]
     _1k_btc: LazyPerBlock<Count, State>,
     #[traversable(lead = "10,000 BTC or more.", choice = "10,000 BTC or more")]
     _10k_btc: LazyPerBlock<Count, State>,

@@ -77,7 +77,7 @@ Install [Rust](https://rustup.rs), then build Bitview and start it (on Linux, in
 
 <!-- install -->
 ```bash
-rustup update && RUSTFLAGS="-C target-cpu=native" cargo install --locked bitviewd --tag v2026.12.5 --git https://github.com/bitvieworg/bitview
+rustup update && RUSTFLAGS="-C target-cpu=native" cargo install --locked bitviewd --tag v2026.12.6 --git https://github.com/bitvieworg/bitview
 bitviewd
 ```
 <!-- /install -->
@@ -95,12 +95,12 @@ Used by <a href="https://www.checkonchain.com/"><picture><source media="(prefers
 <a href="https://www.criptonoticias.com/"><img src="../website/assets/used-by/criptonoticias.png" width="153" height="22" align="absmiddle" alt="CriptoNoticias" /></a>&emsp;
 <a href="https://newhedge.io/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/newhedge-dark.svg" /><img src="../website/assets/used-by/newhedge.svg" width="137" height="19" align="absmiddle" alt="Newhedge" /></picture></a>&emsp;
 <a href="https://axeladlerjr.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/axeladlerjr-dark.svg" /><img src="../website/assets/used-by/axeladlerjr.svg" width="153" height="20" align="absmiddle" alt="Axel Adler Jr" /></picture></a>&emsp;
+<a href="https://timechainindex.com/">Timechain Index</a>&emsp;
 <a href="https://secretsatoshis.com/">Secret Satoshis</a>&emsp;
 <a href="https://www.bitcoinaddict.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/bitcoinaddict-dark.png" /><img src="../website/assets/used-by/bitcoinaddict.png" width="113" height="30" align="absmiddle" alt="Bitcoin Addict Thailand" /></picture></a>&emsp;
 <a href="https://blockunity.io/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/blockunity-dark.png" /><img src="../website/assets/used-by/blockunity.png" width="150" height="13" align="absmiddle" alt="Blockunity" /></picture></a>&emsp;
 <a href="https://qfilabs.substack.com/"><img src="../website/assets/used-by/qfilabs.png" width="22" height="22" align="absmiddle" alt="" /> QFI Labs</a>&emsp;
-<a href="https://glimpse.markets/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/glimpse-dark.svg" /><img src="../website/assets/used-by/glimpse.svg" width="92" height="25" align="absmiddle" alt="Glimpse" /></picture></a>&emsp;
-<a href="https://bitview.space/sponsors/who-builds-on-it/">and 53 more →</a>
+<a href="https://bitview.space/sponsors/who-builds-on-it/">and 54 more →</a>
 <!-- /used by -->
 
 <!-- sponsors -->
@@ -115,15 +115,17 @@ Supported by [OpenSats](https://opensats.org/) since December 2024. Donations ca
 <a href="https://x.com/clearmined1"><img src="donors/clearmined1.png" width="50" height="50" alt="ClearMined" title="ClearMined" /></a>
 <a href="https://x.com/PositiveCrypto"><img src="donors/positivecrypto.png" width="50" height="50" alt="Philip Swift" title="Philip Swift" /></a>
 
-Donate bitcoin to this address ([QR code](./qr.png)):
+<!-- donate -->
+[Donate bitcoin](https://bitview.space/donate/), or send it to this address ([QR code](./qr.png)):
 
 ```text
 bc1pkqvzn3pepug695xtvwmpm0sjd6n9j55v792cwfruzkqzrf2jn47s3hq0ts
 ```
+<!-- /donate -->
 
 ## For developers
 
-Clients: `npm install bitview-client` · `pip install bitview-client` · `cargo add bitview_client`
+Clients: [JavaScript](../modules/bitview-client), nothing to install · `pip install bitview-client` · `cargo add bitview_client`
 
 | Folder | What is in it |
 |---|---|

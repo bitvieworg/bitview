@@ -201,7 +201,7 @@ $("find-input").addEventListener("input", find);
 
 function head(r) {
   // The time is Bitview's own sync: Bitcoin Core's download of the chain comes before it and isn't counted.
-  const what = r.left_out ? `; left out of the bests: ${escape(r.left_out)}` : " and nothing else running";
+  const what = r.left_out ? `; left out of the bests: ${escape(r.left_out)}` : r.beside ? `. ${escape(r.beside)}` : " and nothing else running";
   return `<h1>All of Bitview, synced in <span class="t">${duration(r.duration_s)}</span> on ${an(cpu(r))} ${escape(cpu(r))}</h1><div class="sync">${sync(r)}</div><p class="standing">On its ${drive(r.host)}, ${day(r.started_at)}, with <b>Bitcoin Core already synced</b> beside it${what}.</p>`;
 }
 

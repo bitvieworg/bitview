@@ -21,6 +21,7 @@ pub mod audit;
 mod chain_waker;
 mod driver;
 mod json;
+mod queue;
 mod read_only;
 mod snapshot;
 mod state;
@@ -36,6 +37,7 @@ pub use api::{
 };
 pub use chain_waker::ChainWaker;
 pub use json::JsonBody;
+pub use queue::{Chain, Queue, QueueSince};
 pub use read_only::ReadOnlyMempool;
 use snapshot::Snapshot;
 pub use state::ReadOnlyState;
@@ -114,6 +116,8 @@ impl Mempool {
                 observed: first.observed.clone(),
                 current: Arc::new(ArcSwap::from_pointee(first)),
                 audits: Arc::default(),
+                queue: Arc::default(),
+                queue_behind: Arc::default(),
             },
             unread_cycles: 0,
             fetched: HashMap::new(),

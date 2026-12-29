@@ -7,7 +7,7 @@ use std::{
 };
 
 use bitview_api::RangeIndex;
-use bitview_oracle::{MEASURED_TO, worst_errors};
+use bitview_oracle::{MEASURED_TO, START_HEIGHT_SLOW, year_errors};
 use bitview_primitives::{Calendar, Date, Height, Index, SeriesName, Timestamp};
 use bitview_traversable::{Blocks, Statistic, Window};
 use bitview_vecs::first_price_height;
@@ -45,13 +45,15 @@ pub struct Figure {
     /// The row is the last: the next block can still be in its period.
     is_open: bool,
     is_priced: bool,
+    /// The price itself, which rests on no older one: the time of the earliest block its value can be of.
+    price_since: Option<Timestamp>,
     /// The row ends before the price it rests on starts, or before its window is priced.
     is_early: bool,
 }
 
 impl Query {
     /// `price, mvrv: made with Bitview's own price, …`: how far off those of `series` that rest on the price can be, from
-    /// row `start` of `index` to block `height`, and where they have no price yet; `None` when none does, or on
+    /// row `start` of `index` to block `height`, and where there is no price yet; `None` when none does, or on
     /// exchanges' own prices alone.
     pub(super) fn price_note(
         &self,
@@ -62,16 +64,20 @@ impl Query {
     ) -> Option<String> {
         let priced = series
             .iter()
-            .filter(|name| self.series(name).is_some_and(|series| series.is_priced()))
-            .map(|name| name.as_str())
+            .filter_map(|name| Some((name.as_str(), self.series(name)?)))
+            .filter(|(_, series)| series.is_priced())
             .collect::<Vec<_>>();
         if priced.is_empty() {
             return None;
         }
         let mappings = self.plugins().series_mappings?;
-        let time = mappings.timestamp.monotonic.collect_one(height)?;
+        let time_of = |height| mappings.timestamp.monotonic.collect_one(height);
         let from = if index == Index::Height { Some(Height::from(start)) } else { mappings.first_height_at(index, start) };
-        Some(format!("{}: {}", priced.join(", "), price_words(from, height, time)?))
+        let since = from.filter(|_| priced.iter().all(|(_, series)| series.is_price)).and_then(time_of);
+        let accuracy = price_accuracy(since, height, time_of(height)?).map(|accuracy| format!("made with {accuracy}"));
+        let said = accuracy.into_iter().chain(from.and_then(no_price_words)).collect::<Vec<_>>();
+        let names = priced.into_iter().map(|(name, _)| name).collect::<Vec<_>>();
+        (!said.is_empty()).then(|| format!("{}: {}", names.join(", "), said.join(" ")))
     }
 
     /// The value of `series` in the row of `index` that `at` names.
@@ -116,6 +122,14 @@ impl Query {
             Window::Days(days) if blocks == Blocks::All && !is_within_a_day(index) => spans(*days) != Some(true),
             _ => true,
         });
+        // A period's high can be of any of its blocks, its close of the last alone.
+        let price_since = if !resolved.is_price {
+            None
+        } else if index == Index::Height || blocks == Blocks::Last {
+            time
+        } else {
+            self.plugins().series_mappings.and_then(|mappings| mappings.first_height_at(index, row)).and_then(time_of)
+        };
         Ok(Figure {
             series: self.canonical_series(series).unwrap_or(series).to_owned(),
             parsed: serde_json::from_slice(&value)?,
@@ -132,6 +146,7 @@ impl Query {
             blocks,
             is_open: row + 1 == total,
             is_priced,
+            price_since,
             is_early: row < null_rows,
         })
     }
@@ -152,33 +167,35 @@ impl Display for Figure {
     }
 }
 
-/// What to know of the prices from block `from` to block `height`, at `time`: how far off they can be, and where there
-/// are none yet; `None` when they are all exchanges' own.
-pub(crate) fn price_words(from: Option<Height>, height: Height, time: Timestamp) -> Option<String> {
-    let accuracy = price_accuracy(usize::from(height), time).map(|accuracy| format!("made with {accuracy}"));
-    let early = first_price_height()
-        .filter(|&first| from.is_some_and(|from| usize::from(from) < first))
-        .map(|first| format!("There is no price before block {}, in August 2010.", grouped(first)));
-    let said = [accuracy, early].into_iter().flatten().collect::<Vec<_>>();
-    (!said.is_empty()).then(|| said.join(" "))
+/// `There is no price before block 74,641…`, for rows from block `from` on that start before it.
+pub(crate) fn no_price_words(from: Height) -> Option<String> {
+    let first = first_price_height().filter(|&first| usize::from(from) < first)?;
+    Some(format!("There is no price before block {}, in August 2010.", grouped(first)))
 }
 
-/// `Bitview's own price, estimated from the chain since 2015. At its worst block…`: how far off exchanges' the prices
-/// that a figure of block `height`, at `time`, rests on can be; `None` where they are exchanges' own.
-fn price_accuracy(height: usize, time: Timestamp) -> Option<String> {
-    let [worst, latest] = worst_errors(height, Date::from(time).year())?;
+/// `Bitview's own price, worked out from the chain. In 2026 half the blocks were within…`: how near exchanges' the prices
+/// are that a figure of block `height`, at `time`, rests on: those since `since`, or any before it, as what holders paid
+/// does. `None` where they are exchanges' own.
+pub(crate) fn price_accuracy(since: Option<Timestamp>, height: Height, time: Timestamp) -> Option<String> {
+    let height = usize::from(height);
+    if height < START_HEIGHT_SLOW {
+        return None;
+    }
+    let year = |time| Date::from(time).year();
+    let years = || year_errors(since.map_or(0, year), year(time));
+    let last = years().next_back()?;
+    let worst = years().max_by(|a, b| a.worst.total_cmp(&b.worst))?;
     let mut text = format!(
-        "Bitview's own price, estimated from the chain since 2015. At its worst block that price was {}% off \
-         exchanges', in {}",
-        worst.percent, worst.year
+        "Bitview's own price, worked out from the chain. In {} half the blocks were within {}% of exchanges' prices, and \
+         the worst was {}% off.",
+        last.year, last.median, last.worst
     );
-    if latest != worst {
-        text.push_str(&format!("; in {}, {}%", latest.year, latest.percent));
+    if worst != last {
+        text.push_str(&format!(" Older prices were further off, at worst {}%, in {}.", worst.worst, worst.year));
     }
     if height > MEASURED_TO {
-        text.push_str(&format!(" (checked up to block {})", grouped(MEASURED_TO)));
+        text.push_str(&format!(" (Checked up to block {}.)", grouped(MEASURED_TO)));
     }
-    text.push('.');
     Some(text)
 }
 
@@ -217,7 +234,6 @@ impl Figure {
 
     /// What it means and, when it rests on the price, how far off that can be: sentences, each after a space.
     pub(super) fn write_notes(&self, f: &mut impl Write) -> fmt::Result {
-        let height = usize::from(self.height);
         if let Some(meaning) = &self.meaning {
             write!(f, " {meaning}")?;
         }
@@ -232,7 +248,11 @@ impl Figure {
         } else if !self.parsed.is_null()
             && self.is_priced
             && let Some(time) = self.time
-            && let Some(accuracy) = price_accuracy(height, time)
+            && let Some(accuracy) = price_accuracy(
+                self.price_since,
+                self.height,
+                self.price_since.filter(|_| self.blocks == Blocks::First).unwrap_or(time),
+            )
         {
             write!(f, " Made with {accuracy}")?;
         }

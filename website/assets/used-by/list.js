@@ -121,6 +121,7 @@ export const USERS = [
   { name: "CriptoNoticias", url: "https://www.criptonoticias.com/", logo: "criptonoticias.png" },
   { name: "Newhedge", url: "https://newhedge.io/", logo: "newhedge.svg", dark: "newhedge-dark.svg", scale: 0.85 },
   { name: "Axel Adler Jr", url: "https://axeladlerjr.com/", logo: "axeladlerjr.svg", dark: "axeladlerjr-dark.svg", scale: 0.9 },
+  { name: "Timechain Index", url: "https://timechainindex.com/" },
   { name: "Secret Satoshis", url: "https://secretsatoshis.com/" },
   { name: "Bitcoin Addict Thailand", url: "https://www.bitcoinaddict.com/", logo: "bitcoinaddict.png", dark: "bitcoinaddict-dark.png", scale: 1.35 },
   { name: "Blockunity", url: "https://blockunity.io/", logo: "blockunity.png", dark: "blockunity-dark.png", scale: 0.6 },

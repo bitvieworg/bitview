@@ -14,7 +14,7 @@ use super::{changes::{sats, waiting_change}, parse_addr};
 use crate::{
     Error, OptionData, Query, ReadPin, Result,
     block_span, read_sorted,
-    series::{grouped, write_cell},
+    series::{grouped, no_price_words, price_accuracy, write_cell},
 };
 
 /// Rows an answer holds at most, beside those of payments not in a block yet.
@@ -261,17 +261,18 @@ impl Query {
         let bytes = match format {
             Format::CSV => csv(&rows, &balances)?,
             Format::JSON => {
-                let price_words = oldest
+                let accuracy = oldest
                     .zip(newest)
-                    .and_then(|(oldest, newest)| crate::series::price_words(Some(oldest.height), newest.height, newest.time))
-                    .map(|words| format!("price_usd_estimate, change_usd_estimate: {words}"));
+                    .and_then(|(oldest, newest)| price_accuracy(Some(oldest.time), newest.height, newest.time))
+                    .map(|words| format!("price_usd_estimate, change_usd_estimate: made with {words}"));
+                let no_price = oldest.and_then(|oldest| no_price_words(oldest.height));
                 let waiting_words = (left_out > 0).then(|| {
                     format!(
                         "The {} payments not in a block yet are left out: an answer holds {WAITING} of them at most.",
                         grouped(left_out)
                     )
                 });
-                let notes = waiting_words.into_iter().chain(price_words).collect::<Vec<_>>();
+                let notes = waiting_words.into_iter().chain(accuracy).chain(no_price).collect::<Vec<_>>();
                 let mut unit =
                     COLUMNS.map(|(name, unit)| (name.to_owned(), unit.to_owned())).into_iter().collect::<BTreeMap<_, _>>();
                 if is_oldest_first {

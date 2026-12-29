@@ -1,0 +1,119 @@
+//! What an `OP_RETURN` output's data is, by its script alone.
+
+use bitcoin::{Script, opcodes::all::OP_PUSHNUM_13, script::Instruction};
+
+use crate::{Height, OpReturnKind};
+
+/// The Runes protocol's activation (ord's `first_rune_height` on mainnet, the fourth halving): an
+/// earlier `OP_RETURN OP_13` output is no Runestone.
+const FIRST_RUNE_HEIGHT: Height = Height::new(840_000);
+
+/// Whether an `OP_RETURN` output of block `height` is a note of the Runes protocol (a Runestone): `OP_13` comes next.
+pub fn is_rune(script: &Script, height: Height) -> bool {
+    height >= FIRST_RUNE_HEIGHT && script.as_bytes().get(1) == Some(&OP_PUSHNUM_13.to_u8())
+}
+
+impl OpReturnKind {
+    /// The kind of an `OP_RETURN` output, `script`, in block `height`.
+    pub fn of(script: &Script, height: Height) -> Self {
+        if is_rune(script, height) {
+            Self::Runes
+        } else {
+            classify(&script.as_bytes()[1..], first_push(script))
+        }
+    }
+}
+
+/// BIP141: a 36-byte push of `aa21a9ed` and the 32-byte commitment, right after `OP_RETURN`.
+const WITNESS_COMMITMENT_HEADER: [u8; 5] = [0x24, 0xaa, 0x21, 0xa9, 0xed];
+
+fn classify(data: &[u8], prefix: Option<&[u8]>) -> OpReturnKind {
+    if data.len() >= 37 && data.starts_with(&WITNESS_COMMITMENT_HEADER) {
+        return OpReturnKind::WitnessCommitment;
+    }
+    let Some(prefix) = prefix else {
+        return OpReturnKind::Empty;
+    };
+
+    // A cross-chain swap's memo, `idk:to:BNB(BSC):0x…`: its first three letters are the order's, and collide with the
+    // short markers below (`id`, `CC`).
+    if prefix.get(3..7) == Some(b":to:".as_slice()) {
+        OpReturnKind::Text
+    } else if prefix.starts_with(b"omni") {
+        OpReturnKind::Omni
+    } else if prefix.starts_with(b"X2") {
+        OpReturnKind::Stacks
+    } else if prefix.starts_with(b"id") {
+        OpReturnKind::Blockstack
+    } else if prefix.starts_with(b"CC") {
+        OpReturnKind::Colu
+    } else if prefix.starts_with(b"OA\x01\x00") {
+        OpReturnKind::OpenAssets
+    } else if prefix.starts_with(b"SPK") {
+        OpReturnKind::Coinspark
+    } else if prefix.starts_with(b"POET") {
+        OpReturnKind::Poet
+    } else if prefix.starts_with(b"DOCPROOF") {
+        OpReturnKind::Docproof
+    } else if prefix.len() == 40 && prefix.starts_with(b"Fa") {
+        OpReturnKind::Factom
+    } else if prefix.starts_with(b"EW ") {
+        OpReturnKind::EternityWall
+    } else if prefix.starts_with(b"BITPROOF") {
+        OpReturnKind::Bitproof
+    } else if prefix.starts_with(b"ASCRIBESPOOL") {
+        OpReturnKind::Ascribe
+    } else if is_stampery(prefix) {
+        OpReturnKind::Stampery
+    } else if is_bip47_payment_code(data) {
+        OpReturnKind::Bip47
+    } else if is_text(prefix) {
+        OpReturnKind::Text
+    } else if data.len() == 82 {
+        OpReturnKind::Veriblock
+    } else if (36..=38).contains(&data.len()) {
+        OpReturnKind::Komodo
+    } else if matches!(prefix.len(), 20 | 32) {
+        OpReturnKind::BareHash
+    } else {
+        OpReturnKind::Unknown
+    }
+}
+
+/// The first push after `OP_RETURN` that holds any bytes.
+fn first_push(script: &Script) -> Option<&[u8]> {
+    script.instructions().skip(1).find_map(|instruction| match instruction {
+        Ok(Instruction::PushBytes(bytes)) if !bytes.is_empty() => Some(bytes.as_bytes()),
+        _ => None,
+    })
+}
+
+/// A Stampery anchor (its BTA whitepaper): `S`, a version digit, an optional 2-byte server
+/// identifier, and a 32- or 64-byte hash.
+fn is_stampery(prefix: &[u8]) -> bool {
+    matches!(prefix, [b'S', b'1'..=b'9', ..]) && matches!(prefix.len(), 34 | 36 | 66 | 68)
+}
+
+/// A BIP-47 notification: `OP_PUSHDATA1 80` and an 80-byte payment code, its reserved last 13
+/// bytes zero.
+fn is_bip47_payment_code(data: &[u8]) -> bool {
+    let [0x4c, 80, payload @ ..] = data else {
+        return false;
+    };
+    payload.len() == 80
+        && matches!(payload[0], 1 | 2)
+        && matches!(payload[2], 2 | 3)
+        && payload[3..35].iter().any(|&byte| byte != 0)
+        && payload[35..67].iter().any(|&byte| byte != 0)
+        && payload[67..].iter().all(|&byte| byte == 0)
+}
+
+fn is_text(prefix: &[u8]) -> bool {
+    prefix.len() >= 4
+        && prefix
+            .iter()
+            .filter(|byte| byte.is_ascii_graphic() || **byte == b' ')
+            .count()
+            * 10
+            >= prefix.len() * 9
+}

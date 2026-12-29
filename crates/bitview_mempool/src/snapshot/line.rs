@@ -28,6 +28,11 @@ impl Snapshot {
         members.iter().map(|m| self.txs[m.as_usize()].first_seen).max().expect("a chunk has members")
     }
 
+    /// The transactions of projected block `block` with their chunks' rates; none past the projection.
+    pub(crate) fn block(&self, block: usize) -> impl Iterator<Item = (TxIndex, FeeRate)> {
+        self.line.get(block).into_iter().flatten().map(|&index| (index, self.chunk_rate(index)))
+    }
+
     /// Each waiting transaction's chunk rate, its size and when it came.
     pub(crate) fn waiting(&self) -> impl Iterator<Item = (FeeRate, VSize, Timestamp)> {
         self.waiting.iter().map(|tx| (tx.rate, tx.vsize, tx.came))

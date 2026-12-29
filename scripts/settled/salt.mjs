@@ -2,6 +2,7 @@
 // bun salt.mjs SHOTS NAME DIR: the picture NAME of the cameras in the file SHOTS (draw.mjs writes it from shots.mjs), into DIR as WebP. PARTS=8 workers.
 import { deflateSync } from "node:zlib";
 import { grains } from "./grains.mjs";
+import { expose } from "./light.mjs";
 
 const TAN = 0.6745; // salt rests at 34 degrees
 /** A heap of v cubic metres: its radius and height in metres. @param {number} v */
@@ -19,12 +20,12 @@ export function camera(c) {
     const zc = dz * cp - dy * sp, yc = dy * cp + dz * sp;
     return { x: c.w * c.cx + (x * f) / zc, y: c.h * c.cy - (yc * f) / zc, s: f / zc, zc };
   };
-  return { project, f, cp, sp };
+  return { project, f };
 }
 
 /** @param {any} c */
 export function scene(c) {
-  const full = heapOf(1000), { project, f, cp, sp } = camera(c);
+  const full = heapOf(1000), { project, f } = camera(c);
   const part = c.total % 1;
   const S = 24.2, R = S * 0.866, x1 = c.x1 ?? c.x0, z1 = c.z1 ?? c.z0; // the field may stand further back than the heap in front
   // the places in view, nearest first; each heap whole inside the picture
@@ -37,20 +38,17 @@ export function scene(c) {
   }
   spots.sort((a, b) => a.z - b.z || Math.abs(a.x) - Math.abs(b.x));
   const heaps = [];
-  // in front: the trillion being filled, and at its foot the one after it
-  const now = { x: c.x0, z: c.z0 }, next = { x: c.x0 + 11.5, z: c.z0 - 7.5 }, rest = spots.slice(0, c.one ? c.place : c.place - 1); // c.one: the heap in front is none of the field's, and holds that much
+  // in front: the trillion being filled
+  const now = { x: c.x0, z: c.z0 }, rest = spots.slice(0, c.one ? c.place : c.place - 1); // c.one: the heap in front is none of the field's, and holds that much
   // the orange ones stand together around a spot in the field, so that nearness doesn't flatter them; without one, in front
   if (c.isle) rest.sort((a, b) => Math.hypot(a.x - c.isle.x, a.z - c.isle.z) - Math.hypot(b.x - c.isle.x, b.z - c.isle.z));
   const least = c.least, lw = Math.floor(least), lp = least - lw;
-  if (c.one) heaps.push({ ...now, v: c.one, cap: 0 });
-  else if (c.total >= c.place) { heaps.push({ ...now, v: 1000, cap: 0 }); const p = (c.total - c.place) * 1000; if (p > 0) heaps.push({ ...next, v: p, cap: 0 }); }
-  else heaps.push({ ...now, v: part * 1000, cap: 0 });
+  heaps.push({ ...now, v: c.one ?? (c.total < c.place ? part * 1000 : 1000), cap: 0 });
   rest.forEach((at, k) => heaps.push({ ...at, v: c.one && c.total < c.place && k === rest.length - 1 ? part * 1000 : 1000, cap: k < lw ? 1 : k === lw ? lp : 0, ghost: c.ghost }));
   if (c.only) heaps.splice(0, heaps.length, ...c.only.map((o) => ({ cap: 0, ...o })));
   for (const h of heaps) Object.assign(h, heapOf(h.v), { capY: 0 });
   for (const h of heaps) h.capY = h.cap === 1 ? -1 : h.cap ? h.h * (1 - Math.cbrt(h.cap)) : 1e9;
-  if (c.block) { const b = heapOf(c.block.v); heaps.push({ x: c.block.x, z: c.block.z, v: c.block.v, ...b, cap: 0, capY: 1e9 }); }
-  return { heaps, project, f, cp, sp };
+  return { heaps, project, f };
 }
 
 // value noise
@@ -66,7 +64,7 @@ function noise(x, y) {
 
 /** @param {any} c @param {number} y0 @param {number} y1 */
 export function render(c, y0, y1) {
-  const sc = scene(c), { heaps, f, cp, sp } = sc;
+  const { heaps, f } = scene(c);
   const CELL = 12, G0 = -700, GN = 128; // which heaps can touch a square of ground
   const cells = Array.from({ length: GN * GN }, () => /** @type {any[]} */ ([]));
   for (const h of heaps) for (let gx = Math.floor((h.x - h.r - 1 - G0) / CELL); gx <= (h.x + h.r + 1 - G0) / CELL; gx++) for (let gz = Math.floor((h.z - h.r - 1) / CELL); gz <= (h.z + h.r + 1) / CELL; gz++) if (gx >= 0 && gx < GN && gz >= 0 && gz < GN) cells[gz * GN + gx].push(h);
@@ -85,7 +83,7 @@ export function render(c, y0, y1) {
       let y = h.h - TAN * soft + t * 0.6;
       const n = noise(x * 0.35 + h.x, z * 0.35 + h.z);
       y += k * 0.34 * n * Math.min(1, Math.sqrt(d2) / (h.r * 0.4)); // slumps
-      if (fine > 0) { const u = x * 0.8 + z * 0.6, v = z * 0.8 - x * 0.6; y += (noise(x * 1.3, z * 1.3) * 0.07 + noise(u * 3.1, v * 3.1) * 0.035 + noise(x * 8.3 + v, z * 8.3) * 0.014) * fine * k; }
+      if (fine > 0) { const u = x * 0.8 + z * 0.6, v = z * 0.8 - x * 0.6; y += (noise(x * 1.3, z * 1.3) * 0.07 + noise(u * 3.1, v * 3.1) * 0.035 + noise(x * 8.3 + v, z * 8.3) * 0.014) * fine * k; y += (noise(u * 19, v * 19) * 0.008 + noise((x * 0.3 + z * 0.95) * 41, (z * 0.3 - x * 0.95) * 41) * 0.0036) * fine * Math.min(1, 2 * h.h); }
       if (y > best) { best = y; hit = h; }
     }
     return best;
@@ -109,7 +107,6 @@ export function render(c, y0, y1) {
     e = cap(x, y, z, 0, 1.6, 0, 0, 1.645, 0, 0.1, 0.105); if (e < d) { d = e; m = 4; }
     pm = m; return d;
   };
-  const L = c.sun, ll = Math.hypot(...L), lx = L[0] / ll, ly = L[1] / ll, lz = L[2] / ll;
   let hx = 0, hy = 0, hz = 0, hm = 0; // where a ray ended and on what: 0 nothing, 1 ground, 2 heap, 3 person
   const TOP = 8.4, EZ = c.ez ?? 0, FOOT = 1 / (f * c.dpr); // what a pixel covers, a metre away
   const march = (ox, oy, oz, dx, dy, dz, max, fine, person) => {
@@ -131,26 +128,17 @@ export function render(c, y0, y1) {
     if (tm < Infinity) { hx = ox + dx * tm; hy = oy + dy * tm; hz = oz + dz * tm; hm = 3; return true; }
     hm = 0; return false;
   };
-  const lin = (h) => [1, 3, 5].map((i) => (parseInt(h.slice(i, i + 2), 16) / 255) ** 2.2);
-  const col = Object.fromEntries(Object.entries(c.colors).map(([k, v]) => [k, lin(v)]));
-  const sunC = c.sunC, skyC = c.skyC, W = size(c).w, n = c.spp;
-  const lum = sunC.map((s, i) => s * ly + skyC[i]); // bare ground's light: it comes out as the page's own ground
-  const out = new Uint8Array(W * (y1 - y0) * 3);
   let orange = 0, salt = 0; // how much of the salt one sees is orange
-  let seed = 1234567 + y0 * 7919;
-  const rnd = () => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return (seed >>> 0) / 4294967296; };
   const normal = (x, z, e, fine) => { const a = height(x + e, z, fine) - height(x - e, z, fine), b = height(x, z + e, fine) - height(x, z - e, fine), l = Math.hypot(a, b, 2 * e); return [-a / l, (2 * e) / l, -b / l]; };
-  const albedo = (h, y) => (h && h.ghost ? (y > h.capY ? col.ghostOrange : col.ghost) : h && y > h.capY ? col.orange : h && h.pale ? col.pale : col.salt);
-  for (let py = y0; py < y1; py++) for (let px = 0; px < W; px++) {
-    let r = 0, g = 0, b = 0;
-    for (let s = 0; s < n; s++) {
-      const jx = (px + (s + rnd()) / n) / c.dpr - c.w * c.cx, jy = c.h * c.cy - c.top - (py + rnd()) / c.dpr;
-      let dx = jx, dy = jy * cp - f * sp, dz = f * cp + jy * sp; const l = Math.hypot(dx, dy, dz); dx /= l; dy /= l; dz /= l;
-      if ((c.eye > TOP && dy > -0.004) || !march(0, c.eye, EZ, dx, dy, dz, 1e5, 1, true)) { r += col.ground[0]; g += col.ground[1]; b += col.ground[2]; continue; }
+  const out = expose(c, y0, y1, ({ col, sun: [lx, ly, lz], lum, rnd, sum }) => {
+    const { sunC, skyC } = c;
+    const albedo = (h, y) => (h && h.ghost ? (y > h.capY ? col.ghostOrange : col.ghost) : h && y > h.capY ? col.orange : h && h.pale ? col.pale : col.salt);
+    return (dx, dy, dz) => {
+      if ((c.eye > TOP && dy > -0.004) || !march(0, c.eye, EZ, dx, dy, dz, 1e5, 1, true)) { sum[0] += col.ground[0]; sum[1] += col.ground[1]; sum[2] += col.ground[2]; return; }
       const x = hx, y = hy, z = hz, m = hm, on = hit; let N, A, h = null;
       if (m === 3) { const e = 0.006, d = man(x, y, z), k = pm; const a = man(x + e, y, z) - d, bb = man(x, y + e, z) - d, cc = man(x, y, z + e) - d, q = Math.hypot(a, bb, cc) || 1; N = [a / q, bb / q, cc / q]; A = [col.legs, col.coat, col.skin, col.hair][k - 1]; }
       else if (m === 1) { N = [0, 1, 0]; A = col.ground; }
-      else { h = on; const foot = Math.hypot(x, y - c.eye, z - EZ) * FOOT; N = normal(x, z, Math.max(0.03, foot), Math.min(1, 0.03 / foot)); A = albedo(h, y); salt++; if (A === col.orange) orange++; const sp2 = 1 + 0.10 * noise(x * 11, z * 11) * Math.min(1, 0.02 / foot); A = [A[0] * sp2, A[1] * sp2, A[2] * sp2]; }
+      else { h = on; const foot = Math.hypot(x, y - c.eye, z - EZ) * FOOT; N = normal(x, z, Math.max(0.01, foot), Math.min(1, 0.03 / foot)); A = albedo(h, y); salt++; if (A === col.orange) orange++; const sp2 = 1 + 0.10 * noise(x * 11, z * 11) * Math.min(1, 0.02 / foot); A = [A[0] * sp2, A[1] * sp2, A[2] * sp2]; }
       const wide = c.soft; // the sun's own width softens its shadows
       const sx = lx + (rnd() - 0.5) * wide, sy = ly + (rnd() - 0.5) * wide * 0.5, sz = lz + (rnd() - 0.5) * wide, sl = Math.hypot(sx, sy, sz);
       const nl = Math.max(0, N[0] * lx + N[1] * ly + N[2] * lz), o = 0.03;
@@ -164,30 +152,30 @@ export function render(c, y0, y1) {
         let B = col.ground, bl = 0.55; if (hm === 2) { const qx = hx, qy = hy, qz = hz; const M = normal(qx, qz, 0.1, 0); height(qx, qz, 0); B = albedo(hit, qy); const ml = Math.max(0, M[0] * lx + M[1] * ly + M[2] * lz); bl = ml > 0 && !march(qx + M[0] * 0.05, qy + M[1] * 0.05, qz + M[2] * 0.05, lx, ly, lz, 60, 0, false) ? ml : 0; } else if (hm === 3) { B = col.coat; bl = 0.3; }
         a0 = B[0] * (sunC[0] * bl + skyC[0] * 0.5); a1 = B[1] * (sunC[1] * bl + skyC[1] * 0.5); a2 = B[2] * (sunC[2] * bl + skyC[2] * 0.5);
       }
+      if (m === 2) sum[3]++;
       const k = m === 1 ? 1 : c.gain;
       let R0 = (A[0] * (sunC[0] * lit + a0) * k) / (m === 1 ? lum[0] : 1), G0_ = (A[1] * (sunC[1] * lit + a1) * k) / (m === 1 ? lum[1] : 1), B0 = (A[2] * (sunC[2] * lit + a2) * k) / (m === 1 ? lum[2] : 1);
-      r += Math.min(1.1, R0); g += Math.min(1.1, G0_); b += Math.min(1.1, B0);
-    }
-    const o = ((py - y0) * W + px) * 3, q = (v) => Math.round(255 * Math.min(1, v / n) ** (1 / 2.2));
-    out[o] = q(r); out[o + 1] = q(g); out[o + 2] = q(b);
-  }
+      sum[0] += Math.min(1.1, R0); sum[1] += Math.min(1.1, G0_); sum[2] += Math.min(1.1, B0);
+    };
+  });
   return { out, orange, salt };
 }
 
-export function png(w, h, rgb) {
-  const raw = Buffer.alloc((w * 3 + 1) * h); for (let y = 0; y < h; y++) Buffer.from(rgb.buffer, rgb.byteOffset + y * w * 3, w * 3).copy(raw, y * (w * 3 + 1) + 1);
+export function png(w, h, rgb) { // three parts a pixel, or a fourth that says how clear it is
+  const parts = rgb.length / w / h;
+  const raw = Buffer.alloc((w * parts + 1) * h); for (let y = 0; y < h; y++) Buffer.from(rgb.buffer, rgb.byteOffset + y * w * parts, w * parts).copy(raw, y * (w * parts + 1) + 1);
   const chunk = (t, d) => { const b = Buffer.concat([Buffer.from(t), d]), o = Buffer.alloc(8 + d.length + 4); o.writeUInt32BE(d.length, 0); b.copy(o, 4); o.writeUInt32BE(Bun.hash.crc32(b), 8 + d.length); return o; };
-  const hd = Buffer.alloc(13); hd.writeUInt32BE(w, 0); hd.writeUInt32BE(h, 4); hd[8] = 8; hd[9] = 2;
+  const hd = Buffer.alloc(13); hd.writeUInt32BE(w, 0); hd.writeUInt32BE(h, 4); hd[8] = 8; hd[9] = parts === 4 ? 6 : 2;
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", hd), chunk("IDAT", deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]);
 }
 
 if (!Bun.isMainThread) { self.onmessage = (e) => { const { c, a, b } = e.data; const o = (c.grains ? grains : render)(c, a, b); self.postMessage({ a, ...o }); }; }
 else if (import.meta.main) {
   const [file, name, dir] = process.argv.slice(2), c = (await Bun.file(file).json())[name], { w: W, h: H } = size(c), since = Date.now();
-  const rgb = new Uint8Array(W * H * 3), step = 16; let next = 0, orange = 0, salt = 0;
+  const rgb = new Uint8Array(W * H * (c.clear ? 4 : 3)), step = 16; let next = 0, orange = 0, salt = 0;
   await Promise.all(Array.from({ length: +(process.env.PARTS || 8) }, () => new Promise((done) => {
     const w = new Worker(import.meta.url), go = () => { if (next >= H) { w.terminate(); return done(0); } const a = next; next += step; w.postMessage({ c, a, b: Math.min(H, a + step) }); };
-    w.onmessage = (e) => { rgb.set(e.data.out, e.data.a * W * 3); orange += e.data.orange; salt += e.data.salt; go(); }; go();
+    w.onmessage = (e) => { rgb.set(e.data.out, (e.data.a * rgb.length) / H); orange += e.data.orange; salt += e.data.salt; go(); }; go();
   })));
   const bytes = await new Bun.Image(png(W, H, rgb)).webp({ quality: c.quality }).bytes();
   await Bun.write(`${dir}/${name}.webp`, bytes);

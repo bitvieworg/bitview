@@ -24,7 +24,7 @@ export const POSTERS = {
   explorer: { came: "2026-11-04T20:41Z", see: { tall: [0.15, 0.2, 0.7, 0.52] } },
   // (Not its wide one in its own row: that is 126 KB.)
   tide: { came: "2026-12-25T20:57Z", see: { tall: [0.35, 0.2, 0.65, 0.66] }, ink: "day", news: { see: { wide: [0.1, 0.2, 0.85, 0.62] } } },
-  size: { came: "2026-12-24T10:10Z", see: { tall: [0.03, 0, 0.95, 0.71], square: [0.28, 0, 0.71, 0.5] }, ink: "pale" },
+  size: { came: "2026-12-24T10:10Z", see: { tall: [0.03, 0, 0.95, 0.71], square: [0.28, 0, 0.71, 0.5] }, ink: "day" },
   rate: { came: "2026-12-01T20:37Z", see: { tall: [0.037, 0.055, 0.962, 0.457] } },
   stack: { came: "2026-10-23T16:11Z", see: { tall: [0.03, 0.13, 0.97, 0.68], square: [0.19, 0.04, 0.81, 0.6], broad: [0.44, 0.19, 0.93, 0.82] } },
   oracle: { came: "2026-10-24T20:21Z", see: { tall: [0.13, 0.06, 0.88, 0.71], square: [0.25, 0.04, 0.74, 0.66] } },
@@ -37,7 +37,8 @@ export const POSTERS = {
   calendar: { came: "2026-09-25T07:36Z", see: { tall: [0.05, 0.02, 0.95, 0.735], wide: [0.49, 0.04, 0.965, 0.92] } },
   oops: { came: "2026-12-24T17:51Z", see: { tall: [0.15, 0, 0.97, 0.59] }, ink: "day", news: { see: { wide: [0.42, 0, 0.89, 0.83] }, least: 0.7 } },
   lost: { came: "2026-12-25T16:59Z", see: { tall: [0.06, 0.06, 0.94, 0.64] }, ink: "day", news: { see: { wide: [0.45, 0.2, 0.8, 0.76] } } },
-  patina: { came: "2026-12-25T14:29Z", see: { tall: [0.3, 0.1, 0.7, 0.7], wide: [0.5, 0.1, 0.87, 0.8] }, ink: "day", news: { see: { wide: [0.5, 0.42, 0.87, 0.76] }, over: "name" } },
+  // (The field runs the whole width; over it the picture is black.)
+  patina: { came: "2026-12-25T14:29Z", see: { tall: [0.3, 0.1, 0.7, 0.7], wide: [0, 0.2, 1, 0.8] }, ink: "day", news: { see: { wide: [0.5, 0.42, 0.87, 0.76] }, over: "name" } },
   exposed: { came: "2026-12-05T00:25Z", see: { tall: [0.12, 0.12, 0.9, 0.775], square: [0.27, 0.118, 0.75, 0.708], broad: [0.53, 0.26, 0.87, 0.88] } },
   trail: { came: "2026-09-24T08:47Z", see: { tall: [0.02, 0.02, 0.98, 0.76], broad: [0.14, 0.04, 0.9, 0.76] } },
   distribution: { came: "2026-12-25T18:40Z", see: { tall: [0.05, 0.07, 1, 0.66], square: [0.05, 0.05, 1, 0.56], broad: [0.05, 0.07, 1, 0.6] }, ink: "day", news: { see: { tall: [0.03, 0.07, 0.55, 0.645] }, least: 0.4, over: "nothing" } },
@@ -51,8 +52,8 @@ export const POSTERS = {
 /** Its name stands in its picture, in the eclipse: where that is, its middle and its width. @type {Partial<Record<Shape, [x: number, y: number, radius: number]>>} */
 const SUN = { tall: [0.5, 0.344, 0.32], wide: [0.72, 0.385, 0.149] };
 
-/** Where a number stands in its app's tall picture, should it be among the ten (home-top.json), in hundredths of the card: from the left, from the top, and how high; `sky`: how much of its own the picture gets over it, in points of a card 195 high. `ink`: by night, and by day,
- * where white can't be read. What is in front of it there is cut from it (home-pictures.mjs). @type {Record<string, { at: [left: number, top: number, high: number], sky: number, ink?: string[] }>} */
+/** Where a number stands in its app's tall picture, should it be among the ten (home-top.json), in hundredths of the card: from the left, from the top, and how high; `sky`: how much of its own the picture gets over it, in points of a card 195 high; `least`: how much of the card's width the picture must cover at least, where it needn't cover it all: it stands at the card's right then, about as far in as a name does, and its ground goes on round it. `ink`: by night, and by day,
+ * where white can't be read. What is in front of it there is cut from it (home-pictures.mjs). @type {Record<string, { at: [left: number, top: number, high: number], sky: number, least?: number, ink?: string[] }>} */
 const NUMBERS = {
   studio: { at: [8, 5, 43], sky: 42 },
   exposed: { at: [5, 5, 41], sky: 36 },
@@ -60,8 +61,9 @@ const NUMBERS = {
   trail: { at: [47, 6, 46], sky: 0, ink: ["#ffffff", "#0c4a4e"] },
   pendulum: { at: [7, 6, 44], sky: 22, ink: ["#171310"] },
   bottoms: { at: [7, 5, 44], sky: 0 },
-  explorer: { at: [8, 5, 37], sky: 62 },
+  explorer: { at: [8, 5, 37], sky: 94 },
   growth: { at: [6, 5, 43], sky: 10 },
+  catalog: { at: [7, 5, 40], sky: 57, least: 0.6, ink: ["#171310"] },
   oracle: { at: [6, 4.5, 40], sky: 60 },
   miners: { at: [6, 5, 35], sky: 44 },
 };
@@ -149,6 +151,7 @@ const drawnAgain = (/** @type {string} */ svg, /** @type {string} */ app) => svg
  * @param {string} of.pins Miners' three largest groups (page.js)
  * @param {(app: string) => string} of.named an app's name
  * @param {(app: string) => string} of.said its sentence with the last known figures, as HTML
+ * @param {(app: string) => string} of.written what the page is written with of that (`today` in lines.js)
  * @param {(app: string) => string} of.view its picture's name with those
  * @param {(app: string) => any[] | null} of.figures
  * @param {(app: string) => string} of.title its name as a drawing
@@ -156,10 +159,10 @@ const drawnAgain = (/** @type {string} */ svg, /** @type {string} */ app) => svg
  * @param {(text: string, strong: boolean) => number} of.wide how wide a text stands at 1 px
  * @param {(what: string) => void} of.wrong
  */
-export function rows({ ten, above, begins, pins, named, said, view, figures, title, posters, wide, wrong }) {
+export function rows({ ten, above, begins, pins, named, said, written, view, figures, title, posters, wide, wrong }) {
   /** An app's picture in a shape, by night and by day, one where it has one for both. (Space is black by day too: Globe's for the day ends in white.) */
   const drawn = (/** @type {string} */ app, /** @type {string} */ shape, name = view(app)) => {
-    const file = (/** @type {string} */ look) => `posters/${name}-${shape}${look}${posters.has(`posters/${name}-${shape}${look}.svg`) ? ".svg" : ".webp"}`;
+    const file = (/** @type {string} */ look) => posters.file(`${name}-${shape}${look}`);
     return posters.has(file("-dark")) ? { night: file("-dark"), day: app === "globe" ? null : file("-light") } : { night: file(""), day: null };
   };
   /** How many lines a sentence takes; in five per cent less room, so a figure that grows a little changes nothing. */
@@ -218,11 +221,11 @@ export function rows({ ten, above, begins, pins, named, said, view, figures, tit
   }
   /**
    * Which of an app's pictures, how large and where, in a card of w by h: all that must be seen stands clear of the name, over it or to its right, never cut at a side, as large as that allows, and of two that do it alike the
-   * lighter file; the picture covers the whole width or, where `news` has a `least`, at least that part of it. Under the picture, and over it (`sky`: that much at least, px), its ground goes on in its own colour.
-   * @param {string} app @param {number} w @param {number} h @param {{ side?: number, foot?: Foot, only?: Shape, sky?: number }} how
+   * lighter file; the picture covers the whole width or, where `news` or its number has a `least`, at least that part of it. Under the picture, and over it (`sky`: that much at least, px), its ground goes on in its own colour.
+   * @param {string} app @param {number} w @param {number} h @param {{ side?: number, foot?: Foot, only?: Shape, sky?: number, least?: number }} how
    */
-  function lay(app, w, h, { side, foot, only, sky = 0 }) {
-    const news = foot?.beside && POSTERS[app].news, loose = news?.least;
+  function lay(app, w, h, { side, foot, only, sky = 0, least: covers }) {
+    const news = foot?.beside && POSTERS[app].news, loose = news ? news.least : covers;
     let best = { cost: Infinity, shape: /** @type {Shape} */ ("tall"), x: 0, y: 0, wide: 0, high: 0, out: 0, veil: 1 };
     const { right, high } = words(app, w, h, { side, foot });
     for (const [key, [x0, y0, x1, y1]] of Object.entries(news?.see ?? POSTERS[app].see)) {
@@ -256,9 +259,10 @@ export function rows({ ten, above, begins, pins, named, said, view, figures, tit
   const hex = (/** @type {number[]} */ colour) => "#" + colour.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("");
   /** (Under a white name Lost's by night, and Gain and loss', made a fog of their foot: half as light, and the moon's dust, under a thin name, a quarter.) @type {Record<string, number>} */
   const DEEPER = { lost: 0.42, "gain-loss": 0.24 };
-  /** Where a card's picture lies, as CSS (home.css takes it from there), which shape it is and how wide (px). @param {string} app @param {number} w @param {number} h @param {{ side?: number, foot?: Foot, only?: Shape, sky?: number }} [how] */
+  /** Where a card's picture lies, as CSS (home.css takes it from there), which shape it is and how wide (px). @param {string} app @param {number} w @param {number} h @param {{ side?: number, foot?: Foot, only?: Shape, sky?: number, least?: number }} [how] */
   function placed(app, w, h, how = {}) {
     let { shape, x, y, wide: W, high: H, out, veil } = lay(app, w, h, { ...how, only: how.only ?? POSTERS[app].only });
+    if (how.least) x = 0.94 * w - W;
     const { night, day } = drawn(app, shape), { ink } = POSTERS[app], dark = ink === "mud" ? MUD : ink === "pale" ? BLACK : null;
     const pair = (/** @type {"foot" | "top"} */ end) => {
       const [a, b] = [[day ?? night, dark ?? (ink === "day" ? BLACK : 1)], [night, dark ?? 1]].map((it) => { const [file, ink] = /** @type {[string, number]} */ (it), own = ground(posters.of(file)[end], ink); return hex(ink > 0.5 && DEEPER[app] ? own.map((v) => Math.floor(Math.round(v) * DEEPER[app])) : own); });
@@ -275,7 +279,7 @@ export function rows({ ten, above, begins, pins, named, said, view, figures, tit
     // (The Earth to the right of its name: space goes on.)
     if (app === "globe" && shape === "wide") { const [x0, , x1] = /** @type {Box} */ (POSTERS.globe.see.wide); (x = Math.min(Math.max(x, words(app, w, h, how).right + GAP - x0 * W), w - 8 - x1 * W)), (out = 0); }
     if (!how.side && !how.sky && out > CUT * Math.min(w, h)) wrong(`${app}'s picture in a card of ${Math.round(w)} by ${Math.round(h)}: ${Math.round(out)} px of what must be seen (home-rows.mjs, POSTERS${how.foot?.beside ? `: \`news\`, its card in "New on Bitview"` : ""}) are cut or under its name`);
-    const css = `--x:${f4(x / w)};--y:${f4(y / h)};--w:${f4(W / w)};--h:${f4(H / h)};--foot:${foot};--sky:${sky}${y + H < h - 1 ? ";--to:15%" : ""}${y > 1 ? ";--from:12%" : ""}${x > 1 ? `;--start:10%` : ""}${x + W < w - 1 ? `;--end:${app === "calendar" ? 3 : 14}%` : ""}${veil < 1 ? `;--veil:${veil.toFixed(3)}` : ""}${sun}`;
+    const css = `--x:${f4(x / w)};--y:${f4(y / h)};--w:${f4(W / w)};--h:${f4(H / h)};--foot:${foot};--sky:${sky}${y + H < h - 1 ? ";--to:15%" : ""}${y > 1 ? `;--from:${how.least ? 2.5 : 12}%` : ""}${x > 1 ? `;--start:${how.least ? 2.5 : 10}%` : ""}${x + W < w - 1 ? `;--end:${how.least || app === "calendar" ? 3 : 14}%` : ""}${veil < 1 ? `;--veil:${veil.toFixed(3)}` : ""}${sun}`;
     return { css, shape, part: W, lies: { x: x / w, y: y / h, w: W / w, h: H / h } };
   }
   /** Which of its places the flag stands at, by the cut that stands (flag.js). */
@@ -308,9 +312,9 @@ export function rows({ ten, above, begins, pins, named, said, view, figures, tit
   css += `.small-again{--poster:max(112px,min((var(--room) - 40px)/3.3,150px));--shape:2/3}${APPS.map((app) => `${few} .${app}{--veil:1;${placed(app, ...SMALL).css}}`).join("")}${few} .trail .flag{${flagged("tall")}}`;
   const numbers = ten.map((app, i) => {
     if (!NUMBERS[app]) throw new Error(`scripts/home-top.json: ${app} has no place for its number (NUMBERS, scripts/home-rows.mjs)`);
-    const { at, sky, ink = ["#ffffff"] } = NUMBERS[app], [w, h, how] = SMALL, { css: lies, lies: place } = placed(app, w, h, { ...how, sky }), { night, day } = drawn(app, "tall"), begins = (/** @type {string} */ file) => hex(posters.of(file).top);
+    const { at, sky, least, ink = ["#ffffff"] } = NUMBERS[app], [w, h, how] = SMALL, { css: lies, lies: place } = placed(app, w, h, { ...how, sky, least }), { night, day } = drawn(app, "tall"), begins = (/** @type {string} */ file) => hex(posters.of(file).top);
     // (Over it its picture goes on in the very colour it begins with: no words stand there.)
-    css += `.row.ten .${app}{${lies};--sky:${day ? `light-dark(${begins(day)},${begins(night)})` : begins(night)};--nx:${at[0]}cqw;--ny:${at[1]}cqh;--nh:${at[2]}cqh}`;
+    css += `.row.ten .${app}{${lies};--sky:${day ? `light-dark(${begins(day)},${begins(night)})` : begins(night)}${least ? ";background:linear-gradient(var(--sky) 40%,var(--foot) 85%)" : ""};--nx:${at[0]}cqw;--ny:${at[1]}cqh;--nh:${at[2]}cqh}`;
     return posters.numbers(app, i + 1, { place, at, ink });
   });
 
@@ -331,8 +335,8 @@ export function rows({ ten, above, begins, pins, named, said, view, figures, tit
       posters.srcset(drawn(app, shape, name).night);
     }
     const tiny = [night, day].map((file) => file && posters.of(file).tiny);
-    return `${link(app)}${tiny[0] ? `<i class="t" style="--t:url(${tiny[0]})${tiny[1] ? `;--tl:url(${tiny[1]})` : ""}"></i>` : ""}${sources ? `<picture>${sources}${img}</picture>` : img}${over(app)}`
-      + `${signed(app, where === news || above.includes(app) ? drawnAgain : drawnOnce, `<span class="n" data-line="${app}">${said(app)}</span>${app === "miners" ? `<span class="pins" data-drawn="miners">${pins}</span>` : ""}`)}</a>`;
+    return `${link(app)}${tiny[0] ? `<i class="t" style="--t:url(${tiny[0]})${day ? `;--tl:${tiny[1] ? `url(${tiny[1]})` : "none"}` : ""}"></i>` : ""}${sources ? `<picture>${sources}${img}</picture>` : img}${over(app)}`
+      + `${signed(app, where === news || above.includes(app) ? drawnAgain : drawnOnce, `<span class="n" data-line="${app}">${written(app)}</span>${app === "miners" ? `<span class="pins" data-drawn="miners">${pins}</span>` : ""}`)}</a>`;
   }
   /** The link a card is. @param {string} app */
   function link(app) {

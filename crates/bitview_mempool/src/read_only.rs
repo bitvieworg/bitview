@@ -12,6 +12,9 @@ pub struct ReadOnlyMempool {
     /// refresh it, failed cycles do not, and an explicit Core reload revokes it.
     pub(crate) observed: Arc<ArcSwapOption<Instant>>,
     pub(crate) current: Arc<ArcSwap<ReadOnlyState>>,
+    /// Told of the publications by a thread of its own ([`Self::keep_queue`]).
+    pub(crate) queue: Arc<ArcSwapOption<crate::queue::Queue>>,
+    pub(crate) queue_behind: Arc<ArcSwapOption<crate::queue::Queue>>,
 }
 
 impl ReadOnlyMempool {

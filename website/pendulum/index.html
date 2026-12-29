@@ -2950,7 +2950,7 @@
       const density = () => Math.min(2, devicePixelRatio || 1);
 
       let queued = 0;
-      const tellYears = showYears($("years"), { pick, say: (words) => ($("said").textContent = words) });
+      const tellYears = showYears($("years"), { pick, pause: () => playing && (stopPlay(), show(true)), say: (words) => ($("said").textContent = words) });
       /** Off screen the compass is told only new days (each frame was most of a drag's main thread), catching up in view. */
       const seen = new Set();
       let compassBehind = false;

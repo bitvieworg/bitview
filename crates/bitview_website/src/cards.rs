@@ -102,8 +102,8 @@ fn cards() -> &'static Cards {
 }
 
 /// Every page's card, by its folder: each app's in the recipe, and every other page whose `og:image` names its
-/// folder's card (`assets/cards/<folder>.jpg`: a blog post's), a plain crop of it as it opens. `scripts/home.mjs`
-/// derives the same.
+/// folder's card (`assets/cards/<folder>.jpg`: a blog post's), its page's own card where it styles one, else a plain
+/// crop of it as it opens. `scripts/home.mjs` derives the same.
 fn pages(recipe: &Recipe) -> BTreeMap<String, PageRecipe> {
     let mut pages = recipe.pages.clone();
     for file in website::EMBEDDED {
