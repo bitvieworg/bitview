@@ -429,21 +429,23 @@ where
                     let audit_start = Instant::now();
                     if let Some(capture) = capture.take() {
                         let age = capture.age;
-                        match query.sync(|q| q.indexed_audit_block(best, &capture)) {
-                            Ok(block) => if let Some(audit) = capture.compare(&block) {
+                        match query.sync(|q| q.indexed_audit_block(&capture)) {
+                            Ok(block) => {
+                                let (hash, audit) = (block.hash, capture.compare(&block));
                                 let committed = audits.commit(&audit).or_else(|error| {
-                                    warn!(%error, hash = %best, "block audit write failed; verifying pair before retry");
+                                    warn!(%error, %hash, "block audit write failed; verifying pair before retry");
                                     audits.commit(&audit)
                                 });
                                 match committed {
                                     Ok(()) => {
                                         query.sync(|q| q.add_audits(&[audit.summary]));
-                                        info!(hash = %best, ?age, elapsed = ?audit_start.elapsed(), "Block audit committed");
+                                        info!(%hash, ?age, elapsed = ?audit_start.elapsed(), "Block audit committed");
                                     }
-                                    Err(error) => warn!(%error, hash = %best, "block audit commit failed"),
+                                    Err(error) => warn!(%error, %hash, "block audit commit failed"),
                                 }
-                            } else { info!(hash = %best, "Block audit skipped: capture parent differs"); },
-                            Err(error) => warn!(%error, hash = %best, "Block audit skipped: candidate unavailable in published chain"),
+                            }
+                            // The node caught up on several, or a reorg replaced the tip the pool saw.
+                            Err(error) => warn!(%error, tip = %best, "Block audit skipped"),
                         }
                     } else { info!(hash = %best, "Block audit skipped: no fresh complete observation"); }
                 }

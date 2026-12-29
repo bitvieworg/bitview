@@ -496,7 +496,7 @@ const NO_DATA_OFF_MAINNET = new Set([
   "/api/oracle/live",
   "/api/oracle/blocks/{height}",
   "/api/oracle/payments/{start}",
-  // A block's line comes 42 blocks after it: the only block audited here is the tip.
+  // A block's line comes 42 blocks after it: the only blocks audited here are the last few.
   "/api/server/audits/{start}",
   // Patoshi's blocks are told apart once mainnet's first 70,000 are all there.
   "/api/blocks/patoshi",
@@ -861,8 +861,14 @@ async function run() {
   log(`followed a reorg replacing ${settledDepth} blocks from ${height - (settledDepth - 1)}`);
   await settleWallet();
 
-  // One block mined with the mempool published, in a call of its own (two in one call make no audit), and its audit
-  // required: a sync from zero records none, and the audit readers would go unasked.
+  // Two blocks mined in one call, which one update can bring: the mempool expected the first, so its audit is required.
+  await untilInMempool(await spend(), "");
+  const [expected] = await rpc("generatetoaddress", [2, miner]);
+  await synced();
+  await until(`block ${expected}'s audit, the first of two`, SYNC_SECONDS, () => ok(`/api/v1/block/${expected}/audit-summary`));
+
+  // One block mined with the mempool published, in a call of its own (of two, only the first is sure of an audit), and
+  // its audit required: a sync from zero records none, and the audit readers would go unasked.
   await untilInMempool(await spend(), "");
   const audited = await mine();
   await synced();

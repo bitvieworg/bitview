@@ -18,6 +18,8 @@ All notable changes to Bitview will be documented in this file.
 - `/api/openapi.json` and `/api/v1/openapi.json` lead to `/openapi.json`.
 - `extras.pool.minerNames` of an Ocean block keeps an empty name in its place, as mempool.space does: the second is the
   miner, and block 982153 left it empty.
+- When two blocks come within a moment of each other, the first is compared with what was expected of it (its audit). Such a
+  block had none.
 
 ### MCP
 

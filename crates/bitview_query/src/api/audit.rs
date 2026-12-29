@@ -204,12 +204,16 @@ impl Query {
         heights.into_iter().zip(audits).all(|(height, audit)| audit.is_some() || height < first)
     }
 
-    /// The exact live candidate `capture` is compared with, from indexed contiguous transaction
-    /// ranges and the bytes of the transactions `capture` lacks.
-    pub fn indexed_audit_block(&self, hash: BlockHash, capture: &Capture) -> Result<MinedBlock> {
+    /// The block `capture` expected, mined on the tip it saw, from indexed contiguous transaction
+    /// ranges and the bytes of the transactions `capture` lacks. Of two blocks one update brings,
+    /// it is the first; more at once are a node catching up, whose mempool missed what they hold.
+    pub fn indexed_audit_block(&self, capture: &Capture) -> Result<MinedBlock> {
         let pin = self.pin_safe_lengths()?;
-        let height = self.height_by_hash_at(&hash, &pin)?;
-        let parent = self.block_hash_by_height(height.decremented().ok_or(Error::Internal("Genesis has no live audit parent"))?, &pin)?;
+        let height = self.height_by_hash_at(&capture.anchor(), &pin)?.incremented();
+        if height.incremented() < Self::tip_height(&pin)? {
+            return Err(Error::Internal("Audit of a block the node caught up on"));
+        }
+        let hash = self.block_hash_by_height(height, &pin)?;
         let vecs = self.indexer().vecs();
         let (first, count) = self.block_tx_range(height, &pin)?;
         let end = first + count;
@@ -226,7 +230,7 @@ impl Query {
             MinedTransaction { txid, weight: weight.into(), fee }
         }).collect();
         Ok(MinedBlock {
-            hash, parent, height, transactions, unpooled_spends,
+            hash, height, transactions, unpooled_spends,
             timestamp: vecs.blocks.timestamp.collect_one(height).data()?,
             weight: vecs.blocks.weight.collect_one(height).data()?.into(),
         })
