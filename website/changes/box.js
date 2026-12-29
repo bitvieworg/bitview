@@ -55,18 +55,20 @@ export function box(day) {
     tell("Reading your code…");
     if (told.hidden) return;
     try {
-      const { all, read, mend, asks, about, show } = await lists();
+      const { all, read, mend, asks, about, early, show } = await lists();
       if (request !== asked) return;
       const hits = read(text, all), { copy: whole, told: noted, ...rest } = mend(text, hits, day);
       const names = (/** @type {typeof hits} */ some) => new Set(some.map((hit) => hit.text)).size;
       const fixed = names(hits.filter((hit) => hit.is === "rename")), left = names(hits.filter((hit) => asks(hit, day)));
       const old = names(hits.filter((hit) => hit.is === "nothing")), alone = hits.length === 1 && hits[0].text === text.trim();
-      const still = old ? ` ${plural(old, "old name")} in it still ${old === 1 ? "answers" : "answer"}.` : "";
+      const still = (old ? ` ${plural(old, "old name")} in it still ${old === 1 ? "answers" : "answer"}.` : "") + early(hits, day);
       mended = whole;
       copy.hidden = whole === text;
       copy.textContent = label = alone ? "Copy the name" : "Copy the code";
-      if (alone) tell(...about(hits[0], day));
-      else if (!hits.length) tell("Nothing of Bitview’s in this.", "It looks for series names, like <code>price</code>, and links, like <code>/api/series/price/day1</code>.");
+      if (alone) {
+        const [says, then] = about(hits[0], day);
+        tell(says, then + early(hits, day));
+      } else if (!hits.length) tell("Nothing of Bitview’s in this.", "It looks for series names, like <code>price</code>, and links, like <code>/api/series/price/day1</code>.");
       else if (!fixed && !left) tell("Nothing to change.", `Every name of Bitview’s in it works.${still}`);
       else {
         tell(

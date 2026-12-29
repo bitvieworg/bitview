@@ -377,6 +377,10 @@ const code = (/** @type {string} */ text) => `<code>${escape(text)}</code>`;
 /** A series in the Catalog. @param {string} name */
 export const link = (name) => `<a href="/catalog/?series=${encodeURIComponent(name)}">${code(name)}</a>`;
 
+/** What code that reads a series from its first day on may meet, said beneath what the code uses; "" where it reads none. @param {Hit[]} hits @param {(version: string) => string} day */
+export const early = (hits, day) =>
+  hits.some(({ text, is }) => /^\w+$/.test(text) && !["unread", "unknown", "stopped"].includes(is)) ? ` What rests on bitcoin’s price is <code>null</code> before August 16, 2010, when it had none. It read 0 until ${day("2026.12.4")}.` : "";
+
 /**
  * What became of one name, in a sentence and what follows it, as HTML.
  * @param {Hit} hit @param {(version: string) => string} day @returns {[says: string, then: string]}
