@@ -12,7 +12,7 @@
 - Support: https://bitview.space/support/
 - Data and charts: CC BY 4.0; republishing charts or substantial data needs credit to "Bitview (bitview.space)", quoting a few numbers doesn't. Code: MIT.
 - Metrics: 34529
-- Operations: 154
+- Operations: 155
 
 For machine-readable tool construction, use [https://bitview.space/openapi.json](https://bitview.space/openapi.json).
 
@@ -1163,6 +1163,14 @@ Parameters:
 Returns: JSON `RewardStats`
 
 ### Fees
+
+#### GET `/api/fee-estimates`
+
+Fee estimates by blocks to wait
+
+The fee rate to pay, in sat/vB (satoshis per virtual byte), by how many blocks a payment can wait: 1 to 25, 144 (about a day), 504 (about three and a half days) and 1008 (about a week). None of them is a promise. The form is Esplora's, for wallets and libraries written for it. The rates are those of `GET /api/v1/fees/precise`, shared out over the blocks: 1 and 2 are its `fastestFee`, 3 to 5 its `halfHourFee`, 6 to 25 its `hourFee`, 144 and 504 its `economyFee`, 1008 its `minimumFee`. A far target is no forecast: it says what is low now, down to the least the mempool takes, and can be too little if fees rise while the payment waits. `GET /api/fees/now` has prices of its own, and says how often those were enough. *[Esplora docs](https://github.com/Blockstream/esplora/blob/master/API.md#get-fee-estimates)*
+
+Returns: JSON `FeeEstimates`
 
 #### GET `/api/fees/now`
 
@@ -2492,6 +2500,10 @@ Returns: JSON `BlindbitUtxo[]`
 ### `ExposedBy`
 
 `type | spent | pending | sibling`
+
+### `FeeEstimates`
+
+`object`
 
 ### `FeePrice`
 

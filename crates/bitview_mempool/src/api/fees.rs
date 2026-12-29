@@ -1,9 +1,9 @@
 use bitview_error::{Error, Result};
-use bitview_api::{PreciseRecommendedFees, RateNow};
+use bitview_api::{FeeEstimates, PreciseRecommendedFees, RateNow};
 use bitview_primitives::{FeeRate, Timestamp};
 
 use super::progress::{NEAR, crowd, minutes};
-use crate::{JsonBody, PendingView, ReadOnlyState, snapshot::BlockStats};
+use crate::{JsonBody, PendingView, ReadOnlyState, json, snapshot::BlockStats};
 
 /// The size of the payment [`ReadOnlyState::rates_now`] is worked out for (vB): it spends one coin and
 /// makes two.
@@ -25,6 +25,11 @@ impl ReadOnlyState {
     /// [`Self::precise_fees`] as JSON.
     pub fn precise_fees_json(&self) -> Result<JsonBody> {
         self.snapshot().precise_fees_json()
+    }
+
+    /// [`Self::precise_fees`] by Esplora's confirmation targets (`/api/fee-estimates`), as JSON.
+    pub fn fee_estimates_json(&self) -> Result<JsonBody> {
+        Ok(json::body(&FeeEstimates::from(&self.precise_fees()?)))
     }
 
     /// What a payment made now would get at each fee rate: [`Self::outlook`]'s place and time, but

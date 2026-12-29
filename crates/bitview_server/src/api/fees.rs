@@ -1,7 +1,7 @@
 use crate::request_state::RequestState;
 use aide::axum::{ApiRouter, routing::get_with};
 use axum::http::HeaderMap;
-use bitview_api::{FeesNow, MempoolBlock, PreciseRecommendedFees, RecommendedFees, UsualFees};
+use bitview_api::{FeeEstimates, FeesNow, MempoolBlock, PreciseRecommendedFees, RecommendedFees, UsualFees};
 
 use crate::{AppState, answer::{Answer, Content}, api::tags, extended::TransformResponseExtended, params::Empty};
 
@@ -27,6 +27,13 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
         |op| op.id("get_precise_fees").tag(tags::FEES).summary("Recommended fee rates (precise)")
             .description("The fee rate to pay for a transaction to confirm in the next block, within half an hour or within an hour, in sat/vB (satoshis per virtual byte) to three decimals. The fields are those of `GET /api/v1/fees/recommended`, but, as mempool.space does it, `fastestFee` has 0.5 sat/vB added and is at least 1, and `halfHourFee` has 0.25 added and is at least 0.5; the others can be under 1 sat/vB. `hourFee` is no promise of an hour: it is worked out from the middle rates of the next three projected blocks, and is lower when they aren't full. From 19 November to 17 December 2026 it was enough for a block within the hour 70.6% of the time; the one of `GET /api/v1/fees/recommended`, never under 1 and most often the higher of the two, 82.8%.\n\n*[Mempool.space docs](https://mempool.space/docs/api/rest#get-recommended-fees-precise)*")
             .json_response::<PreciseRecommendedFees>().not_modified(),
+    )).api_route("/api/fee-estimates", get_with(
+        async |headers: HeaderMap, _: Empty, RequestState(state): RequestState| {
+            state.respond_built_now(&headers, |q| q.fee_estimates_json())
+        },
+        |op| op.id("get_fee_estimates").tag(tags::FEES).summary("Fee estimates by blocks to wait")
+            .description("The fee rate to pay, in sat/vB (satoshis per virtual byte), by how many blocks a payment can wait: 1 to 25, 144 (about a day), 504 (about three and a half days) and 1008 (about a week). None of them is a promise. The form is Esplora's, for wallets and libraries written for it. The rates are those of `GET /api/v1/fees/precise`, shared out over the blocks: 1 and 2 are its `fastestFee`, 3 to 5 its `halfHourFee`, 6 to 25 its `hourFee`, 144 and 504 its `economyFee`, 1008 its `minimumFee`. A far target is no forecast: it says what is low now, down to the least the mempool takes, and can be too little if fees rise while the payment waits. `GET /api/fees/now` has prices of its own, and says how often those were enough.\n\n*[Esplora docs](https://github.com/Blockstream/esplora/blob/master/API.md#get-fee-estimates)*")
+            .json_response::<FeeEstimates>().not_modified(),
     )).api_route("/api/fees/now", get_with(
         async |headers: HeaderMap, _: Empty, RequestState(state): RequestState| {
             state.respond(&headers, state.mempool(), |q| {

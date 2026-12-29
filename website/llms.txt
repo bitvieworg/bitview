@@ -1,6 +1,6 @@
 # Bitview
 
-> See Bitcoin for yourself: free charts of price, fees, mining, holders and other on-chain data, an explorer for every block, transaction and address, and an open API, all open source, so you can run it yourself. 34529 on-chain time-series and 154 API operations.
+> See Bitcoin for yourself: free charts of price, fees, mining, holders and other on-chain data, an explorer for every block, transaction and address, and an open API, all open source, so you can run it yourself. 34529 on-chain time-series and 155 API operations.
 
 ## API
 

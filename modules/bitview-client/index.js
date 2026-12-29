@@ -1149,6 +1149,11 @@
  * @typedef {(("type")|("spent")|("pending")|("sibling"))} ExposedBy
  */
 /**
+ * Fee rates in sat/vB by the number of blocks a payment can wait: 1 to 25, 144, 504 and 1008 (`/api/fee-estimates`)
+ *
+ * @typedef {{ [key: string]: FeeRate }} FeeEstimates
+ */
+/**
  * A price for a place in a block in time, and how often it was enough lately. What a block took is
  * the rate its cheapest tenth paid at most (`tx_effective_fee_rate_p10`).
  *
@@ -9622,7 +9627,7 @@ class BitviewClient extends BitviewClientBase {
   VERSION = "v2026.12.6";
 
   /** The client's content stamp: the SHA-256 of `core.js`, then this file with this value empty, so any other byte of either changes it. */
-  static HASH = "0ba1606000e127f8817dcbd456a62d5f34786ab100f292bf7608333a762dc639";
+  static HASH = "4fb2a2966284ac5a18fa58f0253730f36d0c12db9017b094a058e11b6380345d";
 
   INDEXES = /** @type {const} */ ([
     "minute10",
@@ -12797,6 +12802,26 @@ class BitviewClient extends BitviewClientBase {
   async getPreciseFees({ signal, onValue, cache, memCache } = {}) {
     const path = `/api/v1/fees/precise`;
     return this.getJson(path, { signal, onValue, cache, memCache });
+  }
+
+  /**
+   * Fee estimates by blocks to wait
+   *
+   * The fee rate to pay, in sat/vB (satoshis per virtual byte), by how many blocks a payment can wait: 1 to 25, 144 (about a day), 504 (about three and a half days) and 1008 (about a week). None of them is a promise. The form is Esplora's, for wallets and libraries written for it. The rates are those of `GET /api/v1/fees/precise`, shared out over the blocks: 1 and 2 are its `fastestFee`, 3 to 5 its `halfHourFee`, 6 to 25 its `hourFee`, 144 and 504 its `economyFee`, 1008 its `minimumFee`. A far target is no forecast: it says what is low now, down to the least the mempool takes, and can be too little if fees rise while the payment waits. `GET /api/fees/now` has prices of its own, and says how often those were enough.
+   *
+   * *[Esplora docs](https://github.com/Blockstream/esplora/blob/master/API.md#get-fee-estimates)*
+   *
+   * Endpoint: `GET /api/fee-estimates`
+   * @param {object} [options]
+   * @param {AbortSignal} [options.signal]
+   * @param {(value: Frozen<FeeEstimates>) => void} [options.onValue]
+   * @param {boolean} [options.cache]
+   * @param {boolean} [options.memCache]
+   * @returns {Promise<Frozen<FeeEstimates>>}
+   */
+  async getFeeEstimates({ signal, onValue, cache, memCache } = {}) {
+    const path = `/api/fee-estimates`;
+    return this.getJson(path, { signal, onValue, cache, memCache }, true);
   }
 
   /**

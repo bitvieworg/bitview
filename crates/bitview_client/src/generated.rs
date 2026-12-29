@@ -5156,6 +5156,17 @@ impl BitviewClient {
         self.base.get_json("/api/v1/fees/precise")
     }
 
+    /// Fee estimates by blocks to wait
+    ///
+    /// The fee rate to pay, in sat/vB (satoshis per virtual byte), by how many blocks a payment can wait: 1 to 25, 144 (about a day), 504 (about three and a half days) and 1008 (about a week). None of them is a promise. The form is Esplora's, for wallets and libraries written for it. The rates are those of `GET /api/v1/fees/precise`, shared out over the blocks: 1 and 2 are its `fastestFee`, 3 to 5 its `halfHourFee`, 6 to 25 its `hourFee`, 144 and 504 its `economyFee`, 1008 its `minimumFee`. A far target is no forecast: it says what is low now, down to the least the mempool takes, and can be too little if fees rise while the payment waits. `GET /api/fees/now` has prices of its own, and says how often those were enough.
+    ///
+    /// *[Esplora docs](https://github.com/Blockstream/esplora/blob/master/API.md#get-fee-estimates)*
+    ///
+    /// Endpoint: `GET /api/fee-estimates`
+    pub fn get_fee_estimates(&self) -> Result<FeeEstimates> {
+        self.base.get_json("/api/fee-estimates")
+    }
+
     /// What to pay now, and how soon each fee rate would get into a block
     ///
     /// What to pay for a place in a block now: `within_hour` for the next hour, `within_day` when a day is soon enough, each in sat/vB with how often it was enough lately. `rates` then says what any other fee rate gets.

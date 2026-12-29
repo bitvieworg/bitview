@@ -250,6 +250,11 @@ impl Query {
         published_json(self.require_mempool()?.precise_fees_json()?)
     }
 
+    /// Esplora's `/api/fee-estimates` with its content identity.
+    pub fn fee_estimates_json(&self) -> Result<(Arc<[u8]>, RepresentationId)> {
+        published_json(self.require_mempool()?.fee_estimates_json()?)
+    }
+
     /// mempool.space's `/api/v1/fees/mempool-blocks`, as [`Self::recommended_fees_json`].
     pub fn mempool_blocks_json(&self) -> Result<(Arc<[u8]>, RepresentationId)> {
         published_json(self.require_mempool()?.mempool_blocks_json()?)
