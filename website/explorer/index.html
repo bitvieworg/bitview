@@ -2784,7 +2784,12 @@
           ol.addEventListener("scroll", () => placeNotch(ol), { passive: true });
           new ResizeObserver(() => {
             const on = ol.querySelector(".on");
-            if (on && ol.clientWidth !== width) ol.scrollLeft = on.offsetLeft - (ol.clientWidth - on.offsetWidth) / 2; // (new, or a phone turned)
+            // (New, or a phone turned. Unscrollable for that moment: an iPhone's strip still gliding would glide on from there.)
+            if (on && ol.clientWidth !== width) {
+              ol.style.overflowX = "hidden";
+              ol.scrollLeft = on.offsetLeft - (ol.clientWidth - on.offsetWidth) / 2;
+              ol.style.overflowX = "";
+            }
             width = ol.clientWidth;
             placeNotch(ol);
           }).observe(ol);
