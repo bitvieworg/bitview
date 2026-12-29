@@ -23,6 +23,8 @@ All notable changes to Bitview will be documented in this file.
 - On Settled, the small heap in front is drawn to scale: as wide as what the last block added, and after each new trillion,
   for its first $10 billion, as what that trillion holds so far. The heading that compares the total with all bitcoins goes by
   what they are worth today, and the salt is sharper in every picture.
+- Links to the old charts of the price (`/charts/market/price`) and of the days since its all-time high open those charts
+  in Studio again, in place of an empty one.
 
 ## [v2026.12.6](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.6) - 2026-12-29
 
