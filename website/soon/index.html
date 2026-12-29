@@ -7,11 +7,11 @@
     <meta name="routes" content="listed" />
     <!-- (What the server writes for each address, the page's and each section's, from page-info.json.gz, which scripts/home.mjs writes from these and the page's headings.) -->
     <!-- page-info-head -->
-    <title>Any second now · Bitview</title>
+    <title>Soon: when is the next Bitcoin block? · Bitview</title>
     <meta name="description" content="How long until the next Bitcoin block, and why waiting doesn’t bring it closer." />
-    <link rel="canonical" href="https://bitview.space/any-second-now/" />
-    <meta property="og:url" content="https://bitview.space/any-second-now/" />
-    <meta property="og:title" content="Any second now · Bitview" />
+    <link rel="canonical" href="https://bitview.space/soon/" />
+    <meta property="og:url" content="https://bitview.space/soon/" />
+    <meta property="og:title" content="Soon: when is the next Bitcoin block? · Bitview" />
     <meta property="og:description" content="How long until the next Bitcoin block, and why waiting doesn’t bring it closer." />
     <!-- /page-info-head -->
     <meta name="color-scheme" content="light dark" />
@@ -19,7 +19,7 @@
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d0e12" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Bitview" />
-    <meta property="og:image" content="https://bitview.space/assets/cards/any-second-now.jpg" />
+    <meta property="og:image" content="https://bitview.space/assets/cards/soon.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:type" content="image/jpeg" />
@@ -27,26 +27,26 @@
     <meta name="twitter:card" content="summary_large_image" />
     <!-- (No launch tag: with it comes the manifest, and a clock added to the Home Screen from here would open the front page.) -->
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-title" content="Any second now" />
+    <meta name="apple-mobile-web-app-title" content="Soon" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="icon" type="image/svg+xml" href="/assets/favicon/favicon.svg" />
-    <link rel="preload" href="/assets/fonts/Jost-600.any-second-now.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/assets/fonts/Jost-500.any-second-now.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/assets/fonts/Jost-600.soon.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/assets/fonts/Jost-500.soon.woff2" as="font" type="font/woff2" crossorigin />
     <script>
       // The last block's own time, which waits.js reads first: asked for with the scripts, not after them. (Not in a tab opened behind: it asks once it's looked at.)
       if (!document.hidden) { const url = "/api/series/timestamp/height?start=-1"; window.asked = { [url]: fetch(url, { signal: AbortSignal.timeout(30_000) }) }; window.asked[url].catch(() => {}); }
     </script>
     <!-- modules -->
-    <link rel="modulepreload" fetchpriority="low" href="/any-second-now/dial.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/any-second-now/below.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/any-second-now/waits.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/soon/dial.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/soon/below.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/soon/waits.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/dates.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/live/index.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/any-second-now/draw.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/any-second-now/pay.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/any-second-now/sound.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/any-second-now/sun.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/any-second-now/more.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/soon/draw.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/soon/pay.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/soon/sound.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/soon/sun.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/soon/more.js" />
     <link rel="modulepreload" fetchpriority="low" href="/assets/read.js" />
     <link rel="modulepreload" fetchpriority="low" href="/assets/fee.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/fee-rate/index.js" />
@@ -138,8 +138,8 @@
         line-gap-override: 0.00%;
       }
       /* /fallback fonts */
-      @font-face { font-family: Jost; src: url("/assets/fonts/Jost-500.any-second-now.woff2"); font-weight: 500; }
-      @font-face { font-family: Jost; src: url("/assets/fonts/Jost-600.any-second-now.woff2"); font-weight: 600; }
+      @font-face { font-family: Jost; src: url("/assets/fonts/Jost-500.soon.woff2"); font-weight: 500; }
+      @font-face { font-family: Jost; src: url("/assets/fonts/Jost-600.soon.woff2"); font-weight: 600; }
       * { box-sizing: border-box; margin: 0; }
       @property --ground { syntax: "<color>"; inherits: true; initial-value: #808080; }
       @property --ink { syntax: "<color>"; inherits: true; initial-value: #808080; }
@@ -265,7 +265,7 @@
         #dial p { font-size: 32px; visibility: hidden; } /* (A feed keeps a card for days, so no minutes in the middle. Unseen, not gone: the disc stays as large as they make it.) */
         .words { align-self: start; padding: 72px 0 0 60px; }
         h1 { font-size: 64px; } h1 span { font-size: 34px; }
-        h1::before { content: "Any second now"; display: block; margin-bottom: 24px; font-size: 88px; }
+        h1::before { content: "Soon"; display: block; margin-bottom: 24px; font-size: 88px; }
       }
     </style>
     <noscript><style>#dial, .act, section:not(.first), footer { display: none; } .words { margin: 32px 0 0; }</style></noscript>
@@ -283,7 +283,7 @@
         const newKey = () => String(Math.random()), keyInState = !store || !nav;
         // The page's sections, in its order, each at base + its name + "/" (home.mjs reads them from the page), and the
         // names they had once, by the old one ("" for the page itself).
-        const base = "/any-second-now/", names = ["your-payment","was-it-ever-stuck","six-blocks","the-millionth-block","now-or-in-an-hour","waiting-brings-it-no-closer","why-it-feels-long","why-ten-minutes","how-its-counted"], were = new Map([["no-two-hours-alike","now-or-in-an-hour"],["one-chance-a-second","waiting-brings-it-no-closer"],["when-it-takes-an-hour","was-it-ever-stuck"]]), ownHash = false;
+        const base = "/soon/", names = ["your-payment","was-it-ever-stuck","six-blocks","the-millionth-block","now-or-in-an-hour","waiting-brings-it-no-closer","why-it-feels-long","why-ten-minutes","how-its-counted"], were = new Map([["no-two-hours-alike","now-or-in-an-hour"],["one-chance-a-second","waiting-brings-it-no-closer"],["when-it-takes-an-hour","was-it-ever-stuck"]]), ownHash = false;
         // A hash the page doesn't own leaves the address while the page is still read, before the browser would scroll to
         // it on its own: one naming a section, or a name a section had (a link from before sections had addresses), for
         // the section's address; any other for the address alone, the page then going to the point it named itself.
@@ -480,7 +480,7 @@
 <div class="words">
 <h1><span id="lead">However long you’ve waited for a Bitcoin block, it’s</span> <b id="big">10 more minutes</b></h1>
 <p id="so">on average. It could also come any second now.</p>
-<div class="act"><button id="ring" class="go">Ring when it comes</button><a id="yours" class="also" href="/any-second-now/your-payment/">My payment</a></div>
+<div class="act"><button id="ring" class="go">Ring when it comes</button><a id="yours" class="also" href="/soon/your-payment/">My payment</a></div>
 </div>
 </section>
 <section id="your-payment">
@@ -539,6 +539,6 @@
 <a class="also" href="/explorer/">See the latest blocks</a></footer>
 <!-- word --><svg class="bitview-word" viewBox="0 0 4631 1000" aria-hidden="true"><path d="M0 1000V0H374Q452 0 511 28Q570 55 602 108Q635 161 635 241Q635 304 616 350Q597 395 565 427Q532 458 490 478V484Q535 500 571 526Q608 552 629 597Q651 642 651 714Q651 801 613 866Q576 930 509 965Q442 1000 356 1000ZM260 767H330Q355 767 371 744Q387 721 387 674Q387 653 379 634Q372 616 359 606Q346 596 330 596H260ZM260 390H321Q339 390 352 379Q365 368 371 347Q378 327 378 297Q378 265 362 242Q346 219 321 219H260ZM735 1000V0H1001V1000ZM1285 1000V230H1093V0H1740V230H1551V1000ZM1943 1000 1773 0H2054L2110 510Q2113 536 2116 573Q2119 609 2122 645Q2125 680 2126 708H2140Q2142 680 2145 645Q2147 609 2150 573Q2153 536 2156 510L2212 0H2485L2315 1000ZM2555 1000V0H2821V1000ZM2949 1000V0H3523V230H3215V378H3471V608H3215V770H3531V1000ZM3733 1000 3577 0H3850L3881 456Q3882 468 3884 495Q3885 522 3887 554Q3890 586 3891 613H3904Q3906 593 3908 570Q3910 547 3912 524Q3914 501 3916 483Q3917 465 3917 456L3971 0H4260L4302 456Q4304 471 4306 499Q4308 526 4310 557Q4312 589 4314 613H4327Q4327 596 4328 573Q4330 551 4331 529Q4331 507 4333 488Q4334 469 4336 456L4378 0H4631L4475 1000H4176L4124 544Q4122 523 4120 495Q4118 467 4116 438Q4113 408 4112 387H4099Q4097 411 4094 443Q4092 474 4089 501Q4086 529 4084 544L4032 1000Z"/></svg><!-- /word -->
 <noscript><!-- page-info-body --><!-- /page-info-body --></noscript>
-<script type="module" src="/any-second-now/page.js"></script>
+<script type="module" src="/soon/page.js"></script>
   </body>
 </html>

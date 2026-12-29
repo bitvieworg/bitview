@@ -50,6 +50,7 @@
   --two-lines: 22.5rem;
   --art: 306px;
   --art-high: 96px;
+  --air: var(--by);
   /* How a picture ends in the page: eased, so no line shows where it begins. And its light on the page under it. */
   --fade: linear-gradient(#000 48%, rgb(0 0 0 / .86) 58%, rgb(0 0 0 / .58) 70%, rgb(0 0 0 / .26) 83%, rgb(0 0 0 / .07) 93%, transparent);
   --fade-low: linear-gradient(#000 66%, rgb(0 0 0 / .8) 76%, rgb(0 0 0 / .35) 90%, transparent);
@@ -70,7 +71,7 @@
   --ease: cubic-bezier(.23, 1, .32, 1);
 }
 /* (On a big window the big picture's words are half as large again.) */
-@media (width >= 1200px) and (height >= 700px) { :root { --art: 460px; --art-high: 144px; --words: 720px; --two-lines: 31rem; --say: var(--plain) 1.5rem/2rem var(--sans); --told: 1.75rem; --dot: 9px; --dot-front: 56px; --fig: 3.75rem; } }
+@media (width >= 1200px) and (height >= 700px) { :root { --art: 460px; --art-high: 144px; --air: 20px; --words: 720px; --two-lines: 31rem; --say: var(--plain) 1.5rem/2rem var(--sans); --told: 1.75rem; --dot: 9px; --dot-front: 56px; --fig: 3.75rem; } }
 /* (On a low wide one the names are smaller, clear of the pictures beside them.) */
 @media (min-aspect-ratio: 1.2) and (height < 600px) { :root { --art: 250px; --art-high: 80px; --fig: 2.25rem; } }
 /* (On a short upright screen, the shut Duo, the picture keeps its place over the name before the row's lines get theirs.) */
@@ -183,13 +184,17 @@ body:has(header .held) .brand { opacity: var(--dimmed); }
 .shows { position: relative; display: flex; height: 100%; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-timeline: --swipe inline; scrollbar-width: none; }
 .show { position: relative; display: flex; flex-direction: column; flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; }
 /* An app's name, the one sign that it opens, always in the same place, and one sentence: it always takes two lines, so no name stands higher than the last. */
-.lead { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: end; align-items: center; gap: var(--by); max-width: calc(var(--words) + var(--left) + var(--right)); padding: 0 var(--right) var(--by) var(--left); }
+.lead { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: end; align-items: center; gap: var(--air) var(--by); max-width: calc(var(--words) + var(--left) + var(--right)); padding: 0 var(--right) var(--by) var(--left); }
 /* (A drawing: its box is its letters' own edges. As wide as the others, or as high; on a phone it ends clear of the round button.) */
 .show h2 { line-height: 0; }
-.show h2 svg { width: min(var(--art), var(--art-high) * var(--shape)); max-width: 100%; height: auto; stroke: none; }
+/* (Its height as it stands: on a narrow phone the round button leaves it less than --art.) */
+.lead { --high: min(min(var(--art), 100vw - var(--left) - var(--right) - var(--touch) - var(--by)) / var(--shape), var(--art-high)); }
+.show h2 svg { width: calc(var(--high) * var(--shape)); max-width: 100%; height: auto; stroke: none; }
 @media (width >= 500px) { .lead { grid-template-columns: auto minmax(0, 1fr); } }
 .opens { display: grid; place-items: center; width: var(--touch); height: var(--touch); border-radius: var(--disc); background: var(--ink); color: var(--ground); transition: scale var(--quick) var(--ease); }
 .opens svg { height: calc(var(--touch) * .36); translate: 6%; }
+/* (At the middle of the name's small letters, --mid of its height up, or on its foot where the name is lower than the button. A sixth of the name's height from it, never under --by; under 500 px it stands at the page's edge, so often further. In a high name's corner it read as a degree sign: "Soon°".) */
+.lead .opens { align-self: end; margin: 0 0 max(0px, var(--mid) * var(--high) - var(--touch) / 2) max(0px, var(--high) / 6 - var(--by)); }
 .held .opens { scale: var(--pressed); }
 :is(footer, .under, .every) .held, .arrow.held { opacity: var(--dimmed); }
 /* (The figure beside its words, two lines of them: as high as the two lines alone, so the name stands where it stood.) */
@@ -264,7 +269,7 @@ body:has(header .held) .brand { opacity: var(--dimmed); }
 /* (By the drawing's own name: Chromium finds nothing of the card in a copy of it.) */
 :is(#name-exposed, #name-studio) use { fill: currentColor !important; stroke: none !important; clip-path: none; }
 #name-studio rect { display: none; }
-/* Any second now: its name stands in the eclipse, as on its page. */
+/* Soon: its name stands in the sun, where its page has the minutes. */
 .p .sun { position: absolute; left: calc(100% * var(--sx)); top: calc(100% * var(--sy)); width: calc(100% * var(--sw)); height: auto; translate: -50% -50%; stroke: none; }
 /* Those to go back to: small, with their name alone. */
 .small-again .w::before { display: none; }
@@ -306,7 +311,7 @@ body:has(header .held) .brand { opacity: var(--dimmed); }
   .arrow:disabled { visibility: hidden; }
 }
 
-/* Every app from A to Z: a letter in grey, then its apps' names, nothing else, each a thumb high. Two columns on the narrowest phone: "Any second now" and its letter have room there. Read down the columns; no letter is parted from its apps. */
+/* Every app from A to Z: a letter in grey, then its apps' names, nothing else, each a thumb high. Two columns on the narrowest phone: "Gain and loss" and its letter have room there. Read down the columns; no letter is parted from its apps. */
 .every { --of: 2; --name: 1.1875rem; padding: var(--between) var(--right) 0 var(--left); }
 /* (Which letters begin a column, for each number of them, is reckoned as the page is written.) */
 @media (width < 600px) { [data-begins~="2"] { break-before: column; } }
@@ -364,20 +369,20 @@ body:has(header a:focus-visible) .big .brand { border-radius: var(--round); outl
 .stage picture:has(.in) ~ .flag { opacity: 1; }
 .kept .stage .flag { transition: none; }
 
-/* Any second now: its page's ground, one colour, goes on around its picture, so all of its sun stands on every screen: upright under the logo's line and clear of the name, as large as that leaves it; on a wide one at the right, as high as its place. */
-[data-app=any-second-now] > .pic { background: var(--foot); mask: var(--dusk); }
-[data-app=any-second-now] > .pic::before { content: none; }
-[data-app=any-second-now] > .pic :is(img, .rays, .disc) { --d: min(100cqw, (100cqh - 11rem) / 1.06); --top: .75rem; --long: 1.5; --lies: calc(50cqw - var(--d) / 2); --at-x: var(--tall-x); --at-y: var(--tall-y); --unit: var(--tall-unit); }
-@media (min-aspect-ratio: 1.2) { [data-app=any-second-now] > .pic :is(img, .rays, .disc) { --d: calc(100cqh * 16 / 9); --top: 0px; --long: .5625; --lies: calc(100cqw - var(--d)); --at-x: var(--wide-x); --at-y: var(--wide-y); --unit: var(--wide-unit); } }
-[data-app=any-second-now] > .pic img { inset: var(--top) auto auto var(--lies); width: var(--d); height: calc(var(--d) * var(--long)); }
+/* Soon: its page's ground, one colour, goes on around its picture, so all of its sun stands on every screen: upright under the logo's line and clear of the name, as large as that leaves it; on a wide one at the right, as high as its place. */
+[data-app=soon] > .pic { background: var(--foot); mask: var(--dusk); }
+[data-app=soon] > .pic::before { content: none; }
+[data-app=soon] > .pic :is(img, .rays, .disc) { --d: min(100cqw, (100cqh - 12.5rem) / 1.06); --top: .75rem; --long: 1.5; --lies: calc(50cqw - var(--d) / 2); --at-x: var(--tall-x); --at-y: var(--tall-y); --unit: var(--tall-unit); }
+@media (min-aspect-ratio: 1.2) { [data-app=soon] > .pic :is(img, .rays, .disc) { --d: calc(100cqh * 16 / 9); --top: 0px; --long: .5625; --lies: calc(100cqw - var(--d)); --at-x: var(--wide-x); --at-y: var(--wide-y); --unit: var(--wide-unit); } }
+[data-app=soon] > .pic img { inset: var(--top) auto auto var(--lies); width: var(--d); height: calc(var(--d) * var(--long)); }
 /* And the minutes in its disc, in its page's letters. */
-@font-face { font-family: Jost; src: url("/assets/fonts/Jost-600.any-second-now.woff2") format("woff2"); font-weight: 600; }
-[data-app=any-second-now] > .pic :is(.rays, .disc) { left: calc(var(--lies) + var(--at-x) * var(--d)); top: calc(var(--top) + var(--at-y) * var(--long) * var(--d)); }
+@font-face { font-family: Jost; src: url("/assets/fonts/Jost-600.soon.woff2") format("woff2"); font-weight: 600; }
+[data-app=soon] > .pic :is(.rays, .disc) { left: calc(var(--lies) + var(--at-x) * var(--d)); top: calc(var(--top) + var(--at-y) * var(--long) * var(--d)); }
 .pic .rays { width: calc(.685 * var(--unit) * var(--d)); opacity: 0; transition: opacity var(--slow); }
 .pic picture:has(.in) ~ .rays { opacity: 1; }
-.disc { --r: calc(.3425 * var(--unit) * var(--d) * var(--part)); position: absolute; translate: -50% -50%; display: grid; justify-items: center; color: light-dark(#14161b, #f4f1e8); font: 600 calc(var(--r) * .19)/1.15 Jost, "Jost Fallback", var(--sans); white-space: nowrap; transition: opacity var(--slow); }
+.disc { --r: calc(.3425 * var(--unit) * var(--d) * var(--part)); position: absolute; translate: -50% -50%; display: grid; justify-items: center; color: light-dark(#14161b, #f4f1e8); font: 600 max(12px, var(--r) * .19)/1.15 Jost, "Jost Fallback", var(--sans); white-space: nowrap; transition: opacity var(--slow); }
 .disc:empty { opacity: 0; }
-.disc b { font-size: 4.4em; line-height: 1; font-variant-numeric: tabular-nums; }
+.disc b { font-size: calc(var(--r) * .836); line-height: 1; font-variant-numeric: tabular-nums; }
 
 /* (Without script nothing says that a picture has come.) */
 @media (scripting: none) { .stage :is(img, .flag) { opacity: 1; } .under, [data-line]:has(+ noscript) { display: none; } }
@@ -385,11 +390,11 @@ body:has(header a:focus-visible) .big .brand { border-radius: var(--round); outl
 /* What only a screen reader is told. */
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
 
-/* Any second now's rays: the page's sun with all sixty, of which as many are seen as minutes have passed, --min (page.js); no number, no rays. Its place on a card is found as the flag's below. */
+/* Soon's rays: the page's sun with all sixty, of which as many are seen as minutes have passed, --min (page.js); no number, no rays. Its place on a card is found as the flag's below. */
 .rays { position: absolute; left: calc(100% * (var(--x) + var(--at-x) * var(--w))); top: calc(100% * (var(--y) + var(--at-y) * var(--h))); width: calc(68.5% * var(--unit) * var(--w)); aspect-ratio: 1; translate: -50% -50%; pointer-events: none;
   mask: conic-gradient(from 3deg, transparent, #000 1.4deg calc(var(--min) * 6deg - 1.4deg), transparent calc(var(--min) * 6deg + 1.4deg)); } /* (Soft over the gap to the next ray: cut there, their light had an edge. It begins half-way from the sixtieth, whose light is violet.) */
-[style*="--min"] .rays { background: url(/assets/home/posters/any-second-now-rays-light.webp) 0 / 100%; }
-@media (prefers-color-scheme: dark) { [style*="--min"] .rays { background-image: url(/assets/home/posters/any-second-now-rays-dark.webp); } }
+[style*="--min"] .rays { background: url(/assets/home/posters/soon-rays-light.webp) 0 / 100%; }
+@media (prefers-color-scheme: dark) { [style*="--min"] .rays { background-image: url(/assets/home/posters/soon-rays-dark.webp); } }
 
 /* Rate's board: the row of flaps on its picture. Below, by how many signs it has: which sheet, which window and where.
    Its place is the picture's: --x --y --w --h, as Home places every picture (fractions of the card). */
@@ -476,9 +481,11 @@ html[style*="--behind"]{background:var(--behind)!important;transition:none}
 @media (min-aspect-ratio: 9/10) { .hourglass-lies { --at: 64vw; --glass: max(min(74svh, 77.5vw), 33vw, min(100svh - 24px, 348px)); --neck: 49.3svh; } }
 .hourglass-lies > .poster { position: absolute; width: calc(var(--glass) * 1.678); height: calc(var(--glass) * 1.787); left: calc(var(--at) - var(--glass) * .839); top: calc(var(--neck) - var(--glass) * .644); }
 
-/* Where it lies on Any second now's first screen, so that its sun is the page's sun: the middle and the size of that are the page's own #dial. (The sun's place in the picture: SUN, scripts/home-rows.mjs.) */
-.any-second-now-lies { --high: min(108vw, 56svh, 100svh - 320px); --x: 50vw; --y: calc(40px + var(--high) / 2); --r: calc(min(100vw, var(--high)) / 2); }
-@media (min-width: 560px) { .any-second-now-lies { --high: min(100vw, 100svh - 350px); } }
-@media (min-width: 740px) and (min-height: 1000px) { .any-second-now-lies { --high: min(100vw, 100svh - 440px); } }
-@media (min-aspect-ratio: 5/4) { .any-second-now-lies { --r: calc(min(100svh, 56vw) / 2); --x: calc(env(safe-area-inset-left) + var(--r)); --y: 50svh; } }
-.any-second-now-lies > .poster { --d: calc(var(--r) / .53); position: absolute; width: var(--d); height: calc(var(--d) * 1.5); left: calc(var(--x) - var(--d) / 2); top: calc(var(--y) - var(--d) * .5775); }
+/* Where it lies on Soon's first screen, so that its sun is the page's sun: the middle and the size of that are the page's own #dial. (The sun's place in the picture: SUN, scripts/home-rows.mjs.) */
+.soon-lies { --high: min(108vw, 56svh, 100svh - 320px); --x: 50vw; --y: calc(40px + var(--high) / 2); --r: calc(min(100vw, var(--high)) / 2); }
+@media (min-width: 560px) { .soon-lies { --high: min(100vw, 100svh - 350px); } }
+@media (min-width: 740px) and (min-height: 1000px) { .soon-lies { --high: min(100vw, 100svh - 440px); } }
+@media (min-aspect-ratio: 5/4) { .soon-lies { --wide: min(100svh, 56vw); --r: calc(min(100svh, var(--wide)) / 2); --x: calc(env(safe-area-inset-left) + var(--wide) / 2); --y: 50svh; } }
+@media (min-aspect-ratio: 5/4) and (min-width: 900px) { .soon-lies { --wide: calc(50vw + 32px); } }
+@media (min-aspect-ratio: 5/4) and (max-width: 700px) { .soon-lies { --wide: 50vw; } }
+.soon-lies > .poster { --d: calc(var(--r) / .53); position: absolute; width: var(--d); height: calc(var(--d) * 1.5); left: calc(var(--x) - var(--d) / 2); top: calc(var(--y) - var(--d) * .5775); }

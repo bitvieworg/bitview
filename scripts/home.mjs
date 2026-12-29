@@ -63,13 +63,13 @@ if (!/^https?:\/\//.test(DATA ?? "")) throw new Error(`--data ${DATA ?? ""}: not
 const SERVER = args.find((arg, i) => !arg.startsWith("--") && !["--only", "--data"].includes(args[i - 1])) ?? "http://127.0.0.1:3110";
 
 /** Pages that had another name first. (The first Explorer browsed the series, as Catalog does; the one of the blocks took its address later.) @type {Record<string, string>} */
-const WAS = { pendulum: "compass", stack: "dca", catalog: "explorer", globe: "planet" };
+const WAS = { pendulum: "compass", soon: "any-second-now", stack: "dca", catalog: "explorer", globe: "planet" };
 /** What git says in the repository. @param {string[]} args */
 const git = (...args) => { const { exitCode, stdout, stderr } = Bun.spawnSync(["git", ...args], { cwd: REPO }); if (exitCode !== 0) throw new Error(`git ${args[0]}: ${stderr}`); return String(stdout).trim(); };
 
 let html = readFileSync(PAGE, "utf8");
-/** The apps whose pictures on Home their page's own code draws, each with what it needs to know of them (scripts/pictures/APP.js): made with --pictures, as the cards are, so that they show what the page does. (Any second now's rays: one square for every place, the sun as large as it.) */
-const OWN = { "any-second-now": { sun: SUN, over: [["rays", { width: 1200, height: 1200, sun: [0.5, 0.5, 0.5, SUN.tall[3]], rays: 60 }, [1]]] } };
+/** The apps whose pictures on Home their page's own code draws, each with what it needs to know of them (scripts/pictures/APP.js): made with --pictures, as the cards are, so that they show what the page does. (Soon's rays: one square for every place, the sun as large as it.) */
+const OWN = { soon: { sun: SUN, over: [["rays", { width: 1200, height: 1200, sun: [0.5, 0.5, 0.5, SUN.tall[3]], rays: 60 }, [1]]] } };
 /** How long a shot waits for its page to say drawn, and for one that threw to say it anyway (from its load). */
 const DRAW_LIMIT = 60_000, DRAW_GRACE = 5_000;
 
@@ -96,10 +96,12 @@ Bun.plugin({ name: "site", setup(build) { build.onResolve({ filter: /^\// }, ({ 
 const { called, pins } = /** @type {typeof import("../website/assets/home/page.js")} */ (await import(join(HOME, "page.js")));
 const { GROUPS, foot } = /** @type {typeof import("../website/assets/home/foot.js")} */ (await import(join(HOME, "foot.js")));
 const { LINES, figures, sentence } = /** @type {typeof import("../website/assets/home/lines.js")} */ (await import(join(HOME, "lines.js")));
-/** An app's name, as its page's title has it, before " · Bitview"; Studio's, whose title is of all its places, as its launch tag does. (The Satoshi Trail stands on Home as Trail.) */
+/** The name in a page's title: what stands before " · Bitview", and before the colon, where the title goes on to say what the page answers ("Soon: when is the next Bitcoin block? · Bitview"). */
+const nameIn = (/** @type {string} */ title) => title.replace(/(?:: .*)? · Bitview$/, "");
+/** An app's name, as its page's title has it; Studio's, whose title is of all its places, as its launch tag does. (The Satoshi Trail stands on Home as Trail.) */
 const nameOf = (/** @type {string} */ app) => {
   const text = readFileSync(join(SITE, app, "index.html"), "utf8"), title = plain(/<title>([^<]*)<\/title>/i.exec(text)?.[1] ?? "", app);
-  return title.endsWith(" · Bitview") ? title.slice(0, -" · Bitview".length) : plain(launchOf(text)?.tag["data-app"] ?? "", app);
+  return title.endsWith(" · Bitview") ? nameIn(title) : plain(launchOf(text)?.tag["data-app"] ?? "", app);
 };
 const NAMES = Object.fromEntries(APPS.map((app) => [app, nameOf(app)])), onHome = (/** @type {string} */ app) => NAMES[app].replace("The Satoshi ", "");
 const asks = (/** @type {string} */ app) => LINES[app].asks, apps = APPS.map((app) => `/${app}/`);
@@ -159,11 +161,11 @@ const ten = JSON.parse(readFileSync(join(REPO, "scripts", "home-top.json"), "utf
   // How wide a text stands at 1 px, from its letters' widths (fallback-fonts.py measures them).
   const faces = ["text", "strong"].map((face) => { const { of, thousandths } = FALLBACKS.fonts[`assets/home/fonts/${face}.woff2`].advances, wide = thousandths.split(" ").map(Number); return new Map([...of].map((letter, i) => [letter, wide[i] / 1000])); });
   const wide = (/** @type {string} */ text, /** @type {boolean} */ strong) => { const face = faces[Number(strong)]; return [...text].reduce((sum, letter) => sum + (face.get(letter) ?? face.get("n") ?? 0), 0); };
-  // (Any second now's name on its card is another drawing than the one on top.)
-  const begins = readFileSync(join(REPO, "scripts", "home-begins.js"), "utf8"), above = BIG.filter((app) => app !== "any-second-now");
+  // (Soon's name on its card is another drawing than the one on top.)
+  const begins = readFileSync(join(REPO, "scripts", "home-begins.js"), "utf8"), above = BIG.filter((app) => app !== "soon");
   const { css, html: all } = rows({ ten, above, begins, pins: pins(said.miners), named: onHome, view, title, wide, posters, said: (line) => sentence(line, said[line]), written: (line) => sentence(line, LINES[line].today ? null : said[line]), figures: (line) => said[line], wrong: (what) => void problems.push(what) });
   await posters.keep();
-  const top = big(posters, Object.fromEntries(BIG.map((app) => [app, { name: onHome(app), title: (above.includes(app) ? drawnOnce(title(app), app) : title(app)).replace("<svg", `<svg style="--shape:${proportions(title(app)).ratio.toFixed(2)}"`), said: sentence(app, said[app], true) }])));
+  const top = big(posters, Object.fromEntries(BIG.map((app) => [app, { name: onHome(app), title: above.includes(app) ? drawnOnce(title(app), app) : title(app), its: proportions(title(app)), said: sentence(app, said[app], true) }])));
   // (The picture a page begins with where its card grows into it, as the page has it, for grow.js to ask for ahead. One that draws it itself has none.)
   const begin = APPS.filter((app) => POSTERS[app].lies && !(app in OWN)).map((app) => `<template id="begins-${app}">${/<picture>[\s\S]*?<\/picture>/.exec(readFileSync(join(SITE, app, "index.html"), "utf8"))?.[0] ?? (problems.push(`/${app}/ begins with no <picture>, and its card grows into one (lies in home-rows.mjs)`), "")}</template>`).join("");
   const parts = /** @type {[RegExp, string][]} */ ([[/<template id="first">[\s\S]*?<\/script>(\s*<noscript><style>[^<]*<\/style><\/noscript>)?/, chosen(posters, readFileSync(join(REPO, "scripts", "home-day.js"), "utf8"))], [/<style id="rows">[\s\S]*?<\/style>/, `<style id="rows">${css}</style>`], [/<header class="top">[\s\S]*?<\/header>/, `<header class="top">${logo("a")}</header>`], [/<main>[\s\S]*<\/main>/, `<main>\n${top}\n${all}\n${everyApp(APPS, onHome)}${begin}</main>`], [/<nav class="ends"[\s\S]*?<\/nav>/, foot()]]);
@@ -180,7 +182,7 @@ const ten = JSON.parse(readFileSync(join(REPO, "scripts", "home-top.json"), "utf
   // Every file Home asks for is there: those the page, its style and the share cards' name, those a card puts in their place on another answer, and those a script names by itself. And nothing beside them that no visitor is ever sent.
   const names = (/** @type {string} */ text) => [...text.matchAll(/\/assets\/home\/((?:posters|films)\/[\w./-]+\.\w+)/g)].map(([, file]) => file), looks = (/** @type {string} */ app) => (both(app) ? ["-light", "-dark"] : [""]);
   const cards = [...html.matchAll(/<a class="p [\s\S]*?<\/a>/g)].flatMap(([card]) => { const [, was, all] = /data-view="([^"]+)" data-views="([^"]+)"/.exec(card) ?? [, "", ""]; return names(card).flatMap((file) => [file, ...all.split(" ").filter(Boolean).map((name) => file.replace(`/${was}-`, `/${name}-`))]); });
-  const asked = new Set([...names(html), ...["home.css", "share.css"].flatMap((file) => names(readFileSync(join(HOME, file), "utf8"))), ...cards, ...APPS.map((app) => `titles/${app}.svg`), "titles/any-second-now-card.svg",
+  const asked = new Set([...names(html), ...["home.css", "share.css"].flatMap((file) => names(readFileSync(join(HOME, file), "utf8"))), ...cards, ...APPS.map((app) => `titles/${app}.svg`), "titles/soon-card.svg",
     ...BIG.filter((app) => PLACES[app].film).flatMap((app) => ["tall", "wide"].flatMap((shape) => looks(app).map((look) => `films/${app}-${shape}${look}.bin`))),
     // (What living.js lays on them.)
     "posters/studio-broad-lamps.webp", ...["end", "side", "under", "sky"].map((part) => `posters/miners-broad-${part}.webp`), ...["never-tall", "miners-broad"].map((name) => `films/${name}.bin`), ...["day", "night"].map((look) => `../../hourglass/today-${look}.bin`)]);
@@ -669,14 +671,14 @@ for (const [at, page] of sources) {
   if (sections.length && relativeUrls.length) wrong(`names files relative to its address, which a section's address moves: ${[...new Set(relativeUrls)].join(", ")} (write them from the site's root)`);
   for (const { name } of sections) if (existsSync(join(folder, name))) wrong(`a section named ${name}, as a file or folder beside the page is: its address would be the file's`);
   const title = wordsOf(/<title>([^<]*)<\/title>/.exec(head)?.[1] ?? "", where), description = wordsOf(tags(head, "meta").find((tag) => tag.name === "description")?.content ?? "", where);
-  const card = tags(page, "meta").find((tag) => tag.property === "og:image")?.content, name = title.replace(/ · Bitview$/, "");
+  const card = tags(page, "meta").find((tag) => tag.property === "og:image")?.content, name = nameIn(title);
   if (!title || !description || !card) { wrong("has sections, and its head no title, description or og:image for theirs"); continue; }
   const entry = pageInfoEntry.bind(null, base);
   const heads = sections.map(({ name: section, heading, after }) => {
     // (A heading written live, by data-say or into an empty <data>, is a number of the day: the section's name in words stays true.)
     const said = /data-say|<data\b[^>]*><\/data>/.test(heading) ? "" : wordsOf(heading, where), written = said || section[0].toUpperCase() + section.slice(1).replaceAll("-", " ");
     const words = [...told(after).matchAll(/<p\b([^>]*)>([\s\S]*?)<\/p>/g)].filter(([, inside, text]) => !UNFILLED.test(inside + text)).map(([, , text]) => wordsOf(text, where)).find((text) => text.length >= 20 && !PLACEHOLDER.test(text));
-    return { section, title: `${written} · ${title}`, description: words ? short(words) : description };
+    return { section, title: `${written} · ${title.replace(/: .*(?= · Bitview$)/, "")}`, description: words ? short(words) : description };
   });
   // (The page's own JSON-LD, a post's, is its address's in place of a WebPage: the server writes over the slot.)
   const own = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(head)?.[1];
@@ -1043,9 +1045,8 @@ async function browse(own, work) {
 async function makeCard(/** @type {string} */ port, /** @type {string} */ origin, /** @type {string} */ name, /** @type {{ url: string, draws?: string, own?: boolean }} */ recipe) {
   const tab = await screen(port, `${origin}${recipe.url}`, [RECIPE.width, RECIPE.height], RECIPE.density, { card: true });
   try {
-    // (Its name: its folder's head's title, before " · Bitview".)
     const head = readFileSync(join(SITE, name, "index.html"), "utf8");
-    const title = /<title>([^<]*?)(?: · Bitview)?<\/title>/.exec(head)?.[1] ?? "";
+    const title = nameIn(/<title>([^<]*)<\/title>/.exec(head)?.[1] ?? "");
     const read = await tab.send("Runtime.evaluate", { expression: `import("/assets/card.js").then((card) => card.finish(${JSON.stringify(recipe)}, ${JSON.stringify(title)}))`, awaitPromise: true, returnByValue: true });
     if (read.exceptionDetails) throw new Error(`its finish failed: ${thrownBy(read.exceptionDetails)}`);
     const { jpeg, own, broken = [] } = read.result.value;

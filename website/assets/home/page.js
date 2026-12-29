@@ -24,7 +24,7 @@ export function view(/** @type {string} */ app) {
 }
 
 /** The minutes in the sun, as its page has them, and as many rays (home.css, --min). (Not known yet: it stands alone.) */
-const counted = () => { const [, n, unit = ""] = String(got.get("any-second-now")?.[0] ?? "").match(/(\d+|minute)(.*)/) ?? []; document.documentElement.style.setProperty("--min", String(+n || "")); return !n ? "" : `${n === "minute" ? "<span>under</span>" : ""}<b>${n === "minute" ? 1 : n}</b><span>min since the</span><span>last block</span>`; };
+const counted = () => { const [, n, unit = ""] = String(got.get("soon")?.[0] ?? "").match(/(\d+|minute)(.*)/) ?? []; document.documentElement.style.setProperty("--min", String(+n || "")); return !n ? "" : `${n === "minute" ? "<span>under</span>" : ""}<b>${n === "minute" ? 1 : n}</b><span>min since the</span><span>last block</span>`; };
 /** The three groups that made the most of the week's bitcoin, each in its stack's colour: name and share, the largest first. @param {any[] | null | undefined} its */
 export const pins = (its) => (its?.[2] ?? []).map((/** @type {[string, string]} */ [name, part]) => `<i>${name}<b>${part}</b></i>`).join("");
 /** A figure has come: what is drawn from it. */

@@ -1,6 +1,6 @@
 // @ts-check
-// Home's pictures of Any second now, drawn by the page's own code: its sun with no ray yet, and, alone and square, the same with all sixty. Home shows of the second as many as there are minutes (home.css, .rays). home.mjs opens this in a browser, by day and by night, and writes what it draws.
-import { sun } from "/any-second-now/sun.js";
+// Home's pictures of Soon, drawn by the page's own code: its sun with no ray yet, and, alone and square, the same with all sixty. Home shows of the second as many as there are minutes (home.css, .rays). home.mjs opens this in a browser, by day and by night, and writes what it draws.
+import { sun } from "/soon/sun.js";
 
 const ROOM = 1.12; // how much more than the sun its canvas has, for the light at the rays' ends
 

@@ -25,6 +25,8 @@ const MOVED: &[(&str, To)] = &[
     // The page's first name (29 October to 18 December 2026); its sections' addresses and its query (`?coins=awake`)
     // go along.
     ("compass", To::Under("pendulum")),
+    // The same: its first name (24 to 29 December 2026).
+    ("any-second-now", To::Under("soon")),
     // The explorer's places (`page_info/explorer.rs`), at the root on mempool.space and the explorers that copy its
     // addresses.
     ("address", To::Under("explorer/address")),
