@@ -53,7 +53,7 @@ function look(card) {
   img.addEventListener("load", () => { old.remove(); moves(card); }, { once: true });
   img.addEventListener("error", () => next.remove(), { once: true });
 }
-/** Calendar's squares are drawn by the page, over its picture, from the days its caption is read from: on New Year's morning too the last row is the year's. Without them the picture stands. */
+/** Calendar's squares are drawn by the page, over its picture, from every day's close: on New Year's morning too the last row is the year's. Without them the picture stands. */
 const squared = /** @type {WeakMap<HTMLElement, any[]>} */ (new WeakMap());
 async function squares() {
   const [{ draw: drawn }, { days }, { over }] = await Promise.all([import("./squares.js"), import("./lines.js"), import("./living.js")]), closes = await days();

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { crc32, deflateSync, inflateSync } from "node:zlib";
 
 /** @typedef {{ of: string, width: number, height: number, top: number[], foot: number[], tiny: string }} Measured `of`: the file's hash; `tiny` is empty for a drawing, which is as light as that itself */
-/** @typedef {{ of: string, poster: string, front: string }} Made a number: the hash of all it is made of, of the picture it stands in, and of what is in front there */
+/** @typedef {{ poster: string, front: string }} Made a number: the hash of the picture it stands in, and of what is in front there */
 /** @typedef {Awaited<ReturnType<typeof postersIn>>} Posters */
 const FACTS = join(import.meta.dir, "home-pictures.json");
 /** How wide a small copy is: what a card asks of the sharpest phone; and the second one of a wider picture: the largest phone's whole width, 440 points at three to a point. (At those points quality 68 can't be told from the picture itself, and most weigh half as much or less.) */
@@ -63,17 +63,16 @@ async function measure(file, bytes) {
 
 /** @param {string} home assets/home/ @param {boolean} check nothing is written: what would be is said @param {(what: string) => void} wrong */
 export async function postersIn(home, check, wrong) {
-  const { numbers: had = {}, ...was } = /** @type {Record<string, Measured> & { numbers?: Record<string, Made> }} */ (existsSync(FACTS) ? JSON.parse(readFileSync(FACTS, "utf8")) : {}), facts = /** @type {Record<string, Measured>} */ ({}), changed = new Set(), asked = /** @type {Map<string, { from: string, wide: number }>} */ (new Map());
-  const now = /** @type {Record<string, Made>} */ ({}), cuts = /** @type {{ name: string, make: () => Promise<Uint8Array> }[]} */ ([]);
+  const { numbers: had = {}, made: before = {}, ...was } = /** @type {Record<string, Measured> & { numbers?: Record<string, Made>, made?: Record<string, string[]> }} */ (existsSync(FACTS) ? JSON.parse(readFileSync(FACTS, "utf8")) : {}), facts = /** @type {Record<string, Measured>} */ ({}), asked = /** @type {Map<string, { from: string, wide: number }>} */ (new Map());
+  const now = /** @type {Record<string, Made>} */ ({}), cuts = /** @type {{ name: string, of: string, make: () => Promise<Uint8Array> }[]} */ ([]);
   const list = (/** @type {string} */ folder) => (existsSync(join(home, folder)) ? readdirSync(join(home, folder)) : []).filter((name) => /-(tall|square|broad|wide)(-dark|-light)?\.(webp|svg)$/.test(name)).map((name) => `${folder}/${name}`);
   const large = list("posters"), named = new Set(large.map((file) => file.slice(8)));
-  // (One that is there small alone, only "Go back to" shows, and it is its own source.)
-  const alone = new Set(list("posters/small").filter((file) => !named.has(file.slice(14))));
+  // (One that is there small alone, and not made here, only "Go back to" shows, and it is its own source.)
+  const alone = new Set(list("posters/small").filter((file) => !named.has(file.slice(14)) && !before[file]));
   await Promise.all([...large, ...alone].sort().map(async (file) => {
     const bytes = readFileSync(join(home, file)), name = file.replace("small/", ""), known = /** @type {Measured | undefined} */ (was[name]);
     if (known) facts[name] = known; // (in their order)
     if (known?.of === hash(bytes)) return;
-    changed.add(name);
     if (check) wrong(`assets/home/${file} is new since it was measured (scripts/home-pictures.json): run bun scripts/home.mjs`);
     facts[name] = await measure(name, bytes);
   }));
@@ -92,19 +91,21 @@ export async function postersIn(home, check, wrong) {
   };
   return {
     has: (/** @type {string} */ file) => file in facts,
+    /** Its file: a drawing where there is one. */
+    file: (/** @type {string} */ name) => `posters/${name}${facts[`posters/${name}.svg`] ? ".svg" : ".webp"}`,
     of, small,
     light: (/** @type {string} */ file) => small(file, LIGHT),
     /** The number of one of the ten, as it stands in its app's tall picture with what is in front there cut from it already, an address for each ink. (Plain pictures: cut by a mask in the page, Safari on an iPhone drew some without their tops after Back.)
      * @param {string} app @param {number} n @param {{ place: { x: number, y: number, w: number, h: number }, at: number[], ink: string[] }} how where the picture lies in the card, in parts of it; where the number stands, in hundredths; its inks */
     numbers(app, n, { place, at: [left, top, high], ink }) {
       const [digits, front] = [`${n}.webp`, `${app}.webp`].map((file) => { if (!existsSync(join(TEN, file))) throw new Error(`scripts/home-ten/${file}: no such file`); return readFileSync(join(TEN, file)); }), W = LIGHT, H = LIGHT * 1.5;
-      const it = { of: hash(Buffer.from(JSON.stringify([hash(digits), hash(front), place, left, top, high, ink]))), poster: (facts[`posters/${app}-tall.webp`] ?? facts[`posters/${app}-tall-dark.webp`]).of, front: hash(front) }, was = had[app];
+      const of = hash(Buffer.from(JSON.stringify([hash(digits), hash(front), place, left, top, high, ink]))), it = { poster: (facts[`posters/${app}-tall.webp`] ?? facts[`posters/${app}-tall-dark.webp`]).of, front: hash(front) }, was = had[app];
       // (What is in front was cut from the picture that stood there then.)
       if (was && was.poster !== it.poster && was.front === it.front) wrong(`posters/${app}-tall is drawn anew, and its number (scripts/home-ten/${app}.webp) is still cut by the old one: cut out what stands in front in it, or, where that is the same, take ${app} out of "numbers" in scripts/home-pictures.json`), (it.poster = was.poster);
       now[app] = it;
       return ink.map((colour, k) => {
         const name = `posters/ten/${app}${k ? "-day" : ""}.webp`, x0 = Math.round((left / 100) * W), y0 = Math.round((top / 100) * H);
-        if (was?.of !== it.of || !existsSync(join(home, name))) cuts.push({ name, make: async () => {
+        cuts.push({ name, of, make: async () => {
           const its = await new Bun.Image(digits).metadata(), a = await points(new Bun.Image(digits).resize(Math.round((its.width * high * H) / 100 / its.height), Math.round((high * H) / 100))), b = await points(new Bun.Image(front).resize(Math.round(place.w * W), Math.round(place.h * H)));
           const over = (/** @type {number} */ x, /** @type {number} */ y) => (x < 0 || y < 0 || x >= b.width || y >= b.height ? 0 : b.data[(y * b.width + x) * 4 + 3] / 255), [dx, dy] = [x0 - Math.round(place.x * W), y0 - Math.round(place.y * H)];
           return new Bun.Image(png(a.width, a.height, [1, 3, 5].map((i) => parseInt(colour.slice(i, i + 2), 16)), (x, y) => (a.data[(y * a.width + x) * 4 + 3] / 255) * (1 - over(x + dx, y + dy)))).webp({ quality: 80 }).bytes();
@@ -120,19 +121,22 @@ export async function postersIn(home, check, wrong) {
     },
     /** What was asked for is made, and what was measured kept. */
     async keep() {
-      for (const [name, { from, wide }] of asked) {
-        if (existsSync(join(home, name)) && !changed.has(from.replace("small/", ""))) continue;
-        if (check) { wrong(`assets/home/${name}: no copy of ${from} as it is now: run bun scripts/home.mjs`); continue; }
-        const image = new Bun.Image(readFileSync(join(home, from))), { width } = await image.metadata();
-        await Bun.write(join(home, name), await (width > wide ? image.resize(wide).webp({ quality: wide === LIGHT ? 70 : wide === LARGER ? 68 : 82 }) : image.webp({ quality: 86 })).bytes());
+      const copies = [...asked].map(([name, { from, wide }]) => {
+        const its = facts[from.replace("small/", "")], quality = its.width <= wide ? 86 : wide === LIGHT ? 70 : wide === LARGER ? 68 : 82;
+        return { name, of: `${its.of} ${wide} ${quality}`, make: () => { const image = new Bun.Image(readFileSync(join(home, from))); return (its.width > wide ? image.resize(wide) : image).webp({ quality }).bytes(); } };
+      });
+      // (Each is known by what it was made of and by what is in it: one swapped or damaged is made again too.)
+      const made = /** @type {Record<string, string[]>} */ ({});
+      for (const { name, of, make } of [...copies, ...cuts]) {
+        const file = join(home, name), is = existsSync(file) && hash(readFileSync(file));
+        if (is && before[name]?.[0] === of && before[name][1] === is) { made[name] = before[name]; continue; }
+        if (check) { wrong(`assets/home/${name}: not what home.mjs made of its picture as it is now: run bun scripts/home.mjs`); continue; }
+        const bytes = await make();
+        await Bun.write(file, bytes);
+        made[name] = [of, hash(bytes)];
         console.log(`assets/home/${name} made`);
       }
-      for (const { name, make } of cuts) {
-        if (check) { wrong(`assets/home/${name}: not the number that stands there now: run bun scripts/home.mjs`); continue; }
-        await Bun.write(join(home, name), await make());
-        console.log(`assets/home/${name} made`);
-      }
-      const text = `{\n"numbers": ${JSON.stringify(now)},\n${Object.entries(facts).sort(([a], [b]) => (a < b ? -1 : 1)).map(([name, it]) => `${JSON.stringify(name)}: ${JSON.stringify(it)}`).join(",\n")}\n}\n`;
+      const text = `{\n"numbers": ${JSON.stringify(now)},\n"made": {\n${Object.entries(made).map(([name, its]) => `${JSON.stringify(name)}: ${JSON.stringify(its)}`).join(",\n")}\n},\n${Object.entries(facts).sort(([a], [b]) => (a < b ? -1 : 1)).map(([name, it]) => `${JSON.stringify(name)}: ${JSON.stringify(it)}`).join(",\n")}\n}\n`;
       if (!check && (!existsSync(FACTS) || readFileSync(FACTS, "utf8") !== text)) writeFileSync(FACTS, text), console.log("scripts/home-pictures.json written");
     },
   };

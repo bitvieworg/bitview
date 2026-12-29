@@ -8,7 +8,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="Watch-only Bitcoin wallets: xpubs and descriptors derived on your device, looked up through anonymity sets."
+      content="Watch-only Bitcoin wallets: xpubs and descriptors derived on your device, looked up in groups of addresses."
     />
     <meta name="referrer" content="no-referrer" />
     <meta name="theme-color" content="#0b0b0b" />
@@ -2992,7 +2992,7 @@
 
       const server = /** @type {HTMLElement} */ (document.querySelector("[data-server]"));
       server.textContent = new URL(SERVER).host;
-      server.title = isLocalServer ? "Local server: direct lookups" : "Public server: lookups through anonymity sets";
+      server.title = isLocalServer ? "Local server: direct lookups" : "Public server: lookups in groups of addresses";
       server.toggleAttribute("data-local", isLocalServer);
 
       trackPress();
