@@ -83,6 +83,17 @@ All notable changes to Bitview will be documented in this file.
   of that year beside its share of all years. Every year since 2011 is there, at `/pendulum/years/`; a touched day becomes
   the page's day.
 - With Pendulum's price chart focused, the browser's own shortcuts work again: Back by Alt and the left arrow, the page's zoom.
+- On the Explorer, payments fill a block whole: each is a tile as large as its share of the block, the dearest at the bottom,
+  nothing lost between them, and a block that isn't full ends at its true height. While the next block forms, a payment joins
+  beside others like it. In Lockdown Mode, opening one of two large blocks held the page for 57 to 76 ms at a time on a Mac,
+  where it was 238 to 290.
+- A payment's page on the Explorer says in words what the payment does, such as "Makes a new token", "Splits coins" or "Leaves
+  a picture", and below it how it is made; a tap on any of them says what it means. A block's page also tells when its first
+  payment follows BIP 54.
+- On a light page the Explorer's dear fees go on from red into a dark red: 48 and 124 sat/vB no longer look the same.
+- On a phone, swiping the Explorer's strip of blocks no longer makes the page wider than the screen. The strip stays
+  where it was swiped to, and under a finger, while the page brings itself up to date. After a turn of the phone the
+  open block is back in the middle of that strip, and the past week's chart has its new width at once.
 
 ## [v2026.12.6](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.6) - 2026-12-29
 

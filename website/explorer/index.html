@@ -50,7 +50,7 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:type" content="image/jpeg" />
-    <meta property="og:image:alt" content="Explorer: the block forming now, each of its transactions a square, beside what it takes to get in, under the chain's latest blocks" />
+    <meta property="og:image:alt" content="Explorer: the block forming now, each of its transactions a tile, beside what it takes to get in, under the chain's latest blocks" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/svg+xml" href="/assets/favicon/favicon.svg" />
     <link rel="preload" href="/assets/fonts/InterVariable.first.woff2" as="font" type="font/woff2" crossorigin />
@@ -59,6 +59,8 @@
     <link rel="modulepreload" fetchpriority="low" href="/assets/pools/logos.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/dates.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/fee-rate/index.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/modules/block-tiles/index.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/modules/payment-tags/index.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-client/core.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/live/index.js" />
     <!-- /modules -->
@@ -818,7 +820,7 @@
           display: block;
           width: 100%;
           aspect-ratio: 1;
-          border-radius: 6px;
+          border-radius: 2px;
           background: var(--tank);
           touch-action: pan-y;
           cursor: crosshair;
@@ -1159,6 +1161,7 @@
         position: relative;
         margin: 28px 0 0;
         border-bottom: 1px solid var(--line);
+        overflow-x: clip; /* (its notch goes out of view with the block it's under) */
         ol {
           display: flex;
           justify-content: space-between;
@@ -1188,11 +1191,12 @@
           width: 56px;
           height: 56px;
           margin-bottom: 8px;
-          border-radius: 8px;
+          border-radius: 2px;
           overflow: hidden;
           background: var(--tank);
           box-shadow: 0 0 0 1px var(--line);
           transition: box-shadow 120ms;
+          pointer-events: none; /* (its picture is drawn anew under a press, which is the link's) */
         }
         canvas {
           display: block;
@@ -1268,7 +1272,7 @@
         display: block;
         width: 100%;
         aspect-ratio: 1;
-        border-radius: 6px;
+        border-radius: 2px;
         overflow: hidden;
         background: var(--tank);
         canvas {
@@ -1358,9 +1362,6 @@
         a.chip {
           position: relative;
         }
-        a.chip[hidden] {
-          display: none;
-        }
         a.chip::before {
           content: "";
           position: absolute;
@@ -1385,6 +1386,99 @@
         color: var(--soft);
         font-size: 18px;
         line-height: 1.5;
+      }
+      /* What it is, how it's made, and one sentence: the chosen tag's, in the room of the longest, so nothing moves. */
+      .tags {
+        margin-top: 20px;
+        p {
+          display: flex;
+          flex-wrap: wrap;
+        }
+        button {
+          position: relative;
+          border: 0;
+          background: none;
+          cursor: pointer;
+        }
+        button::before {
+          content: "";
+          position: absolute;
+          inset: -8px -6px;
+        }
+        .what {
+          gap: 8px;
+          margin-bottom: 14px;
+        }
+        .what button {
+          display: inline-flex;
+          align-items: center;
+          gap: 9px;
+          height: 36px;
+          padding: 0 14px 0 12px;
+          border-radius: 10px;
+          background: var(--tank);
+          font-size: 15.5px;
+          font-weight: 600;
+          letter-spacing: -0.01em;
+        }
+        .what button[aria-pressed="true"] {
+          box-shadow: inset 0 0 0 1px var(--edge);
+        }
+        .what i {
+          width: 10px;
+          height: 10px;
+          border-radius: 3px;
+          background: var(--c);
+        }
+        .how {
+          gap: 10px 16px;
+        }
+        /* (A line of 20 px, 44 to a finger.) */
+        .how button::before {
+          inset-block: -12px;
+        }
+        .how button {
+          padding: 0;
+          color: var(--soft);
+          font-size: 13.5px;
+          font-weight: 500;
+          text-decoration: underline dotted 1px;
+          text-underline-offset: 5px;
+        }
+        .how .usual {
+          font-size: 13px;
+          font-weight: 400;
+          text-decoration-color: var(--faint);
+        }
+        .how button:is(:hover, [aria-pressed="true"]) {
+          text-decoration-color: currentColor;
+          color: var(--ink);
+          text-decoration-style: solid;
+        }
+        .says {
+          display: grid;
+          margin-top: 14px;
+          font-size: 14px;
+          line-height: 1.55;
+          text-wrap: pretty;
+        }
+        .says span {
+          grid-area: 1 / 1;
+          visibility: hidden;
+        }
+        .says .on {
+          visibility: visible;
+        }
+        + .lead-note {
+          margin-top: 24px;
+        }
+        .lead-act + & {
+          margin-top: 28px;
+        }
+        .says a {
+          text-decoration: underline 1px;
+          text-underline-offset: 3px;
+        }
       }
       .lead-act {
         margin-top: 28px;
@@ -1818,6 +1912,10 @@
         .address .lead-kicker {
           column-gap: 5px;
         }
+        /* (And a kind of the block's map shows its whole name and count.) */
+        .kinds .kind {
+          grid-template-columns: 10px minmax(0, 1fr) 52px 12%;
+        }
       }
       @media (prefers-reduced-motion: reduce) {
         .live::before {
@@ -1825,12 +1923,12 @@
         }
       }
 
-      /* Its share card (scripts/home.mjs sets data-card): the block forming, each transaction a square, as the picture,
+      /* Its share card (scripts/home.mjs sets data-card): the block forming, each transaction a tile, as the picture,
          and what gets a payment into it beside it; the bar, the chain, the figures, the week and small print off. */
       [data-card] {
         --card: own;
         --card-dated: yes;
-        .bar, .chain, .lead-kicker, .lead-figs, .lead-note, .caption, .lower { display: none; }
+        .bar, .chain, .lead-kicker, .tags, .lead-figs, .lead-note, .caption, .lower { display: none; }
         h1.vh { position: absolute; z-index: 1; top: 52px; left: 60px; width: auto; height: auto; clip-path: none; font-size: 72px; font-weight: 650; letter-spacing: -0.04em; line-height: 1; }
         .page { padding: 0; }
         .focus { display: block; padding: 0; }
@@ -2075,6 +2173,8 @@
       import { logo as poolLogo } from "/assets/pools/logos.js";
       import { clock, dated, local, monthDay, weekday } from "/modules/bitview-charts/dates.js";
       import { ceilRate, cheapestRate, LIKELY, RATE_SAYS, rateNum } from "/modules/fee-rate/index.js";
+      import { followTiles, layTiles } from "/modules/block-tiles/index.js";
+      import { BLOCK, flagName, SERIES, tagsOf } from "/modules/payment-tags/index.js";
       import { BitviewClientBase } from "/modules/bitview-client/core.js";
       import { watchTip } from "/modules/live/index.js";
       // Reads stay on the server that answered: a forming block's diffs follow its copy.
@@ -2232,12 +2332,12 @@
           [1, 0.92, 0.13, 95],
         ],
         light: [
-          [0, 0.8, 0.07, 280],
+          [0, 0.81, 0.07, 280],
           [0.3, 0.66, 0.15, 298],
           [0.55, 0.58, 0.2, 345],
-          [0.75, 0.6, 0.19, 28],
-          [0.9, 0.64, 0.18, 50],
-          [1, 0.56, 0.19, 30],
+          [0.73, 0.59, 0.2, 24],
+          [0.84, 0.5, 0.19, 28],
+          [1, 0.34, 0.14, 28],
         ],
       };
       const srgb = (L, C, h) => {
@@ -2278,24 +2378,58 @@
           .filter((_, k) => k % 32 === 0 || k === 255)
           .join(",")})"></i><span>200+\u00a0sat/vB</span></span>`;
 
-      // First kind in this order wins (a coinjoin that writes data is a coinjoin). Any two kinds can touch on the map, so
-      // every pair of colours stays apart for colour-blind readers too: OKLab ΔE×100 of 15, and 8 as they see it.
+      // The kinds of the block's map, each by the name a payment's own tag has. First kind in this order wins (a coinjoin
+      // that writes data is a coinjoin). Any two kinds can touch on the map, so every pair of colours stays apart for
+      // colour-blind readers too: OKLab ΔE×100 of 15, and 8 as they see it.
       const KINDS = [
-        ["has_post_quantum_script", "Post-quantum", "var(--ink)"],
-        ["has_inscription", "Inscriptions", "#cb468e"],
-        ["is_coinjoin", "CoinJoins", "#8a6cf2"],
-        ["is_consolidation", "Consolidations", "#27b3a1"],
-        ["is_batch_payout", "Batch payouts", "#d38e0e"],
-        ["has_op_return", "OP_RETURN data", "#3981b1"],
-        ["is_cpfp_child", "Paying for a parent", "#8acf55"],
-      ];
+        ["has_post_quantum_script", "var(--ink)"],
+        ["has_inscription", "#cb468e"],
+        ["is_coinjoin", "#8a6cf2"],
+        ["is_consolidation", "#27b3a1"],
+        ["is_batch_payout", "#d38e0e"],
+        ["has_op_return", "#3981b1"],
+        ["is_cpfp_child", "#8acf55"],
+      ].map(([id, color]) => [id, flagName(id), color]);
       const OTHER = "rgb(128 128 140 / 0.4)";
+      // What a block's map is coloured by, kept from block to block and when the page draws it again.
+      let byKind = false;
       const kindsOf = (b) =>
         once(`kinds ${b.id}`, async () => {
           const { start } = await txsOf(b);
           const flags = await Promise.all(KINDS.map(([id]) => series(id, "tx_index", start, start + b.tx_count)));
           return Array.from({ length: b.tx_count }, (_, i) => flags.findIndex((f) => f[i]));
         });
+
+      // The tags of what's open, and the one chosen, kept when the page draws it again.
+      let chosen = "";
+      const tagsBlock = (of, { what = [], how, flags = {} }) => {
+        const all = [...what, ...how];
+        if (!all.length) return "";
+        const at = Math.max(0, all.findIndex((tag) => chosen === `${of} ${tag.name}`));
+        const button = (tag, i, mark = "") => `<button type="button"${tag.usual ? ` class="usual"` : ""} aria-pressed="${i === at}">${mark}${tag.name}</button>`;
+        // (Its colour is its kind's on the block's map.)
+        const mark = (tag) => `<i style="--c:${KINDS.find(([id]) => flags[id] && tag.of.includes(id))?.[2] ?? OTHER}"></i>`;
+        return `<div class="tags" data-of="${of}">
+            ${what.length ? `<p class="what">${what.map((tag, i) => button(tag, i, mark(tag))).join("")}</p>` : ""}
+            <p class="how">${how.map((tag, i) => button(tag, what.length + i)).join("")}</p>
+            <p class="says" aria-live="polite">${all.map((tag, i) => `<span${i === at ? ` class="on"` : ""}>${tag.says}${tag.href ? ` <a href="${tag.href}">More on these</a>` : ""}</span>`).join("")}</p>
+          </div>`;
+      };
+      // A tag that has the keyboard keeps it when the page draws it again.
+      const keepingTag = (draw) => {
+        const held = document.activeElement?.closest(".tags button")?.textContent;
+        draw();
+        if (held) [...$("view").querySelectorAll(".tags button")].find((button) => button.textContent === held)?.focus({ preventScroll: true });
+      };
+      document.addEventListener("click", (e) => {
+        const button = e.target.closest(".tags button");
+        if (!button) return;
+        const tags = button.closest(".tags");
+        const buttons = [...tags.querySelectorAll("button")];
+        buttons.forEach((other) => other.setAttribute("aria-pressed", other === button));
+        tags.querySelectorAll(".says span").forEach((says, i) => says.classList.toggle("on", buttons[i] === button));
+        chosen = `${tags.dataset.of} ${button.textContent}`;
+      });
 
       const poolMark = (slug) => `<img class="pool" src="${poolLogo(slug || "unknown", lightScheme.matches)}" alt="" />`;
       const poolName = (pool) => esc(!pool || pool.name === "Unknown" ? "Unknown miner" : pool.name);
@@ -2306,68 +2440,28 @@
         copy: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5.25" y="5.25" width="9" height="9" rx="2"/><path d="M9.75 1.75h-6a2 2 0 0 0-2 2v6"/></svg>`,
       };
 
-      function pack(sides, S) {
-        const n = sides.length;
-        const X = new Int16Array(n);
-        const Y = new Int16Array(n);
-        const sky = [[0, S, 0]];
-        let top = 0;
-        for (let i = 0; i < n; i++) {
-          const s = Math.min(sides[i], S);
-          let best = 0;
-          let bestY = Infinity;
-          for (let j = 0; j < sky.length; j++) {
-            const x = sky[j][0];
-            if (x + s > S) break;
-            let y = 0;
-            for (let k = j; k < sky.length && sky[k][0] < x + s && y < bestY; k++) if (sky[k][2] > y) y = sky[k][2];
-            if (y < bestY) {
-              bestY = y;
-              best = j;
-              if (y === 0) break;
-            }
-          }
-          const x = sky[best][0];
-          X[i] = x;
-          Y[i] = bestY;
-          if (bestY + s > top) top = bestY + s;
-          let last = best;
-          while (last + 1 < sky.length && sky[last + 1][0] < x + s) last++;
-          const end = sky[last][0] + sky[last][1];
-          const runs = [[x, s, bestY + s]];
-          if (end > x + s) runs.push([x + s, end - x - s, sky[last][2]]);
-          sky.splice(best, last - best + 1, ...runs);
-          for (let j = Math.max(1, best); j <= Math.min(sky.length - 1, best + 1); j++)
-            if (sky[j - 1][2] === sky[j][2]) {
-              sky[j - 1][1] += sky[j][1];
-              sky.splice(j, 1);
-              j--;
-            }
-        }
-        return { X, Y, top };
-      }
-      const packAt = (txs, D, k, min) => {
-        const sides = txs.map((t) => Math.max(min, Math.round(Math.sqrt(t.vsize) * k)));
-        return { sides, packed: pack(sides, D), k };
+      // A block's picture: its transactions as tiles that touch, each with half a gap cut out of its own edges.
+      const space = (txs) => txs.reduce((sum, t) => sum + t.vsize, 0);
+      const shares = (txs) => {
+        const whole = Math.max(1e6, space(txs));
+        return txs.map((t) => t.vsize / whole);
       };
-      function placed(txs, D, capacity, { sides, packed }) {
-        const full = Math.min(1, txs.reduce((a, t) => a + t.vsize, 0) / capacity) * D;
-        const sy = packed.top > 0 ? Math.min(1.125, Math.max(1, full / packed.top), D / packed.top) : 1;
-        let right = 0;
-        for (let i = 0; i < txs.length; i++) right = Math.max(right, packed.X[i] + sides[i]);
-        const sx = right > D * 0.95 ? D / right : 1;
-        const n = txs.length;
-        const x = new Float32Array(n);
-        const y = new Float32Array(n);
-        const w = new Float32Array(n);
-        const h = new Float32Array(n);
-        for (let i = 0; i < n; i++) {
-          x[i] = packed.X[i] * sx;
-          w[i] = sides[i] * sx;
-          h[i] = sides[i] * sy;
-          y[i] = D - (packed.Y[i] + sides[i]) * sy;
-        }
-        return { x, y, w, h };
+      /** Transaction `i`'s place in a picture of D pixels, without its gap. */
+      function tileOf({ x, y, left, right, bottom, top }, i, D) {
+        const gap = D < 800 ? 1 : 2; // (two would be a third of the smallest on a small phone)
+        const [x0, x1, y0, y1] = [x[left[i]], x[right[i]], 1 - y[top[i]], 1 - y[bottom[i]]].map((v) => Math.round(v * D));
+        const l = x0 && gap >> 1;
+        const t = y0 && gap >> 1;
+        return [x0 + l, y0 + t, Math.max(1, x1 - x0 - l - (x1 < D && gap - (gap >> 1))), Math.max(1, y1 - y0 - t - (y1 < D && gap - (gap >> 1)))];
+      }
+      function paintTiles(ctx, tiles, colors) {
+        const D = ctx.canvas.width;
+        ctx.fillStyle = painted("var(--tank)");
+        ctx.fillRect(0, 0, D, D);
+        colors.forEach((color, i) => {
+          ctx.fillStyle = color;
+          ctx.fillRect(...tileOf(tiles, i, D));
+        });
       }
 
       const $ = (id) => document.getElementById(id);
@@ -2393,7 +2487,7 @@
         state.fees = fees;
         if (!state.booted) return;
         drawHome().catch(() => {});
-        if (state.view?.kind === "block" && /^next-\d+$/.test(state.view.ref)) viewQueued(Number(state.view.ref.slice(5)), true).catch(() => {});
+        if (state.view?.kind === "block" && /^next-\d+$/.test(state.view.ref)) viewQueued(Number(state.view.ref.slice(5))).catch(() => {});
         recheckTx().catch(() => {});
       });
       // Reads the newest blocks and draws them: as the page opens, then for each new block, by its hash (`watchTip`).
@@ -2427,9 +2521,11 @@
         const from = $("map")?.getBoundingClientRect();
         if (!shot || !bead || !from || state.view?.kind !== "home" || shot.nav !== navigations) return;
         const to = bead.getBoundingClientRect();
+        const strip = $("chain").getBoundingClientRect();
         if (from.bottom < 0 || to.top > innerHeight || from.top > innerHeight || to.bottom < 0) return;
+        if (to.left < strip.left || to.right > strip.right) return; // (swiped out of the strip)
         const { copy } = shot;
-        Object.assign(copy.style, { position: "fixed", left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px`, height: `${from.height}px`, zIndex: 20, borderRadius: "4px", pointerEvents: "none", transformOrigin: "0 0" });
+        Object.assign(copy.style, { position: "fixed", left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px`, height: `${from.height}px`, zIndex: 20, borderRadius: "2px", pointerEvents: "none", transformOrigin: "0 0" });
         document.body.append(copy);
         bead.style.opacity = "0";
         const k = to.width / from.width;
@@ -2488,8 +2584,8 @@
           }
         state.next = { ...state.next, hash: diff.hash, stats: diff.stats, txs };
         if (state.view?.kind === "home") {
-          map.set(state.next.txs);
           drawForming();
+          await map.set(state.next.txs);
         }
       });
 
@@ -2505,8 +2601,9 @@
         if (!state.next) v.first = next;
         const chain = await chainAround({ kind: "next" });
         if (state.view !== v) return;
-        $("view").innerHTML = `${chainView(chain)}
-          <div class="focus forming">
+        viewUnderChain(
+          chain,
+          `<div class="focus forming">
             <div class="lead">
               <p class="lead-kicker"><span class="chip live" id="forming">Forming</span></p>
               <p class="answer"><b id="answer">&nbsp;</b><span>${RATE_SAYS}</span></p>
@@ -2514,14 +2611,14 @@
               <dl class="lead-figs" id="alts">${fig("&nbsp;", "&nbsp;").repeat(4)}</dl>
               <p class="lead-note" id="chainsay">&nbsp;</p>
             </div>
-            <figure class="mapbox"><canvas id="map" role="img" aria-label="The next block's transactions, each a square as large as its size, coloured by its fee rate"></canvas>
+            <figure class="mapbox"><canvas id="map" role="img" aria-label="The next block's transactions, each a tile as large as its size, coloured by its fee rate"></canvas>
               <figcaption class="caption"><span id="next-caption">&nbsp;</span>${scaleKey()}</figcaption></figure>
           </div>
           <section class="lower" aria-label="What it took to get in, each hour of the past week">
             <div class="sechead"><h2>The past week</h2></div>
             <figure class="week"><svg id="week" role="img" aria-label="Each hour's cheapest way into a block over the past week, against the next block's cheapest now"></svg><figcaption id="week-say">&nbsp;</figcaption></figure>
-          </section>`;
-        paintChain(chain);
+          </section>`,
+        );
         map.mount($("map"), (i, t) => go(url.tx(t.txid)));
         if (state.next) map.set(state.next.txs);
         drawForming();
@@ -2538,10 +2635,7 @@
         const v = state.view;
         const chain = await chainAround({ kind: "next" });
         if (state.view !== v || !$("chain")) return;
-        const was = chainState();
-        $("chain").outerHTML = chainView(chain);
-        paintChain(chain, was.scroll, was.drawn);
-        was.refocus();
+        drawChain(chain);
         drawForming();
         drawWeek();
       }
@@ -2621,44 +2715,32 @@
           .join(" · ");
       }
 
-      const THUMB = 144;
-      const thumbs = new Map();
-      function paintTxs(canvas, txs) {
-        const D = canvas.width;
-        const ctx = canvas.getContext("2d");
-        const k = Math.sqrt((D * D) / Math.max(1e6, txs.reduce((a, t) => a + t.vsize, 0))) * 0.94;
-        const r = placed(txs, D, 1e6, packAt(txs, D, k, 1));
-        const miner = MINER();
-        for (let i = 0; i < txs.length; i++) {
-          ctx.fillStyle = txs[i].coinbase ? miner : feeColor(txs[i].rate);
-          ctx.fillRect(r.x[i], r.y[i], r.w[i], r.h[i]);
+      /** A block on a canvas of its own size. Transactions too small to be seen there are joined with the next. */
+      async function paintBlock(canvas, txs, least = 9) {
+        const enough = (least / canvas.width) ** 2 * 1e6;
+        const joined = [];
+        for (const t of txs) {
+          const last = joined.at(-1);
+          if (last?.vsize < enough) joined[joined.length - 1] = { vsize: last.vsize + t.vsize, rate: last.coinbase ? t.rate : (last.rate * last.vsize + t.rate * t.vsize) / (last.vsize + t.vsize) };
+          else joined.push(t);
         }
-        return canvas;
+        if (txs.length) paintTiles(canvas.getContext("2d"), await layTiles(shares(joined)), joined.map(paidColor));
       }
+      const blank = (D) => Object.assign(document.createElement("canvas"), { width: D, height: D });
+      const small = (size) => blank(Math.round(size * Math.max(2, devicePixelRatio)));
       // A block's picture is read after its view's own picture (`first`, the home's forming block): on a slow phone the
       // two share the pipe, and the view's is the one looked at.
-      const thumbOf = (b) => {
-        if (!thumbs.has(b.id))
-          thumbs.set(
-            b.id,
-            Promise.allSettled([state.view?.first])
-              .then(() => txsOf(b))
-              .then(({ txs }) => paintTxs(Object.assign(document.createElement("canvas"), { width: THUMB, height: THUMB }), txs))
-              .catch((e) => (thumbs.delete(b.id), Promise.reject(e))),
-          );
-        return thumbs.get(b.id);
-      };
-      const square = (b, size, className) => {
-        const canvas = Object.assign(document.createElement("canvas"), { className });
-        canvas.width = canvas.height = Math.round(size * Math.max(2, devicePixelRatio));
-        canvas.style.background = feeColor(b.extras.medianFee);
-        thumbOf(b)
-          .then((src) => {
-            canvas.getContext("2d").drawImage(src, 0, 0, canvas.width, canvas.height);
-            canvas.style.background = "var(--tank)";
-          })
-          .catch(() => {});
-        return canvas;
+      const unread = new Set();
+      const square = (b, size) => {
+        const box = small(size);
+        box.style.background = feeColor(b.extras.medianFee);
+        const read = Promise.allSettled([state.view?.first])
+          .then(() => txsOf(b))
+          .then(({ txs }) => paintBlock(box, txs))
+          .then(() => unread.delete(read));
+        unread.add(read);
+        read.catch(() => {});
+        return box;
       };
       const SIDE = 6;
       async function chainAround(open) {
@@ -2684,51 +2766,62 @@
         }
         return cells;
       }
-      function chainView(cells) {
-        return `<nav class="chain" id="chain" aria-label="The chain around this block"><ol>${cells
+      const chainCells = (cells) =>
+        cells
           .map(
             (c) => `${c.kind === "next" ? `<li class="nowline" aria-hidden="true"></li>` : ""}<li class="cell ${c.kind}${c.on ? " on" : ""}" data-p="${c.p}">
               <a href="${c.href}"${c.on ? ` aria-current="page"` : ""} aria-label="${c.kind === "mined" ? `Block ${int(c.p)}` : c.kind === "next" ? "The block forming now" : `The ${nth(c.i + 1)} block to come`}">
                 <span class="ch">${int(c.p)}</span><span class="box"></span><span class="cf">${rateU(c.fee)}</span><span class="cm">median</span><span class="cw">${c.when}</span>
               </a></li>`,
           )
-          .join("")}</ol></nav>`;
+          .join("");
+      /** Draws a view under the chain. Drawn once more, the view keeps the chain on screen: where it was swiped to, under a finger too. */
+      function viewUnderChain(cells, html) {
+        const view = $("view");
+        if ($("chain") && (state.view.done || state.view.over)) while (view.lastChild !== $("chain")) view.lastChild.remove();
+        else {
+          view.innerHTML = `<nav class="chain" id="chain" aria-label="The chain around this block"><ol></ol></nav>`;
+          const ol = $("chain").firstElementChild;
+          let width = 0;
+          ol.addEventListener("scroll", () => placeNotch(ol), { passive: true });
+          new ResizeObserver(() => {
+            const on = ol.querySelector(".on");
+            // (New, or a phone turned. Unscrollable for that moment: an iPhone's strip still gliding would glide on from there.)
+            if (on && ol.clientWidth !== width) {
+              ol.style.overflowX = "hidden";
+              ol.scrollLeft = on.offsetLeft - (ol.clientWidth - on.offsetWidth) / 2;
+              ol.style.overflowX = "";
+            }
+            width = ol.clientWidth;
+            placeNotch(ol);
+          }).observe(ol);
+        }
+        $("chain").insertAdjacentHTML("afterend", html);
+        drawChain(cells);
       }
-      function chainState() {
-        const nav = $("chain");
-        const focused = document.activeElement?.closest?.("#chain .cell")?.dataset.p;
-        return {
-          scroll: nav ? nav.querySelector("ol").scrollLeft : null,
-          drawn: new Map([...(nav?.querySelectorAll(".cell.mined") ?? [])].map((li) => [li.dataset.p, li.querySelector("canvas")])),
-          refocus: () => focused && $("chain")?.querySelector(`[data-p="${focused}"] a`)?.focus({ preventScroll: true }),
-        };
-      }
-      function paintChain(cells, keep = null, drawn = new Map()) {
-        const ol = $("chain")?.querySelector("ol");
-        if (!ol) return;
+      function drawChain(cells) {
+        const ol = $("chain").firstElementChild;
+        // (Drawn over, a view may have other colours: light or dark.)
+        const drawn = new Map(state.view.over ? [] : [...ol.querySelectorAll(".cell.mined")].map((li) => [li.dataset.p, li.querySelector("canvas")]));
+        redraw(ol, Object.assign(document.createElement("ol"), { innerHTML: chainCells(cells) }));
         for (const c of cells) {
           const box = ol.querySelector(`[data-p="${c.p}"] .box`);
-          box.append(c.kind === "mined" ? (drawn.get(String(c.p)) ?? square(c.b, 56, "")) : c.kind === "next" ? formingSquare(56) : bandsOf(state.projected[c.i], 56));
+          box.append(c.kind === "mined" ? (drawn.get(String(c.p)) ?? square(c.b, 56)) : c.kind === "next" ? formingSquare(56) : bandsOf(state.projected[c.i], 56));
         }
+        placeNotch(ol);
+      }
+      function placeNotch(ol) {
         const on = ol.querySelector(".on");
-        if (!on) return;
-        if (keep !== null) ol.scrollLeft = keep;
-        else if (ol.scrollWidth > ol.clientWidth) ol.scrollLeft = on.offsetLeft - (ol.clientWidth - on.offsetWidth) / 2;
-        const nav = ol.parentElement;
-        const place = () => {
-          const x = on.offsetLeft - ol.scrollLeft + on.offsetWidth / 2;
-          nav.style.setProperty("--at", `${x}px`);
-          nav.style.setProperty("--notch", x > 0 && x < nav.clientWidth ? 1 : 0);
-        };
-        ol.addEventListener("scroll", place, { passive: true });
-        place();
+        const x = on ? on.offsetLeft - ol.scrollLeft + on.offsetWidth / 2 : 0;
+        const { style, clientWidth } = ol.parentElement;
+        style.setProperty("--at", `${x}px`);
+        style.setProperty("--notch", x > 0 && x < clientWidth ? 1 : 0);
       }
       function formingSquare(size) {
         if (!state.next || !showsNext()) return bandsOf(state.projected[0], size);
-        const c = document.createElement("canvas");
-        c.width = c.height = Math.round(size * Math.max(2, devicePixelRatio));
-        if (state.next.txs.length) paintTxs(c, state.next.txs);
-        return c;
+        const box = small(size);
+        paintBlock(box, state.next.txs);
+        return box;
       }
 
       function placeCard(card, cx, top, bottom) {
@@ -2740,113 +2833,73 @@
 
       // A canvas takes no var().
       const painted = (color) => color.replace(/var\((.+)\)/, (_, name) => getComputedStyle(document.documentElement).getPropertyValue(name));
-      const MINER = () => painted("var(--miner)");
+      const paidColor = (t) => (t.coinbase ? painted("var(--miner)") : feeColor(t.rate));
       const map = (() => {
         let canvas;
-        let txs = [];
+        let asked = null; // the transactions last asked for: laying them can take the page several turns
+        let done;
+        let txs = []; // those shown, and their tiles
+        let tiles = null;
+        let kept = null; // their tiles from before the view was drawn again
         let colors = [];
-        let colorOf = (t) => feeColor(t.rate);
+        let colorOf = paidColor;
         let describe = null;
-        let capacity = 1e6;
         let onOpen = null;
-        let glowing = false;
         let lit = -1;
-        let layout = null; // { S, D, gap, rects, hit }: rectangles in device pixels; hit by CSS pixel
-        let fitted = null;
+        let fresh = []; // those that came just now
+        // The tiles as they are, painted once: a frame only adds what glows. (Two that take turns: a phone holds few this large.)
+        let picture = document.createElement("canvas");
+        let spare = document.createElement("canvas");
+        let before = null; // the picture this one comes up through
+        let since = 0;
+        let frame = 0;
         const GLOW = 2400;
+        const FADE = 300;
+        const still = matchMedia("(prefers-reduced-motion: reduce)");
 
-        function lay() {
-          const S = Math.round(canvas.clientWidth);
-          if (!S) return null;
-          const Q = Math.max(2, Math.round(devicePixelRatio));
-          const D = S * Q;
-          const gap = Q >= 3 ? 2 : Q;
-          const ceiling = Math.sqrt((D * D) / capacity);
-          const at = (k) => packAt(txs, D, k, gap + 2);
-          const fits = (t) => t.packed.top <= D;
-          const done = (best) => {
-            fitted = { D, k: best.k };
-            return finish(S, Q, D, gap, best);
-          };
-          if (fitted?.D === D && fitted.k <= ceiling) {
-            let best = at(fitted.k);
-            for (let i = 0; i < 6 && !fits(best); i++) best = at(best.k * 0.993);
-            if (fits(best))
-              for (let i = 0; i < 3; i++) {
-                const up = at(best.k * 1.007);
-                if (!fits(up)) return done(best);
-                best = up;
-              }
-          }
-          let hi = ceiling;
-          let best = at(hi);
-          if (!fits(best)) {
-            let lo = hi;
-            while (!fits(best)) (hi = lo), (lo *= 0.85), (best = at(lo));
-            for (let i = 0; i < 6; i++) {
-              const tried = at((lo + hi) / 2);
-              if (fits(tried)) (lo = tried.k), (best = tried);
-              else hi = tried.k;
-            }
-          }
-          return done(best);
+        function paint() {
+          const D = Math.round(canvas.getBoundingClientRect().width * devicePixelRatio);
+          if (!tiles || !D) return;
+          if (picture.width !== D) picture.width = picture.height = D;
+          paintTiles(picture.getContext("2d", { alpha: false }), tiles, colors);
+          draw();
         }
-        function finish(S, Q, D, gap, best) {
-          const rects = placed(txs, D, capacity, best);
-          const hit = new Int32Array(S * S).fill(-1);
-          for (let i = 0; i < txs.length; i++) {
-            const x0 = Math.floor(rects.x[i] / Q);
-            const x1 = Math.min(S, Math.ceil((rects.x[i] + rects.w[i]) / Q));
-            const y0 = Math.max(0, Math.floor(rects.y[i] / Q));
-            const y1 = Math.min(S, Math.ceil((rects.y[i] + rects.h[i]) / Q));
-            for (let y = y0; y < y1; y++) hit.fill(i, y * S + x0, y * S + x1);
-          }
-          return { S, D, gap, rects, hit };
-        }
+        /** Shows the picture, and the next frame while something in it moves. */
         function draw() {
-          if (!canvas?.isConnected) return false;
-          const S = Math.round(canvas.clientWidth);
-          if (!layout || layout.S !== S || layout.D !== S * Math.max(2, Math.round(devicePixelRatio))) layout = lay();
-          if (!layout) return false;
-          const { D, gap, rects } = layout;
-          if (canvas.width !== D || canvas.height !== D) canvas.width = canvas.height = D;
+          cancelAnimationFrame(frame);
+          if (!canvas?.isConnected || !tiles) return;
+          const D = picture.width;
+          if (canvas.width !== D) canvas.width = canvas.height = D;
           const ctx = canvas.getContext("2d");
-          ctx.clearRect(0, 0, D, D);
           const now = performance.now();
-          let fresh = false;
-          for (let i = 0; i < txs.length; i++) {
-            const w = rects.w[i] - gap;
-            const h = rects.h[i] - gap;
-            ctx.globalAlpha = 1;
-            ctx.fillStyle = colors[i];
-            ctx.fillRect(rects.x[i], rects.y[i], w, h);
-            const age = txs[i].born ? now - txs[i].born : GLOW;
-            if (age < GLOW) fresh = true;
-            const l = i === lit ? 0.6 : age < GLOW ? 1 - age / GLOW : 0;
-            if (l > 0) {
-              ctx.globalAlpha = l;
-              ctx.fillStyle = "#fff";
-              ctx.fillRect(rects.x[i], rects.y[i], w, h);
-            }
+          const come = before ? Math.min(1, Math.max(0, now - since) / FADE) : 1;
+          if (come < 1) ctx.drawImage(before, 0, 0, D, D);
+          else before = null;
+          ctx.globalAlpha = come;
+          ctx.drawImage(picture, 0, 0);
+          ctx.fillStyle = "#fff";
+          let glows = false;
+          for (const i of fresh) {
+            const left = 1 - (now - txs[i].born) / GLOW;
+            if (left <= 0) continue;
+            glows = true;
+            ctx.globalAlpha = come * left;
+            ctx.fillRect(...tileOf(tiles, i, D));
+          }
+          if (lit >= 0) {
+            ctx.globalAlpha = 0.6;
+            ctx.fillRect(...tileOf(tiles, lit, D));
           }
           ctx.globalAlpha = 1;
-          return fresh;
+          if (before || glows) frame = requestAnimationFrame(draw);
         }
-        function glow() {
-          if (glowing) return;
-          glowing = true;
-          const step = () => (draw() ? requestAnimationFrame(step) : (glowing = false));
-          requestAnimationFrame(step);
-        }
-        /** The square under the pointer: -1 for none there, OFF past the map's edge (a finger's events go on out there). */
-        const OFF = -2;
+        /** The transaction under the pointer: -1 where the block is empty, and past its edge (a finger's events go on out there). */
         function at(e) {
-          if (!layout) return OFF;
+          if (!tiles) return -1;
           const r = canvas.getBoundingClientRect();
-          const x = Math.floor(((e.clientX - r.left) / r.width) * layout.S);
-          const y = Math.floor(((e.clientY - r.top) / r.height) * layout.S);
-          if (x < 0 || y < 0 || x >= layout.S || y >= layout.S) return OFF;
-          return layout.hit[y * layout.S + x];
+          const x = (e.clientX - r.left) / r.width;
+          const y = 1 - (e.clientY - r.top) / r.height;
+          return txs.findIndex((_, i) => x >= tiles.x[tiles.left[i]] && x < tiles.x[tiles.right[i]] && y > tiles.y[tiles.bottom[i]] && y <= tiles.y[tiles.top[i]]);
         }
         const card = $("card");
         const light = (i) => {
@@ -2860,9 +2913,7 @@
         }
         function hover(e) {
           const i = at(e);
-          if (i === OFF) return leave();
-          // Between squares the card stays on the last one, so it doesn't blink as the pointer crosses a gap.
-          if (i < 0) return;
+          if (i < 0) return leave();
           light(i);
           const t = txs[i];
           card.innerHTML = t.coinbase
@@ -2872,13 +2923,31 @@
               }`;
           placeCard(card, e.clientX, e.clientY - 4, e.clientY + 16);
         }
-        const recolor = () => (colors = txs.map((t, i) => (t.coinbase ? MINER() : colorOf(t, i))));
+        const recolor = () => (colors = txs.map((t, i) => (t.coinbase ? paidColor(t) : colorOf(t, i))));
+        /** Those already there keep their neighbours, so a block that forms changes only where it does. */
+        async function lay(list) {
+          const sizes = shares(list);
+          const were = tiles && new Map(txs.map((t, i) => [t.txid, i]));
+          const laid = (list === txs && kept) || (were && (await followTiles(tiles, Int32Array.from(list, (t) => were.get(t.txid) ?? -1), sizes))) || (await layTiles(sizes));
+          if (list !== asked) return; // (others were asked for meanwhile, or another view)
+          since = performance.now();
+          before = tiles && !still.matches ? picture : null;
+          [picture, spare] = [spare, picture];
+          tiles = laid;
+          kept = null;
+          txs = list;
+          lit = -1;
+          fresh = still.matches ? [] : list.flatMap((t, i) => (t.born && since - t.born < GLOW ? i : []));
+          recolor();
+          paint();
+        }
         return {
           mount(el, open) {
             canvas = el;
             onOpen = open;
-            layout = null;
-            colorOf = (t) => feeColor(t.rate);
+            kept = tiles ?? kept;
+            asked = tiles = before = null;
+            colorOf = paidColor;
             describe = null;
             canvas.addEventListener("pointermove", hover);
             canvas.addEventListener("pointerleave", leave);
@@ -2886,21 +2955,18 @@
               const i = at(e);
               if (i >= 0) onOpen(i, txs[i]);
             });
-            new ResizeObserver(() => draw()).observe(canvas);
+            new ResizeObserver(() => picture.width !== Math.round(canvas.getBoundingClientRect().width * devicePixelRatio) && paint()).observe(canvas);
           },
-          set(list, size = 1e6) {
-            txs = list;
-            lit = -1;
-            capacity = Math.max(size, list.reduce((s, t) => s + t.vsize, 0));
-            layout = null;
-            recolor();
-            draw() && glow();
+          /** Its transactions, shown once they're laid. */
+          set(list) {
+            if (list !== asked) done = lay((asked = list));
+            return done;
           },
           lens(color, say = null) {
             colorOf = color;
             describe = say;
             recolor();
-            draw();
+            paint();
           },
         };
       })();
@@ -2946,10 +3012,10 @@
         `<button class="pill" type="button" data-copy="${esc(text)}" title="Copy ${esc(text)}"><span>${esc(label)}</span>${ICON.copy}</button>`;
 
       const neighbours = (h) => `<span class="steps"><button class="step" type="button" data-go="${h - 1}" ${h === 0 ? "disabled" : ""} aria-label="The block before">${ICON.prev}</button><button class="step" type="button" data-go="${h + 1}" ${h >= state.tip ? "disabled" : ""} aria-label="The block after">${ICON.next}</button></span>`;
-      const lensSwitch = `<div class="lens" id="lens" role="group" aria-label="Colour the map by"><button type="button" data-lens="fee" aria-pressed="true">Fee rate</button><button type="button" data-lens="kind" aria-pressed="false">Kind</button></div>`;
+      const lensSwitch = () => `<div class="lens" id="lens" role="group" aria-label="Colour the map by"><button type="button" data-lens="fee" aria-pressed="${!byKind}">Fee rate</button><button type="button" data-lens="kind" aria-pressed="${byKind}">Kind</button></div>`;
       const wide = (html) => html.replace("<div>", `<div class="wide">`);
 
-      async function viewQueued(n, again = false) {
+      async function viewQueued(n) {
         await ready;
         const b = state.projected[n];
         if (!b && !state.mempool) throw new Error("The blocks to come weren't read");
@@ -2957,9 +3023,9 @@
         const v = state.view;
         const chain = await chainAround({ kind: "ahead", i: n });
         if (state.view !== v) return;
-        const was = again ? chainState() : null;
-        $("view").innerHTML = `${chainView(chain)}
-          <div class="focus ahead">
+        viewUnderChain(
+          chain,
+          `<div class="focus ahead">
             <div class="lead">
                             <h2 class="lead-title">The ${nth(n + 1)} block to come</h2>
               <p class="lead-lede">In about ${span((n + 1) * 600)}, if the mempool stays as it is.</p>
@@ -2972,9 +3038,8 @@
             </div>
             <figure class="mapbox"><span class="bands" id="bands"></span>
               <figcaption class="caption"><span>Its fee rates, the cheapest at the top, as tall as it's full</span>${scaleKey()}</figcaption></figure>
-          </div>`;
-        paintChain(chain, was?.scroll ?? null);
-        was?.refocus();
+          </div>`,
+        );
         // Its card draws each of its transactions, as the home's does the forming block's: its bands are one colour when
         // the fees in it are within a few hundredths, as they are past the first block whenever the queue is cheap. (The
         // last, holding more than a block, has no transactions served: its bands.)
@@ -2982,9 +3047,11 @@
           $("bands").append(bandsOf(b, 640));
           return;
         }
-        const canvas = Object.assign(document.createElement("canvas"), { width: 1260, height: 1260 });
-        $("bands").append(canvas);
-        v.landing = get(`/mempool-blocks/${n}`).then((q) => paintTxs(canvas, q.transactions.map(slim)));
+        v.landing = get(`/mempool-blocks/${n}`).then((q) => {
+          const whole = blank(1260);
+          $("bands").append(whole);
+          return paintBlock(whole, q.transactions.map(slim), 0);
+        });
         v.landing.catch(() => {});
       }
 
@@ -2998,12 +3065,11 @@
           history.replaceState(history.state, "", url.block(h) + location.hash);
           nameView(v);
         }
-        const [[profit], [loss], [destroyed], [cdd], [sv2], price, chain] = await Promise.all([
+        const [[profit], [loss], [destroyed], [cdd], price, chain] = await Promise.all([
           series("realized_profit", "height", h, h + 1),
           series("realized_loss", "height", h, h + 1),
           series("value_destroyed", "height", h, h + 1),
           series("coindays_destroyed", "height", h, h + 1),
-          series("stratum_v2_tagged_block_count", "height", h, h + 1),
           priceAt(h),
           chainAround({ kind: "mined", h }),
         ]);
@@ -3011,12 +3077,14 @@
         const x = b.extras;
         const lone = b.tx_count === 1;
         const realized = profit - loss;
-        $("view").innerHTML = `${chainView(chain)}
-          <div class="focus">
+        viewUnderChain(
+          chain,
+          `<div class="focus">
             <div class="lead">
-              <p class="lead-kicker">${sv2 ? `<span class="chip" title="Its coinbase tag says Sv2/: the pool's own word">Tagged Stratum V2</span>` : ""}${copyPill(b.id)}</p>
+              <p class="lead-kicker">${copyPill(b.id)}</p>
               <div class="lead-head"><h2 class="lead-title">Block ${int(h)}</h2>${neighbours(h)}</div>
               <p class="lead-lede">Mined by <b>${poolMark(x.pool?.slug)}${poolName(x.pool)}</b> at ${clockTime(b.timestamp)} on ${day(b.timestamp)}, <span data-ago="${b.timestamp}">${ago(b.timestamp)}</span>. ${plural(state.tip - h + 1, "confirmation")}.</p>
+              ${tagsBlock(b.id, { how: [x.sv2 && BLOCK.stratumV2, x.coinbaseBip54 && BLOCK.bip54].filter(Boolean) })}
               <p class="lead-note">${
                 lone
                   ? "The coinbase alone: no transaction paid to get in."
@@ -3036,12 +3104,12 @@
                 ${fig("Price", price ? dollars(price) : "—", price ? "read from its own payments" : "none read this early")}
               </dl>
             </div>
-            <figure class="mapbox"><canvas id="map" role="img" aria-label="The block's transactions, each a square as large as its size, coloured by its fee rate or its kind"></canvas>
-              <figcaption class="caption">${lone ? "" : lensSwitch}<span id="legend">${scaleKey()}</span></figcaption></figure>
+            <figure class="mapbox"><canvas id="map" role="img" aria-label="The block's transactions, each a tile as large as its size, coloured by its fee rate or its kind"></canvas>
+              <figcaption class="caption">${lone ? "" : lensSwitch()}<span id="legend">${scaleKey()}</span></figcaption></figure>
           </div>
-          ${lone ? "" : `<section class="lower"><div class="sechead"><h2>Inside</h2><p>by share of its space</p></div><div class="kinds" id="kinds">${`<div class="kind"><i></i><span>&nbsp;</span><b></b><em></em></div>`.repeat(5)}</div></section>`}`;
+          ${lone ? "" : `<section class="lower"><div class="sechead"><h2>Inside</h2><p>by share of its space</p></div><div class="kinds" id="kinds">${`<div class="kind"><i></i><span>&nbsp;</span><b></b><em></em></div>`.repeat(5)}</div></section>`}`,
+        );
         // The switch answers from the first paint: the map takes its choice once the block's kinds are in.
-        let byKind = false;
         let paint = () => {};
         if (!lone)
           $("lens").onclick = (e) => {
@@ -3051,16 +3119,14 @@
             byKind = button.dataset.lens === "kind";
             paint();
           };
-        paintChain(chain);
         const { start, txs } = await txsOf(b);
         if (state.view !== v) return;
         map.mount($("map"), async (i) => {
           const txid = await get(`/tx-index/${start + i}`);
           if (state.view === v) go(url.tx(txid));
         });
-        map.set(txs, 1e6);
-        if (lone) return;
-        const kinds = await kindsOf(b);
+        if (lone) return map.set(txs);
+        const [kinds] = await Promise.all([kindsOf(b), map.set(txs)]);
         if (state.view !== v) return;
         const space = [...KINDS.map(() => 0), 0];
         const count = [...KINDS.map(() => 0), 0];
@@ -3108,7 +3174,7 @@
       // A waiting transaction's inputs have no index yet: each spent transaction's status is asked, for its first 60.
       const BIRTHS = 60;
 
-      async function readTx(tx) {
+      async function readTx(tx, tied) {
         const txid = tx.txid;
         const confirmed = tx.status.confirmed;
         const height = tx.status.block_height;
@@ -3135,7 +3201,7 @@
         const [outspends, spendPrice, cpfp, versions, seen, tip, blocks, births] = await Promise.all([
           get(`/tx/${txid}/outspends`),
           confirmed ? priceAt(height) : ready.then(() => state.price ?? get("/oracle/price").then(Number)),
-          coinbase ? null : get(`/v1/cpfp/${txid}`).catch(() => null),
+          tied,
           versionsOf(txid).catch(() => null),
           confirmed ? 0 : get(`/v1/transaction-times?txId[]=${txid}`).then(([s]) => s, () => 0),
           tipRead,
@@ -3445,11 +3511,12 @@
                   `<span class="vc">value created ${usd(k.created)}</span><span class="vd">value destroyed ${usd(k.destroyed)}${k.pricedAll ? "" : `, of its first ${BIRTHS} coins`}</span>`,
                 ));
         return `<div class="lead">
-            <p class="lead-kicker">${W ? `<span class="chip">Waiting</span>` : ""}${copyPill(k.txid)}<a class="chip" id="post-quantum" href="/exposed/post-quantum/" hidden>Post-quantum</a></p>
+            <p class="lead-kicker">${W ? `<span class="chip">Waiting</span>` : ""}${copyPill(k.txid)}</p>
             <h2 class="lead-title">${k.title}</h2>
             <p class="lead-lede">${k.lede}</p>
             ${state.alike.has(k.txid) ? alikeNote(state.alike.get(k.txid), "the address you came from") : ""}
             ${k.low ? `<p class="lead-act"><b>${bump} more, and it's ${LIKELY}.</b>Its sender can raise the fee, or its receiver can spend it with a fee that covers both.</p>` : ""}
+            ${k.tags ? tagsBlock(k.txid, k.tags) : ""}
             ${W ? `<p class="lead-note">Not final until it's in a block: ${k.signals ? "it signals that its sender may replace it" : "its sender can still replace it"}.</p>` : `<p class="lead-note${k.say ? "" : " held"}">${k.say}</p>`}
             <dl class="lead-figs">
               ${fig("Moved", btcU(k.value), k.state === "replaced" ? "" : k.valueUsd !== null ? usd(k.valueUsd) : k.coins)}
@@ -3494,7 +3561,7 @@
       }
       function paintTimeline(rows) {
         const blocks = new Map(rows.flatMap((r) => (r.b ? [r.b] : (r.blocks ?? []))).map((b) => [b.height, b]));
-        for (const el of document.querySelectorAll(".tt-rows [data-block]")) el.append(square(blocks.get(+el.dataset.block), el.classList.contains("tsq") ? 32 : 18, ""));
+        for (const el of document.querySelectorAll(".tt-rows [data-block]")) el.append(square(blocks.get(+el.dataset.block), el.classList.contains("tsq") ? 32 : 18));
         for (const el of document.querySelectorAll(".tt-rows [data-slot]")) el.append(bandsOf(state.projected[+el.dataset.slot], el.classList.contains("tsq") ? 32 : 18));
       }
       function coinsOf(t) {
@@ -3534,28 +3601,49 @@
         // (What a new block changed is drawn once, with the block.)
         if ((await get("/blocks/tip/hash")) === state.tipHash && state.view === v) await render(true);
       });
+      // Taken with the payments it's tied to at a better rate than its own, one of them helps it; at a worse one, it helps
+      // one: by at least a satoshi, and the price of a virtual byte, as the server counts it once they're mined.
+      const nearby = ({ tx, cpfp }) => {
+        const rate = cpfp?.effectiveFeePerVsize ?? 0;
+        // (The server's rates count a payment with many signatures to check as larger, as Bitcoin Core does.)
+        const more = rate ? rate * Math.max(tx.weight / 4, 5 * tx.sigops) - tx.fee : 0;
+        // (Less a hair, under any real difference: the rate is rounded, so one that is over by exactly that can come out just below.)
+        const least = Math.max(1, rate) - 1e-7;
+        return { is_cpfp_parent: more >= least, is_cpfp_child: -more >= least };
+      };
       async function viewTx(txid) {
         const v = state.view;
+        // (Asked beside it, so that the first drawing has it more often than not. It never waits for it.)
+        let cpfp = null;
+        const tied = get(`/v1/cpfp/${txid}`).then((read) => (cpfp = read), () => null);
         const tx = await get(`/tx/${txid}`).catch((e) => (e.status === 404 ? null : Promise.reject(e)));
-        // Never waited for: the tag's place, after the id, moves nothing. The series has no value for a waiting one.
-        const postQuantum = tx?.status.confirmed && series("has_post_quantum_script", "tx_index", tx.index, tx.index + 1).catch(() => null);
-        const tag = async () => (await postQuantum)?.[0] && state.view === v && $("post-quantum")?.removeAttribute("hidden");
+        // Its tags are told from the payment itself. The few that only the server can tell, of a mined one, are never waited
+        // for: rare, they join the others when they're here.
+        let rare = {};
+        const tagsNow = (t) => tagsOf(tx, { ...nearby(t), ...rare });
+        const readRare = async () => {
+          const rows = await get(`/series/bulk?series=${SERIES.join(",")}&index=tx_index&start=${tx.index}&end=${tx.index + 1}`);
+          rare = Object.fromEntries(SERIES.map((id, i) => [id, rows[i].data[0]]));
+          if (v.facts && state.view === v && Object.values(rare).some(Boolean)) keepingTag(() => ($("view").querySelector(".tags").outerHTML = tagsBlock(tx.txid, tagsNow(state.flow))));
+        };
+        if (tx?.status.confirmed) readRare().catch((e) => console.error("its rarest tags, which only the server can tell:", e));
         // A confirmed one answers at once, never over its failure or its shown page; a waiting one needs the reads.
         const sketch = () => {
           if (state.view !== v || v.done || !tx.status.confirmed || $("view").querySelector(`.focus [data-copy="${tx.txid}"]`)) return;
-          const k = factsOf(txFacts(tx));
+          const t = txFacts(tx, { cpfp });
+          const k = { ...factsOf(t), tags: tagsNow(t) };
           $("view").innerHTML = `<div class="focus sketch ${k.state}">${answerOf(k)}</div>`;
-          tag();
           v.painted();
         };
-        const [t] = tx ? await Promise.all([readTx(tx), tipKnown.then(sketch)]) : [null];
+        const [t] = tx ? await Promise.all([readTx(tx, tied), tipKnown.then(sketch)]) : [null];
         const k = t ? factsOf(t) : await ready.then(() => replacedOf(txid));
         if (!k) throw Object.assign(new Error("Not found"), { status: 404 });
         const moments = await momentsOf(k);
         if (state.view !== v) return;
+        // (Told last, so that a rare one that came during the reads above is among them.)
+        if (t) k.tags = tagsNow(t);
         v.facts = k;
-        $("view").innerHTML = `<div class="focus ${k.state}">${answerOf(k)}<ol class="tt-rows" aria-label="Its life, moment by moment">${timelineOf(moments)}</ol></div>${t ? coinsOf(t) : ""}`;
-        tag();
+        keepingTag(() => ($("view").innerHTML = `<div class="focus ${k.state}">${answerOf(k)}<ol class="tt-rows" aria-label="Its life, moment by moment">${timelineOf(moments)}</ol></div>${t ? coinsOf(t) : ""}`));
         paintTimeline(moments);
         if (!t) return;
         state.flow = t;
@@ -3907,7 +3995,7 @@
         refresh &&= was.done;
         if (refresh) v.over = was;
         state.again = false;
-        const drawn = $("view").firstElementChild;
+        const drawn = $("view").lastElementChild;
         if (!refresh && (v.kind !== "tx" || (was?.kind !== "address" && was?.txid !== v.txid))) state.alike = new Map();
         const slow = refresh || setTimeout(() => state.view === v && $("view").classList.add("busy"), 250);
         v.painted = () => {
@@ -3928,7 +4016,7 @@
           v.failed = true;
           state.again = !isNowhere(e);
           if (!refresh || !state.again) fail(e);
-          else if ($("view").firstElementChild === drawn) state.view = was;
+          else if ($("view").lastElementChild === drawn) state.view = was;
         } finally {
           v.done = true;
           v.over = null;
@@ -4067,12 +4155,13 @@
         drawForming();
       }, 15000);
       new ResizeObserver(() => drawFlow()).observe(document.documentElement);
+      addEventListener("resize", drawWeek);
 
       const narrowBar = matchMedia("(width < 720px)");
       const placeholder = () => ($("find").q.placeholder = narrowBar.matches ? "Height, txid or address" : "Search a block, transaction or address");
       narrowBar.addEventListener("change", placeholder);
       placeholder();
-      lightScheme.addEventListener("change", () => (thumbs.clear(), render(true)));
+      lightScheme.addEventListener("change", () => render(true));
 
       const tipKnown = readTip().catch(() => {});
       const ready = Promise.allSettled([tipKnown, readProjected(), readPrice()]);
@@ -4095,7 +4184,7 @@
         // (Beside the text the forming block's map is part of the first screen. On a phone it lies below: not waited for, 0.6 s on a slow line.)
         if (Number($("map")?.getBoundingClientRect().top) < innerHeight / 2) await v.mapped;
         /** @type {any} */ (window).bitviewLaunch?.ready();
-        await Promise.all([difficulty, v.landing, ...thumbs.values()]);
+        await Promise.all([difficulty, v.landing, ...unread]);
         requestAnimationFrame(() => document.documentElement.removeAttribute("data-drawing"));
       })().catch((error) => {
         console.warn(error);
