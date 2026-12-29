@@ -1161,6 +1161,7 @@
         position: relative;
         margin: 28px 0 0;
         border-bottom: 1px solid var(--line);
+        overflow-x: clip; /* (its notch goes out of view with the block it's under) */
         ol {
           display: flex;
           justify-content: space-between;
@@ -2781,6 +2782,7 @@
           refocus: () => focused && $("chain")?.querySelector(`[data-p="${focused}"] a`)?.focus({ preventScroll: true }),
         };
       }
+      let chainWidth = 0; // as last drawn, by whichever strip was there
       function paintChain(cells, keep = null, drawn = new Map()) {
         const ol = $("chain")?.querySelector("ol");
         if (!ol) return;
@@ -2790,8 +2792,9 @@
         }
         const on = ol.querySelector(".on");
         if (!on) return;
+        const centre = () => (ol.scrollLeft = on.offsetLeft - (ol.clientWidth - on.offsetWidth) / 2);
         if (keep !== null) ol.scrollLeft = keep;
-        else if (ol.scrollWidth > ol.clientWidth) ol.scrollLeft = on.offsetLeft - (ol.clientWidth - on.offsetWidth) / 2;
+        else centre();
         const nav = ol.parentElement;
         const place = () => {
           const x = on.offsetLeft - ol.scrollLeft + on.offsetWidth / 2;
@@ -2799,7 +2802,12 @@
           nav.style.setProperty("--notch", x > 0 && x < nav.clientWidth ? 1 : 0);
         };
         ol.addEventListener("scroll", place, { passive: true });
-        place();
+        new ResizeObserver(() => {
+          if (!ol.isConnected) return;
+          if (ol.clientWidth !== chainWidth) centre(); // (a phone turned)
+          chainWidth = ol.clientWidth;
+          place();
+        }).observe(ol);
       }
       function formingSquare(size) {
         if (!state.next || !showsNext()) return bandsOf(state.projected[0], size);
@@ -4140,6 +4148,7 @@
         drawForming();
       }, 15000);
       new ResizeObserver(() => drawFlow()).observe(document.documentElement);
+      addEventListener("resize", drawWeek);
 
       const narrowBar = matchMedia("(width < 720px)");
       const placeholder = () => ($("find").q.placeholder = narrowBar.matches ? "Height, txid or address" : "Search a block, transaction or address");
