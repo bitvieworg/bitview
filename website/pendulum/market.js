@@ -163,8 +163,8 @@ export function medianOf(/** @type {Run[]} */ runs, /** @type {number} */ n) {
 }
 export const tenths = (/** @type {number} */ share) => Math.min(9, Math.max(1, Math.round(share * 10)));
 export const lengthWords = (/** @type {number} */ n, months = Math.round(n / 30.44)) => (n >= 30 ? `${months}\u00a0month${months === 1 ? "" : "s"}` : `${n}\u00a0day${n === 1 ? "" : "s"}`);
-/** Largest remainders, so the sides read as the sums of the cells they're shown beside. */
-function percents(/** @type {{ share: number }[]} */ of) {
+/** Largest remainders: whole percents that add up to 100, so the sides read as the sums of the cells they're shown beside. */
+export function percents(/** @type {{ share: number }[]} */ of) {
   const whole = of.map(({ share }) => Math.floor(share * 100));
   const rest = 100 - whole.reduce((sum, n) => sum + n, 0);
   for (const i of of.map((_, i) => i).sort((p, q) => (of[q].share * 100 - whole[q]) - (of[p].share * 100 - whole[p])).slice(0, rest)) whole[i]++;
