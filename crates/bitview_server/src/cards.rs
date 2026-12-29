@@ -258,7 +258,7 @@ impl Cards {
 /// `og:image` names, if it has one (`bitview_website::card`). Without the tip block's hash (`h=`, last in the query)
 /// it's a redirect there, asked again each second, as the tip moves; at the tip's, the card, held for good (a page's
 /// next block names another, and a block that replaces one at its height another still); at any other, a redirect to
-/// the tip's. While no card can be made, its app's release card.
+/// the tip's. While no card can be made, its app's release card. At a moved page's old address, a redirect to its card.
 async fn answer(State((query, cards)): State<(AsyncQuery, Arc<Cards>)>, uri: Uri) -> Response<Body> {
     let path = uri.path().strip_prefix(CARD_ROUTE).unwrap_or_default();
     let (own, tip_asked) = match uri.query() {
@@ -279,7 +279,11 @@ async fn answer(State((query, cards)): State<(AsyncQuery, Arc<Cards>)>, uri: Uri
         None => path.to_owned(),
     };
     let Some(card) = bitview_website::card(&address) else {
-        return Error::not_found("No page here has a card").into_response();
+        // A page that moved took its card along: a post shared before still asks for the old one.
+        return match bitview_website::moved(path, own).filter(|to| bitview_website::card(to).is_some()) {
+            Some(to) => redirect(&format!("{CARD_ROUTE}{to}"), CachePolicy::Revalidate),
+            None => Error::not_found("No page here has a card").into_response(),
+        };
     };
     let Some(tip) = query.sync(|query| query.tip_block()).map(|(_, hash)| hash.to_string()) else {
         return redirect(&card.stock, CachePolicy::NoStore);
