@@ -8,7 +8,7 @@ import { createChart, Marks } from "/modules/bitview-charts/index.js";
 import { Annotations } from "/modules/bitview-charts/annotations.js";
 import { monthDay } from "/modules/bitview-charts/dates.js";
 import { json } from "/assets/read.js";
-import { LINES, format, minus, parseValueOf, sinceNow, written } from "/blog/format.js";
+import { LINES, format, lessOf, minus, parseValueOf, sinceNow, written } from "/blog/format.js";
 
 // (Chart text in the body face, Literata at its text size.)
 const FONT = `500 12px Literata, Georgia, serif`;
@@ -19,21 +19,22 @@ const cache = new Map();
  * A served series by day from a day on (a date, or 0 for the chain's start), once each.
  * @param {string} id @param {string | number} from @returns {Promise<{ start: number, end: number, data: any[] }>}
  */
-const served = (id, from) => {
-  const path = `/api/series/${id}/day1?start=${from}`;
+const served = (id, from) => lessOf(id, (one) => {
+  const path = `/api/series/${one}/day1?start=${from}`;
   return cache.get(path) ?? cache.set(path, json(path)).get(path);
-};
+});
 
 /**
  * Series by day on one timeline from the calendar's first day, asked for from `from` on, NaN where a series has no
  * value, each point's day beside it. A series starts on its first point not zero: the days before it held nothing
  * because what it counts didn't exist yet (SegWit before activation), and a line at 0 there would draw a fact that isn't
  * one. So a series that opens on zero is asked for whole: only its history says whether that zero is such a day.
- * @param {string[]} ids @param {string | number} [from]
+ * `closed`: up to yesterday, for a sum by calendar day, whose last day is still running.
+ * @param {string[]} ids @param {string | number} [from] @param {boolean} [closed]
  */
-async function days(ids, from = 0) {
+async function days(ids, from = 0, closed = false) {
   const got = await Promise.all(ids.map((id) => served(id, from).then((s) => (s.data[0] ? s : served(id, 0)))));
-  const n = Math.max(...got.map((s) => s.end)), cols = /** @type {Record<string, Float64Array>} */ ({});
+  const n = Math.min(Math.max(...got.map((s) => s.end)), closed ? Math.floor((Date.now() - Date.UTC(2009, 0, 1)) / 864e5) : Infinity), cols = /** @type {Record<string, Float64Array>} */ ({});
   ids.forEach((id, k) => {
     const col = (cols[id] = Float64Array.from({ length: n }, (_, i) => got[k].data[i - got[k].start] ?? NaN));
     for (let i = 0; i < n && !col[i]; i++) col[i] = NaN;
@@ -115,7 +116,7 @@ async function drawing(work) {
 async function draw(figure, numbers, look) {
   const ids = (figure.dataset.series ?? "").split(" "), box = /** @type {HTMLElement} */ (figure.querySelector(".plot"));
   // (Canvas words and a note's room are measured as they're drawn, so their faces come first: the italic only for a note.)
-  const [{ dates, times, cols }] = await Promise.all([days(ids, figure.dataset.from), face(FONT), figure.dataset.note && face(`italic ${FONT}`)]);
+  const [{ dates, times, cols }] = await Promise.all([days(ids, figure.dataset.from, "closed" in figure.dataset), face(FONT), figure.dataset.note && face(`italic ${FONT}`)]);
   const from = Date.parse(figure.dataset.from ?? "") / 1000, first = Math.max(0, times.findIndex((t) => t >= from)), fmtName = figure.dataset.format ?? "", fmt = format(fmtName);
   const end = look.until ? dates.indexOf(look.until) + 1 : times.length, n = end - first;
   if (!end) throw new Error(`${figure.dataset.series}: no day ${look.until} to end on`);
@@ -132,6 +133,8 @@ async function draw(figure, numbers, look) {
   const names = (figure.dataset.names ?? "").split("|").filter(Boolean);
   // (The number on the chart: the one a mouse is over or the keyboard is on, else the one a click or tap holds.)
   let aimed = -1, held = -1, shown = -1;
+  // (The day a finger or a mouse reads on the chart itself, -1 none: each line says its value there.)
+  let read = -1;
   /** @type {ReturnType<typeof createChart> | undefined} */
   let c;
   /** @type {Marks[]} */
@@ -147,7 +150,10 @@ async function draw(figure, numbers, look) {
   const noted = figure.dataset.note ? drawn("data-note-day", figure.dataset.noteDay ?? "") : -1;
   // (Each line's last value is its tag on the axis, off the line, unit dropped as the axis drops it. The chart rests on
   // no dot; a number in the text lights its dot with its value only while it is shown.)
-  const place = () => marks.forEach((m, k) => m.set(shown < 0 || points[shown].k !== k ? [] : points[shown].at.map((at) => ({ at, position: /** @type {const} */ ("on"), color: color(LINES[k].line, box), size: 1.3, text: points[shown].el.textContent ?? "", priority: 2 }))));
+  const place = () => marks.forEach((m, k) => {
+    const [days, says] = read >= 0 ? [Number.isFinite(series[k][read]) ? [read] : [], fmt(series[k][read])] : shown >= 0 && points[shown].k === k ? [points[shown].at, points[shown].el.textContent ?? ""] : [[], ""];
+    m.set(days.map((at) => ({ at, position: /** @type {const} */ ("on"), color: color(LINES[k].line, box), size: 1.3, text: says, priority: 2 })));
+  });
   const show = () => {
     shown = aimed >= 0 ? aimed : held;
     // (Marks set ask for no frame, and holding may move no crosshair.)
@@ -174,7 +180,8 @@ async function draw(figure, numbers, look) {
     marks = ids.map((id, k) => {
       const line = pane.addLine({ values: series[k], color: color(LINES[k].line, box), width: 2, tag: true, format: (v) => fmt(v).replace(/\s?BTC$/, "") });
       lines.push(line);
-      const m = new Marks({ series: line, room: true });
+      // (No room asked for: a chart held or pointed at keeps its scale.)
+      const m = new Marks({ series: line, room: false });
       pane.add(m);
       return m;
     });
@@ -188,6 +195,10 @@ async function draw(figure, numbers, look) {
     if (words.length) new Annotations(pane).set(words);
     // (A press on the chart lets go of the number held.)
     c.onClick(release);
+    c.onCrosshair((index, _pane, _y, input) => {
+      const at = input && index >= 0 ? Math.min(index, n - 1) : -1;
+      if (at !== read) (read = at), place(), c?.invalidate();
+    });
   };
   redraws.push(redraw), redraw();
   points.forEach((p, j) => {
@@ -211,12 +222,12 @@ async function draw(figure, numbers, look) {
  * Since the post was written, for an element whose data-id and data-format name its series and format, and data-then
  * its value as the post wrote it: its live words (format.js's sinceNow), from its latest value, with its day when
  * that isn't the running day: not the series' last, or over for a full day (a stalled server's; one day's grace, as
- * a new day has no value before its first block). `from`: its lead chart's first day, so the two ask once.
- * @param {HTMLElement} el @param {string} [from]
+ * a new day has no value before its first block). `chart`: its lead chart's data, so the two ask once and end on one day.
+ * @param {HTMLElement} el @param {DOMStringMap} [chart]
  */
-async function since(el, from) {
+async function since(el, chart = {}) {
   const { id = "", format: fmt = "", then = "" } = el.dataset;
-  const { dates, cols } = await days([id], from), v = cols[id], last = v.findLastIndex(Number.isFinite);
+  const { dates, cols } = await days([id], chart.from, "closed" in chart), v = cols[id], last = v.findLastIndex(Number.isFinite);
   if (last < 0) throw new Error(`${id}: no value to say since written`);
   const running = last === dates.length - 1 && Date.now() - Date.parse(dates[last]) < 2 * 864e5;
   return sinceNow(fmt, Number(then), v[last], running ? "" : monthDay(dates[last]));
@@ -231,7 +242,7 @@ async function since(el, from) {
 async function live(root) {
   const line = /** @type {HTMLElement | null} */ (root.querySelector(".since")), now = line?.querySelector(".now");
   const lead = /** @type {HTMLElement | null} */ (root.querySelector("figure.chart"));
-  await Promise.all([charts(root, {}), line && since(line, lead?.dataset.from).then((html) => void (/** @type {Element} */ (now).innerHTML = html))]);
+  await Promise.all([charts(root, {}), line && since(line, lead?.dataset).then((html) => void (/** @type {Element} */ (now).innerHTML = html))]);
 }
 
 /** A post: its lead, then its body. */

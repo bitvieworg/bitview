@@ -51,13 +51,25 @@
 // Every post, on its page and on the index alike, opens on one lead (leadOf(), below): its title, its since line (its
 // figure, named, on its day, and what it is now), its short version, its lead chart.
 //
+// A post that tells no one number opens on a picture instead of a chart: no since line, no X panel, and its card is that
+// picture beside its title and the plain words of its <p class="card">. Any post may hold, besides charts:
+//
+//   <bitview-picture src="1.webp" alt="…"></bitview-picture>   a picture, its file in the post's folder (website/blog/<slug>/),
+//                                                 right before the <h2> of the part it opens. The post's first is a still of the film
+//                                                 its X post shows: once that is out (data-x), it has a play sign and opens it.
+//                                                 The film itself is never in the site, and nothing in the post needs it
+//   <bitview-apps></bitview-apps>                 the last of its part: every app on Home that had come by the post's day, its
+//                                                 picture, name and question, each a way in
+//   <p class="go"><a href="…">…</a></p>           the way in to what a part tells of; <ul class="key"> of links, each with its
+//                                                 style="--key:#ffc400", names a picture's colours
+//
 // In the post, <data value-of="id@YYYY-MM-DD" format="pct"> is a served series' value at a day, and
 // "id@YYYY-MM-DD..YYYY-MM-DD" its change between two days, "id@YYYY-MM-DD..YYYY-MM-DD~9" the median of its 9-day changes
 // ending on each day of that span (days closed before the post's); every day a post quotes, its own too, has closed; its
 // text must be the value as that format writes it (website/blog/format.js), or the run fails saying what it should
 // read. A number written without <data> is its day's, checked before its release, never again.
-// <bitview-chart series="id id…" from="YYYY-MM-DD" format="pct" label="…"> is a chart of served series (a daily
-// sum by its last 24 hours, id_sum_24h, so it never ends on a day just begun); its text is
+// <bitview-chart series="id id…" from="YYYY-MM-DD" format="pct" label="…"> is a chart of served series (a sum by calendar
+// day ends on the last whole one; "id-id" is one less another, in a value-of too); its text is
 // the claim the chart makes; its `names`, one a series split by "|", name each line at its end (a chart of two or more
 // lines has them, so no colour needs a key; the lead chart too, its first the figure's name in its since line). The lead
 // chart's claim writes its first series' value on the published day: the post's figure, the panel's headline and end
@@ -70,16 +82,17 @@
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { CHANGES, FORMATS, ID, ISO_DAY, LINES, changeOf, format, parseValueOf, sinceNow, written } from "../website/blog/format.js";
+import { CHANGES, FORMATS, ID, ISO_DAY, LINES, changeOf, format, lessOf, parseValueOf, sinceNow, written } from "../website/blog/format.js";
 import { dated, monthDay, monthName, monthYear } from "../modules/bitview-charts/dates.js";
 import { NUMBER, xText } from "./post-format.mjs";
 import { withBlocks } from "./page-blocks.mjs";
+import { APPS, POSTERS } from "./home-rows.mjs";
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..");
 const POSTS = join(REPO, "blog", "posts"), BLOG = join(REPO, "website", "blog");
 const ORIGIN = "https://bitview.space";
 /** The subdomains of bitview.space that are live; the site itself is the apex. */
-const BITVIEW_HOSTS = new Set(["mcp.bitview.space", "studio.bitview.space"]);
+const BITVIEW_HOSTS = new Set(["mcp.bitview.space", "stats.bitview.space", "studio.bitview.space"]);
 /** Whether a host is a copy of Bitview, not the site: a test host, this machine, a tailnet (its name or a 100.64.0.0/10 address) or the local network. A name's trailing dot is the same name; an address is only a dotted quad. @param {string} name */
 const isCopyHost = (name) => {
   const host = name.replace(/\.$/, "");
@@ -102,6 +115,8 @@ const SERVER = args.find((arg, i) => !arg.startsWith("--") && (onlyAt < 0 || i !
 const isDay = (date) => DAY_ID.test(date ?? "") && new Date(`${date}T00:00:00Z`).toJSON()?.slice(0, 10) === date;
 /** The attributes a <bitview-chart> takes (the lead's also `note`). */
 const CHART = ["series", "from", "format", "label", "names"];
+/** The attributes a <bitview-picture> takes. */
+const PICTURE = ["src", "alt"];
 /** A line's name, at most this many characters: it fits beside its line on the narrowest plot (362px, a 382px phone's). */
 const NAME = 28;
 /** The longest a post's X text (its title, a blank line, its summary) runs: before X folds it behind "Show more" (its link after it). */
@@ -219,13 +234,39 @@ for (const b of charts) {
 }
 
 /**
+ * A post's pictures, each with its size, and its walls of apps: where they stand, and that their files are there.
+ * @param {ElementRead[]} blocks the post's, in order @param {string} slug @param {(what: string) => void} wrong
+ */
+async function checkPictures(blocks, slug, wrong) {
+  for (const [i, b] of blocks.entries()) {
+    if (b.tag === "bitview-apps" && (b.attributeList.length || b.inner.trim() || (blocks[i + 1] && !["h2", "bitview-picture"].includes(blocks[i + 1].tag)))) wrong("<bitview-apps></bitview-apps> is written so, the last of its part");
+    if (b.tag !== "bitview-picture") continue;
+    const { src = "", alt } = b.attrs, picture = (/** @type {string} */ what) => wrong(`the picture ${src || "without a src"}: ${what}`);
+    if (b.attributeList.some(([name]) => !PICTURE.includes(name)) || b.inner.trim()) picture(`a picture takes ${PICTURE.join(", ")}, and nothing inside it`);
+    if (!alt?.trim()) picture(`it needs an alt="…", what it shows for who can't see it`);
+    if (blocks[i + 1]?.tag !== "h2") picture("it stands right before the <h2> of the part it opens");
+    if (!/^[a-z0-9-]+\.webp$/.test(src) || !existsSync(join(BLOG, slug, src))) picture(`no file website/blog/${slug}/${src || "NAME.webp"}`);
+    if (existsSync(join(BLOG, slug, src))) sizes.set(b, await new Bun.Image(readFileSync(join(BLOG, slug, src))).metadata());
+  }
+}
+/** Each picture's width and height. @type {Map<ElementRead, { width: number, height: number }>} */
+const sizes = new Map();
+
+/** The card of a post that opens on a picture: its words alone, plain, every number in them the post's. @param {ElementRead} card @param {ElementRead[]} others @param {(what: string) => void} wrong */
+function readWords(card, others, wrong) {
+  const line = plain(card.inner), wrote = new Set(numbers(others.map((b) => plain(b.whole)).join(" "))), unwritten = numbers(line).filter((n) => !wrote.has(n));
+  if (elements(card.inner, "*").list.length || !line || line.length > CARD) wrong(`its <p class="card"> is plain words, ${CARD} characters at most (it has ${line.length})`);
+  if (unwritten.length) wrong(`its card writes ${unwritten.join(", ")}, which its post doesn't`);
+}
+
+/**
  * What a card's value-of names: a series at a day ("id@day"), or its change over the days up to one ("id@day..day"); a
  * series less another's ("tx_count-block_count": the transactions that aren't a miner's reward).
- * @param {string} spec @returns {{ ids: string[], day: string, span: number } | null}
+ * @param {string} spec @returns {{ id: string, day: string, span: number } | null}
  */
 const cardValueOf = (spec) => {
-  const [, ids, from, to = from] = new RegExp(`^(${ID}(?:-${ID})?)@(${ISO_DAY})(?:\\.\\.(${ISO_DAY}))?$`).exec(spec) ?? [];
-  return isDay(from) && isDay(to) && from <= to ? { ids: ids.split("-"), day: to, span: (Date.parse(to) - Date.parse(from)) / 864e5 } : null;
+  const [, id, from, to = from] = new RegExp(`^(${ID})@(${ISO_DAY})(?:\\.\\.(${ISO_DAY}))?$`).exec(spec) ?? [];
+  return isDay(from) && isDay(to) && from <= to ? { id, day: to, span: (Date.parse(to) - Date.parse(from)) / 864e5 } : null;
 };
 /** How a card may say when a value was, read on `published`: its day, its month, a past year; or the days it's a sum over, or their last. @param {{ day: string, span: number }} value @param {string} published */
 const whenOf = ({ day, span }, published) => {
@@ -248,8 +289,8 @@ function readCard(card, others, published, wrong) {
   const [of, to] = values, { class: _, days: stretch = "", ...odd } = card.attrs;
   if (found.length !== 2 || found.some((d) => d.tag !== "data") || !card.inner.startsWith(figure.whole) || !of || !to || Object.keys(odd).length)
     return wrong(`its <p class="card"> is <data …>its figure</data>, what it is, and <data …>what it is held against</data> with its day; its pencils are the days between the two, or days="YYYY-MM-DD..YYYY-MM-DD"`), null;
-  const [id, day] = [of.ids.join("-"), of.day], both = [of.day, to.day].sort(), [from, end] = stretch ? stretch.split("..") : both;
-  if (to.ids.join("-") !== id || to.span !== of.span || against.attrs.format !== figure.attrs.format || to.day === day) return wrong(`its card holds ${figure.attrs["value-of"]} (${figure.attrs.format}) against ${against.attrs["value-of"]} (${against.attrs.format}): the same series, over as many days, on two days`), null;
+  const { id, day } = of, both = [of.day, to.day].sort(), [from, end] = stretch ? stretch.split("..") : both;
+  if (to.id !== id || to.span !== of.span || against.attrs.format !== figure.attrs.format || to.day === day) return wrong(`its card holds ${figure.attrs["value-of"]} (${figure.attrs.format}) against ${against.attrs["value-of"]} (${against.attrs.format}): the same series, over as many days, on two days`), null;
   if (!isDay(from) || !isDay(end) || from > both[0] || end < both[1] || end > published) return wrong(`its card's days="${stretch}" aren't a stretch up to ${published} with ${both.join(" and ")} in it`), null;
   const texts = found.map((d) => plain(d.inner)), at = card.inner.indexOf(against.whole, figure.whole.length), between = plain(card.inner.slice(figure.whole.length, at)), after = plain(card.inner.slice(at + against.whole.length));
   const line = plain(card.inner.slice(figure.whole.length)).replaceAll("'", "’"), words = others.map((b) => plain(b.whole)), sentences = words.flatMap(sentencesOf), quoted = others.flatMap((b) => elements(b.whole, "data").list);
@@ -266,19 +307,20 @@ function readCard(card, others, published, wrong) {
   const wrote = new Set(numbers([...words, ...sentences].join(" "))), unwritten = numbers(`${between} ${after}`).filter((n) => !wrote.has(n));
   if (unwritten.length) wrong(`its card writes ${unwritten.join(", ")}, which its post doesn't`);
   if (line.length > CARD) wrong(`its card's line is ${line.length} characters; the card has room for ${CARD}: "${line}"`);
-  return { figure: texts[0], against: texts[1], format: figure.attrs.format, line, when, published, ids: of.ids, span: of.span, day, to: to.day, from, end, row: /** @type {import("../website/assets/home/pencils/draw.js").Row} */ ({ pencils: [], days: [], red: 0, against: 0 }) };
+  return { figure: texts[0], against: texts[1], format: figure.attrs.format, line, when, published, id, span: of.span, day, to: to.day, from, end, row: /** @type {import("../website/assets/home/pencils/draw.js").Row} */ ({ pencils: [], days: [], red: 0, against: 0 }) };
 }
 
-/** A post's X post, the one its own words went out in. @param {string} id */
+/** A post's X post, the one its own words or its film went out in. (X goes by the id alone: one from another account opens too.) @param {string} id */
 const onX = (id) => `https://x.com/_bitview_/status/${id}`;
 /** Every number a text writes, as posts write one (post-format.mjs). @param {string} text */
 const numbers = (text) => [...text.matchAll(new RegExp(NUMBER, "g"))].map(([n]) => n);
 
 /**
- * A post, read from its file's <article>; null, with what's wrong said, when it can't be read as one.
+ * A post, read from its file's <article>; null, with what's wrong said, when it can't be read as one. One that opens on a
+ * picture has that as its `cover`, and neither a `lead` chart nor a `card` of pencils.
  * @param {string} file
  */
-function read(file) {
+async function read(file) {
   const path = `blog/posts/${file}`, source = readFileSync(join(REPO, path), "utf8"), slug = file.slice(0, -".html".length);
   const wrong = (/** @type {string} */ what) => problems.push(`${path}: ${what}`);
   if (source.includes("\uE000")) return wrong("it holds U+E000, the character the reader marks elements with"), null;
@@ -327,24 +369,29 @@ function read(file) {
   for (const d of dataElements)
     if (d.attributeList.map(([name]) => name).sort().join(" ") !== "format value-of" || TAG.test(d.inner)) wrong(`${d.whole}: a <data> is written <data value-of="…" format="…">its number</data>`);
   // (Its blocks, each a top-level element after the summary and any updates: the body, the lead chart first.)
-  const post = blocks.slice(list ? 5 : 4), lead = post[0], led = lead?.tag === "bitview-chart";
+  const post = blocks.slice(list ? 5 : 4), lead = post[0], led = lead?.tag === "bitview-chart", cover = lead?.tag === "bitview-picture" ? lead : null;
   // (The title and summary are its X post: whole above its link, and nothing the body doesn't say. A number in either is
   // one the body after the lead chart writes, as written: the lead's claim repeats them, so it can't vouch for them.)
   const x = xText(title, short).length;
   if (x > SHORT) wrong(`its title and summary are ${x} characters as its X post; an X post folds past ${SHORT}`);
   const said = new Set(numbers(plain(post.slice(1).map((b) => b.whole).join(" "))));
+  if (cover) readWords(card, others, wrong);
   for (const [where, text] of [["title", title], ["summary", short]]) {
     const unsaid = numbers(text).filter((n) => !said.has(n));
     if (unsaid.length) wrong(`its ${where} writes ${unsaid.join(", ")}, which its body doesn't: a short version says what the post says`);
   }
-  const charts = post.filter((b) => b.tag === "bitview-chart"), onCard = readCard(card, others, published, wrong);
-  if (!onCard) return null;
-  if (!led) wrong("the post doesn't start with its lead <bitview-chart>");
+  const charts = post.filter((b) => b.tag === "bitview-chart"), onCard = cover ? null : readCard(card, others, published, wrong);
+  await checkPictures(post, slug, wrong);
+  if (!onCard && !cover) return null;
+  if (!led && !cover) wrong("the post starts with neither its lead <bitview-chart> nor a <bitview-picture>");
   if (elements(html, "bitview-chart").list.length !== charts.length) wrong("a <bitview-chart> inside another element (a chart is a block of its own)");
   // (Its parts: the lead, then one per <h2>; at most one chart each, right after the <h2>, as the page sets it.)
   for (const [i, b] of post.entries()) if (i && b.tag === "bitview-chart" && post[i - 1].tag !== "h2") wrong(`the chart of ${b.attrs.series}: a chart comes right after its part's <h2> (one a part)`);
-  checkCharts(charts, lead, wrong);
-  if (!led) return null;
+  checkCharts(charts, led ? lead : undefined, wrong);
+  const minutes = Math.ceil(plain(post.map((b) => b.whole).join(" ")).split(" ").length / PACE);
+  const known = { slug, path, todos, datas, x: xId, title, published, summary: summary.inner, short, updates, updated: updates[0]?.date ?? published, blocks: post, minutes };
+  if (cover) return { ...known, cover, words: plain(card.inner), card: null, lead: null };
+  if (!led || !onCard) return null;
   const id = lead.attrs.series?.split(" ")[0] ?? "";
   // (The lead chart's claim: its first series' value on the published day, the post's figure.)
   const [first] = elements(lead.inner, "data").list, claim = first && data(first);
@@ -371,9 +418,8 @@ function read(file) {
     wrong(`the lead chart's note "${lead.attrs.note}": ${/** @type {Error} */ (error).message}`);
   }
   return {
-    slug, path, todos, card: onCard, datas, x: xId, title, published, summary: summary.inner, short, updates, updated: updates[0]?.date ?? published, blocks: post,
+    ...known, cover: null, card: onCard,
     lead: { ...lead.attrs, id, name: lead.attrs.names?.split("|")[0] ?? "", then: NaN, thenText: claim.text, claim: lead.inner, note },
-    minutes: Math.ceil(plain(post.map((b) => b.whole).join(" ")).split(" ").length / PACE),
   };
 }
 
@@ -384,17 +430,20 @@ const stopOnProblems = () => {
   process.exit(1);
 };
 
-const posts = readdirSync(POSTS).filter((file) => file.endsWith(".html")).map(read).filter((post) => post !== null)
+const posts = (await Promise.all(readdirSync(POSTS).filter((file) => file.endsWith(".html")).map(read))).filter((post) => post !== null)
   .sort((a, b) => b.published.localeCompare(a.published) || a.slug.localeCompare(b.slug));
-/** @typedef {NonNullable<ReturnType<typeof read>>} Post */
+/** @typedef {NonNullable<Awaited<ReturnType<typeof read>>>} Post */
+/** @typedef {Extract<Post, { cover: null }>} Charted a post that opens on its lead chart */
+/** The newest post that opens on a chart: the Blog's own share card is its pencils. */
+const charted = /** @type {Charted} */ (posts.find((p) => p.lead));
 // (A post read wrong isn't checked or written: its pages would be written from what it doesn't say.)
 stopOnProblems();
-// (A post's folder holds its page and its panel, and, for its parts' addresses, the page info home.mjs writes and the
+// (A post's folder holds its page, its panel if it opens on a chart, its pictures, and, for its parts' addresses, the page info home.mjs writes and the
 // moved.txt that sends on the ones it had: anything else is left behind.)
-const own = new Set(["index.html", "panel.html", "page-info.json.gz", "moved.txt"]), slugs = new Set(posts.map((p) => p.slug));
+const slugs = new Map(posts.map((p) => [p.slug, new Set(["index.html", "page-info.json.gz", "moved.txt", ...(p.lead ? ["panel.html"] : []), ...p.blocks.flatMap(({ tag, attrs }) => (tag === "bitview-picture" ? [attrs.src] : []))])]));
 for (const entry of readdirSync(BLOG, { withFileTypes: true }).filter((e) => e.isDirectory())) {
   if (!slugs.has(entry.name)) problems.push(`website/blog/${entry.name}/: no post blog/posts/${entry.name}.html (a post taken away? delete its folder)`);
-  else for (const f of readdirSync(join(BLOG, entry.name)).filter((f) => !own.has(f))) problems.push(`website/blog/${entry.name}/${f}: no page of its post's (delete it)`);
+  else for (const f of readdirSync(join(BLOG, entry.name)).filter((f) => !slugs.get(entry.name)?.has(f))) problems.push(`website/blog/${entry.name}/${f}: no page of its post's (delete it)`);
 }
 
 /** A file as it should read now: written, or under --check a problem. An index.html (the pages home.mjs keeps blocks in; not a panel) has them written first. @param {string} path @param {string} text */
@@ -415,12 +464,12 @@ function put(path, text) {
 // ── Every number a post quotes, against the server ──
 
 /** A served series' answer by `index` (day1, hour1, height…) from `start`, a position or a day. @param {string} id @param {number | string} [start] @param {number} [end] @param {string} [index] */
-async function get(id, start = 0, end, index = "day1") {
-  const url = `${SERVER}/api/series/${id}/${index}?start=${start}${end === undefined ? "" : `&end=${end}`}`;
+const get = (id, start = 0, end, index = "day1") => lessOf(id, async (one) => {
+  const url = `${SERVER}/api/series/${one}/${index}?start=${start}${end === undefined ? "" : `&end=${end}`}`;
   const r = await fetch(url);
   if (!r.ok) throw new Error(`${url}: ${r.status} ${(await r.text()).slice(0, 200)}`);
   return r.json();
-}
+});
 /** The day1 position of each date, from the server's date series; its last day is still running. */
 const dates = /** @type {string[]} */ ((await get("date")).data), days = new Map(dates.map((date, i) => [date, i])), running = dates.at(-1);
 /** @type {Map<string, Promise<number>>} */
@@ -447,11 +496,15 @@ const at = (id, date) => {
 const servedIds = new Map();
 /** A series served by day, asked once each; else an error naming it. @param {string} id */
 const served = (id) => servedIds.get(id) ?? servedIds.set(id, get(id, 0, 1).then(() => wholeDays(id))).get(id);
-/** Refuses a sum by calendar day, which a chart would end on the day just begun, near 0: its last 24 hours' sum, served beside it, reads the same at each close. @param {string} id */
+/** Those that are sums by calendar day, whose last day is still running: a chart of one ends on the day before (blog.js). @type {Set<string>} */
+const byDay = new Set();
+/** Finds whether a series is such a sum: its last 24 hours' is served beside it. @param {string} id */
 async function wholeDays(id) {
-  const day = `${id}_sum_24h`, { status } = await fetch(`${SERVER}/api/series/${day}/day1?start=0&end=1`);
-  if (status === 200) throw new Error(`${id} is a sum by calendar day, whose last day is still running: chart ${day}`);
-  if (status !== 404) throw new Error(`${day}: ${status} from ${SERVER}`);
+  await Promise.all(id.split("-").map(async (one) => {
+    const day = `${one}_sum_24h`, { status } = await fetch(`${SERVER}/api/series/${day}/day1?start=0&end=1`);
+    if (status === 200) byDay.add(id);
+    else if (status !== 404) throw new Error(`${day}: ${status} from ${SERVER}`);
+  }));
 }
 
 /**
@@ -479,10 +532,11 @@ for (const post of posts) {
   if (mine(post)) await checked(post);
   // (Since written counts from the value at the published day's close, not as rounded in its text. Read also for a post
   // --only doesn't check, whose index entry carries it: its numbers aren't judged.)
-  if (!mine(post) && !wide) continue;
+  if ((!mine(post) && !wide) || !post.lead) continue;
   try {
     post.lead.then = await at(post.lead.id, post.published);
-    if (mine(post) || post === posts[0]) await pencilsOf(post);
+    await Promise.all((post.lead.series ?? "").split(" ").map(served));
+    if (mine(post) || post === charted) await pencilsOf(post);
   } catch (error) {
     problems.push(`${post.path}: its figure's or its card's days: ${/** @type {Error} */ (error).message}`);
   }
@@ -492,7 +546,7 @@ for (const post of posts) {
  * written, from the one day it compares to the other and on through its stretch, as many as `most`: seventeen days divide by
  * nothing but one and seventeen, and there the two stand alone. Months over a year, or where days leave fewer; in a month, the
  * day the two have, or evenly between theirs. A day outside the card's own year says its year; of months, each year's first and the two.
- * @param {Post["card"]} card @param {number} most @returns {{ day: string, words: string }[]}
+ * @param {Charted["card"]} card @param {number} most @returns {{ day: string, words: string }[]}
  */
 function daysOf({ day, to, from, end, published }, most) {
   const [a, b] = [day, to].sort(), [first, last] = [a, b].map((d) => new Date(d)), monthOf = (/** @type {Date} */ d) => d.getUTCFullYear() * 12 + d.getUTCMonth(), gone = (Number(last) - Number(first)) / 864e5, months = monthOf(last) - monthOf(first);
@@ -513,16 +567,15 @@ function daysOf({ day, to, from, end, published }, most) {
   }, (d, i, row, step) => (step % 12 === 0 ? year(d) : row.every((r) => year(r) === year(published)) || d !== day && d !== to && i && year(row[i - 1]) === year(d) ? monthName(d) : monthYear(d)));
   return (Date.parse(end) - Date.parse(from)) / 864e5 > 366 || byMonths.length > byDays.length ? byMonths : byDays;
 }
-/** A card's pencils: its series on their days (daysOf), each a percent of the tallest, from zero; and, for a post this run checks, its two numbers and which way they went. @param {Post} post */
+/** A card's pencils: its series on their days (daysOf), each a percent of the tallest, from zero; and, for a post this run checks, its two numbers and which way they went. @param {Charted} post */
 async function pencilsOf(post) {
-  const { card } = post, { ids, span, from, end } = card, first = /** @type {number} */ (days.get(from));
-  const [all, less] = await Promise.all(ids.map((id) => get(id, first - span, /** @type {number} */ (days.get(end)) + 1).then(({ data }) => /** @type {number[]} */ (data))));
-  const whole = less ? all.map((v, i) => v - less[i]) : all, data = span ? whole.slice(span).map((v, i) => v - whole[i]) : whole;
+  const { card } = post, { id, span, from, end } = card, first = /** @type {number} */ (days.get(from));
+  const whole = /** @type {number[]} */ ((await get(id, first - span, /** @type {number} */ (days.get(end)) + 1)).data), data = span ? whole.slice(span).map((v, i) => v - whole[i]) : whole;
   const read = (/** @type {number} */ most) => daysOf(card, most).map((r) => ({ ...r, value: data[/** @type {number} */ (days.get(r.day)) - first] }));
   // (Where hardly any stand evenly, eleven or twelve may: the first ones low enough to stand under the words.)
   const beside = read(PENCILS), more = beside.length < 5 ? read(MOST) : [], low = (Math.max(...more.map((r) => r.value)) * UNDER) / 100;
   const row = more.length > PENCILS && more.slice(0, -PENCILS).every((r) => r.value <= low) ? more : beside, picked = row.map((r) => /** @type {number} */ (days.get(r.day)) - first), top = Math.max(...picked.map((i) => data[i]));
-  if (!picked.every((i) => data[i] >= 0) || !top) throw new Error(`${ids.join("-")} from ${from} to ${end} has a day without a value, or one below zero, where no pencil can stand: ${picked.map((i) => data[i]).join(", ")}`);
+  if (!picked.every((i) => data[i] >= 0) || !top) throw new Error(`${id} from ${from} to ${end} has a day without a value, or one below zero, where no pencil can stand: ${picked.map((i) => data[i]).join(", ")}`);
   const [figure, against] = [card.day, card.to].map((day) => /** @type {number} */ (days.get(day)) - first);
   if (![figure, against].every((i) => picked.includes(i))) throw new Error(`its card's two days, ${card.day} and ${card.to}, aren't both a pencil's: ${row.map((r) => r.day).join(", ")}`);
   card.row = { pencils: picked.map((i) => Math.round((data[i] / top) * 100)), days: row.map((r) => r.words), red: picked.indexOf(figure), against: picked.indexOf(against) };
@@ -551,7 +604,7 @@ async function checked(post) {
       problems.push(`${post.path}: ${whole}: ${/** @type {Error} */ (error).message}`);
     }
   }
-  // (Each chart's series served by day, never a sum by calendar day, and its first day a served one.)
+  // (Each chart's series served by day, and its first day a served one.)
   for (const b of post.blocks.filter((b) => b.tag === "bitview-chart")) {
     if (b.attrs.from && !days.has(b.attrs.from)) problems.push(`${post.path}: the chart of ${b.attrs.series}: from="${b.attrs.from}" isn't a day on ${SERVER}`);
     await Promise.all(b.attrs.series.split(" ").map((id) => served(id).catch((/** @type {Error} */ error) => problems.push(`${post.path}: the chart of ${b.attrs.series}: ${error.message}`))));
@@ -579,11 +632,11 @@ const posting = (post, url) => {
  * @param {{ title: string, description: string, url: string, type: "article" | "website", image: string, alt: string, post?: Post }} page
  */
 const head = ({ title, description, url, type, image, alt, post }) => {
-  const parts = post && listed(post), { series, from = 0 } = (post ?? posts[0]).lead;
+  const parts = post && listed(post), { series = "", from = 0 } = (post ?? posts[0]).lead ?? {};
   return `<head>
     <meta charset="utf-8" />
-    <script>window.asked = {}; for (const url of ${JSON.stringify(series.split(" ").map((/** @type {string} */ id) => `/api/series/${id}/day1?start=${from}`))}) (window.asked[url] = fetch(url)).catch(() => {}); // (the first chart's; read.js takes each)</script>
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+${series ? `    <script>window.asked = {}; for (const url of ${JSON.stringify([...new Set(series.split(/[ -]/))].map((id) => `/api/series/${id}/day1?start=${from}`))}) (window.asked[url] = fetch(url)).catch(() => {}); // (the first chart's; read.js takes each)</script>
+` : ""}    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 ${parts ? `    <meta name="routes" content="listed" />
     <!-- page-info-head -->
 ` : ""}    <title>${escape(title)} · Bitview</title>
@@ -626,7 +679,7 @@ const masthead = (/** @type {boolean} */ onIndex) => `<header><a href="/"><img s
  * @param {Record<string, string>} attrs @param {string} claim @param {{ from?: boolean, note?: { from: string, day: string, text: string } | null }} [how]
  */
 const figure = (attrs, claim, { from = true, note = null } = {}) => {
-  const data = { series: attrs.series, ...(from && attrs.from && { from: attrs.from }), format: attrs.format, ...(attrs.names && { names: attrs.names }), ...(note && { note: note.text, "note-from": note.from, "note-day": note.day }) };
+  const data = { series: attrs.series, ...(from && attrs.from && { from: attrs.from }), ...(attrs.series.split(" ").some((id) => byDay.has(id)) && { closed: "" }), format: attrs.format, ...(attrs.names && { names: attrs.names }), ...(note && { note: note.text, "note-from": note.from, "note-day": note.day }) };
   const label = escape(attrs.label ?? "");
   return `<figure class="chart" ${Object.entries(data).map(([key, value]) => `data-${key}="${escape(value ?? "")}"`).join(" ")}>${claim ? `<p class="claim">${claim}</p>` : ""}<div class="plot" role="img" aria-label="${label}"></div><figcaption>${label}</figcaption></figure>`;
 };
@@ -646,16 +699,39 @@ const sinceLine = (p, written) => {
   const hold = plain(written + sinceNow(p.lead.format, p.lead.then, p.lead.then / 2).replace(/\d/g, "0"));
   return `<p class="since" data-id="${p.lead.id}" data-format="${p.lead.format}" data-then="${p.lead.then}" data-hold="${escape(hold)}"><span>${written}<span class="now"></span></span></p>`;
 };
+/**
+ * A picture; its post's first opens the film it is a still of, once that is on X. One that opens its page is asked for at once, any other as one gets near it.
+ * @param {Post} p @param {ElementRead} b @param {boolean} [opens]
+ */
+const picture = (p, b, opens = false) => {
+  const { width, height } = /** @type {{ width: number, height: number }} */ (sizes.get(b)), { src, alt } = b.attrs;
+  const img = `<img src="/blog/${p.slug}/${src}" width="${width}" height="${height}" alt="${escape(alt)}" ${opens ? 'fetchpriority="high"' : 'loading="lazy"'} />`;
+  return `<figure class="picture">${p.x && b === p.blocks.find(({ tag }) => tag === "bitview-picture") ? `<a href="${onX(p.x)}" aria-label="Watch the film on X: ${escape(alt)}">${img}</a>` : img}</figure>`;
+};
+/** Home's apps by their pages, each with its name and question: the list home.mjs writes on the missing page. */
+const NAMED = new Map(elements(readFileSync(join(REPO, "website", "404.html"), "utf8").split(/<!-- \/?pages -->/)[1], "a").list.map(({ attrs, inner }) => [attrs.href, children(inner).list.map((e) => plain(e.inner))]));
+/**
+ * Every app on Home that had come by a day, in Home's order: its upright picture as Home's cards have it (by night another,
+ * where it has one), its name, its question.
+ * @param {string} day
+ */
+const wall = (day) => `<ul class="wall">${APPS.filter((app) => POSTERS[app].came.slice(0, 10) <= day).map((app) => {
+  const [name, asks] = NAMED.get(`/${app}/`) ?? [], [view = app] = POSTERS[app].views ?? [];
+  const file = (/** @type {string} */ theme) => [`small/${view}-tall${theme}.webp`, `${view}-tall${theme}.svg`].map((f) => `/assets/home/posters/${f}`).find((f) => existsSync(join(REPO, "website", f)));
+  const always = file(""), light = file("-light"), dark = file("-dark"), src = always ?? light ?? dark;
+  if (!name || !asks || !src) return problems.push(`the wall of apps: ${app} has no ${src ? "name and question on website/404.html" : "upright picture"} (run bun scripts/home.mjs)`), "";
+  return `<li><a href="/${app}/"><picture>${!always && light && dark ? `<source srcset="${dark}" media="(prefers-color-scheme: dark)" />` : ""}<img src="${src}" alt="" loading="lazy" /></picture><b>${escape(name)}</b> <span>${escape(asks)}</span></a></li>`;
+}).join("")}</ul>`;
 /** The way back, last before the footer: the index, the one list, at this post's row. @param {{ slug: string }} p */
 const back = (p) => `<p class="back"><a href="/blog/#${p.slug}"><span aria-hidden="true">←</span> All posts</a></p>`;
-/** What a page's script does: draws it (`draw`), or, where its share card is made, lays a post's card over it, `as` its own ("post") or the Blog's, and is done (nobody sees what's under it). @param {Post} p @param {"post" | "blog"} as @param {string} draw */
-const drawnBy = ({ published, card: { figure, line, row } }, as, draw) => `const root = document.documentElement;
+/** What a page's script does: draws it (`draw`), or, where its share card is made, lays a post's card over it, `as` its own ("post") or the Blog's, and is done (nobody sees what's under it). @param {Post} p @param {"post" | "blog" | "pictured"} as @param {string} draw */
+const drawnBy = (p, as, draw) => `const root = document.documentElement;
       if ("card" in root.dataset) {
-        await (await import("/assets/home/share.js")).share("${as}", ${JSON.stringify({ figure, line, day: published, row }).replaceAll("<", "\\u003c")});
+        await (await import("/assets/home/share.js")).share("${as}", ${JSON.stringify(p.card ? { figure: p.card.figure, line: p.card.line, day: p.published, row: p.card.row } : { title: p.title, line: p.words, picture: `/blog/${p.slug}/${p.cover.attrs.src}` }).replaceAll("<", "\\u003c")});
         delete root.dataset.drawing;
       } else await ${draw}();`;
 /** What a post's card shows, for who can't see it. @param {Post} p */
-const altOf = (p) => `${p.card.figure} ${p.card.line}. Beside it ${p.card.row.pencils.length} pencils, each as tall as that number on the day written on it, from ${p.card.row.days[0]} to ${p.card.row.days.at(-1)}, the red one as tall as this`;
+const altOf = (p) => !p.card ? `${p.title}. ${p.words} Beside it: ${p.cover.attrs.alt}` : `${p.card.figure} ${p.card.line}. Beside it ${p.card.row.pencils.length} pencils, each as tall as that number on the day written on it, from ${p.card.row.days[0]} to ${p.card.row.days.at(-1)}, the red one as tall as this`;
 /** A post's share card: its folder's, made by the share-card pipeline (home.mjs --pictures, bitviewd on demand). @param {Post} p */
 const cardOf = (p) => `${ORIGIN}/assets/cards/blog/${p.slug}.jpg`;
 // (A card no post names goes; other files there, a Finder's .DS_Store say, aren't cards.)
@@ -668,10 +744,12 @@ const updateLine = (/** @type {{ date: string, html: string }} */ u, /** @type {
 /**
  * A post's lead, the one shape it opens on, on its page and on the index alike, in the order it's read: its title, its
  * since line (its figure, the value its lead chart claims on its day, as written, a number tied to its chart, named and
- * said against what it is now), `after`, its short version, its lead chart, `meta`.
+ * said against what it is now), `after`, its short version, its lead chart, `meta`. One that opens on a picture has no since line, and its picture opens its first
+ * part (on the index, `meta` is it).
  * @param {Post} p @param {string} title its heading, as HTML @param {string} [after] @param {string} [meta]
  */
 const leadOf = (p, title, after = "", meta = "") => {
+  if (!p.lead) return `${title}${after}<p class="summary">${p.summary}</p>${meta}`;
   const number = `<data value-of="${p.lead.id}@${p.published}" format="${p.lead.format}">${escape(p.lead.thenText)}</data>`, day = monthDay(p.published).replace(" ", "\u00a0");
   return `${title}${sinceLine(p, `${escape(p.lead.name)}: ${number} at the close of ${day}`)}${after}<p class="summary">${p.summary}</p>${figure(p.lead, "", { note: p.lead.note })}${meta}`;
 };
@@ -680,11 +758,13 @@ for (const p of posts) {
   const path = `website/blog/${p.slug}/index.html`, url = `${ORIGIN}/blog/${p.slug}/`;
   // (Its lead, then its byline. Then its parts: the lead's words, then one per <h2>; in each its heading, its chart, then
   // its words.)
-  /** @type {{ heading: string, chart: string, words: string[] }[]} */
-  const parts = [];
+  /** @type {{ picture: string, heading: string, chart: string, words: string[], wall: string }[]} */
+  const parts = [], part = (/** @type {{ picture?: string, heading?: string }} */ { picture = "", heading = "" }) => parts.push({ picture, heading, chart: "", words: [], wall: "" });
   for (const [i, b] of p.blocks.entries()) {
-    if (!i) parts.push({ heading: "", chart: "", words: [] });
-    else if (b.tag === "h2") parts.push({ heading: b.whole, chart: "", words: [] });
+    if (b.tag === "bitview-picture") part({ picture: picture(p, b, !i) });
+    else if (!i) part({});
+    else if (b.tag === "h2") p.blocks[i - 1].tag === "bitview-picture" ? (/** @type {any} */ (parts.at(-1)).heading = b.whole) : part({ heading: b.whole });
+    else if (b.tag === "bitview-apps") /** @type {any} */ (parts.at(-1)).wall = wall(p.published);
     else if (b.tag === "bitview-chart") /** @type {any} */ (parts.at(-1)).chart = figure(b.attrs, b.inner);
     else parts.at(-1)?.words.push(b.whole);
   }
@@ -699,22 +779,25 @@ for (const p of posts) {
       <main>
         <article id="post">
           <section class="part lead">${leadOf(p, `<h1>${escape(p.title)}</h1>`, "", `<p class="meta">${meta}</p>`)}</section>
-${parts.map((part) => `          <section class="part">${part.heading}${part.chart}<div class="words">${part.words.join("")}</div></section>\n`).join("")}        </article>
-        <p class="ids">Every chart above is drawn live from served series; underlined numbers point their chart at their day.</p>
-        ${back(p)}
+${parts.map((part) => `          <section class="part${part.picture && " pictured"}">${part.picture}${part.heading}${part.chart}<div class="words">${part.words.join("")}</div>${part.wall}</section>\n`).join("")}        </article>
+${p.lead ? `        <p class="ids">Every chart above is drawn live from served series; underlined numbers point their chart at their day.</p>
+` : ""}        ${back(p)}
       </main>
       ${footer}
     </div>
     <!-- word --><!-- /word -->
     <script type="module">
-      import { article } from "/blog/blog.js";
-      ${drawnBy(p, "post", "article")}
-    </script>${listed(p) ? `
+      ${p.lead ? `import { article } from "/blog/blog.js";
+      ${drawnBy(p, "post", "article")}` : `import { pictures } from "/blog/pictures.js";
+      ${drawnBy(p, "pictured", "pictures")}`}
+    </script>${!p.lead && p.blocks.some((b) => b.tag === "bitview-chart") ? `
+    <template id="charts" data-modules="/blog/blog.js"><!-- later --><!-- /later --></template>` : ""}${listed(p) ? `
     <noscript><!-- page-info-body --><!-- /page-info-body --></noscript>` : ""}
   </body>
 </html>
 `);
 
+  if (!p.lead) continue;
   // (The X panel: the post as written on its day, from the chain's start, ending there at the written values.)
   put(`website/blog/${p.slug}/panel.html`, `<!doctype html>
 <html lang="en" data-drawing>
@@ -741,7 +824,7 @@ ${parts.map((part) => `          <section class="part">${part.heading}${part.cha
 // ── The index: every post newest first, each by its lead, on one rule ──
 
 /** A post's entry: its date on the rule, then its lead, its title the link, its latest update under it. @param {Post} p */
-const entry = (p) => `<li id="${p.slug}" class="lead"><p class="meta"><time datetime="${p.published}">${monthDay(p.published)}</time></p>${leadOf(p, `<h2><a class="t" href="/blog/${p.slug}/">${escape(p.title)}</a></h2>`, p.updates.slice(0, 1).map(updateLine).join("").replace(' id="update"', ""))}</li>`;
+const entry = (p) => `<li id="${p.slug}" class="lead"><p class="meta"><time datetime="${p.published}">${monthDay(p.published)}</time></p>${leadOf(p, `<h2><a class="t" href="/blog/${p.slug}/">${escape(p.title)}</a></h2>`, p.updates.slice(0, 1).map(updateLine).join("").replace(' id="update"', ""), p.cover ? picture(p, p.cover) : "")}</li>`;
 /** A month's divider, before its first entry: "December 2026". @param {string} month YYYY-MM */
 const monthEntry = (month) => `<li class="month"><time datetime="${month}">${monthYear(month, true)}</time></li>`;
 /** The index's entries in order, a month's divider wherever the month changes. */
@@ -753,7 +836,7 @@ const stream = posts.flatMap((p, i) => {
 const indexPath = "website/blog/index.html";
 put(indexPath, `<!doctype html>
 <html lang="en" data-drawing data-modules-first data-no-sections>
-  ${head({ title: "Blog", description: ABOUT, url: `${ORIGIN}/blog/`, type: "website", image: `${ORIGIN}/assets/cards/blog.jpg`, alt: `Blog: ${altOf(posts[0])}` })}
+  ${head({ title: "Blog", description: ABOUT, url: `${ORIGIN}/blog/`, type: "website", image: `${ORIGIN}/assets/cards/blog.jpg`, alt: `Blog: ${altOf(charted)}` })}
   <body>
     <div class="page index">
       ${masthead(true)}
@@ -767,7 +850,7 @@ ${stream.map((li) => `          ${li}\n`).join("")}        </ul>
     <!-- word --><!-- /word -->
     <script type="module">
       import { index } from "/blog/blog.js";
-      ${drawnBy(posts[0], "blog", "index")}
+      ${drawnBy(charted, "blog", "index")}
     </script>
   </body>
 </html>

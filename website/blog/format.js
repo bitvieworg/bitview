@@ -69,8 +69,13 @@ export function sinceNow(fmt, then, now, day = "") {
   return `\u00a0· ${f(then) === f(now) || !written(change(now - then)) ? (of ? `unchanged${of}` : "unchanged since") : `<span class="change">now <b>${f(now).replace("<", "&lt;")}</b>${of}, ${change(now - then)}</span>`}`;
 }
 
-/** A served series' id, as a pattern. */
-export const ID = "[a-z0-9_]+";
+/** A served series' id, as a pattern; or one less another, "tx_count-block_count": the transactions that aren't a miner's reward. */
+export const ID = "[a-z0-9_]+(?:-[a-z0-9_]+)?";
+/** What an ID names, asked of `read` series by series: its answer, or the first's less the second's, point by point. @template {{ data: any[] }} S @param {string} id @param {(id: string) => Promise<S>} read @returns {Promise<S>} */
+export async function lessOf(id, read) {
+  const [whole, less] = await Promise.all(id.split("-").map(read));
+  return less ? { ...whole, data: whole.data.map((v, i) => (v === null ? null : v - less.data[i])) } : whole;
+}
 /** A day, YYYY-MM-DD, as a pattern. */
 export const ISO_DAY = String.raw`\d{4}-\d\d-\d\d`;
 const VALUE_OF = new RegExp(String.raw`^(${ID})@(${ISO_DAY})(?:\.\.(${ISO_DAY})(?:~(\d+)(min)?)?)?$`);

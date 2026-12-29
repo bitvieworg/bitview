@@ -85,6 +85,23 @@ body > :not(#share-card) {
     margin-bottom: 14px;
   }
 }
+/* A post that opens on a picture: that picture whole at the left, to the card's edges, clear of Bitview's mark; the title and the words in the room beside it. */
+#share-card.pictured {
+  --words: var(--ink); --face: var(--head); --left: 540px; --room: 600px; --small: 46px; --large: 124px; --figure: 112px; --line: 388px; --lines: 112px;
+  background: var(--paper);
+
+  img {
+    left: 0;
+    width: auto;
+    height: 100%;
+  }
+  strong {
+    height: 254px;
+    align-content: start;
+    line-height: 1.02;
+    white-space: normal;
+  }
+}
 /* The ball to the left; the name in the sky, light as on Home, and the words in the ball's black on the bright band where sky meets water: on
    the orange above and below it neither black nor white reads well. (In the water the ball is small, and the sky dark further down.) */
 #share-card.never {
