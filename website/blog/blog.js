@@ -135,6 +135,8 @@ async function draw(figure, numbers, look) {
   let aimed = -1, held = -1, shown = -1;
   // (The day a finger or a mouse reads on the chart itself, -1 none: each line says its value there.)
   let read = -1;
+  /** Each line's colour, of the theme it was last drawn in. @type {string[]} */
+  let tints = [];
   /** @type {ReturnType<typeof createChart> | undefined} */
   let c;
   /** @type {Marks[]} */
@@ -152,7 +154,9 @@ async function draw(figure, numbers, look) {
   // no dot; a number in the text lights its dot with its value only while it is shown.)
   const place = () => marks.forEach((m, k) => {
     const [days, says] = read >= 0 ? [Number.isFinite(series[k][read]) ? [read] : [], fmt(series[k][read])] : shown >= 0 && points[shown].k === k ? [points[shown].at, points[shown].el.textContent ?? ""] : [[], ""];
-    m.set(days.map((at) => ({ at, position: /** @type {const} */ ("on"), color: color(LINES[k].line, box), size: 1.3, text: says, priority: 2 })));
+    // (Two lines read on one day: the higher one's value stands over its point, the other's under, so neither covers the other.)
+    const other = series[1 - k]?.[read], over = read >= 0 && (series[k][read] > other || (series[k][read] === other && !k));
+    m.set(days.map((at) => ({ at, position: over ? "above" : "on", color: tints[k], size: 1.3, text: says, priority: 2 })));
   });
   const show = () => {
     shown = aimed >= 0 ? aimed : held;
@@ -176,9 +180,9 @@ async function draw(figure, numbers, look) {
     c.setTimes(times.subarray(first, end));
     // (About four gridlines whatever the plot's height: the chart desks' light grid.)
     const pane = c.addPane({ scale: { mode: "linear", top: 0, head: HEAD, bottom: 0.08, inside: true, every: Math.max(28, box.clientHeight / 7), ...look.scale }, format: (v) => axis(v, fmtName) });
-    lines = [];
+    lines = [], tints = ids.map((_, k) => color(LINES[k].line, box));
     marks = ids.map((id, k) => {
-      const line = pane.addLine({ values: series[k], color: color(LINES[k].line, box), width: 2, tag: true, format: (v) => fmt(v).replace(/\s?BTC$/, "") });
+      const line = pane.addLine({ values: series[k], color: tints[k], width: 2, tag: true, format: (v) => fmt(v).replace(/\s?BTC$/, "") });
       lines.push(line);
       // (No room asked for: a chart held or pointed at keeps its scale.)
       const m = new Marks({ series: line, room: false });
@@ -222,14 +226,16 @@ async function draw(figure, numbers, look) {
  * Since the post was written, for an element whose data-id and data-format name its series and format, and data-then
  * its value as the post wrote it: its live words (format.js's sinceNow), from its latest value, with its day when
  * that isn't the running day: not the series' last, or over for a full day (a stalled server's; one day's grace, as
- * a new day has no value before its first block). `chart`: its lead chart's data, so the two ask once and end on one day.
+ * a new day has no value before its first block), or a sum by calendar day's last whole one. Nothing while the post's day
+ * is that one. `chart`: its lead chart's data, so the two ask once and end on one day.
  * @param {HTMLElement} el @param {DOMStringMap} [chart]
  */
 async function since(el, chart = {}) {
   const { id = "", format: fmt = "", then = "" } = el.dataset;
   const { dates, cols } = await days([id], chart.from, "closed" in chart), v = cols[id], last = v.findLastIndex(Number.isFinite);
   if (last < 0) throw new Error(`${id}: no value to say since written`);
-  const running = last === dates.length - 1 && Date.now() - Date.parse(dates[last]) < 2 * 864e5;
+  if ("closed" in chart && dates[last] <= parseValueOf(el.querySelector("data")?.getAttribute("value-of") ?? "").from) return "";
+  const running = !("closed" in chart) && last === dates.length - 1 && Date.now() - Date.parse(dates[last]) < 2 * 864e5;
   return sinceNow(fmt, Number(then), v[last], running ? "" : monthDay(dates[last]));
 }
 
