@@ -5,49 +5,51 @@ import { FLAG } from "../website/assets/home/flag.js";
 
 /** @typedef {[left: number, top: number, right: number, bottom: number]} Box parts of a picture's width and height */
 /** @typedef {"tall" | "square" | "broad" | "wide"} Shape */
-/** @typedef {{ came: string, see: Partial<Record<Shape, Box>>, ink?: "day" | "pale" | "mud", views?: string[], only?: Shape, lies?: boolean, news?: { see?: Partial<Record<Shape, Box>>, least?: number, over?: "name" | "figure" | "words" | "nothing" } }} Poster
+/** @typedef {{ came: string, made: string, see: Partial<Record<Shape, Box>>, ink?: "day" | "pale" | "mud", views?: string[], only?: Shape, lies?: boolean, news?: { see?: Partial<Record<Shape, Box>>, least?: number, over?: "name" | "figure" | "words" | "nothing" } }} Poster
  * `came`: when its page first came, under whatever name or address (its first commit, to the minute, UTC): the ten that came last stand in "New on Bitview" by it. A new look changes nothing here, and home.mjs holds it against the history.
+ * `made`: where its picture comes from: `page`, its page's own look, or else why it was made apart, in a short sentence. home.mjs fails on an app without it, but can't see that a page has changed since: only a picture its page's own code draws (scripts/pictures/) follows it.
  * `see`: what must be seen of its picture, for each shape it is drawn in (`posters/NAME-SHAPE.webp`, or `-dark` and `-light` of it; a drawing is an `.svg`). `ink`, the words on it: white, but `day` black by day,
  * `pale` always black, `mud` Bottoms' own. `views`: it has a picture for each of several answers (page.js's `called`), the first until one is known.
  * `only`: the one shape its card takes. `lies`: the page behind it begins with this very picture, and home.css says where it lies there (`.NAME-lies`).
  * `news`: for its lying card in "New on Bitview". `see`: what must be seen there, where that is another picture (the wide one of the big place). `least`: how much of the card's width the picture must cover at least, where it stands on one colour, which goes on.
  * `over`: the highest of its words that the picture stands over, where the nearest fit isn't the best: `name` (and so all of them), `figure`, `words` under that, or `nothing`: it stands beside them all, down to the card's foot, and they keep to HALF. */
 
-/** @type {Record<string, Poster>} */
+const REMAKE = "to be remade from its page";
+/** The scenes with a sentence of their own were chosen on 27 December 2026, and stay. @type {Record<string, Poster>} */
 export const POSTERS = {
-  growth: { came: "2026-12-01T17:44Z", see: { tall: [0.02, 0.07, 0.96, 0.79], broad: [0.17, 0.08, 0.9, 0.74] } },
-  midlines: { came: "2026-11-29T20:03Z", see: { tall: [0.2, 0.07, 0.6, 0.63] } },
-  never: { came: "2026-11-28T23:04Z", see: { tall: [0.16, 0.07, 0.84, 0.6] }, views: ["never", "sunk"] },
-  bottoms: { came: "2026-11-27T01:07Z", see: { tall: [0.26, 0.22, 0.8, 0.65] }, ink: "mud" },
-  pendulum: { came: "2026-10-29T10:41Z", see: { tall: [0.08, 0, 0.9, 0.63], broad: [0.21, 0, 0.82, 0.76] }, ink: "pale" },
-  bedrock: { came: "2026-10-02T19:42Z", see: { tall: [0.02, 0.14, 0.82, 0.45] } },
-  explorer: { came: "2026-11-04T20:41Z", see: { tall: [0.15, 0.2, 0.7, 0.52] } },
+  growth: { came: "2026-12-01T17:44Z", made: "a ball bouncing up a staircase, for lows that keep rising", see: { tall: [0.02, 0.07, 0.96, 0.79], broad: [0.17, 0.08, 0.9, 0.74] } },
+  midlines: { came: "2026-11-29T20:03Z", made: "a car's lights weaving along a night road, for a price that strays to either side of a middle line", see: { tall: [0.2, 0.07, 0.6, 0.63] } },
+  never: { came: "2026-11-28T23:04Z", made: "a sphere over the water, for a price above a line it never closed below", see: { tall: [0.16, 0.07, 0.84, 0.6] }, views: ["never", "sunk"] },
+  bottoms: { came: "2026-11-27T01:07Z", made: "plumb bobs hung just over the ground, for price lines that came close to a crash's low", see: { tall: [0.26, 0.22, 0.8, 0.65] }, ink: "mud" },
+  pendulum: { came: "2026-10-29T10:41Z", made: "a ball on a cord drawing in sand, for a mood that swings between fear and hope", see: { tall: [0.08, 0, 0.9, 0.63], broad: [0.21, 0, 0.82, 0.76] }, ink: "pale" },
+  bedrock: { came: "2026-10-02T19:42Z", made: "page", see: { tall: [0.02, 0.14, 0.82, 0.45] } },
+  explorer: { came: "2026-11-04T20:41Z", made: REMAKE, see: { tall: [0.15, 0.2, 0.7, 0.52] } },
   // (Not its wide one in its own row: that is 126 KB.)
-  tide: { came: "2026-12-25T20:57Z", see: { tall: [0.35, 0.2, 0.65, 0.66] }, ink: "day", news: { see: { wide: [0.1, 0.2, 0.85, 0.62] } } },
-  size: { came: "2026-12-24T10:10Z", see: { tall: [0.03, 0, 0.95, 0.71], square: [0.28, 0, 0.71, 0.5] }, ink: "day" },
-  rate: { came: "2026-12-01T20:37Z", see: { tall: [0.037, 0.055, 0.962, 0.457] } },
-  stack: { came: "2026-10-23T16:11Z", see: { tall: [0.03, 0.13, 0.97, 0.68], square: [0.19, 0.04, 0.81, 0.6], broad: [0.44, 0.19, 0.93, 0.82] } },
-  oracle: { came: "2026-10-24T20:21Z", see: { tall: [0.13, 0.06, 0.88, 0.71], square: [0.25, 0.04, 0.74, 0.66] } },
-  miners: { came: "2026-11-10T13:34Z", see: { tall: [0, 0.02, 0.95, 0.7], broad: [0.06, 0.03, 0.83, 0.57] } },
-  soon: { came: "2026-12-24T14:22Z", see: { tall: [0.018, 0.063, 0.982, 0.707], wide: [0.462, 0.021, 0.968, 0.919] }, ink: "day", lies: true, news: { over: "nothing" } },
-  globe: { came: "2026-10-02T19:42Z", see: { tall: [0.15, 0, 0.95, 0.7], wide: [0.24, 0.02, 0.92, 0.86] }, views: ["globe-china", "globe-america", "globe"] },
-  satoshi: { came: "2026-12-24T15:36Z", see: { tall: [0.22, 0.07, 0.75, 0.54], wide: [0.56, 0.05, 0.84, 0.7] }, ink: "day" },
-  settled: { came: "2026-12-27T13:24Z", see: { tall: [0.09, 0.07, 0.975, 0.565] }, ink: "day", news: { see: { wide: [0.51, 0.17, 0.87, 0.69] } } },
-  hourglass: { came: "2026-12-24T10:50Z", see: { tall: [0.326, 0.065, 0.674, 0.651] }, ink: "day", lies: true, news: { see: { wide: [0.57, 0.14, 0.75, 0.87] }, over: "figure" } },
-  calendar: { came: "2026-09-25T07:36Z", see: { tall: [0.05, 0.02, 0.95, 0.735], wide: [0.49, 0.04, 0.965, 0.92] } },
-  oops: { came: "2026-12-24T17:51Z", see: { tall: [0.15, 0, 0.97, 0.59] }, ink: "day", news: { see: { wide: [0.42, 0, 0.89, 0.83] }, least: 0.7 } },
-  lost: { came: "2026-12-25T16:59Z", see: { tall: [0.06, 0.06, 0.94, 0.64] }, ink: "day", news: { see: { wide: [0.45, 0.2, 0.8, 0.76] } } },
+  tide: { came: "2026-12-25T20:57Z", made: "page", see: { tall: [0.35, 0.2, 0.65, 0.66] }, ink: "day", news: { see: { wide: [0.1, 0.2, 0.85, 0.62] } } },
+  size: { came: "2026-12-24T10:10Z", made: REMAKE, see: { tall: [0.03, 0, 0.95, 0.71], square: [0.28, 0, 0.71, 0.5] }, ink: "day" },
+  rate: { came: "2026-12-01T20:37Z", made: REMAKE, see: { tall: [0.037, 0.055, 0.962, 0.457] } },
+  stack: { came: "2026-10-23T16:11Z", made: "a stack of pancakes, for savings that pile up week by week", see: { tall: [0.03, 0.13, 0.97, 0.68], square: [0.19, 0.04, 0.81, 0.6], broad: [0.44, 0.19, 0.93, 0.82] } },
+  oracle: { came: "2026-10-24T20:21Z", made: REMAKE, see: { tall: [0.13, 0.06, 0.88, 0.71], square: [0.25, 0.04, 0.74, 0.66] } },
+  miners: { came: "2026-11-10T13:34Z", made: "a harbor of containers, for the blocks found, the next one still on the crane", see: { tall: [0, 0.02, 0.95, 0.7], broad: [0.06, 0.03, 0.83, 0.57] } },
+  soon: { came: "2026-12-24T14:22Z", made: "page", see: { tall: [0.018, 0.063, 0.982, 0.707], wide: [0.462, 0.021, 0.968, 0.919] }, ink: "day", lies: true, news: { over: "nothing" } },
+  globe: { came: "2026-10-02T19:42Z", made: "page", see: { tall: [0.15, 0, 0.95, 0.7], wide: [0.24, 0.02, 0.92, 0.86] }, views: ["globe-china", "globe-america", "globe"] },
+  satoshi: { came: "2026-12-24T15:36Z", made: "page", see: { tall: [0.22, 0.07, 0.75, 0.54], wide: [0.56, 0.05, 0.84, 0.7] }, ink: "day" },
+  settled: { came: "2026-12-27T13:24Z", made: "page", see: { tall: [0.09, 0.07, 0.975, 0.565] }, ink: "day", news: { see: { wide: [0.51, 0.17, 0.87, 0.69] } } },
+  hourglass: { came: "2026-12-24T10:50Z", made: "page", see: { tall: [0.326, 0.065, 0.674, 0.651] }, ink: "day", lies: true, news: { see: { wide: [0.57, 0.14, 0.75, 0.87] }, over: "figure" } },
+  calendar: { came: "2026-09-25T07:36Z", made: REMAKE, see: { tall: [0.05, 0.02, 0.95, 0.735], wide: [0.49, 0.04, 0.965, 0.92] } },
+  oops: { came: "2026-12-24T17:51Z", made: "page", see: { tall: [0.15, 0, 0.97, 0.59] }, ink: "day", news: { see: { wide: [0.42, 0, 0.89, 0.83] }, least: 0.7 } },
+  lost: { came: "2026-12-25T16:59Z", made: "page", see: { tall: [0.06, 0.06, 0.94, 0.64] }, ink: "day", news: { see: { wide: [0.45, 0.2, 0.8, 0.76] } } },
   // (The field runs the whole width; over it the picture is black.)
-  patina: { came: "2026-12-25T14:29Z", see: { tall: [0.3, 0.1, 0.7, 0.7], wide: [0, 0.2, 1, 0.8] }, ink: "day", news: { see: { wide: [0.5, 0.42, 0.87, 0.76] }, over: "name" } },
-  exposed: { came: "2026-12-05T00:25Z", see: { tall: [0.12, 0.12, 0.9, 0.775], square: [0.27, 0.118, 0.75, 0.708], broad: [0.53, 0.26, 0.87, 0.88] } },
-  trail: { came: "2026-09-24T08:47Z", see: { tall: [0.02, 0.02, 0.98, 0.76], broad: [0.14, 0.04, 0.9, 0.76] } },
-  distribution: { came: "2026-12-25T18:40Z", see: { tall: [0.05, 0.07, 1, 0.66], square: [0.05, 0.05, 1, 0.56], broad: [0.05, 0.07, 1, 0.6] }, ink: "day", news: { see: { tall: [0.03, 0.07, 0.55, 0.645] }, least: 0.4, over: "nothing" } },
-  "gain-loss": { came: "2026-12-24T18:11Z", see: { tall: [0.22, 0.01, 0.98, 0.72], broad: [0.29, 0.09, 0.83, 0.63] }, views: ["loss", "loss-far", "even", "gain", "gain-far"], news: { see: { broad: [0.45, 0.37, 0.84, 0.64] } } },
+  patina: { came: "2026-12-25T14:29Z", made: "page", see: { tall: [0.3, 0.1, 0.7, 0.7], wide: [0, 0.2, 1, 0.8] }, ink: "day", news: { see: { wide: [0.5, 0.42, 0.87, 0.76] }, over: "name" } },
+  exposed: { came: "2026-12-05T00:25Z", made: "an iceberg, its part above the water for the bitcoin that could be stolen", see: { tall: [0.12, 0.12, 0.9, 0.775], square: [0.27, 0.118, 0.75, 0.708], broad: [0.53, 0.26, 0.87, 0.88] } },
+  trail: { came: "2026-09-24T08:47Z", made: REMAKE, see: { tall: [0.02, 0.02, 0.98, 0.76], broad: [0.14, 0.04, 0.9, 0.76] } },
+  distribution: { came: "2026-12-25T18:40Z", made: "by day its page's; by night to be remade from it", see: { tall: [0.05, 0.07, 1, 0.66], square: [0.05, 0.05, 1, 0.56], broad: [0.05, 0.07, 1, 0.6] }, ink: "day", news: { see: { tall: [0.03, 0.07, 0.55, 0.645] }, least: 0.4, over: "nothing" } },
+  "gain-loss": { came: "2026-12-24T18:11Z", made: "a hill and a pit on the Moon, for what the coins moved in a day had gained and lost", see: { tall: [0.22, 0.01, 0.98, 0.72], broad: [0.29, 0.09, 0.83, 0.63] }, views: ["loss", "loss-far", "even", "gain", "gain-far"], news: { see: { broad: [0.45, 0.37, 0.84, 0.64] } } },
   // (The tray that fills its card best.)
-  vintages: { came: "2026-12-23T19:45Z", see: { tall: [0.02, 0.05, 0.98, 0.7], square: [0.1, 0.07, 0.91, 0.76] }, ink: "day", only: "square" },
-  studio: { came: "2026-10-02T19:42Z", see: { tall: [0, 0, 1, 0.5], broad: [0.02, 0.2, 1, 0.66] } },
-  catalog: { came: "2026-09-24T08:47Z", see: { tall: [0.02, 0, 1, 0.68], broad: [0.44, 0.07, 0.98, 0.51] }, ink: "pale" },
-  blog: { came: "2026-12-12T18:05Z", see: { tall: [0.03, 0.1, 0.97, 0.57], broad: [0.51, 0.07, 0.975, 0.71] }, ink: "pale" },
+  vintages: { came: "2026-12-23T19:45Z", made: "page", see: { tall: [0.02, 0.05, 0.98, 0.7], square: [0.1, 0.07, 0.91, 0.76] }, ink: "day", only: "square" },
+  studio: { came: "2026-10-02T19:42Z", made: "a mixing desk, for putting any two numbers together on one chart", see: { tall: [0, 0, 1, 0.5], broad: [0.02, 0.2, 1, 0.66] } },
+  catalog: { came: "2026-09-24T08:47Z", made: REMAKE, see: { tall: [0.02, 0, 1, 0.68], broad: [0.44, 0.07, 0.98, 0.51] }, ink: "pale" },
+  blog: { came: "2026-12-12T18:05Z", made: "a row of pencils of unlike heights, for a number as it was from day to day", see: { tall: [0.03, 0.1, 0.97, 0.57], broad: [0.51, 0.07, 0.975, 0.71] }, ink: "pale" },
 };
 /** Soon's sun in its pictures, which the page's own code draws there (scripts/pictures/): its middle, in parts of the picture's width and height, how far its light reaches, in parts of the width, and how much of that its disc takes. Its name stands in the disc.
  * (On its page the disc takes .36, and more where larger letters need the room, as the name does here.) @type {Record<"tall" | "wide", [x: number, y: number, radius: number, disc: number]>} */
