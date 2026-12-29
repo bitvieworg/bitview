@@ -8,6 +8,14 @@ All notable changes to Bitview will be documented in this file.
 
 ## Unreleased
 
+### MCP
+
+- A price is given with how near exchanges' it usually is in its own year, then that year's worst block: "In 2026 half the
+  blocks were within 0.11% of exchanges' prices, and the worst was 3.5% off." Today's price came with 2015's worst block,
+  33.8% off, and sounded doubtful. Several years' prices also name the worst of those years, and other figures made with
+  the price, which can rest on older ones as what holders paid does, the worst since 2015. The API's tables, rankings and
+  address histories say the same.
+
 ### Website
 
 - Home opens with nine apps in turn, two more than before: Size and Distribution, each with a night picture of its own, the

@@ -26,6 +26,9 @@ pub struct Series<'a> {
     pub(crate) statistic: Option<Statistic>,
     /// Whether its metadata says its values rest on the price, or don't ([`Self::is_priced`]).
     pub(super) priced: Option<bool>,
+    /// The price plugin's: the price of its row's blocks, and of no older ones.
+    #[cfg(feature = "full-api")]
+    pub(crate) is_price: bool,
     /// The aliases answering as this id, sorted, set at the registry's build.
     pub(super) aliases: Box<[SeriesName]>,
 }
@@ -42,6 +45,8 @@ impl Default for Series<'_> {
             window: None,
             statistic: None,
             priced: None,
+            #[cfg(feature = "full-api")]
+            is_price: false,
             aliases: Box::default(),
         }
     }
