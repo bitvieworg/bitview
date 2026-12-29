@@ -3590,8 +3590,10 @@
       // one: by at least a satoshi, and the price of a virtual byte, as the server counts it once they're mined.
       const nearby = ({ tx, cpfp }) => {
         const rate = cpfp?.effectiveFeePerVsize ?? 0;
-        const more = rate ? (rate * tx.weight) / 4 - tx.fee : 0;
-        const least = Math.max(1, rate);
+        // (The server's rates count a payment with many signatures to check as larger, as Bitcoin Core does.)
+        const more = rate ? rate * Math.max(tx.weight / 4, 5 * tx.sigops) - tx.fee : 0;
+        // (Less a hair, under any real difference: the rate is rounded, so one that is over by exactly that can come out just below.)
+        const least = Math.max(1, rate) - 1e-7;
         return { is_cpfp_parent: more >= least, is_cpfp_child: -more >= least };
       };
       async function viewTx(txid) {
