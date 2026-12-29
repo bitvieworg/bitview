@@ -27,6 +27,8 @@ pub(crate) struct Pool {
     /// `tip` and its newest ancestors.
     pub ancestry: Ancestry,
     pub info: MempoolInfo,
+    /// [`State::arrived`].
+    pub arrived: u64,
     pub txs: Arc<ReadOnlyTxStore>,
     pub addrs: Arc<AddrTracker>,
     pub outpoint_spends: Arc<OutpointSpends>,
@@ -121,6 +123,7 @@ impl Pool {
             tip,
             ancestry,
             info: state.info.clone(),
+            arrived: state.arrived,
             txs,
             addrs,
             outpoint_spends,

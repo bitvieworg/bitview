@@ -21,6 +21,7 @@ pub mod audit;
 mod chain_waker;
 mod driver;
 mod json;
+mod minutes;
 mod queue;
 mod read_only;
 mod snapshot;

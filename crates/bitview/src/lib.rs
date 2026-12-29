@@ -311,6 +311,11 @@ where
         let (pool, query) = (pool.clone(), query.sync(bitview_query::Query::clone));
         thread::spawn(move || pool.keep_queue(&query));
     }
+    #[cfg(feature = "full-api")]
+    {
+        let (pool, minutes) = (pool.clone(), data_path.join("mempool/minutes"));
+        thread::spawn(move || pool.keep_minutes(&minutes));
+    }
     // On its own thread: a block arriving meanwhile never waits on the node's answers.
     #[cfg(feature = "full-api")]
     let stale_blocks = {

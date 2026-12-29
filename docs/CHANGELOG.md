@@ -8,6 +8,13 @@ All notable changes to Bitview will be documented in this file.
 
 ## Unreleased
 
+### Added
+
+- `bitviewd` now keeps a record of the mempool, which the chain can't give back: each minute how many payments wait, how
+  much came in, the fees and how much waits at each level of rates. Totals only, no transaction and no address, in
+  `mempool/minutes` of the data folder, some 116 MB a year. Nothing shows it yet: history graphs come once there is a
+  history to show.
+
 ### Description
 
 - Bitview has one description everywhere: "See Bitcoin for yourself". Home, About, the API's and assistants' texts,

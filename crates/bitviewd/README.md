@@ -194,7 +194,7 @@ RUST_LOG=... bitviewd # Control log filtering directly
 <bitviewdir>/
 ├── files/       Files of your own to serve, if you make it
 ├── logs/        Runtime logs
-├── mempool/     Block audits and the RBF graveyard
+├── mempool/     Block audits, the mempool's totals each minute and the RBF graveyard
 └── plugins/     One directory per active plugin ID
 ```
 

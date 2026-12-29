@@ -8,7 +8,7 @@ pub mod tx_entry;
 use std::sync::Arc;
 
 pub(crate) use ancestry::{Ancestry, Block};
-use bitview_primitives::{Timestamp, Transaction, Txid};
+use bitview_primitives::{Timestamp, Transaction, Txid, VSize};
 use bitview_api::MempoolInfo;
 pub(crate) use pool::{BehindSlot, Pool};
 pub use read_only::ReadOnlyState;
@@ -23,6 +23,8 @@ use crate::{
 #[derive(Default)]
 pub struct State {
     pub info: MempoolInfo,
+    /// The vB of all that came in since the start, the saved pool's among them: only its growth says something.
+    pub arrived: u64,
     pub txs: TxStore,
     pub addrs: AddrTracker,
     pub outpoint_spends: OutpointSpends,
@@ -61,6 +63,7 @@ impl State {
         self.graveyard.exhume(&entry.txid, &mut self.upkeep);
         let txid = entry.txid;
         self.info.add(entry.vsize, entry.fee);
+        self.arrived += u64::from(VSize::from(entry.weight));
         self.outpoint_spends.insert_spends(&tx, txid);
         self.txs.insert(tx, entry);
         let record = self.txs.record(&txid).expect("just inserted");
