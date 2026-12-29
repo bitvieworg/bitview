@@ -8,13 +8,13 @@ import { OKLCH } from "/studio/palette.js";
 import { hexToOklch, ofPalette, oklchToHex, pageInk } from "/studio/color.js";
 import { capitalized } from "/studio/words.js";
 import {
-  averageFor, bandLit, bubbleRing, buildAsked, buildChart, byBlock, capturing, catalogIndex, catalogIntervals,
+  accumulates, averageFor, bandLit, bubbleRing, buildAsked, buildChart, byBlock, capturing, catalogIndex, catalogIntervals,
   changesOf, chart, chartHeight, chartSans, chartSize, CHART_TEXT, client, CLOUD, cohortName, commit, crossMoved, css, dataRevision,
   chartShown, displayed, draft, EMPTY, engine, exporting, fitMargins, footPinned, fromShort, fromUnfit, goneLayer, grow,
   heatKnown, home, hoverTime, indexAt, indexCatalog, keepStretch, keyAway, keyTime, keyValue, layerPicks, light,
   liveHeight, lookDoc, lookShown, morphFrom, mostBars, MOTION, motionsSized, navBar, openingView, paintNavigator,
-  panelShown, pending, placing, pointedLayer, pointerOnChart, profileColor, profileLit, reaching, reduced, resolved,
-  rowSizes, selected, shownOklch, signalShown, sizeChart, sizeHeld, SPAN, spanKey, spanParts, spotlight, submenus,
+  panelShown, pending, placing, pointedLayer, pointerOnChart, profileColor, profileLit, reaching, readStarts, reduced, resolved,
+  rowSizes, selected, shownOklch, signalShown, sizeChart, sizeHeld, SPAN, spanKey, spanParts, spansAt, spotlight, submenus,
   subSetups, tagLit, timeAt, timesAt, tokensNow, tool, updateRowChanges, viewMoving, viewTimes, widest, windowTooLong,
   within, keepFocus, heatAt,
 } from "/studio/app.js";
@@ -33,8 +33,8 @@ import {
   asRows, drawnInto, paneGradient, placedOn, resultText, rowLayers, rowsLevel, signedMeasure, summed, stretchResult, TWO_KEPT, paints,
 } from "/studio/vocabulary.js";
 import {
-  CADENCE, CHUNK, FINE, FINE_STEP, FIRST_CHUNKS, INTERVAL_DAYS, INTERVAL_LABEL, INTERVAL_ORDER, KEPT_CHUNKS,
-  MOST_CHUNKS, outreaches, rangeDays, spanDays,
+  CADENCE, CHUNK, FINE, FINE_STEP, FIRST_CHUNKS, INTERVAL_BLOCKS, INTERVAL_DAYS, INTERVAL_LABEL, INTERVAL_ORDER, KEPT_CHUNKS,
+  MOST_CHUNKS, outreaches, rangeDays, spanDays, unevenSaid,
 } from "/studio/intervals.js";
 import {
   breaksAt, evaluate, fromStart, parse, refsOf, restarts, rolling, seriesNamed, seriesUnnamed, unitOfNode, unstarted,
@@ -137,18 +137,19 @@ async function refetchTail(endpoint, index, held, to = undefined) {
   const tail = await endpoint.slice(Math.max(held.start, held.start + held.data.length - (MUTABLE[index] ?? 1)), to).fetch(), keep = tail.start - held.start;
   return tail.version === held.version && keep >= 0 && keep <= held.data.length ? { tail, keep, start: held.start, data: held.data.slice(0, keep).concat(tail.data), version: tail.version } : null;
 }
-function load(name, index, fresh = false, span = /** @type {Span | null} */ (null), signal = /** @type {AbortSignal | undefined} */ (undefined)) {
+/** `read`: its points already on their way, in a call that reads several series. */
+function load(name, index, fresh = false, span = /** @type {Span | null} */ (null), signal = /** @type {AbortSignal | undefined} */ (undefined), read = /** @type {Promise<any> | undefined} */ (undefined)) {
   if (span) return loadSpan(name, index, span, fresh, signal);
   const key = `${name}@${index}`;
-  const times = (/** @type {number} */ start, /** @type {number} */ count) => timesAt(index, start, count);
+  const times = async (/** @type {number} */ start, /** @type {number} */ count) => (await readStarts(index, start + count), timesAt(index, start, count));
   return cachedLoad(loads, key, fresh, KEPT_LOADS, async (cached, stop) => {
     askedAt.set(key, liveHeight);
     const endpoint = client.seriesEndpoint(name, /** @type {"day1"} */ (index));
     const held = fresh && cached ? await cached.catch(() => null) : null;
     const joined = await refetchTail(endpoint, index, held);
-    if (joined && held) return { start: joined.start, data: joined.data, times: held.times.slice(0, joined.keep).concat(times(joined.tail.start, joined.tail.data.length)), version: joined.version };
-    const response = await endpoint.fetch({ signal: stop });
-    return { start: response.start, data: response.data, times: times(response.start, response.data.length), version: response.version };
+    if (joined && held) return { start: joined.start, data: joined.data, times: held.times.slice(0, joined.keep).concat(await times(joined.tail.start, joined.tail.data.length)), version: joined.version };
+    const response = await (read ?? endpoint.fetch({ signal: stop }));
+    return { start: response.start, data: response.data, times: await times(response.start, response.data.length), version: response.version };
   }, undefined, signal);
 }
 /** @type {WeakMap<Promise<unknown>, { stop: AbortController, wanting: Set<AbortSignal> }>} */
@@ -524,6 +525,7 @@ async function resolve(doc, fresh = false, signal = /** @type {AbortSignal | und
     });
     const key = [frame.id, layer.formula, doc.index, ...inputs, ...[...refsOf(node, "reads")].map((name) => (bySeries.get(name)?.values ? idOf(bySeries.get(name)?.values) : "-"))].join("|");
     return kept(layer, key, () => {
+      if (INTERVAL_BLOCKS[doc.index] && !spansAt(layer.formula ?? "", doc.index)) throw failing(unevenSaid(doc.index), `Not at ${INTERVAL_LABEL[doc.index]}`);
       const value = evaluate(node, length, (name, kind) => {
         if (kind === "date") return timelineOf(times);
         if (kind === "series") {
@@ -1177,24 +1179,19 @@ function valueAt(layer, point) {
   return at < 0 ? NaN : /** @type {Float64Array} */ (resolved?.results.get(layer.id)?.values)[at];
 }
 function asOf(/** @type {Layer} */ layer, /** @type {{ at: number, rest: boolean }} */ point) {
-  const at = valuePointOf(layer, point), times = resolved?.times, values = resolved?.results.get(layer.id)?.values;
-  if (at >= 0 && values && periodAmount(layer) && values.findLastIndex(Number.isFinite) === at) return "so far";
+  const at = valuePointOf(layer, point), times = resolved?.times;
+  if (at >= 0 && runningPoint(chart, resolved, layer) === at) return "so far";
   return point.rest && at >= 0 && times && (at < point.at - 1 || at < firstInView()) ? pointLabel(times[at]) : "";
 }
 /**
- * Only an amount over each calendar period (a flow() of a running total) whose last period is still running: drawn
- * partial, read "so far". Not a level, a trailing window's sum (the server's day, week or month is a whole window
- * ending at its last block), or a running total.
- * @param {Layer} layer
+ * The point of an amount over each period (a published flow) whose period is still running, until a block begins the
+ * next: drawn partial, read "so far". None (-1) for a level, a trailing window's sum, a running total, a pane's average,
+ * or data that end before the latest.
+ * @param {Chart} doc @param {Pick<Resolved, "results" | "live"> | null | undefined} data @param {Layer} layer
  */
-function periodAmount(layer) {
-  if (typeof layer.formula !== "string") return false;
-  try {
-    const node = parse(layer.formula);
-    return node.k === "call" && node.f === "flow";
-  } catch {
-    return false;
-  }
+function runningPoint(doc, data, layer) {
+  const result = data?.results.get(layer.id);
+  return result?.values && !result.measurement && data?.live !== false && accumulates(doc, layer, "flow") ? result.values.findLastIndex(Number.isFinite) : -1;
 }
 function rangeText(/** @type {Layer} */ layer, /** @type {Vector} */ high, /** @type {Vector} */ low, /** @type {number} */ at, /** @type {string} */ unit, lines = false) {
   if (edgesOf(layer).length > 1 || !Number.isFinite(low[at]) || !Number.isFinite(high[at])) return "—";
@@ -2603,7 +2600,7 @@ function sayValue(/** @type {Layer} */ layer, /** @type {{ at: number, rest: boo
   const value = valueAt(layer, point), since = asOf(layer, point), band = result.low ? null : bandOf(layer, value);
   const said = band ? band.name : result.low ? rangeAt(layer, point, unitFor(layer, result)) : Number.isFinite(value) ? format(value, unitFor(layer, result)) : "no value";
   const share = chart.panes.find((pane) => pane.id === layer.pane)?.stack === "percent" ? shareAt(layer, point) : NaN;
-  return `${Number.isFinite(share) ? `${format(share, "percent")} (${said})` : said}${since ? `, as of ${since}` : ""}`;
+  return `${Number.isFinite(share) ? `${format(share, "percent")} (${said})` : said}${since ? `${since === "so far" ? " " : ", as of "}${since}` : ""}`;
 }
 function chartFacts() {
   if (!resolved?.times.length) return "No data yet.";
@@ -2794,9 +2791,9 @@ export {
   legendShown, levelOf, levelsKept, levelTags, lightBubble, lightLegend, lightRows, litLayer, liveColumn, load, loads, lookKey,
   mapResult, marginsOf, markLegends, markSignals, menuPicks, MIN_BAR_SPACING, nameAxis, namePointed, NO_FORMAT,
   noValues, oklchOf, overviewSource, overviewSpan, paintedLayers, paintOf, paintPoint, paintProfileItems, paintSeries,
-  paintSig, paletteOf, PANE, paneBox, paneRect, PERCENT_FORMAT, periodAmount, periodOf, pinCross, placeBrush,
+  paintSig, paletteOf, PANE, paneBox, paneRect, PERCENT_FORMAT, periodOf, pinCross, placeBrush,
   placeFoot, placeFull, placePlotKeys, pointLabel, prefetch, presetFirst, presetFits, presetShown, presetSpan, presetWindow,
-  pressed, PROFILE_DIM, profiled, putBack, rangeAt, rangeText, reachOut, readPoint, refreshFailed, rescan, resolve, respot, retryInfo, reveal, rightGap, rightShare,
+  pressed, PROFILE_DIM, profiled, putBack, rangeAt, rangeText, reachOut, readPoint, refreshFailed, rescan, resolve, respot, retryInfo, reveal, rightGap, rightShare, runningPoint,
   samePaint, sayScales, sayValue, scaleFor, SCALE_MODES, seriesIn, seriesPane, seriesScale, seriesValue, seriesY, setColumn, setGap, setReserve,
   setPresetShown, settled, Shading, SHARE_FORMAT, showDates, shownDates, shownIndex, shownRange, shownSpan, showSpan,
   showsPreset, showTimes, SIDES, sizeKeeping, sizePanes, spanned, spanOf, spans, stackBands, stale, Standard,

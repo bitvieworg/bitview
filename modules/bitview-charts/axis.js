@@ -177,17 +177,17 @@ export class TimeAxis {
     let k = 0;
     while (k < STEPS.length - 1 && STEPS[k][0] / perPx < this.#room(STEPS[k][2])) k++;
     if (this.#row(time, plot, a, b, STEPS[k]) >= 2) return;
-    // (Two dates at least, to show which way time runs: finer steps, down to the data's spacing, till a row holds two,
+    // (Two dates at least, to show which way time runs: finer steps, to the first under the data's spacing, till a row holds two,
     // else the fullest. With one held, a row too roomy for two is skipped.)
     let best = k, most = this.drawnCount, gap = Infinity, i = a;
     while (k > 0) {
       if (span < this.#room(STEPS[--k][2]) && most) continue;
       while (i < b && gap > STEPS[k][0]) gap = Math.min(gap, time.timeAt(++i) - time.timeAt(i - 1));
-      if (gap > STEPS[k][0]) break;
       this.drawnCount = 0;
       const drawn = this.#row(time, plot, a, b, STEPS[k]);
       if (drawn >= 2) return;
       if (drawn > most) (best = k), (most = drawn);
+      if (gap > STEPS[k][0]) break;
     }
     if (best !== k) (this.drawnCount = 0), this.#row(time, plot, a, b, STEPS[best]);
   }
@@ -220,7 +220,8 @@ export class TimeAxis {
           if (start !== t) { t = next; continue; }
         }
         const x = time.x(i);
-        const named = calendar || unit === "day" ? t : when, words = x - last < room ? "" : this.format ? this.format(named, kindOf(named)) : null;
+        // (A day is its point's own: a week's or an epoch's can come days after the tick.)
+        const named = calendar ? t : unit === "day" ? when - (when % DAY) : when, words = x - last < room ? "" : this.format ? this.format(named, kindOf(named)) : null;
         if (words !== "") {
           const text = words ?? label(named), half = this.half(text);
           if (x - half < this.inset || x + half > plot || x - half < lastRight + 4) { t = next; continue; }

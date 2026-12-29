@@ -12,7 +12,7 @@ import { EDGES, DASHES, GRADIENT_LEAST, GRADIENT_MOST, FORMULA_MAX, blankChart, 
 import { windowShort } from "/studio/words.js";
 import { $ } from "/studio/elements.js";
 import { forgetSpans, resolve } from "/studio/chart.js";
-import { chart, chartShown, shownView, openingView, openView, timeAt, indexAt, chartWindow, firstLook, firstForm, isView, viewsNow, putViews, library, takeView, normalize } from "/studio/app.js";
+import { chart, chartShown, shownView, openingView, openView, timeOn, chartWindow, firstLook, firstForm, isView, viewsNow, putViews, library, takeView, normalize } from "/studio/app.js";
 /** @import { Layer } from "/studio/vocabulary.js" */
 import { refsOf, parse } from "/studio/formulas.js";
 
@@ -160,7 +160,7 @@ const carriedView = (doc) => (doc === chart ? (chartShown() ? shownView() : open
 function linkDates(doc) {
   const kept = carriedView(doc);
   if (!kept) return null;
-  const date = (/** @type {"from" | "to"} */ edge) => dateText(timeAt(kept.index, indexAt(kept.index, kept[edge][0]) + Math.round(kept[edge][1])));
+  const date = (/** @type {"from" | "to"} */ edge) => dateText(timeOn(kept.index, kept[edge][0], Math.round(kept[edge][1])));
   return { from: date("from"), ...(kept.ends ? {} : { to: date("to") }) };
 }
 /** @param {Chart} doc @param {{ index: string, range: string, window?: string }} made */
