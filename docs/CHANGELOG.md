@@ -13,6 +13,9 @@ All notable changes to Bitview will be documented in this file.
 - The series of addresses by balance (`balance_…`) say what is in them: every address counts, nothing is filtered out, and
   those of exchanges, funds and other companies are in it too. The band of 1,000 to 10,000 BTC no longer calls its
   addresses large holders. Distribution says the same.
+- Every address gone since v0.12.2 says what to ask now, such as `/api/urpd/{cohort}/{day}` for
+  `/api/series/cost-basis/{cohort}/{date}`. `/api/metrics/search/{words}`, v0.1's search, answers again.
+- `/api/openapi.json` and `/api/v1/openapi.json` lead to `/openapi.json`.
 
 ### MCP
 

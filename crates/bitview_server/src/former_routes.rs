@@ -51,6 +51,8 @@ fn today(uri: &Uri) -> Option<(String, bool)> {
         ["mempool", "price"] => ("/api/oracle/price".to_owned(), true),
         ["metrics"] => ("/api/series".to_owned(), true),
         ["metrics", route @ ("count" | "list" | "search")] => (format!("/api/series/{route}"), true),
+        // (v0.1's search, gone since v0.2.0: its words in the path.)
+        ["metrics", "search", words] => (format!("/api/series/search?q={}", words.replace('&', "%26")), true),
         ["metrics", "indexes"] => ("/api/series/indexes".to_owned(), false),
         ["metric", series] => (format!("/api/series/{}", names(series)), true),
         ["metric", series, index] | ["metric", series, index, "data"] => data(&names(series), index),
