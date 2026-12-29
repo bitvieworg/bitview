@@ -37,7 +37,7 @@ function does({ vin, vout }, flags) {
     const goes = !others ? "all for its own sender. Nobody else is paid." : others < 5 ? `which go to ${to.length === 1 ? "one place" : `${to.length} places`}.` : `which go to ${to.length.toLocaleString("en")} places at once: often a service that pays its users.`;
     return { ...SPLITS, says: `It turns ${vin.length === 1 ? "one coin" : `${vin.length} coins`} into ${coins.length.toLocaleString("en")}, ${goes}` };
   }
-  if (coins.some((/** @type {any} */ o) => NO_ADDRESS.has(o.scriptpubkey_type))) return { name: "Pays without an address", of: [], says: "It locks a coin in a way that has no address. Some old wallets pay so, and some people write data this way." };
+  if (coins.some((/** @type {any} */ o) => NO_ADDRESS.has(o.scriptpubkey_type) && !o.scriptpubkey_address)) return { name: "Pays without an address", of: [], says: "It locks a coin in a way that has no address. Some old wallets pay so, and some people write data this way." };
   if (!others) return { name: "Goes back to its own sender", of: [], says: "All it spends, less the fee, goes back to where it came from. Nobody else is paid." };
   const says =
     others < to.length ? `Somebody pays ${others > 1 ? "several others" : "somebody"}, and the change comes back to where it came from.`
@@ -106,9 +106,9 @@ export function tagsOf(tx, known) {
 }
 
 /** Too small a coin to be worth spending, as Bitcoin Core counts it: under three times the bytes it takes to make and to spend. @param {any} o */
-function isDust({ value, scriptpubkey, scriptpubkey_type }) {
+function isDust({ value, scriptpubkey }) {
   const size = scriptpubkey.length / 2, segwit = /^(00|5[1-9a-f]|60)/.test(scriptpubkey) && size > 3 && size < 43 && parseInt(scriptpubkey.slice(2, 4), 16) === size - 2;
-  return scriptpubkey_type !== "op_return" && size <= 10_000 && value < 3 * (8 + (size > 252 ? 3 : 1) + size + (segwit ? 67 : 148));
+  return !scriptpubkey.startsWith("6a") && size <= 10_000 && value < 3 * (8 + (size > 252 ? 3 : 1) + size + (segwit ? 67 : 148));
 }
 /** The types of coin, as the series are named. @type {Record<string, string>} */
 const KINDS = { p2pk: "has_p2pk", p2pkh: "has_p2pkh", p2sh: "has_p2sh", v0_p2wpkh: "has_p2wpkh", v0_p2wsh: "has_p2wsh", v1_p2tr: "has_p2tr", anchor: "has_p2a", multisig: "has_p2ms", unknown: "has_unknown_script", empty: "has_empty_script" };
@@ -162,8 +162,8 @@ function runeOf(pushes) {
 /** What an input inscribes, the Ordinals way (OP_0 OP_IF "ord" in the script a Taproot input shows): the sort of each, by the type it declares.
  * @param {any} v @returns {string[]} */
 function inscribed(v) {
-  const { prevout, witness = [] } = v, all = annexOf(v) ? witness.slice(0, -1) : witness;
-  if (prevout?.scriptpubkey_type !== "v1_p2tr" || all.length < 2 || !/^c[01].{64}/.test(all.at(-1))) return [];
+  const all = shownBy(v);
+  if (v.prevout?.scriptpubkey_type !== "v1_p2tr" || all.length < 2 || !/^c[01].{64}/.test(all.at(-1))) return [];
   const script = codes(all.at(-2)), sorts = [], isNumber = (/** @type {number} */ op) => op === 0x4f || (op > 0x50 && op < 0x61);
   for (let i = 0; i + 2 < script.length; i++) {
     if (script[i][1]?.length !== 0 || script[i + 1][0] !== 0x63 || text(script[i + 2][1]) !== "ord") continue;
@@ -201,9 +201,13 @@ function writes({ vin, vout, status }) {
 }
 /** @param {any} v */
 const annexOf = ({ prevout, witness = [] }) => prevout?.scriptpubkey_type === "v1_p2tr" && witness.length > 1 && witness.at(-1).startsWith("50");
+/** What an input shows, less its annex. @param {any} v @returns {any[]} */
+const shownBy = (v) => (annexOf(v) ? v.witness.slice(0, -1) : (v.witness ?? []));
 /** The last byte of each of an input's signatures, which says what it covers. @param {any} v */
-function covers({ prevout, witness = [], scriptsig = "" }) {
-  if (prevout?.scriptpubkey_type === "v1_p2tr") return witness.filter((/** @type {string} */ w) => w.length === 130).map((/** @type {string} */ w) => parseInt(w.slice(-2), 16));
+function covers(v) {
+  const { prevout, witness = [], scriptsig = "" } = v, all = shownBy(v);
+  // (Spent by a script, the last two are that script and its proof, which can be as long as a signature.)
+  if (prevout?.scriptpubkey_type === "v1_p2tr") return (all.length > 1 ? all.slice(0, -2) : all).filter((/** @type {string} */ w) => w.length === 130).map((/** @type {string} */ w) => parseInt(w.slice(-2), 16));
   const pushed = codes(scriptsig).flatMap(([, push]) => (push ? [push.toHex()] : []));
   return [...witness, ...pushed].filter((s) => /^30/.test(s) && s.length === (parseInt(s.slice(2, 4), 16) + 3) * 2).map((s) => parseInt(s.slice(-2), 16));
 }
