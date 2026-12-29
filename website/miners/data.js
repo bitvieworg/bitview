@@ -2,8 +2,8 @@
 // What the Miners pages read: each function asks Bitview's API and hands back plain values a page can draw. Nothing
 // here touches the document.
 
-import { json as get } from "/assets/read.js";
-export { get };
+import { json as get, untold } from "/assets/read.js";
+export { get, untold };
 
 /** `audited`: its blocks set against the one Bitview's node expected; `match`: how much of those they held on average, in percent; `gap`: the share of their fees they missed.
  * @typedef {{ slug: string, name: string, link: string, blocks: number, share: number, empty: number, audited: number, match: number, gap: number | null }} Pool */

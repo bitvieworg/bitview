@@ -1,7 +1,7 @@
 // @ts-check
 // The one sentence on each picture of Home, and the question it answers in the list from A to Z. The figures are Bitview's, read when the page opens: `read` gets them, `says` puts them in words
 // (*the figure*, always first, and _its unit_, smaller; then what it is), `else` is said on a day that has none. scripts/home.mjs writes the page with the last ones known (scripts/home-figures.json, read by this same table); one that can't be read leaves what stands there.
-import { json as ask } from "/assets/read.js";
+import { json as ask, untold } from "/assets/read.js";
 import { HALVED, ranking } from "/midlines/study.js";
 import { reach } from "/miners/reach.js";
 import { shortest, standing } from "/never/never.js";
@@ -69,7 +69,7 @@ export const LINES = {
   bedrock: { asks: "Is bitcoin unusually cheap today?", says: (far) => (far ? `*${far}* above a line it rarely closed below` : "*Below* a line it rarely closed below"),
     read: async () => { const far = Math.round(await price()) - Math.round(await day("bedrock_mobile_capital_floor_p95")); return [far < 0 ? "" : usd(far)]; } },
   pendulum: { asks: "Is the market fearful or hopeful?", says: (at) => `*${at}_ of 100_* for mood, ${at === 50 ? "halfway" : `closer to ${at < 50 ? "fear" : "hope"}`}`, read: async () => [Math.round(await day("mobile_pendulum_index"))] },
-  explorer: { asks: "When will my payment go through?", says: (cost) => `*${cost.replace("under ", "_under _")}* to send a payment`, read: async () => { const [fees, p] = await Promise.all([json("/api/v1/fees/precise"), price()]), cost = usualFee(fees) * p; return [cost < 0.005 ? "under $0.01" : usd(cost, 2)]; } },
+  explorer: { asks: "When will my payment go through?", says: (cost) => `*${cost.replace("under ", "_under _")}* to send a payment`, read: async () => { const [fees, p] = await Promise.all([json("/api/v1/fees/precise").catch(untold), price()]), cost = fees && usualFee(fees) * p; return cost && [cost < 0.005 ? "under $0.01" : usd(cost, 2)]; } },
   tide: { asks: "Which payments go through next?", says: (many) => `*${many}* bitcoin payment${many === "1" ? "" : "s"} waiting, and a new one can still go first`, read: async () => [whole.format(sure((await json("/api/mempool")).count, "count"))] },
   // (No figure to read: the picture is drawn to its price. $10 of a $49,583 bitcoin is one part in 4,958, a ball 17 times less wide: beside an orange of 8 cm, 4.7 mm. It stays a peppercorn from $30,000 a bitcoin, 5.6 mm, to $150,000, 3.2 mm; a pea is 8.)
   size: { asks: "How big is one bitcoin?", says: "If *$10* is a peppercorn, a bitcoin is an orange" },

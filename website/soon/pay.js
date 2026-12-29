@@ -21,7 +21,7 @@ export async function find(id, again = false) {
 /** @typedef {{ audible: boolean, for: () => string, set: (id: string) => void }} Bell  `for`: the ID of the payment it rings for, or "" */
 
 export function pay(/** @type {Bell} */ bell) {
-  const canvas = $("#queue"), slide = /** @type {HTMLInputElement} */ ($("#fee")), field = /** @type {HTMLInputElement} */ ($("#txid")); /** @type {Block[]} */ let blocks = []; let price = 0, sending = 0, read = 0, seen = false, reading = false;
+  const canvas = $("#queue"), slide = /** @type {HTMLInputElement} */ ($("#fee")), field = /** @type {HTMLInputElement} */ ($("#txid")); /** @type {Block[]} */ let blocks = []; let price = 0, sending = 0, read = 0, seen = false, reading = false, unread = false;
   /** @type {number | undefined} */ let chosen; // the fee set by hand, sat per vbyte
   let id = "", failed = false; /** @type {Found | undefined} */ let found; // the payment asked for by its ID, whether that failed, and what's known of it
   /** @type {{ since?: number } | undefined} */ let behind;
@@ -43,7 +43,7 @@ export function pay(/** @type {Bell} */ bell) {
   const sent = () => {
     const typed = field.value.trim();
     if (!id) return typed ? "That isn’t a transaction ID: 64 letters and digits, 0 to 9 and a to f." : "Your wallet shows it, often as “txid”.";
-    if (!found || (found.rate !== undefined && !blocks.length)) return failed ? "It can’t be read right now. Trying again." : "Looking for it.";
+    if (!found || (found.rate !== undefined && !blocks.length)) return failed || (found && unread) ? "It can’t be read right now. Trying again." : "Looking for it.";
     if (found.at) { const deep = waits.tip() - (found.height ?? 0) + 1; return `It’s in. Your payment has been in a block since ${dated(local(found.at), true)}, ${clock(local(found.at))}.${deep > 1 ? ` ${deep === 2 ? "One more block has" : `${whole(deep - 1)} more blocks have`} come on top of it since.` : ""}`; }
     if (found.rate === undefined) return "Bitview’s Bitcoin node doesn’t know this payment. It may not have been sent yet, a newer version may have taken its place, or it waited so long that it was dropped.";
     const [block, then] = where(found.rate), when = clock(local(read)); return stale() ? `At ${when}, your payment was ${block}. ${changes()}` : `As of ${when}, your payment is ${block}, ${then}. ${changes()}`;
@@ -79,8 +79,9 @@ export function pay(/** @type {Bell} */ bell) {
     try {
       const [queue, prices, fees, health] = await Promise.all([waits.ask("v1/fees/mempool-blocks"), waits.ask("v1/prices"), waits.ask("v1/fees/precise"), waits.behind().catch(() => ({})), seek()]);
       if (queue.length) { blocks = queue; price = prices.USD; sending = usualFee(fees) * price; behind = health; read = behind?.since ?? waits.now(); }
-      lost(canvas, false);
-    } catch (error) { console.warn(error); lost(canvas, !blocks.length); }
+      unread = false;
+    } catch (error) { console.warn(error); behind = await waits.behind().catch(() => behind); unread = !blocks.length; }
+    lost(canvas, unread);
     reading = false; show();
   }
   field.addEventListener("input", async () => {
