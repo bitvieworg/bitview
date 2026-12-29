@@ -12,10 +12,13 @@ All notable changes to Bitview will be documented in this file.
 
 - Studio has two more intervals: Epoch (2,016 blocks, from one difficulty change to the next), between 1W and 1M, and
   Halving, with the years. Every series that has them can be drawn by them, the price as candles too, and a link can ask for
-  them. They vary in length, so averages and formulas over a set span, such as 30 days, aren't offered there.
+  them. They vary in length, so averages and formulas over a set span, such as 30 days or a year, aren't offered there.
+- Studio's dates under a close-up at 3D or 1W are those of the points they stand under. They could be days early: Nov 19
+  under the point of Nov 21.
 - Studio's search: "Latest" for a series counted per period (fees, transactions, revenue) is the day so far, as its
   daily chart shows. It was the week so far: fees read 4.71 BTC on a day at 2.12.
-- Studio's search reads its found presets' small charts together: 5 or 6 requests for "mvrv", not 61.
+- Studio's search reads its found presets' small charts together: 5 or 6 requests for "mvrv", not 61. At 1D a call asks
+  for no more than the server answers at once.
 - Studio on a touch screen: a pane's summary and arrow in the search stand at the end of its row, not in the middle.
 - Home opens with nine apps in turn, two more than before: Size and Distribution, each with a night picture of its own, the
   orange under a lamp and the mountain in lit lines. The arrows at the sides can be read on every picture.

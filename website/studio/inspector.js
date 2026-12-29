@@ -8,8 +8,8 @@ import {
   fromLetters, fromShort, fromUnfit, handsHeld, holding, home, indexCatalog, isOhlc, layerPicks, layersBatch,
   letterChip, markFor, markPicks, marksOf, minedHalvings, MOTION, notice, openPalette, ownerOf, panelShown,
   paneShowing, phone, profileColor, recent, reduced, refsFor, remember, removedNames, renderBelt, renderLayers,
-  reshape, resolved, say, select, selected, seriesCount, showList, shownOklch, SLIDERS,
-  STACKED_ONLY, toast, track, tree, undoToast, widest, keepFocus, nodeAt,
+  reshape, resolved, say, select, selected, seriesCount, showList, shownOklch, SLIDERS, spansAt,
+  STACKED_ONLY, supportedIntervals, toast, track, tree, undoToast, widest, keepFocus, nodeAt,
 } from "/studio/app.js";
 import { isSeriesName } from "/studio/catalog-walk.js";
 import { all$, closest, drawKeys, keyText, proseHtml, SLOP, viewport, focusKey, restoreFocus, isOpen, cutFade, fadeOut, scrolled } from "/studio/dom.js";
@@ -29,7 +29,7 @@ import {
   TWO_OR_ONE, typeName, TYPES, WIDTHS, paints, setShown,
 } from "/studio/vocabulary.js";
 import {
-  FINE, flowFits, INTERVAL_DAYS, INTERVAL_LABEL, INTERVAL_ORDER, spanDays, spanFits, SPANS, windowPoints,
+  CHUNK, FINE, flowFits, INTERVAL_BLOCKS, INTERVAL_DAYS, INTERVAL_LABEL, INTERVAL_ORDER, spanDays, spanFits, SPANS, windowPoints,
 } from "/studio/intervals.js";
 import { gamma, inside, limit, maxChroma, oklchToHex, oklchToLinear, SWATCHES } from "/studio/color.js";
 import {
@@ -42,8 +42,8 @@ import {
 } from "/studio/command.js";
 import { beltSide, drawingById, lookFor, setLook } from "/studio/drawing.js";
 import {
-  argNames, FUNCTIONS, GENESIS, hasFunction, highlightFormula, parse, PERIODS_TAKEN, refsOf, turnsInto, unfitHere,
-  VALUES,
+  argNames, FUNCTIONS, GENESIS, hasFunction, highlightFormula, parse, PERIODS_TAKEN, refsOf, turnsInto, VALUES,
+  windowsOf,
 } from "/studio/formulas.js";
 import { recommendedCards } from "/studio/grid.js";
 import {
@@ -1535,6 +1535,14 @@ const STARTERS = [
   { id: "volatility", label: "Volatility", text: "Its annualized volatility over 30 days, in %", formulas: ["volatility(X, 30d)"], over: false },
   { id: "drawdown", label: "Drawdown", text: "How far below its highest so far, in %", formulas: ["drawdown(X)"], over: false },
 ];
+const computableAt = (/** @type {string} */ formula, /** @type {string} */ id) => spansAt(formula, id) && windowsOf(formula).every(({ days, two }) => (!FINE.has(id) || (Number.isFinite(days) && windowPoints(days, id) < CHUNK)) && (!two || windowPoints(days, id) >= 2));
+/** @param {string[]} formulas */
+const unfitHere = (formulas) => {
+  if (formulas.every((formula) => computableAt(formula, chart.index))) return "";
+  if (INTERVAL_BLOCKS[chart.index]) return `Not at ${INTERVAL_LABEL[chart.index]}: its length varies`;
+  const supported = supportedIntervals(chart), fit = INTERVAL_ORDER.filter((id) => supported(id) && formulas.every((formula) => computableAt(formula, id)));
+  return `Not at ${INTERVAL_LABEL[chart.index]}${fit.length ? `: ${INTERVAL_LABEL[fit[0]]}${fit.length > 1 ? ` to ${INTERVAL_LABEL[/** @type {string} */ (fit.at(-1))]}` : ""}` : ""}`;
+};
 /** @param {Layer | null | undefined} self */
 /** The starters of one line on the selected layer, else the first: ↵ adds one, ⇥ writes it in. */
 function recipesFor() {
@@ -2144,6 +2152,6 @@ export {
   renderInspector, renderLayersBar, replaceSeries, resetFor, reverseGradient, rewrite, setColor, setFit,
   setLineLook, setSlider, sharedBy, showEvery, showPicks, showSelection, showStop, showSuggestions, slider,
   sliders, slotName, soloLayer, stackedIn, stackedOnly, suggest, suggestHere,
-  TAG_NEEDS_LINE, toggleDescription, toggleHidden, underColorMenu, updateCallHelp, updateFormula, usesOf, widthRow,
+  TAG_NEEDS_LINE, toggleDescription, toggleHidden, underColorMenu, unfitHere, updateCallHelp, updateFormula, usesOf, widthRow,
   withLevel, withoutLevel,
 };

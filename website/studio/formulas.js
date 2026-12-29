@@ -1,13 +1,12 @@
 // @ts-check
 import { bandNames, inBands } from "/studio/bands.js";
-import { chart, engine, EXAMPLE, indexAt, spansAt, supportedIntervals, timeAt, tree, windowTooLong } from "/studio/app.js";
+import { engine, EXAMPLE, indexAt, timeAt, tree, windowTooLong } from "/studio/app.js";
 import { isSeriesName } from "/studio/catalog-walk.js";
 import { escapeHtml } from "/studio/elements.js";
 import { grouped } from "/studio/format.js";
 import { failing } from "/studio/vocabulary.js";
 import {
-  CHUNK, FINE, fitsFrom, flowFits, INTERVAL_DAYS, INTERVAL_LABEL, INTERVAL_ORDER, outreaches, SPAN_DAYS, SPAN_LETTERS,
-  windowPoints,
+  FINE, fitsFrom, flowFits, INTERVAL_DAYS, INTERVAL_LABEL, outreaches, SPAN_DAYS, SPAN_LETTERS, windowPoints,
 } from "/studio/intervals.js";
 import { idOf, lastUsed, paneBox } from "/studio/chart.js";
 /** @import { Layer } from "/studio/vocabulary.js" */
@@ -859,6 +858,8 @@ function windowsOf(/** @type {string} */ formula) {
         found.push({ days: span ? spanDaysOf(span) : usual ? 0 : Infinity, two: TWO_POINTS.has(node.f) && Boolean(span), flow: node.f === "flow", yearly: node.f === "cagr" || node.f === "volatility" });
       }
       if (node.f === "drawdown" || node.f === "rebase" || node.f === "halving" || node.f === "year") found.push({ days: Infinity, two: false });
+      // (Moved onto another year, it goes by a number of points.)
+      if (node.f === "year" && node.args.length > 2) found.push({ days: SPAN_DAYS.year, two: false });
       if (node.f === "shift") found.push({ days: shiftSpan(node.args[1])?.unit === "halving" ? Infinity : Math.abs(spanDaysOf(node.args[1])), two: false });
       node.args.forEach(walk);
     } else (walk(node.a), walk(node.b));
@@ -870,13 +871,6 @@ function windowsOf(/** @type {string} */ formula) {
   windowsSeen.set(formula, (windows = found));
   return windows;
 }
-const computableAt = (/** @type {string} */ formula, /** @type {string} */ id) => spansAt(formula, id) && windowsOf(formula).every(({ days, two }) => (!FINE.has(id) || (Number.isFinite(days) && windowPoints(days, id) < CHUNK)) && (!two || windowPoints(days, id) >= 2));
-/** @param {string[]} formulas */
-const unfitHere = (formulas) => {
-  if (formulas.every((formula) => computableAt(formula, chart.index))) return "";
-  const supported = supportedIntervals(chart), fit = INTERVAL_ORDER.filter((id) => supported(id) && formulas.every((formula) => computableAt(formula, id)));
-  return `Not at ${INTERVAL_LABEL[chart.index]}${fit.length ? `: ${INTERVAL_LABEL[fit[0]]}${fit.length > 1 ? ` to ${INTERVAL_LABEL[/** @type {string} */ (fit.at(-1))]}` : ""}` : ""}`;
-};
 function paneAt(clientY) {
   for (let i = 0; i < engine.panes.length; i++) {
     const rect = paneBox(i);
@@ -894,5 +888,5 @@ function nearestFinite(values, i) {
 export {
   argNames, bandSum, breaksAt, COMPARES, evaluate, FUNCTIONS, GENESIS, hasFunction, highlightFormula,
   fromStart, isBandSum, nearestFinite, paneAt, parse, PERIODS_TAKEN, plainOperators, refsOf, renamed, restarts, rolling,
-  seriesNamed, seriesUnnamed, shiftSpan, shiftSpanError, turnsInto, unfitHere, unitOfNode, unstarted, VALUES, windowsOf,
+  seriesNamed, seriesUnnamed, shiftSpan, shiftSpanError, turnsInto, unitOfNode, unstarted, VALUES, windowsOf,
 };

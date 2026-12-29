@@ -42,7 +42,7 @@ import {
 } from "/studio/tools.js";
 import {
   AVERAGES, CADENCE, CHUNK, FINE, fitsFrom, flowFits, HALVING_BLOCKS, INTERVAL_BLOCKS, INTERVAL_DAYS, INTERVAL_LABEL,
-  INTERVAL_ORDER, intervalFits, INTERVALS, KNOWN_HALVINGS, MOST_CHUNKS, RANGES, spanDays, spanFits, windowPoints,
+  INTERVAL_ORDER, intervalFits, INTERVALS, KNOWN_HALVINGS, MOST_CHUNKS, RANGES, spanDays, spanFits, unevenSaid, windowPoints,
 } from "/studio/intervals.js";
 import {
   alpha, amountOn, applyRange, asked, autoScale, bandAt, baseOf, bubbleAt, Bubbles, build,
@@ -66,7 +66,7 @@ import {
   writeText, zoom,
 } from "/studio/chart.js";
 import {
-  bandSum, FUNCTIONS, isBandSum, paneAt, parse, refsOf, renamed, seriesNamed, unfitHere, windowsOf,
+  bandSum, FUNCTIONS, isBandSum, paneAt, parse, refsOf, renamed, seriesNamed, windowsOf,
 } from "/studio/formulas.js";
 import { modeOf, labelOf, paneMode, layerById, stackOf, lineLook, STACK_WIDTH, fillOf, named, bandOf, lineAt, gradientTable, titleOf, seriesMark, derivedTitle, legendEntry, levelSteps, rangeOf } from "/studio/looks.js";
 import { renderRanges, titleReads, typedFrom, renderInterval, renderWindow, renderChartPath } from "/studio/toolbar.js";
@@ -390,12 +390,9 @@ const cohortName = (/** @type {string} */ id) => heatCohort(id)?.shown ?? id;
 const cohortWho = (/** @type {string} */ id) => heatCohort(id)?.who ?? id;
 /** @param {string} id */
 const cohortShort = (id) => heatCohort(id)?.brief ?? id;
-/** @returns {boolean} */
 function cumulativeLayer(/** @type {Chart} */ doc, /** @type {Layer} */ layer) {
   const runningTotal = (/** @type {string} */ name) => known.get(name)?.accumulation === "cumulative";
-  if (layer.series) return runningTotal(layer.series);
-  if (!layer.formula) return false;
-  const roles = new Map(), visiting = new Set();
+  const roles = new Map();
   /** @param {Node} node @returns {"constant" | "total" | null} */
   const kind = (node) => {
     if (node.k === "num") return "constant";
@@ -409,7 +406,7 @@ function cumulativeLayer(/** @type {Chart} */ doc, /** @type {Layer} */ layer) {
       const a = kind(node.a), b = kind(node.b);
       if (a === "constant" && b === "constant") return "constant";
       if (node.op === "+" || node.op === "-") return a && b ? "total" : null;
-      if (node.op === "*") return (a === "total" && b === "constant") || (a === "constant" && b === "total") ? "total" : null;
+      if (node.op === "*") return a && b && a !== b ? "total" : null;
       return node.op === "/" && a === "total" && b === "constant" ? "total" : null;
     }
     if (node.k === "call") return isBandSum(node.f) ? kind(bandSum(node)) : node.f === "sum" && node.args.length === 1 ? "total" : null;
@@ -420,16 +417,14 @@ function cumulativeLayer(/** @type {Chart} */ doc, /** @type {Layer} */ layer) {
     if (item.series) return runningTotal(item.series) ? "total" : null;
     const had = roles.get(item.id);
     if (had !== undefined) return had;
-    if (!item.formula || visiting.has(item.id)) return null;
-    visiting.add(item.id);
-    let value = null;
+    if (!item.formula) return null;
+    // (None till found: a formula that comes back to itself, or can't be read, has none.)
+    roles.set(item.id, null);
     try {
-      value = kind(parse(item.formula));
+      roles.set(item.id, kind(parse(item.formula)));
     } catch {
     }
-    visiting.delete(item.id);
-    roles.set(item.id, value);
-    return value;
+    return roles.get(item.id);
   };
   return role(layer) === "total";
 }
@@ -471,7 +466,7 @@ const windowTooLong = (/** @type {string} */ f, /** @type {string} */ span, /** 
 function averageFor(doc, pane, span = pane?.average ?? "") {
   if (!pane || !Object.hasOwn(AVERAGES, span)) return { span: "", active: "", name: "", points: 1, disabled: "" };
   const days = spanDays(span), points = windowPoints(days, doc.index), blocked = averageBlocked(doc, pane);
-  const disabled = blocked || (!spanFits(days, doc.index) ? `${INTERVAL_LABEL[doc.index]}s vary in length`
+  const disabled = blocked || (!spanFits(days, doc.index) ? unevenSaid(doc.index)
     : points <= 1 ? `At ${INTERVAL_LABEL[doc.index]}, ${AVERAGES[span]} changes nothing: choose a longer span`
     : FINE.has(doc.index) && points >= CHUNK ? windowTooLong("Average", span, days, doc.index, true, false).message : "");
   return { span, active: disabled ? "" : span, name: disabled ? "" : AVERAGES[span], points, disabled };
@@ -6340,7 +6335,7 @@ function comparePeriods(id, which, over = false) {
   const periods = inspector.periodsOf(layer, which, over), what = which === "cycles" ? "halving cycles" : "years";
   if (!periods.length) return void notice(inspector.overShort(which));
   if (chart.panes.length >= MAX_PANES) return void notice(`A chart holds up to ${MAX_PANES} panes: the ${what} need one of their own`);
-  const unfit = unfitHere([periods[0].formula]);
+  const unfit = inspector.unfitHere([periods[0].formula]);
   if (unfit) return void notice(unfit);
   /** @type {Layer | undefined} */
   let first;

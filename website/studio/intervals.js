@@ -43,6 +43,7 @@ const flowFits = (/** @type {number} */ days, /** @type {string} */ index) => {
 };
 /** Whether a window of `days` is a number of points: none (0) and all of history (Infinity) always are. */
 const spanFits = (/** @type {number} */ days, /** @type {string} */ index) => !INTERVAL_BLOCKS[index] || days === 0 || days === Infinity;
+const unevenSaid = (/** @type {string} */ index) => `${INTERVAL_LABEL[index]}s differ in length, so a span like 30 days or a year can't be used here`;
 // One at least: a window shorter than the interval is the series as it is.
 const windowPoints = (/** @type {number} */ days, /** @type {string} */ index) => Math.max(1, Math.round(days / INTERVAL_DAYS[index]));
 const spanDays = (/** @type {string} */ span) => {
@@ -63,5 +64,5 @@ const KNOWN_HALVINGS = [1354116278, 1468082773, 1589225023, 1713571767];
 export {
   AVERAGES, CADENCE, CHUNK, DEFAULT_RANGE, FINE, FINE_STEP, FIRST_CHUNKS, fitsFrom, flowFits, HALVING_BLOCKS,
   INTERVAL_BLOCKS, INTERVAL_DAYS, INTERVAL_LABEL, INTERVAL_ORDER, intervalFits, INTERVALS, KEPT_CHUNKS, KNOWN_HALVINGS, MOST_CHUNKS,
-  outreaches, rangeDays, RANGES, SPAN_DAYS, SPAN_LETTERS, spanDays, spanFits, SPANS, windowPoints,
+  outreaches, rangeDays, RANGES, SPAN_DAYS, SPAN_LETTERS, spanDays, spanFits, SPANS, unevenSaid, windowPoints,
 };

@@ -47,7 +47,7 @@ import {
 import { backGlyph, backOf, beltUp, dockChoices, drawingById, drawingNames, endName, endsGlyph, showBelt } from "/studio/drawing.js";
 import {
   bandSum, COMPARES, FUNCTIONS, isBandSum, parse, PERIODS_TAKEN, plainOperators, refsOf, seriesNamed, shiftSpan,
-  shiftSpanError, unfitHere, VALUES,
+  shiftSpanError, VALUES,
 } from "/studio/formulas.js";
 import {
   batch, chartCounts, chartKeys, chartMark, chartPick, childrenOf, clearPicks, drawPreview, folderChoices, folderPath, folderRows, giveUpUnframed, go, moveToFolder, newChart, newFolder, outOf, pickChart,
@@ -65,7 +65,7 @@ import {
   gradientSwatch, hideLayers, isUnfinished, layerActions, layersCommands, levelValue, lineChoices, lineLookOn, lineStyleGlyph, lineStyleName, modeName, modeSwatch, moveLayer, moveStop, overShort, paneChoices,
   periodsOf, readNumber, readyName, readyPage, recipesFor, refChoices, removeStop,
   replaceSeries, reverseGradient, setColor, setFit, setLineLook, showEvery, slotName, stackedIn, stackedOnly,
-  TAG_NEEDS_LINE, usesOf, widthRow, withLevel, withoutLevel,
+  TAG_NEEDS_LINE, unfitHere, usesOf, widthRow, withLevel, withoutLevel,
 } from "/studio/inspector.js";
 import {
   anythingKept, downloadAll, exportAs, exportRows, hideMenu, NO_INTERVAL, renameInPlace, setRange, showMenu,

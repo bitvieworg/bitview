@@ -219,7 +219,8 @@ export class TimeAxis {
           if (start !== t) { t = next; continue; }
         }
         const x = time.x(i);
-        const named = calendar || unit === "day" ? t : when, words = x - last < room ? "" : this.format ? this.format(named, kindOf(named)) : null;
+        // (A day is its point's own: a week's or an epoch's can come days after the tick.)
+        const named = calendar ? t : unit === "day" ? when - (when % DAY) : when, words = x - last < room ? "" : this.format ? this.format(named, kindOf(named)) : null;
         if (words !== "") {
           const text = words ?? label(named), half = this.half(text);
           if (x - half < this.inset || x + half > plot || x - half < lastRight + 4) { t = next; continue; }

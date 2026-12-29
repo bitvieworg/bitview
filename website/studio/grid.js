@@ -10,7 +10,7 @@ import {
   client, discard, dismissPalette, drawCards, drawGallery, drawYours, emptyYours, engine, FOLDER_ICONS,
   folderAgain, folderMark, folderNow, fromUnfit, galleryAhead, galleryPlace, galleryShown, galleryTilesAhead,
   galleryTilesSeen, goTo, HEAT_PICTURE_AGG, HEAT_PICTURE_GRID, HEAT_PICTURE_ROWS, HEAT_TILE_COLUMNS,
-  heatKnown, heldUpright, home, homeAt, homeScroll, importCharts, inLibrary, isPreview, isYours, keepSidePresets,
+  heatKnown, heldUpright, home, homeAt, homeScroll, importCharts, indexAt, inLibrary, isPreview, isYours, keepSidePresets,
   keepsLeaving, keptAsEdited, keysNow, layoutOwed, leaveHome, leftView, leftWith, letterOf, library,
   libraryEdits, libraryStep, light, listedPreviews, listOwed, livePrice, loadPresets, minedHalvings, mostBars, MOTION,
   newDraft, notice, onRail, openChart, openView, paletteMarksSeen, phone, pickPreset, placeGallery, prefs, presetLabels,
@@ -2261,8 +2261,8 @@ const seePaletteMarks = (rows) => {
   }
 };
 const presetMarksAsked = /** @type {Set<number>} */ (new Set());
-/** The most series the server reads in one call; and in one batch, well under what's kept in memory (KEPT_LOADS). */
-const MOST_TOGETHER = 32, MOST_A_BATCH = 64;
+/** The most series the server reads in one call, and values (16 bytes each, of 320,000); and series in a batch, well under what's kept in memory (KEPT_LOADS). */
+const MOST_TOGETHER = 32, MOST_VALUES = 20_000, MOST_A_BATCH = 64;
 /**
  * What these charts' marks will read, asked for in as few calls as hold it (a search's presets read some sixty series),
  * each kept as `load` keeps it. A call fails whole: its series are then asked for alone, and say their own failure.
@@ -2276,8 +2276,8 @@ async function readTogether(docs) {
     // (A finer interval's is read in parts, by what the chart shows.)
     if (!FINE.has(index)) for (const name of seriesIn(doc)) if (!loads.has(`${name}@${index}`) && intervalsOf(name)?.includes(index)) wanted.set(index, (wanted.get(index) ?? new Set()).add(name));
   }));
-  for (const [index, all] of wanted) for (let names = [...all]; names.length > 1; names = names.slice(MOST_TOGETHER)) {
-    const some = names.slice(0, MOST_TOGETHER), answer = client.getSeriesBulk({ series: /** @type {any} */ (some.join(",")), index: /** @type {"month1"} */ (index) });
+  for (const [index, all] of wanted) for (let names = [...all], most = clamp(Math.floor(MOST_VALUES / (indexAt(index, Date.now() / 1000) + 1)), 1, MOST_TOGETHER); names.length > 1; names = names.slice(most)) {
+    const some = names.slice(0, most), answer = client.getSeriesBulk({ series: /** @type {any} */ (some.join(",")), index: /** @type {"month1"} */ (index) });
     some.forEach((name, k) => void load(name, index, false, null, undefined, answer.then((series) => series[k], () => client.seriesEndpoint(name, /** @type {"month1"} */ (index)).fetch())));
   }
 }

@@ -34,7 +34,7 @@ import {
 } from "/studio/vocabulary.js";
 import {
   CADENCE, CHUNK, FINE, FINE_STEP, FIRST_CHUNKS, INTERVAL_BLOCKS, INTERVAL_DAYS, INTERVAL_LABEL, INTERVAL_ORDER, KEPT_CHUNKS,
-  MOST_CHUNKS, outreaches, rangeDays, spanDays,
+  MOST_CHUNKS, outreaches, rangeDays, spanDays, unevenSaid,
 } from "/studio/intervals.js";
 import {
   breaksAt, evaluate, fromStart, parse, refsOf, restarts, rolling, seriesNamed, seriesUnnamed, unitOfNode, unstarted,
@@ -525,7 +525,7 @@ async function resolve(doc, fresh = false, signal = /** @type {AbortSignal | und
     });
     const key = [frame.id, layer.formula, doc.index, ...inputs, ...[...refsOf(node, "reads")].map((name) => (bySeries.get(name)?.values ? idOf(bySeries.get(name)?.values) : "-"))].join("|");
     return kept(layer, key, () => {
-      if (INTERVAL_BLOCKS[doc.index] && !spansAt(layer.formula ?? "", doc.index)) throw failing(`Not at ${INTERVAL_LABEL[doc.index]}: they vary in length, so no number of them is a set span`, `Not at ${INTERVAL_LABEL[doc.index]}`);
+      if (INTERVAL_BLOCKS[doc.index] && !spansAt(layer.formula ?? "", doc.index)) throw failing(unevenSaid(doc.index), `Not at ${INTERVAL_LABEL[doc.index]}`);
       const value = evaluate(node, length, (name, kind) => {
         if (kind === "date") return timelineOf(times);
         if (kind === "series") {
