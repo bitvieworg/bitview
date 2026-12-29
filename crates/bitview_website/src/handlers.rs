@@ -96,13 +96,13 @@ pub(crate) fn check_moved(site: &Site) {
 /// The site's page for an address that names nothing.
 const NOT_FOUND_PAGE: &str = "404.html";
 
-/// Any address on the site, `/` included: the file it names, else where it moved, else the not-found answer. A file
-/// there always wins. Every answer is read as the type it declares, and another site it links to learns at most that
-/// the visit came from this one (not which address: an explorer's names what was looked up). `said` is what the server
-/// says of the address, one of Explorer's places.
+/// Any address on the site, `/` included: the file it names, else where it moved, else the page it names in lower case,
+/// else the not-found answer. A file there always wins. Every answer is read as the type it declares, and another site
+/// it links to learns at most that the visit came from this one (not which address: an explorer's names what was looked
+/// up). `said` is what the server says of the address, one of Explorer's places.
 pub(crate) fn file_handler(site: &Site, headers: &HeaderMap, uri: &Uri, said: &Said) -> Response<Body> {
     let mut response = match respond(site, uri, headers, said) {
-        Err(error) if error.is_not_found() => match moved(uri.path(), uri.query()) {
+        Err(error) if error.is_not_found() => match moved(uri.path(), uri.query()).or_else(|| in_lower_case(site, uri)) {
             Some(to) => permanent(&to),
             None => not_found(
                 wants_page(headers)
@@ -110,6 +110,10 @@ pub(crate) fn file_handler(site: &Site, headers: &HeaderMap, uri: &Uri, said: &S
                     .flatten(),
             ),
         },
+        // An app's own answer to a browser, at an address of its folder that names nothing (`missing`).
+        Ok(page) if page.status() == StatusCode::NOT_FOUND => {
+            in_lower_case(site, uri).map_or(page, |to| permanent(&to))
+        }
         answer => answer.into_response(),
     };
     let headers = response.headers_mut();
@@ -137,6 +141,30 @@ pub fn moved(path: &str, query: Option<&str>) -> Option<String> {
         To::Page(to) => Some(with_query(to, query)),
         To::Replaced(to) => Some(to.to_string()),
         To::Site(to) => rest.is_empty().then(|| to.to_string()),
+    }
+}
+
+/// The page an address with capitals names once written in lower case, as every page's is: a reader types "Exposed" as
+/// they see or hear it. Where it moved, if that is where it is.
+fn in_lower_case(site: &Site, uri: &Uri) -> Option<String> {
+    let path = uri.path().to_ascii_lowercase();
+    if path == uri.path() {
+        return None;
+    }
+    [Some(with_query(&path, uri.query())), moved(&path, uri.query())]
+        .into_iter()
+        .flatten()
+        .find_map(|address| page_at(site, address))
+}
+
+/// The address of the page `address` leads to. Only a page: a block explorer's place tells its capitals apart (an
+/// address's), so none is guessed, the slash after it or not (`Said::Nothing`: no place is there).
+fn page_at(site: &Site, address: String) -> Option<String> {
+    let answer = respond(site, &address.parse().ok()?, &HeaderMap::new(), &Said::Nothing).ok()?;
+    let named = |name| answer.headers().get(name).and_then(|value: &HeaderValue| value.to_str().ok());
+    match named(header::LOCATION) {
+        Some(to) => page_at(site, to.to_owned()),
+        None => named(header::CONTENT_TYPE)?.starts_with("text/html").then_some(address),
     }
 }
 
