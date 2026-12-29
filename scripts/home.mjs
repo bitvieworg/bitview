@@ -37,6 +37,8 @@ import { BLOCK_NAMES, FALLBACKS, REMAKE, launchOf, movedOf, pageAddress, pageFac
 import { everyApp } from "./home-index.mjs";
 import { postersIn } from "./home-pictures.mjs";
 import { BIG, PLACES, big, both, chosen, logo } from "./home-big.mjs";
+import { correction, generate } from "../modules/lean-qr/2.7.3/index.mjs";
+import { ADDRESS } from "../website/assets/donate.js";
 import { APPS, POSTERS, drawnOnce, proportions, rows } from "./home-rows.mjs";
 import { ROOM_PAGE, withPapers, withRoom } from "./exposed-room.mjs";
 import { LEGAL, withLegal } from "./legal.mjs";
@@ -399,6 +401,31 @@ const write = (marker, source, blocks) => {
   }
 };
 
+// ── Where a donation goes (assets/donate.js), written into its page (the QR code, the address in groups of four, the
+// buttons) and the README ──
+
+{
+  const uri = `bitcoin:${ADDRESS}`, qr = generate(uri, { minCorrectionLevel: correction.M }), QUIET = 4, side = qr.size + 2 * QUIET;
+  // (Each row's runs of dark modules, one path: no seams between them.)
+  let path = "";
+  for (let y = 0; y < qr.size; y++) for (let x = 0; x < qr.size; x++) if (qr.get(x, y)) {
+    const from = x;
+    while (qr.get(x + 1, y)) x++;
+    path += `M${from + QUIET} ${y + QUIET}h${x + 1 - from}v1H${from + QUIET}z`;
+  }
+  // (Four to a line at any width and text size: a line can break only after a fourth.)
+  const groups = /** @type {string[]} */ (ADDRESS.match(/.{1,4}/g)).map((group, i) => `${i && i % 4 === 0 ? "<wbr>" : ""}<span>${group}</span>`).join("");
+  write("donate", "assets/donate.js", [
+    [join(SITE, "donate", "index.html"), `<svg class="qr" viewBox="0 0 ${side} ${side}" shape-rendering="crispEdges" role="img" aria-label="QR code of the address"><path fill="#fff" d="M0 0h${side}v${side}H0z"/><path d="${path}"/></svg>
+<div class="to">
+  <p class="address" id="address" translate="no">${groups}</p>
+  <button type="button" id="copy" aria-live="polite">Copy address</button>
+  <a class="wallet" href="${uri}">Open in a wallet app</a>
+</div>`],
+    [join(REPO, "docs", "README.md"), `[Donate bitcoin](${PROD}/donate/), or send it to this address ([QR code](./qr.png)):\n\n\`\`\`text\n${ADDRESS}\n\`\`\``],
+  ]);
+}
+
 // ── Who sponsors Bitview (assets/sponsors/list.js) and who uses it (assets/used-by/list.js), written where each is
 // shown: the README, the API page's line, for sponsors the support page's (each with a link to the sponsors page) and,
 // for users, the sponsors page's wall; each list checked against its folder's logos ──
@@ -485,7 +512,7 @@ const write = (marker, source, blocks) => {
     write("sponsors", "what assets/sponsors/list.js and sponsors/data.js say this month", [
       [join(REPO, "docs", "README.md"), `${giving.length ? `Sponsored by ${readme("sponsors", giving)}&emsp;` : ""}<a href="${PROD}${page}">${ask}</a>`],
       [join(SITE, "api", "index.html"), `<template id="sponsors"><p class="sponsors">${giving.length ? `<span>Sponsored by ${named}</span>` : ""}<a href="${page}">${ask}</a></p></template>`],
-      [join(SITE, "support", "index.html"), `<h2 id="sponsoring">Sponsoring</h2>\n<p>${giving.length ? `Bitview is sponsored by ${named}.` : "Companies can sponsor Bitview."} <a href="${page}">${ask}</a></p>`],
+      [join(SITE, "support", "index.html"), `<h2 id="sponsoring">Sponsoring</h2>\n<p>${giving.length ? `Bitview is sponsored by ${named}.` : "Companies can sponsor Bitview."} <a href="${page}">${ask}</a></p>\n<p>Anyone can <a href="/donate/">donate bitcoin</a>.</p>`],
     ]);
   }
 
