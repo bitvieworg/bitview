@@ -266,8 +266,9 @@ export class Marks {
   #at(k, scale) {
     const highs = this.#highs, lows = this.#lows, values = this.#values, marks = this.marks, mark = marks[k], i = mark.at, position = mark.position, dot = dotOf(mark);
     if (position === "on") {
-      const y = scale.y(values[i]);
-      (AT[0] = y), (AT[1] = y + dot / 2 + GAP + PILL / 2);
+      // (Its words under it; over it where the pane ends first.)
+      const y = scale.y(values[i]), off = dot / 2 + GAP + PILL / 2;
+      (AT[0] = y), (AT[1] = y + (y + off + PILL / 2 > scale.height ? -off : off));
       return;
     }
     let from = 0;

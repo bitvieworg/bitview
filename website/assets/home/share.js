@@ -8,10 +8,12 @@ import { figures, plan } from "./lines.js";
 import look from "./share.css" with { type: "css" };
 
 /**
- * What a card says: its figure and, where they have one, the line under it, which goes on from it as one sentence, and words over it (`lead`), which it ends or goes on, its name where it isn't its page's title (none: ""), its pencils where its picture is a row of them, the day its figure is of where that isn't today, and which of its pictures that day asks for where it has several (`view`, a class for share.css).
- * @typedef {{ figure: string, line?: string, lead?: string, name?: string, row?: import("./pencils/draw.js").Row, day?: string, view?: string }} Said (words between two * stand out: b)
+ * What a card says: its figure and, where they have one, the line under it, which goes on from it as one sentence, and words over it (`lead`), which it ends or goes on, its name where it isn't its page's title (none: ""), its pencils where its picture is a row of them, the day its figure is of where that isn't today, and which of its pictures that day asks for where it has several (`view`, a class for share.css), and the address of a picture of its own (`picture`).
+ * @typedef {{ figure: string, line?: string, lead?: string, name?: string, row?: import("./pencils/draw.js").Row, day?: string, view?: string, picture?: string }} Said (words between two * stand out: b)
  * What a post says on it (scripts/blog.mjs, from its file): its figure, which is the red pencil's, and its line as written, its day, and its pencils.
  * @typedef {{ figure: string, line: string, day: string, row: import("./pencils/draw.js").Row }} Post
+ * What one that opens on a picture says: its title, its card's words, and its picture's address.
+ * @typedef {{ title: string, line: string, picture: string }} Pictured
  * What Stack's plan came to, as its page opens (stack/index.html).
  * @typedef {{ worth: string, spent: string }} Plan
  * What Bottoms' ranking of today came to, as its page ranks it: its first line's worst miss, a percent, and how many it ranked.
@@ -46,6 +48,8 @@ const CARDS = {
     const { figure, line, ...rest } = /** @type {Post} */ (post), [, first, words] = /** @type {RegExpExecArray} */ (/^(\S+) (.+)$/.exec(`${figure} ${line.replace(/(up|down) from /, "$1\u00a0from\u00a0")}`));
     return { ...rest, name: "", figure: first, line: words };
   },
+  // (A post that opens on a picture: its title, its plain words, and that picture whole beside them.)
+  pictured: async (post) => { const { title, line, picture } = /** @type {Pictured} */ (/** @type {unknown} */ (post)); return { name: "", figure: title, line, picture }; },
 };
 
 /** The card of `app` laid over its page, which waits for it before it says it's drawn; one that can't be made says why there, so nobody waits for it. @param {string} app @param {Post | Plan | Ranked | string} [own] what the page gives it */
@@ -75,7 +79,7 @@ async function lay(app, own) {
   card.append(...lead, figure, ...line);
   document.body.append(card);
   // (A picture still coming isn't a page's to wait for; and the longest figures and lines are set smaller, to their room.)
-  const picture = async () => said.row
+  const picture = async () => said.picture ? card.insertBefore(Object.assign(new Image(), { src: said.picture, alt: "" }), card.firstChild).decode() : said.row
     ? (await import("./pencils/draw.js")).draw(card.insertBefore(document.createElement("canvas"), card.firstChild), said.row)
     : Object.assign(new Image(), { src: /** @type {string} */ (/"(.+)"/.exec(getComputedStyle(card).getPropertyValue("--poster"))?.[1]) }).decode();
   await Promise.all([document.fonts.ready, picture()]);

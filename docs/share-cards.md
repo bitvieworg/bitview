@@ -37,8 +37,9 @@ A page's card mode is that card's only definition.
   "down from" or "the most since" isn't so, reads the values and writes them into the page. Whether the sentence says what the
   post says only a reader can tell: the card alone first, then title and summary. `assets/home/pencils/draw.js` puts the pencils
   together from six drawings, shadows worked out, so a new post needs no picture made. The card is dated the post's day
-  (`--card-dated: 2026-12-25`), not the day it is made, asks no server for anything, and has no name on it; the Blog's own is its
-  newest post's, with "Blog".
+  (`--card-dated: 2026-12-25`), not the day it is made, asks no server for anything, and has no name on it; the Blog's own is that of its
+  newest post with pencils, with "Blog". A post that opens on a picture has no pencils: its card is that picture whole, beside
+  the post's title and the plain words of its `<p class="card">`.
 - **Studio.** The definition is `studio.card(url, { width, height, type, quality, date })`. It routes the address through
   Studio's own router, waits for the chart to draw and for the live price, and returns the picture. It leaves no
   thumbnail, preview or history behind. It draws the same mark from `card.js`. Every chart's address has its own card this way.
