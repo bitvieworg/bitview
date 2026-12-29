@@ -420,7 +420,7 @@ const write = (marker, source, blocks) => {
 <div class="to">
   <p class="address" id="address" translate="no">${groups}</p>
   <button type="button" id="copy" aria-live="polite">Copy address</button>
-  <a class="wallet" href="${uri}">Open in your wallet</a>
+  <a class="wallet" href="${uri}">Open in a wallet app</a>
 </div>`],
     [join(REPO, "docs", "README.md"), `[Donate bitcoin](${PROD}/donate/), or send it to this address ([QR code](./qr.png)):\n\n\`\`\`text\n${ADDRESS}\n\`\`\``],
   ]);
