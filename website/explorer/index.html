@@ -2391,6 +2391,8 @@
         ["is_cpfp_child", "#8acf55"],
       ].map(([id, color]) => [id, flagName(id), color]);
       const OTHER = "rgb(128 128 140 / 0.4)";
+      // What a block's map is coloured by, kept from block to block and when the page draws it again.
+      let byKind = false;
       const kindsOf = (b) =>
         once(`kinds ${b.id}`, async () => {
           const { start } = await txsOf(b);
@@ -3010,7 +3012,7 @@
         `<button class="pill" type="button" data-copy="${esc(text)}" title="Copy ${esc(text)}"><span>${esc(label)}</span>${ICON.copy}</button>`;
 
       const neighbours = (h) => `<span class="steps"><button class="step" type="button" data-go="${h - 1}" ${h === 0 ? "disabled" : ""} aria-label="The block before">${ICON.prev}</button><button class="step" type="button" data-go="${h + 1}" ${h >= state.tip ? "disabled" : ""} aria-label="The block after">${ICON.next}</button></span>`;
-      const lensSwitch = `<div class="lens" id="lens" role="group" aria-label="Colour the map by"><button type="button" data-lens="fee" aria-pressed="true">Fee rate</button><button type="button" data-lens="kind" aria-pressed="false">Kind</button></div>`;
+      const lensSwitch = () => `<div class="lens" id="lens" role="group" aria-label="Colour the map by"><button type="button" data-lens="fee" aria-pressed="${!byKind}">Fee rate</button><button type="button" data-lens="kind" aria-pressed="${byKind}">Kind</button></div>`;
       const wide = (html) => html.replace("<div>", `<div class="wide">`);
 
       async function viewQueued(n) {
@@ -3103,12 +3105,11 @@
               </dl>
             </div>
             <figure class="mapbox"><canvas id="map" role="img" aria-label="The block's transactions, each a tile as large as its size, coloured by its fee rate or its kind"></canvas>
-              <figcaption class="caption">${lone ? "" : lensSwitch}<span id="legend">${scaleKey()}</span></figcaption></figure>
+              <figcaption class="caption">${lone ? "" : lensSwitch()}<span id="legend">${scaleKey()}</span></figcaption></figure>
           </div>
           ${lone ? "" : `<section class="lower"><div class="sechead"><h2>Inside</h2><p>by share of its space</p></div><div class="kinds" id="kinds">${`<div class="kind"><i></i><span>&nbsp;</span><b></b><em></em></div>`.repeat(5)}</div></section>`}`,
         );
         // The switch answers from the first paint: the map takes its choice once the block's kinds are in.
-        let byKind = false;
         let paint = () => {};
         if (!lone)
           $("lens").onclick = (e) => {
