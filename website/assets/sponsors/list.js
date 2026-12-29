@@ -3,6 +3,8 @@
 // folder's files; the sponsors page (/sponsors/) reads it for its first sponsor's name and logo. Each is thanked in
 // those lines only in the months its row in ../../sponsors/data.js covers.
 //
+// Somebody quoted on /sponsors/ (../quotes/list.js) who becomes a sponsor or a donor: their quote says so there, or goes.
+//
 // A logo is a file in this folder, or one the used-by list already holds, named from here (`../used-by/…`), so there's
 // one copy of it; where it came from is said beside the file's list.
 

@@ -7,7 +7,8 @@
 // and none beside them; every Studio address any page links to (Studio's facts), every series of the server's in the Catalog and none that has gone, the pool logos' list
 // every page draws from (assets/pools/logos.js) against that folder's files; who sponsors Bitview
 // (assets/sponsors/list.js) and who uses it (assets/used-by/list.js) against their logos, and written where they're
-// shown (docs/README.md, /api's lines, /support's for its sponsors, and /sponsors' wall for its users). With --pictures, every page's
+// shown (docs/README.md, /api's lines, /support's for its sponsors, and /sponsors' wall for its users); what others say of
+// it (assets/quotes/list.js), written into /sponsors. With --pictures, every page's
 // share card (assets/cards/NAME.jpg, as website/assets/cards.json makes it; Home's own is drawn, as its
 // posters are, and checked here); Bitview's icon (the touch icons at /apple-touch-icon.png and its
 // -precomposed twin, the installed app's, and the MCP server's) and the favicon at /favicon.ico. Each
@@ -28,7 +29,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, posix, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gunzipSync, gzipSync } from "node:zlib";
-import { monthYear } from "../modules/bitview-charts/dates.js";
+import { dated, monthYear } from "../modules/bitview-charts/dates.js";
 import RECIPE from "../website/assets/cards.json" with { type: "json" };
 import { told as bottomsTold, weekOf } from "../website/bottoms/study.js";
 import { told as midlinesTold, described } from "../website/midlines/study.js";
@@ -546,6 +547,16 @@ const write = (marker, source, blocks) => {
   }
 }
 
+// ── Bitview in others' words (assets/quotes/list.js), written into the sponsors page: each quote, who says it, and its day,
+// the link to where it stands; and `quoted`, the same for its section's Markdown ──
+
+const { QUOTES } = /** @type {typeof import("../website/assets/quotes/list.js")} */ (await import(join(SITE, "assets", "quotes", "list.js")));
+const quoted = QUOTES.map(({ who, what, at, url, text }) => `> ${text.replaceAll("\u00a0", " ")}\n>\n> ${who}, ${what}, [${dated(at, true)}](${url})\n\n`).join("");
+write("quotes", "website/assets/quotes/list.js", [[join(SITE, "sponsors", "index.html"), `<div class="quotes">\n${QUOTES.map(({ who, what, where, at, url, text }) => {
+  const day = dated(at, true), words = escape(text).replace(/\[.+?\]/g, "<i>$&</i>").replaceAll("\u00a0", "&nbsp;");
+  return `<figure><blockquote>${words}</blockquote><figcaption><b>${escape(who)}</b><span>${escape(what)}</span><a href="${escape(url)}" aria-label="${escape(who)} ${escape(where)}, ${day}">${day}</a></figcaption></figure>`;
+}).join("\n")}\n</div>`]]);
+
 // ── How Bitview grew, written into /about/ from the changelog (its first release, the first from the mono repository,
 // where the project took the name Bitview, and its latest, with the count) and when work began (sponsors/data.js):
 // the page ships its four rows, never the whole changelog. The latest release also names the install command ──
@@ -678,7 +689,7 @@ for (const [at, page] of sources) {
     // (A heading written live, by data-say or into an empty <data>, is a number of the day: the section's name in words stays true.)
     const said = /data-say|<data\b[^>]*><\/data>/.test(heading) ? "" : wordsOf(heading, where), written = said || section[0].toUpperCase() + section.slice(1).replaceAll("-", " ");
     const words = [...told(after).matchAll(/<p\b([^>]*)>([\s\S]*?)<\/p>/g)].filter(([, inside, text]) => !UNFILLED.test(inside + text)).map(([, , text]) => wordsOf(text, where)).find((text) => text.length >= 20 && !PLACEHOLDER.test(text));
-    return { section, title: `${written} · ${title.replace(/: .*(?= · Bitview$)/, "")}`, description: words ? short(words) : description };
+    return { section, title: `${written} · ${title.replace(/: .*(?= · Bitview$)/, "")}`, description: words ? short(words) : description, quotes: after.includes('<div class="quotes">') ? quoted : "" };
   });
   // (The page's own JSON-LD, a post's, is its address's in place of a WebPage: the server writes over the slot.)
   const own = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(head)?.[1];
@@ -687,7 +698,7 @@ for (const [at, page] of sources) {
   // (Each section's card is its page's until a page styles one per section: the page's own card shows the page's top.)
   const info = JSON.stringify(Object.fromEntries([
     root,
-    ...heads.map(({ section, title, description }) => entry(`/${section}/`, title, description, `# ${title.replace(/ · Bitview$/, "")}\n\n${description}\n\n[${name}](${ORIGIN}${base})\n`, card)),
+    ...heads.map(({ section, title, description, quotes }) => entry(`/${section}/`, title, description, `# ${title.replace(/ · Bitview$/, "")}\n\n${description}\n\n${quotes}[${name}](${ORIGIN}${base})\n`, card)),
   ]));
   const now = new Set(Object.keys(JSON.parse(info)));
   /** @type {ReturnType<typeof movedOf>} */
@@ -871,19 +882,16 @@ for (const path of studioPaths) if (!studioAddresses.has(path)) problems.push(`/
   for (const name of served.symmetricDifference(named)) problems.push(`exposed/index.html: ${name}, a place the server ${served.has(name) ? "doesn't check and the page doesn't name" : "doesn't give and the page names"} (Unchecked in addr_exposed.rs)`);
 }
 
-// ── The sponsors page's data (website/sponsors/data.js) against the two lists, which its script takes on trust ──
+// ── The sponsors page's data (website/sponsors/data.js) against the sponsors list, which its script takes on trust ──
 
 {
   const { SPONSORS } = /** @type {typeof import("../website/assets/sponsors/list.js")} */ (await import(join(SITE, "assets", "sponsors", "list.js")));
-  const { USERS } = /** @type {typeof import("../website/assets/used-by/list.js")} */ (await import(join(SITE, "assets", "used-by", "list.js")));
-  const { END, GOAL, SUPPORT, TODAY, VOICES } = /** @type {typeof import("../website/sponsors/data.js")} */ (await import(join(SITE, "sponsors", "data.js")));
+  const { END, GOAL, SUPPORT, TODAY } = /** @type {typeof import("../website/sponsors/data.js")} */ (await import(join(SITE, "sponsors", "data.js")));
   const at = "website/sponsors/data.js", first = SUPPORT.find((s) => s.kind === "sponsor"), grantEnd = SUPPORT.findLast((s) => s.kind === "grant")?.to;
   if (first && !SPONSORS.find((s) => s.name === first.who)?.logo) problems.push(`${at}: the first sponsor, ${first.who}, isn't in assets/sponsors/list.js with a logo`);
   // (A listed sponsor with no row would never be thanked: the month to start from is its row's.)
   for (const { name } of SPONSORS) if (!SUPPORT.some((s) => s.kind === "sponsor" && s.who === name)) problems.push(`${at}: ${name}, in assets/sponsors/list.js, has no sponsor row`);
   for (const s of SUPPORT) if (s.part && !GOAL.some((p) => p.name === s.part)) problems.push(`${at}: ${s.who} gives to ${s.part}, not a part of GOAL`);
-  // (A voice's mark is its user's on the page's wall, which draws one for a user with a logo.)
-  for (const v of VOICES) if (v.user && !USERS.find((u) => u.name === v.user)?.logo) problems.push(`${at}: the voice of ${v.who} names ${v.user}, not in assets/used-by/list.js with a logo`);
   // (The page sets this month before the month after the last grant, and the funding chart runs to END past both.)
   if (!grantEnd || TODAY > grantEnd || grantEnd >= END) problems.push(`${at}: this month, ${TODAY}, must be at most the last grant's end, ${grantEnd}, and that before END, ${END}`);
 }

@@ -37,7 +37,6 @@
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/dates.js" />
     <link rel="modulepreload" fetchpriority="low" href="/benchmarks/runs.js" />
     <link rel="modulepreload" fetchpriority="low" href="/assets/sponsors/list.js" />
-    <link rel="modulepreload" fetchpriority="low" href="/assets/used-by/list.js" />
     <!-- /modules -->
     <style>
       /* word rules */
@@ -402,7 +401,7 @@
       /* (Shown once the script has written the words, which waits on no font: the used-by wall, written into the page,
          would otherwise move down as they land. The charts hold their drawn height and show once both faces their
          labels are measured in have loaded.) */
-      body:not(.ready) main, [data-drawing] svg.chart { visibility: hidden; }
+      @media (scripting: enabled) { body:not(.ready) main, [data-drawing] svg.chart { visibility: hidden; } }
       main { max-width: 1080px; margin: 0 auto; padding: 0 16px; }
       p { margin: 0; text-wrap: pretty; }
       ul { margin: 0; padding: 0; list-style: none; }
@@ -442,15 +441,30 @@
       .says .r b { white-space: nowrap; }
       .says .paid b { font-family: var(--sans); font-size: 15px; font-weight: 650; letter-spacing: 0; }
 
-      /* Who uses it: the voices, then every project on the used-by list: the logos in the page's ink, then the names of those without one. */
-      .voices { display: grid; gap: 28px; margin-top: 22px; }
-      .voice { margin: 0; display: grid; gap: 10px; align-content: start; }
-      .voice q { quotes: none; color: var(--ink); font-size: 19px; line-height: 1.42; letter-spacing: -0.01em; }
-      .voice q::before { content: ""; display: block; width: 28px; height: 3px; background: var(--ink); margin-bottom: 12px; }
-      .voice.fact q { font-weight: 650; }
-      .voice .by { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; font-size: 14px; color: var(--soft); }
-      .voice .by b { color: var(--ink); font-weight: 650; }
-      .voice .by a { display: inline-flex; align-items: center; min-height: 44px; color: var(--soft); text-underline-offset: 3px; }
+      /* Bitview in others' words: one under the other, side by side where three fit; then their names stand on one line. The
+         quote marks hang outside the left edge. */
+      .quotes {
+        display: grid; gap: 38px; margin-top: 20px;
+        figure { margin: 0; }
+        blockquote { margin: 0; color: var(--ink); font-size: 18px; line-height: 1.45; letter-spacing: -0.005em; text-indent: -0.42em; }
+        blockquote::before { content: "\201C"; }
+        blockquote::after { content: "\201D"; }
+        i { font-style: normal; color: var(--soft); white-space: nowrap; }
+        figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; margin-top: 12px; font-size: 14px; }
+        b { color: var(--ink); font-size: 17px; font-weight: 650; letter-spacing: -0.01em; }
+        span { flex-basis: 100%; order: 1; color: var(--ink); }
+        a { padding: 14px 0; margin: -14px 0; color: var(--soft); text-underline-offset: 3px; }
+        @media (min-width: 1000px) {
+          grid-template: auto auto / repeat(3, 1fr); gap: 0 48px; margin-top: 26px;
+          figure { display: grid; grid-row: span 2; grid-template-rows: subgrid; }
+          blockquote { font-size: 19px; }
+          figcaption { display: block; margin-top: 18px; }
+          b, span { display: block; margin-bottom: 4px; }
+          b { margin-bottom: 2px; }
+        }
+      }
+
+      /* Who uses it: every project on the used-by list: the logos in the page's ink, then the names of those without one. */
       .mark { flex: none; height: 20px; background: var(--ink); -webkit-mask: var(--logo) left center / contain no-repeat; mask: var(--logo) left center / contain no-repeat; }
       .users { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0 16px; margin-top: 10px; border-top: 1px solid var(--line); padding-top: 6px; }
       .users a { display: flex; align-items: center; gap: 8px; min-height: 44px; color: var(--ink); font-weight: 600; font-size: 14px; text-decoration: none; min-width: 0; }
@@ -529,14 +543,15 @@
         .top h1 { margin-top: 40px; }
         .used { font-size: 19px; }
         .bar { height: 48px; }
-        .voices { grid-template-columns: 1fr 1fr; gap: 40px 56px; }
-        .voice q { font-size: 21px; }
         .facts { grid-template-columns: repeat(3, 1fr); }
         .note p { font-size: 23px; }
         .ask .close { font-size: 22px; }
         .after { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; }
         .give { grid-template-columns: 1fr 1fr; gap: 56px; }
       }
+
+      /* Without script: what is written into the page, once, and nothing that leads to what the script writes. */
+      @media (scripting: none) { .months, svg.chart, section:has(> h2:empty, > .give), .note, .ask + .terms, .end, a:not([href]), noscript { display: none; } }
 
       /* Its share card (scripts/home.mjs sets data-card): the page's case alone, how it's funded and that it needs
          sponsors, with its chart; everything else off. */
@@ -561,7 +576,7 @@
         const newKey = () => String(Math.random()), keyInState = !store || !nav;
         // The page's sections, in its order, each at base + its name + "/" (home.mjs reads them from the page), and the
         // names they had once, by the old one ("" for the page itself).
-        const base = "/sponsors/", names = ["who-builds-on-it","usage","run-your-own","funding","where-it-goes","keep-it-free"], were = new Map([]), ownHash = false;
+        const base = "/sponsors/", names = ["others-words","who-builds-on-it","usage","run-your-own","funding","where-it-goes","keep-it-free"], were = new Map([]), ownHash = false;
         // A hash the page doesn't own leaves the address while the page is still read, before the browser would scroll to
         // it on its own: one naming a section, or a name a section had (a link from before sections had addresses), for
         // the section's address; any other for the address alone, the page then going to the point it named itself.
@@ -728,11 +743,20 @@
         <div class="months" id="months" role="img"></div>
       </div>
 
+      <section aria-labelledby="others-words">
+        <h2 id="others-words">Bitview in others' words</h2>
+        <!-- quotes -->
+        <div class="quotes">
+        <figure><blockquote>…an excellent Bitcoin metrics site with over 22,000 charts. Even better, it's all open source so you can run your own version locally.</blockquote><figcaption><b>Jameson Lopp</b><span>co-founder of Casa</span><a href="https://x.com/lopp/status/2056409360390041814" aria-label="Jameson Lopp on X, May 18, 2026">May 18, 2026</a></figcaption></figure>
+        <figure><blockquote>If you're a student of Bitcoin data, Bitcoin Research Kit <i>[now Bitview]</i> is an invaluable resource. Checkonchain has been extracting all our onchain data using a self-hosted instance since late last year, and it has changed everything for us.</blockquote><figcaption><b>James Check, Checkonchain</b><span>Bitcoin analyst, has donated to Bitview</span><a href="https://x.com/_Checkmatey_/status/2036212180144783867" aria-label="James Check, Checkonchain on X, March 23, 2026">March 23, 2026</a></figcaption></figure>
+        <figure><blockquote>The migration of coins away from legacy addresses that are more at risk from quantum computers is well underway. According to Bitview, the amount of potentially exposed BTC has fallen from around 7.3&nbsp;mn&nbsp;BTC on 3&nbsp;December to around 5.6&nbsp;mn&nbsp;BTC.</blockquote><figcaption><b>Bitwise</b><span>crypto asset manager</span><a href="https://bitwiseinvestments.eu/blog/regular-updates/Bitwise_Crypto_Market_Compass_2026_52/" aria-label="Bitwise in its weekly report, December 21, 2026">December 21, 2026</a></figcaption></figure>
+        </div>
+        <!-- /quotes -->
+      </section>
+
       <section aria-labelledby="who-builds-on-it">
         <p class="label">Who uses it</p>
         <h2 id="who-builds-on-it">Analysts, newsrooms and a wallet build on&nbsp;it.</h2>
-        <div class="voices" id="voices"></div>
-        <p class="more" id="old"></p>
         <!-- used by -->
         <p class="users-h" id="users-h">Used by many projects, including</p>
         <ul class="users" aria-labelledby="users-h"><li><a href="https://www.checkonchain.com/" aria-label="Checkonchain"><span class="mark" style="--logo: url(/assets/used-by/checkonchain.svg); --scale: 1.15; aspect-ratio: 4.271"></span></a></li><li><a href="https://sparrowwallet.com/"><span class="mark" style="--logo: url(/assets/used-by/sparrowwallet.png); --scale: 1; aspect-ratio: 1"></span><span>Sparrow Wallet</span></a></li><li><a href="https://www.lookintobitcoin.com/" aria-label="Look Into Bitcoin"><span class="mark" style="--logo: url(/assets/used-by/lookintobitcoin.png); --scale: 0.85; aspect-ratio: 8.232"></span></a></li><li><a href="https://thebitcoinlayer.com/" aria-label="The Bitcoin Layer"><span class="mark" style="--logo: url(/assets/used-by/thebitcoinlayer.png); --scale: 1.3; aspect-ratio: 2.375"></span></a></li><li><a href="https://www.criptonoticias.com/" aria-label="CriptoNoticias"><span class="mark" style="--logo: url(/assets/used-by/criptonoticias.png); --scale: 1; aspect-ratio: 6.964"></span></a></li><li><a href="https://newhedge.io/" aria-label="Newhedge"><span class="mark" style="--logo: url(/assets/used-by/newhedge.svg); --scale: 0.85; aspect-ratio: 7.191"></span></a></li><li><a href="https://axeladlerjr.com/" aria-label="Axel Adler Jr"><span class="mark" style="--logo: url(/assets/used-by/axeladlerjr.svg); --scale: 0.9; aspect-ratio: 7.66"></span></a></li><li><a href="https://onchainmind.io/"><span class="mark" style="--logo: url(/assets/used-by/onchainmind.png); --scale: 1; aspect-ratio: 0.768"></span><span>On-Chain Mind</span></a></li><li><a href="https://www.bitcoinaddict.com/" aria-label="Bitcoin Addict Thailand"><span class="mark" style="--logo: url(/assets/used-by/bitcoinaddict.png); --scale: 1.35; aspect-ratio: 3.768"></span></a></li><li><a href="https://blockunity.io/" aria-label="Blockunity"><span class="mark" style="--logo: url(/assets/used-by/blockunity.png); --scale: 0.6; aspect-ratio: 11.538"></span></a></li><li><a href="https://qfilabs.substack.com/"><span class="mark" style="--logo: url(/assets/used-by/qfilabs.png); --scale: 1; aspect-ratio: 1"></span><span>QFI Labs</span></a></li><li><a href="https://glimpse.markets/" aria-label="Glimpse"><span class="mark" style="--logo: url(/assets/used-by/glimpse.svg); --scale: 1.15; aspect-ratio: 3.663"></span></a></li><li><a href="https://loopxxi.com/" aria-label="Loop XXI"><span class="mark" style="--logo: url(/assets/used-by/loopxxi.png); --scale: 1.3; aspect-ratio: 2.5"></span></a></li><li><a href="https://papanglabs.com/"><span class="mark" style="--logo: url(/assets/used-by/papanglabs.svg); --scale: 1; aspect-ratio: 1.573"></span><span>Papang Labs</span></a></li><li><a href="https://paradigma.education/"><span class="mark" style="--logo: url(/assets/used-by/paradigma.svg); --scale: 1; aspect-ratio: 0.753"></span><span>Paradigma Education</span></a></li><li><a href="https://bitcoinpages.org/" aria-label="Bitcoin Pages"><span class="mark" style="--logo: url(/assets/used-by/bitcoinpages.png); --scale: 0.85; aspect-ratio: 6.929"></span></a></li><li><a href="https://www.jameseastonuk.com/"><span class="mark" style="--logo: url(/assets/used-by/jameseaston.svg); --scale: 1; aspect-ratio: 1"></span><span>James Easton</span></a></li><li><a href="https://tradethecycle.com/" aria-label="Trade The Cycle"><span class="mark" style="--logo: url(/assets/used-by/tradethecycle.svg); --scale: 1.3; aspect-ratio: 2.809"></span></a></li><li><a href="https://www.onekrypto.de/"><span class="mark" style="--logo: url(/assets/used-by/onekrypto.svg); --scale: 1; aspect-ratio: 0.481"></span><span>OneKrypto</span></a></li><li><a href="https://criptodata.com/"><span class="mark" style="--logo: url(/assets/used-by/criptodata.svg); --scale: 1; aspect-ratio: 1.293"></span><span>Criptodata</span></a></li><li><a href="https://tradenorte.com/" aria-label="TradeNorte"><span class="mark" style="--logo: url(/assets/used-by/tradenorte.png); --scale: 1.1; aspect-ratio: 4.5"></span></a></li><li><a href="https://bitcoinurpd.com/"><span class="mark" style="--logo: url(/assets/used-by/bitcoinurpd.svg); --scale: 1; aspect-ratio: 1"></span><span>Bitcoin URPD</span></a></li><li><a href="https://bitcoinyears.com/"><span class="mark" style="--logo: url(/assets/used-by/bitcoinyears.png); --scale: 1; aspect-ratio: 1"></span><span>Bitcoin Years</span></a></li><li><a href="https://frameterminal.com/" aria-label="Frame Terminal"><span class="mark" style="--logo: url(/assets/used-by/frameterminal.png); --scale: 0.85; aspect-ratio: 7.732"></span></a></li><li><a href="https://daybreak.aronlab.dev/"><span class="mark" style="--logo: url(/assets/used-by/daybreak.svg); --scale: 1; aspect-ratio: 2.737"></span><span>Daybreak</span></a></li><li><a href="https://dcacafe.com/" aria-label="DCAcafé"><span class="mark" style="--logo: url(/assets/used-by/dcacafe.png); --scale: 1.15; aspect-ratio: 3.768"></span></a></li><li><a href="https://isbtccheap.com/"><span class="mark" style="--logo: url(/assets/used-by/isbtccheap.png); --scale: 1; aspect-ratio: 1"></span><span>Is BTC Cheap?</span></a></li><li><a href="https://algotrade.io/"><span class="mark" style="--logo: url(/assets/used-by/algotrade.svg); --scale: 1; aspect-ratio: 1"></span><span>Algotrade.io</span></a></li><li><a href="https://atreidis.app/"><span class="mark" style="--logo: url(/assets/used-by/atreidis.svg); --scale: 1; aspect-ratio: 0.88"></span><span>Atreidis</span></a></li><li><a href="https://bitstatedaily.com/"><span class="mark" style="--logo: url(/assets/used-by/bitstatedaily.png); --scale: 1; aspect-ratio: 1"></span><span>BitStateDaily</span></a></li><li><a href="https://indigodevlab.com/"><span class="mark" style="--logo: url(/assets/used-by/indigodevlab.png); --scale: 1; aspect-ratio: 1"></span><span>Indigo Dev Lab</span></a></li><li><a href="https://jptsantossilva.github.io/BEC/" aria-label="BEC"><span class="mark" style="--logo: url(/assets/used-by/bec.svg); --scale: 0.6; aspect-ratio: 2.685"></span></a></li><li><a href="https://entekhab.net/"><span class="mark" style="--logo: url(/assets/used-by/entekhab.png); --scale: 1; aspect-ratio: 1.589"></span><span>Entekhab</span></a></li><li><a href="https://elektronics.dev/"><span class="mark" style="--logo: url(/assets/used-by/elektron.svg); --scale: 1; aspect-ratio: 1.55"></span><span>Elektron Energy</span></a></li><li><a href="https://bitcoinprahoje.com.br/" aria-label="Bitcoin Hoje"><span class="mark" style="--logo: url(/assets/used-by/bitcoinhoje.svg); --scale: 1.1; aspect-ratio: 4.258"></span></a></li><li><a href="https://bulldata.app/"><span class="mark" style="--logo: url(/assets/used-by/bulldata.svg); --scale: 1; aspect-ratio: 1"></span><span>BullData</span></a></li><li><a href="https://getmeridian.xyz/"><span class="mark" style="--logo: url(/assets/used-by/meridian.svg); --scale: 1; aspect-ratio: 1"></span><span>Meridian</span></a></li><li><a href="https://veltarq.com/" aria-label="VELTARQ"><span class="mark" style="--logo: url(/assets/used-by/veltarq.png); --scale: 0.65; aspect-ratio: 8.571"></span></a></li><li><a href="https://4dan.app/"><span class="mark" style="--logo: url(/assets/used-by/4dan.png); --scale: 1; aspect-ratio: 0.839"></span><span>4dan</span></a></li><li><a href="https://prudens.money/"><span class="mark" style="--logo: url(/assets/used-by/prudens.svg); --scale: 1; aspect-ratio: 1"></span><span>prudens.money</span></a></li><li><a href="https://trdesk.com/"><span class="mark" style="--logo: url(/assets/used-by/trdesk.svg); --scale: 1; aspect-ratio: 1.273"></span><span>TRdesk</span></a></li><li><a href="https://charts.perly.io/"><span class="mark" style="--logo: url(/assets/used-by/perly.svg); --scale: 1; aspect-ratio: 1"></span><span>Perly Charts</span></a></li><li><a href="https://trendonset.net/en/"><span class="mark" style="--logo: url(/assets/used-by/trendonset.svg); --scale: 1; aspect-ratio: 1"></span><span>trendonset</span></a></li><li><a href="https://estrategiabitcoin.com.br/"><span class="mark" style="--logo: url(/assets/used-by/estrategiabitcoin.png); --scale: 1; aspect-ratio: 1.375"></span><span>Estratégia Bitcoin</span></a></li></ul>
@@ -800,12 +824,11 @@
     </main>
     <!-- word --><svg class="bitview-word" viewBox="0 0 4631 1000" aria-hidden="true"><path d="M0 1000V0H374Q452 0 511 28Q570 55 602 108Q635 161 635 241Q635 304 616 350Q597 395 565 427Q532 458 490 478V484Q535 500 571 526Q608 552 629 597Q651 642 651 714Q651 801 613 866Q576 930 509 965Q442 1000 356 1000ZM260 767H330Q355 767 371 744Q387 721 387 674Q387 653 379 634Q372 616 359 606Q346 596 330 596H260ZM260 390H321Q339 390 352 379Q365 368 371 347Q378 327 378 297Q378 265 362 242Q346 219 321 219H260ZM735 1000V0H1001V1000ZM1285 1000V230H1093V0H1740V230H1551V1000ZM1943 1000 1773 0H2054L2110 510Q2113 536 2116 573Q2119 609 2122 645Q2125 680 2126 708H2140Q2142 680 2145 645Q2147 609 2150 573Q2153 536 2156 510L2212 0H2485L2315 1000ZM2555 1000V0H2821V1000ZM2949 1000V0H3523V230H3215V378H3471V608H3215V770H3531V1000ZM3733 1000 3577 0H3850L3881 456Q3882 468 3884 495Q3885 522 3887 554Q3890 586 3891 613H3904Q3906 593 3908 570Q3910 547 3912 524Q3914 501 3916 483Q3917 465 3917 456L3971 0H4260L4302 456Q4304 471 4306 499Q4308 526 4310 557Q4312 589 4314 613H4327Q4327 596 4328 573Q4330 551 4331 529Q4331 507 4333 488Q4334 469 4336 456L4378 0H4631L4475 1000H4176L4124 544Q4122 523 4120 495Q4118 467 4116 438Q4113 408 4112 387H4099Q4097 411 4094 443Q4092 474 4089 501Q4086 529 4084 544L4032 1000Z"/></svg><!-- /word -->
     <script type="module">
-      import { AMOUNTS, DEVELOPER, EMAIL, END, GOAL, GOAL_TOTAL, NOTE, OLD_NAME, PERKS, PROOF, SELF, SPONSORING, START, SUPPORT, TODAY, VOICES } from "/sponsors/data.js";
+      import { AMOUNTS, DEVELOPER, EMAIL, END, GOAL, GOAL_TOTAL, NOTE, PERKS, PROOF, SELF, SPONSORING, START, SUPPORT, TODAY } from "/sponsors/data.js";
       import BENCHMARKS from "/benchmarks/data.js";
       import { dated, monthName, monthYear } from "/modules/bitview-charts/dates.js";
       import { isFull } from "/benchmarks/runs.js";
       import { SPONSORS } from "/assets/sponsors/list.js";
-      import { USERS } from "/assets/used-by/list.js";
 
       const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
 
@@ -824,7 +847,7 @@
       const grants = SUPPORT.filter((s) => s.kind === "grant"), GRANT = /** @type {typeof SUPPORT[number]} */ (grants.at(-1));
       const GRANT_END = /** @type {string} */ (GRANT.to), AFTER = addMonths(GRANT_END, 1);
       // The first sponsor's name, site and logo are the sponsors list's. (What this script takes on trust from data.js
-      // and the two lists, home.mjs --check checks.)
+      // and that list, home.mjs --check checks.)
       // There may be none yet: then nothing here names one.
       const FIRST = SUPPORT.find((s) => s.kind === "sponsor");
       const listed = SPONSORS.find((s) => s.name === FIRST?.who);
@@ -865,16 +888,6 @@
       };
       $("months").innerHTML = MONTH(TODAY, `This month, ${monthYear(TODAY, true)}`) + MONTH(AFTER, `From ${monthYear(AFTER, true)}, after the grant`);
       $("months").setAttribute("aria-label", `This month ${fmt(OPEN_NOW)} of the ${fmt(GOAL_TOTAL)} goal is open; from ${monthYear(AFTER, true)}, ${fmt(OPEN_AFTER)}.`);
-
-      // Each voice that speaks for a project carries that project's mark from the used-by wall (written from
-      // assets/used-by/list.js by home.mjs, each mark sized there).
-      $("voices").innerHTML = VOICES.map((v) => {
-        const user = v.user && USERS.find((u) => u.name === v.user);
-        const mark = user ? document.querySelector(`.users a[href="${user.url}"] .mark`)?.outerHTML : "";
-        return `<figure class="voice${v.fact ? " fact" : ""}"><q>${v.text}</q>
-          <figcaption class="by">${mark}<span><b>${v.who}</b>${v.of ? `, ${v.of}` : ""}</span><a href="${v.url}">${v.fact ? "Release post" : "On X"}, ${dated(v.at, true)}</a></figcaption></figure>`;
-      }).join("");
-      $("old").textContent = OLD_NAME;
 
       $("usage").textContent = `${big(latest)} IP addresses in 30 days, up from ${ago} in the 30 days to ${FIRST_TO}.`;
       const facts = [
