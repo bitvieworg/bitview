@@ -151,6 +151,8 @@ All notable changes to Bitview will be documented in this file.
 - On Globe, a tap on the empty strip at the top of a card, or a selection that ends outside it, no longer closes the card, and
   the way back leads through every card before it. Sources say the year they were read. The keyboard keeps its place in the
   newest five blocks, and a screen reader hears which pool found the last one, and when.
+- The picture of a link to Bitview's home has three more things on it: a sun, a red ball as the dot of the first i, and an old
+  computer on its desk.
 
 ## [v2026.12.6](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.6) - 2026-12-29
 
