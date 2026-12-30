@@ -197,7 +197,7 @@ figure.chart figcaption { order: -1; margin: 0 0 2px; font-size: 15px; line-heig
    beside its words, whole in the window: from the screen's left edge on a tablet, in a column as wide as the two on a laptop. */
 .picture { position: relative; }
 .picture :is(img, canvas) { display: block; width: 100%; height: auto; }
-.picture canvas { aspect-ratio: 4 / 5; }
+.picture canvas { position: absolute; inset: 0; height: 100%; }
 .part.lead + .part.pictured { margin-top: 28px; }
 .part:not(.lead) + .part.pictured:has(> h2) { margin-top: 64px; padding-top: 0; border: 0; }
 .part + .part.pictured > h2 { margin-top: 24px; }

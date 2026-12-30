@@ -75,6 +75,8 @@ All notable changes to Bitview will be documented in this file.
   still that opens it on X.
 - On the blog: how many bitcoin exist and how the last ones come, with the hourglass drawn live on the page, and the six times
   since 2011 that bitcoin's price was below what its holders paid on average, as a light under the sea.
+- On the blog, a film's still stands on the page from the start, and stays where the film can't play: in Lockdown Mode, which has
+  no WebGL, or on a connection that fails. Until now such a post lost its picture.
 - The blog tells of Bitview's year: "Bitview in 2026", in eight pictures, with six of the apps' questions to open.
 - Hold a finger or the mouse on any of the blog's charts, and each line says its value on that day.
 - Studio has two more intervals: Epoch (2,016 blocks, from one difficulty change to the next), between 1W and 1M, and

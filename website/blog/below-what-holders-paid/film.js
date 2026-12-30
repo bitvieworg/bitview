@@ -49,6 +49,7 @@ export async function film(c, read) {
   const [paid, close] = (await Promise.all(["realized_price", "price_close"].map(read))).map((all) => all.slice(0, LAST_DAY + 1).map(Number));
   await new FontFace("Strong", "url(/assets/home/fonts/strong.woff2)").load().then((face) => /** @type {any} */ (globalThis.document ?? self).fonts.add(face), reportError);
   let sea = ocean();
+  if (!sea) return null;
   const { NOW, SINCE, R, six, DONE, LAST, drawn, lands, near, height, eye, rest, half, flat, edgeways, hour, through, splashes, into, days } = plan(dates, paid, close), dice = (/** @type {number} */ i, /** @type {number} */ n) => { const v = Math.sin(i * 127.1 + n * 311.7) * 43758.5453; return v - Math.floor(v); };
   const soft = (/** @type {(t: number) => number} */ f, /** @type {number} */ t, /** @type {number} */ w) => { let s = 0; for (let i = -5; i <= 5; i++) s += f(t + i * w / 5); return s / 11; };
   /** Up to the light under water, a little down to the sea from over it. */ const tilt = (/** @type {number} */ t) => { const y = eye(t); return y < 0 ? (.36 - .05 * rest(t)) * ease(clamp(-y / 2)) : -.10 - .14 * ease(clamp(y / 30)); }, SPEED = 14, SEEN = H / 1.7;
@@ -66,7 +67,7 @@ export async function film(c, read) {
       let foam = 0, since = 9, wet = 0, dry = 9, seed = 0; for (const [j, x] of through.entries()) { const u = t - x.t; if (u < 0) continue; if (x.up) { wet = Math.max(wet * Math.exp(-u), Math.exp(-u * 2.6)); dry = u; seed = j; } else { foam = Math.exp(-u * 3.8); since = u; wet = 0; } }
       const now = { calm: mix(1 - .9 * half(t), .012, edgeways(t)), level: 1 - edgeways(t), dusk: flat(t), h: eye(t), price: height(t), off: away(t), fade: mix(.004, .045, rest(t)), trail: trail(t), shown: part(t, START - .1, START + .1) * (1 - part(t, LINE + .1, LINE + .45)), lamp: 1 - chart(t), a: t / END * 2 * Math.PI, pitch: pitch(t), foam: foam * (1 - chart(t)), since, wet, dry, seed, ...heaven(hour(t)) };
       // (A graphics card that dropped the sea, as for a tab left for long, is asked for another.)
-      const seen = sea(now) ?? (sea = ocean())(now); if (seen) c.drawImage(seen, 0, 0, W, H);
+      const seen = sea?.(now) ?? (sea = ocean())?.(now); if (seen) c.drawImage(seen, 0, 0, W, H);
     c.globalAlpha = 1; c.lineCap = "round";
     // Specks in the water, and bubbles: how fast it goes shows on them.
     if (y < -.3) {
@@ -117,9 +118,11 @@ export async function film(c, read) {
 }
 
 /** The sea as an eye in it sees it: each point of the picture is a line of sight, bent and mirrored where it meets the waves. Its waves turn with the film.
- * It is drawn 720 points wide, and half as wide from the moment a device can't keep up. */
+ * It is drawn 720 points wide, and half as wide from the moment a device can't keep up. Null without WebGL, as in Lockdown Mode. */
 function ocean() {
-  const canvas = new OffscreenCanvas(720, 900), g = /** @type {WebGL2RenderingContext} */ (canvas.getContext("webgl2", { preserveDrawingBuffer: true })), program = /** @type {WebGLProgram} */ (g.createProgram());
+  const canvas = new OffscreenCanvas(720, 900), g = canvas.getContext("webgl2", { preserveDrawingBuffer: true });
+  if (!g) return null;
+  const program = /** @type {WebGLProgram} */ (g.createProgram());
   for (const [kind, text] of /** @type {[number, string][]} */ ([[g.VERTEX_SHADER, "#version 300 es\nin vec2 p; void main() { gl_Position = vec4(p, 0, 1); }"], [g.FRAGMENT_SHADER, `#version 300 es
 precision highp float; uniform float calm, level, dusk, lamp, h, a, pitch, foam, since, wet, dry, cover, hour, seed; uniform vec3 zenith, horizon, tint, sun; uniform sampler2D trail; uniform float price, shown, off, fade; uniform vec2 S; out vec4 o;
 float dice(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
