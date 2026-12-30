@@ -248,7 +248,7 @@ body:has(header .held) .brand { opacity: var(--dimmed); }
 /* (The picture itself at 16 points across, inside the page: its place is never empty.) */
 .t { background: var(--t) 50% / 100% 100%; }
 @media (prefers-color-scheme: light) { .t { background-image: var(--tl, var(--t)); } }
-@media (scripting: enabled) { .p:not(.on) :is(img, .board, .flag, .rays, .rank) { display: none; } }
+@media (scripting: enabled) { .p:not(.on) :is(img, .board, .flag, .rays, .disc, .rank) { display: none; } }
 /* (On a layer of its own: as the grown card goes, Safari draws what lay under it anew, and its flaps stood empty for a frame, each time.) */
 .board { will-change: transform; }
 /* The words of a poster: its name in its own letters and size, then the figure, then what the figure is. How large the figure is and whether its words stand under it or beside it is each poster's own (scripts/home-rows.mjs), in shares of it. */
@@ -269,10 +269,8 @@ body:has(header .held) .brand { opacity: var(--dimmed); }
 /* (By the drawing's own name: Chromium finds nothing of the card in a copy of it.) */
 :is(#name-exposed, #name-studio) use { fill: currentColor !important; stroke: none !important; clip-path: none; }
 #name-studio rect { display: none; }
-/* Soon: its name stands in the sun, where its page has the minutes. */
-.p .sun { position: absolute; left: calc(100% * var(--sx)); top: calc(100% * var(--sy)); width: calc(100% * var(--sw)); height: auto; translate: -50% -50%; stroke: none; }
 /* Those to go back to: small, with their name alone. */
-.small-again .w::before { display: none; }
+.small-again :is(.w::before, .disc) { display: none; }
 .small-again .w svg { --wide: min(100%, var(--r) * 15cqh); max-width: none; margin-bottom: 0; }
 /* The first ten: each number stands in its picture's own space, behind what is in front there (scripts/home-pictures.mjs), where scripts/home-rows.mjs puts it (--nx --ny --nh). */
 .ten { --shape: 2/3; --poster: max(136px, min((var(--room) - 40px) / 2.35, 212px)); }
@@ -284,7 +282,7 @@ body:has(header .held) .brand { opacity: var(--dimmed); }
 @media (prefers-color-scheme: dark) { .rank img + img { display: none; } }
 /* Miners' three largest groups under its words, each with a square in its stack's colour. (On the picture two of the three stacks are narrower than a name on a phone.) */
 .pins { display: flex; flex-wrap: wrap; gap: 2px 14px; padding-top: 8px; font: var(--plain) var(--pin, 13px)/1.4 var(--sans); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.pins i { font-style: normal; }
+:is(.pins, .disc) i { font-style: normal; }
 .pins i::before { content: ""; display: inline-block; width: .7em; height: .7em; margin-right: .4em; border-radius: 2px; background: var(--stack); }
 .pins b { margin-left: .35em; font-weight: var(--strong); }
 .pins i:nth-child(1) { --stack: #e8691d; } .pins i:nth-child(2) { --stack: #2fa35c; } .pins i:nth-child(3) { --stack: #7584ee; }
@@ -372,6 +370,8 @@ body:has(header a:focus-visible) .big .brand { border-radius: var(--round); outl
 /* Soon: its page's ground, one colour, goes on around its picture, so all of its sun stands on every screen: upright under the logo's line and clear of the name, as large as that leaves it; on a wide one at the right, as high as its place. */
 [data-app=soon] > .pic { background: var(--foot); mask: var(--dusk); }
 [data-app=soon] > .pic::before { content: none; }
+/* (By day its light under it is the same gold, whole: the ground runs out softly behind the first row, where it ended in a line.) */
+@media (prefers-color-scheme: light) { .scene[data-app=soon] { --light: 100%; } }
 [data-app=soon] > .pic :is(img, .rays, .disc) { --d: min(100cqw, (100cqh - 12.5rem) / 1.06); --top: .75rem; --long: 1.5; --lies: calc(50cqw - var(--d) / 2); --at-x: var(--tall-x); --at-y: var(--tall-y); --unit: var(--tall-unit); }
 @media (min-aspect-ratio: 1.2) { [data-app=soon] > .pic :is(img, .rays, .disc) { --d: calc(100cqh * 16 / 9); --top: 0px; --long: .5625; --lies: calc(100cqw - var(--d)); --at-x: var(--wide-x); --at-y: var(--wide-y); --unit: var(--wide-unit); } }
 [data-app=soon] > .pic img { inset: var(--top) auto auto var(--lies); width: var(--d); height: calc(var(--d) * var(--long)); }
@@ -380,7 +380,7 @@ body:has(header a:focus-visible) .big .brand { border-radius: var(--round); outl
 [data-app=soon] > .pic :is(.rays, .disc) { left: calc(var(--lies) + var(--at-x) * var(--d)); top: calc(var(--top) + var(--at-y) * var(--long) * var(--d)); }
 .pic .rays { width: calc(.685 * var(--unit) * var(--d)); opacity: 0; transition: opacity var(--slow); }
 .pic picture:has(.in) ~ .rays { opacity: 1; }
-.disc { --r: calc(.3425 * var(--unit) * var(--d) * var(--part)); position: absolute; translate: -50% -50%; display: grid; justify-items: center; color: light-dark(#14161b, #f4f1e8); font: 600 max(12px, var(--r) * .19)/1.15 Jost, "Jost Fallback", var(--sans); white-space: nowrap; transition: opacity var(--slow); }
+.disc { --r: calc(.3425 * var(--unit) * var(--d) * var(--part)); position: absolute; translate: -50% -50%; display: grid; justify-items: center; color: light-dark(#14161b, #f4f1e8); font: 600 max(var(--fine, 12px), var(--r) * .19)/1.15 Jost, "Jost Fallback", var(--sans); white-space: nowrap; transition: opacity var(--slow); }
 .disc:empty { opacity: 0; }
 .disc b { font-size: calc(var(--r) * .836); line-height: 1; font-variant-numeric: tabular-nums; }
 
@@ -390,8 +390,11 @@ body:has(header a:focus-visible) .big .brand { border-radius: var(--round); outl
 /* What only a screen reader is told. */
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
 
-/* Soon's rays: the page's sun with all sixty, of which as many are seen as minutes have passed, --min (page.js); no number, no rays. Its place on a card is found as the flag's below. */
-.rays { position: absolute; left: calc(100% * (var(--x) + var(--at-x) * var(--w))); top: calc(100% * (var(--y) + var(--at-y) * var(--h))); width: calc(68.5% * var(--unit) * var(--w)); aspect-ratio: 1; translate: -50% -50%; pointer-events: none;
+/* Soon's rays: the page's sun with all sixty, of which as many are seen as minutes have passed, --min (page.js); no number, no rays. Its place on a card is found as the flag's below, and that of the minutes in it. */
+.rays, .p .disc { left: calc(100% * (var(--x) + var(--at-x) * var(--w))); top: calc(100% * (var(--y) + var(--at-y) * var(--h))); }
+.p .disc { --d: calc(100cqw * var(--w)); }
+.disc :is(i, span:last-child) { display: var(--brief, revert); }
+.rays { position: absolute; width: calc(68.5% * var(--unit) * var(--w)); aspect-ratio: 1; translate: -50% -50%; pointer-events: none;
   mask: conic-gradient(from 3deg, transparent, #000 1.4deg calc(var(--min) * 6deg - 1.4deg), transparent calc(var(--min) * 6deg + 1.4deg)); } /* (Soft over the gap to the next ray: cut there, their light had an edge. It begins half-way from the sixtieth, whose light is violet.) */
 [style*="--min"] .rays { background: url(/assets/home/posters/soon-rays-light.webp) 0 / 100%; }
 @media (prefers-color-scheme: dark) { [style*="--min"] .rays { background-image: url(/assets/home/posters/soon-rays-dark.webp); } }

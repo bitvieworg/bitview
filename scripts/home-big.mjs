@@ -1,5 +1,5 @@
 // The big place on top of Home, as home.mjs writes it into index.html: which apps stand in it, in their order, and its HTML. home-day.js turns it to the day's app as the page is read; hero.js moves it.
-import { POSTERS, RAYS, SUN, SUNS } from "./home-rows.mjs";
+import { MINUTES, POSTERS } from "./home-rows.mjs";
 
 /** An app's place: `sky` the colour its picture begins with and `foot` the one it ends in, by day and by night where it has a picture for each;
  * `glow` its light on the page under it; `film` how many seconds its film runs; `shapes` which of its posters stand on which screen (`posters/NAME-SHAPE.webp`, or `.svg`), where it isn't as the others' (`SHAPES`). */
@@ -17,7 +17,8 @@ export const PLACES = {
   hourglass: { sky: ["#5b92a8", "#34492f"], foot: ["#c4a987", "#503114"], glow: ["#c6c6be", "#544327"] },
   lost: { foot: ["#e6dfd0", "#0c0a09"], glow: ["#cfc4ae", "#3a332c"] },
   oops: { foot: ["#9dbbb0", "#12241f"], glow: ["#9dbbb0", "#1f4a3e"] },
-  soon: { foot: ["#f4f3f0", "#0d0e12"], glow: ["#f2cf9c", "#6b3d17"] },
+  // (By day in the gold of its light: on its page's pale ground its card was the last thing seen in its row. Its pictures are drawn on these, home.mjs.)
+  soon: { foot: ["#fdd77b", "#0d0e12"], glow: ["#fdd77b", "#6b3d17"] },
   settled: { foot: ["#f0c4bc", "#3e1a32"], glow: ["#e2ada2", "#48333f"], shapes: PLAIN },
   tide: { sky: ["#6fb7be", "#1f4656"], foot: ["#d8d5cc", "#3b424a"], glow: ["#bdc7c4", "#344047"], shapes: PLAIN },
   satoshi: { foot: ["#f3f4f6", "#07080a"], glow: ["#d8d3c8", "#4a4034"], film: 8 },
@@ -42,7 +43,7 @@ function still(posters, app, first = false) {
 export const logo = (tag = "span") => `<${tag} class="brand"${tag === "a" ? ' href="/" aria-label="Bitview"' : ""}><img src="/assets/logo/logo.svg" alt="">Bitview</${tag}><p>See Bitcoin for yourself</p>`;
 const OPENS = '<span class="opens"><svg viewBox="0 0 10 18" aria-hidden="true"><path d="M1.5 1.5 8.5 9l-7 7.5"/></svg></span>';
 /** (Each has the logo on it, black or white, whichever its sky asks for: all in one place, so a swipe turns its ink with the picture under it. Its picture waits in a template, where a browser asks for none, for hero.js, each a turn ahead. Without scripts the first opens.) */
-const scene = (/** @type {Posters} */ posters, /** @type {string} */ app, /** @type {number} */ i) => `<div class="scene${own(app)}" data-app="${app}"${PLACES[app].film ? ` data-film="${PLACES[app].film}"` : ""} style="--i: ${i}; --glow: light-dark(${PLACES[app].glow}); ${["day", "night"].map((when, k) => { const top = grounds(app, "sky").at(k) ?? grounds(app, "sky")[0]; return `--${when}: ${grounds(app).at(k) ?? grounds(app)[0]}; --${when}-sky: ${top}; --${when}-on: ${dark(top) ? "#fff" : "#0c0d10"}`; }).join("; ")}"><div class="pic"><template>${still(posters, app)}</template>${i ? "" : `<noscript>${still(posters, app, true)}</noscript>`}${app === "soon" ? `${RAYS}<p class="disc" data-drawn="soon" style="--part: ${SUN.tall[3]}; ${SUNS}"></p>` : ""}</div><div class="top">${logo()}</div></div>`;
+const scene = (/** @type {Posters} */ posters, /** @type {string} */ app, /** @type {number} */ i) => `<div class="scene${own(app)}" data-app="${app}"${PLACES[app].film ? ` data-film="${PLACES[app].film}"` : ""} style="--i: ${i}; --glow: light-dark(${PLACES[app].glow}); ${["day", "night"].map((when, k) => { const top = grounds(app, "sky").at(k) ?? grounds(app, "sky")[0]; return `--${when}: ${grounds(app).at(k) ?? grounds(app)[0]}; --${when}-sky: ${top}; --${when}-on: ${dark(top) ? "#fff" : "#0c0d10"}`; }).join("; ")}"><div class="pic"><template>${still(posters, app)}</template>${i ? "" : `<noscript>${still(posters, app, true)}</noscript>`}${app === "soon" ? MINUTES : ""}</div><div class="top">${logo()}</div></div>`;
 /** What stands in the head: the light pictures, and which of them opens Home; without scripts the first. @param {Posters} posters @param {string} day home-day.js */
 export const chosen = (posters, day) => `<template id="first">${BIG.map((app) => still(posters, app, true)).join("")}</template>\n    <script>\n${day}</script>\n    <noscript><style>.shows { display: flex !important; } .stage > :first-child { display: block !important; opacity: 1; }</style></noscript>`;
 /** A figure stands large beside its words, two lines of them on a phone; with none before the words, or more words than that, it's a sentence. */

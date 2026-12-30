@@ -82,6 +82,12 @@ All notable changes to Bitview will be documented in this file.
 - On the blog: the first day with a million Bitcoin transactions, December 28, 2026, and how many of them carried Runes. A post can
   now hold a table, a chart of one series less another, and its film: drawn live on the page from the same numbers, no video, or a
   still that opens it on X.
+- On the blog: how many bitcoin exist and how the last ones come, with the hourglass drawn live on the page, and the six times
+  since 2011 that bitcoin's price was below what its holders paid on average, as a light under the sea.
+- On the blog, a film's still stands on the page from the start, and stays where the film can't play: in Lockdown Mode, which has
+  no WebGL, or on a connection that fails. Until now such a post lost its picture.
+- On the blog, a post's number no longer says "unchanged since" when it still reads as written, and the line under the charts
+  says plainly that they are live and that an underlined number shows on its chart.
 - The blog tells of Bitview's year: "Bitview in 2026", in eight pictures, with six of the apps' questions to open.
 - Hold a finger or the mouse on any of the blog's charts, and each line says its value on that day.
 - Studio has two more intervals: Epoch (2,016 blocks, from one difficulty change to the next), between 1W and 1M, and
@@ -107,9 +113,10 @@ All notable changes to Bitview will be documented in this file.
   in Studio again, in place of an empty one.
 - The page “Any second now” is now called Soon, at `/soon/`. Old links to the page and its sections still work, and posts
   that shared the page still find its picture, as do again those that shared Pendulum when it was called Compass.
-- On Home, Soon now shows the sun from its own page, light by day and dark by night, with a ray for each minute since the
-  last Bitcoin block. The old picture was an eclipse with a short film. The preview of a shared link shows a real wait: the
-  40 minutes before block 981,483, on December 24, 2026.
+- On Home, Soon now shows the sun from its own page, on gold by day and on black by night, with a ray for each minute
+  since the last Bitcoin block and the minutes counting in its middle. A tap takes the sun and its minutes along to the
+  page. The old picture was an eclipse with a short film. The preview of a shared link shows a real wait: the 40 minutes
+  before block 981,483, on December 24, 2026.
 - In Safari on an iPhone, a scrap of Home's top no longer flashes up between a tapped card and its page.
 - Four cards on Home now say the surprising part, not only the number: Hourglass, Oracle, Tide and Satoshi.
 - Home's card for the Explorer says what sending bitcoin costs, and that $1 billion was once sent for a $0.25 fee. The
