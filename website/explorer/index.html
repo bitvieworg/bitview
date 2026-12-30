@@ -1954,12 +1954,13 @@
            id, short, and an address, whole, as one checks it, last. */
         .focus:is(.waiting, .confirmed, .settled, .replaced, .address, .ahead) {
           .lead { display: flex; flex-direction: column; }
-          .lead-title { margin-top: 26px; }
+          .lead-title { margin-top: 8px; }
+          /* (Closer than the home's, so that the longest of them ends above X's title band: a payment's three lines with an
+             amount that goes under "Moved", or an emptied address's five.) */
+          .lead-lede, .lead-figs, .lead-addr { margin-top: 10px; line-height: 1.2; }
         }
         .focus:is(.waiting, .confirmed, .settled, .replaced, .ahead) {
-          /* (Closer than the home's: a three-line lede, its figure and its id clear X's title band.) */
-          .lead-lede { margin-top: 14px; }
-          .lead-figs { display: block; margin-top: 18px; padding: 0; border: 0; }
+          .lead-figs { display: block; padding: 0; border: 0; }
           .lead-figs > div:first-child { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 14px; }
           .lead-figs > div:not(:first-child), .lead-figs small { display: none; }
           .lead-figs dt { font-size: 32px; }
@@ -1972,7 +1973,7 @@
           .pill { height: auto; padding: 0; background: none; font-size: 32px; }
           .pill svg { display: none; }
         }
-        .lead-addr { order: 1; margin: 18px 0 0; font-size: 32px; line-height: 1.25; }
+        .lead-addr { order: 1; margin: 0; font-size: 32px; }
         /* (What it took in and gave out is the picture's, once it says what it's worth.) */
         .worth + .flows { display: none; }
       }

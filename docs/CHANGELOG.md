@@ -115,6 +115,8 @@ All notable changes to Bitview will be documented in this file.
 - Home's card for the Explorer says what sending bitcoin costs, and that $1 billion was once sent for a $0.25 fee. The
   Explorer says under its figure that a fee is for the space a payment takes in a block, not for the amount, and links that
   payment.
+- A link to an address that holds nothing, or to a payment with a long amount and three lines about it, shows its own
+  card. It showed the Explorer's general one.
 - Pendulum shows a whole year at once: every day is a square in the color of its mood, and under it stands each mood's share
   of that year beside its share of all years. Every year since 2011 is there, at `/pendulum/years/`; a touched day becomes
   the page's day.
