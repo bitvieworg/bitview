@@ -1527,9 +1527,11 @@
  * @property {number[]=} who - Each who signed: 0 somebody new, who gets the next number; 1 the same as the one before, in the block before too;
  *   else their number and 2. The numbers are those from before this step.
  * @property {string=} face - Of each somebody new, the last four hex digits of what their key's own address carries: its hash, or the key itself
- *   in a Taproot one. All in one text.
+ *   in a Taproot one. Of the first who signs for a script's address (`3…` or a long `bc1q…`), those of that address's
+ *   hash instead. All in one text.
  * @property {number[]=} age - How old the oldest address is that they signed for at the payment they stand at: 0 in no block yet, then 1 for the
- *   last 6 blocks, 2 for 144, 3 for 4,320, 4 for 52,560, 5 for 262,800, 6 before. 4 for keys without an address.
+ *   last 6 blocks, 2 for 144, 3 for 4,320, 4 for 52,560, 5 for 262,800, 6 before. 4 for keys without an address. 7 if it
+ *   can't be read: `coins` may be too few then.
  * @property {number[]=} coins - How many coins those addresses still hold once all that waits is through: 0 none, 1 up to 9, 2 up to 99, 3 more. An
  *   address counts for one person: the first who signed for it at the newest payment it pays for, if they stand there.
  */
@@ -1557,8 +1559,9 @@
  * those who signed them. `GET /api/mempool/queue` answers with one, from nothing; `GET /api/mempool/queue/diff/{since}`
  * with all after yours.
  *
- * Hold two lists: the payments, block by block, and the people, each numbered from 0. A person is a key that signed, in
- * the order the payments first name them. Take a step in this order:
+ * Hold two lists: the payments, block by block, and the people, each numbered from 0, in the order the payments first
+ * name them. A person is a key that signed. The first who signs for a script's address (`3…` or a long `bc1q…`) is that
+ * address instead: so two keys can be one person, and one key several. Take a step in this order:
  * 1. Without `from`, start with both lists empty.
  * 2. For each of `found` whose second number is 1, every payment outside block 1 moves up a block. Then `gone` leave and
  *    `moved` stand in another block, by the numbers you hold.
@@ -1586,8 +1589,8 @@
  * @property {MempoolQueueChanges=} more - The piles that grew or shrank, and how many more payments than one are now in each.
  * @property {MempoolQueueChanges=} at - The people who stand at another payment, by its number, than the last that named them: they stand at the newest
  *   they signed.
- * @property {MempoolQueueChanges=} age - The people whose `age` changed. After a block it and `coins` come a step later or two: the first tells them as they
- *   were.
+ * @property {MempoolQueueChanges=} age - The people whose `age` changed. After a block with more to look up than fits in 4 seconds, some stay as they were for
+ *   a step or more, and their `coins` too.
  * @property {MempoolQueueChanges=} coins - The people whose `coins` changed.
  * @property {[number, VSize]=} rest - How many payments wait behind the seventh block in all, and their virtual size.
  * @property {number=} sum - One number over both lists as they now are, to check yours by: start at 1, and for each number `n` below, in turn,
@@ -9619,7 +9622,7 @@ class BitviewClient extends BitviewClientBase {
   VERSION = "v2026.12.6";
 
   /** The client's content stamp: the SHA-256 of `core.js`, then this file with this value empty, so any other byte of either changes it. */
-  static HASH = "831e11576a982229c65f139b43284843e88d6d1ecccdd53d5e5d29e91f484f20";
+  static HASH = "0ba1606000e127f8817dcbd456a62d5f34786ab100f292bf7608333a762dc639";
 
   INDEXES = /** @type {const} */ ([
     "minute10",
@@ -12986,7 +12989,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Payments in the next seven blocks and who signed them
    *
-   * Every payment waiting in the next seven blocks, block by block, and everybody who signed one, as a list of one step from nothing: `GET /api/mempool/queue/diff/{since}` then gives the steps after it, a new one every 5 seconds, so ask for this once and follow. A payment is known by its number, not its ID: `GET /api/mempool/queue/{version}/{payment}` turns one into the other. A person is a key that signed: one in the script, or handed in beside it, for which a signature in the payment holds. Of a 2-of-3 those are the two who signed. No key or address is told, only what a picture of somebody needs: the last two bytes of what the key's own address carries, how old the address is that they signed for, and how many coins it still holds. The same two bytes are the same key or chance, never proof of the same person. One to two megabytes, a tenth of it or less where a proxy compresses it.
+   * Every payment waiting in the next seven blocks, block by block, and everybody who signed one, as a list of one step from nothing: `GET /api/mempool/queue/diff/{since}` then gives the steps after it, a new one every 5 seconds, so ask for this once and follow. A payment is known by its number, not its ID: `GET /api/mempool/queue/{version}/{payment}` turns one into the other. A person is a key that signed: one in the script, or handed in beside it, for which a signature in the payment holds. Of a 2-of-3 those are the two who signed. The first who signs for a script's address (`3…` or a long `bc1q…`) is that address instead: so two keys can be one person, and one key several. No key or address is told, only what a picture of somebody needs: the last two bytes of what the key's own address carries, or that script's, how old the address is that they signed for, and how many coins it still holds. A payment is told once that was looked up for everybody who signed it: at once nearly always, and some steps later after a start with a very full mempool. The same two bytes are the same key or address, or chance, never proof of the same person. One to two megabytes, a tenth of it or less where a proxy compresses it.
    *
    * Endpoint: `GET /api/mempool/queue`
    * @param {object} [options]
@@ -13004,7 +13007,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Changes to the payments in the next seven blocks
    *
-   * Every step after the one you hold, oldest first; pass its `to` as `since`. An empty list if there is none yet, with `304` for `If-None-Match`. There is a new one every 5 seconds, if anything changed. On mainnet something always does: no step for more than 30 seconds means that this server has lost its node or is behind the chain, and what you hold grows old. The last 60 are kept: for an older `since`, another server's or one from before a restart, the answer is the one step of `GET /api/mempool/queue`, which has no `from` and replaces all you hold. After each step compare its `sum` with yours: if they differ, ask for the whole again. `behind` as `since` gives all who wait behind the seventh block, those that look alike in one pile, as one step from nothing whose `to` begins with `behind`: go on with that. What follows `behind-` is the `to` of the queue at the same moment; after a block its steps may pause for some seconds while the queue's go on. If the answer had a `bitview-origin` header, several servers share this address: go on at the URL it names, as numbers and versions are one server's own.
+   * Every step after the one you hold, oldest first; pass its `to` as `since`. An empty list if there is none yet, with `304` for `If-None-Match`. There is a new one every 5 seconds, if anything changed. On mainnet something always does: no step for more than 30 seconds means that this server has lost its node or is behind the chain, and what you hold grows old. The last 60 are kept: for an older `since`, another server's or one from before a restart, the answer is the one step of `GET /api/mempool/queue`, which has no `from` and replaces all you hold. After each step compare its `sum` with yours: if they differ, ask for the whole again. `behind` as `since` gives all who wait behind the seventh block, those that look alike in one pile, as one step from nothing whose `to` begins with `behind`: go on with that. What follows `behind-` is the `to` of the queue at the same moment. Some of the queue's steps have none there, more of them the more wait. If the answer had a `bitview-origin` header, several servers share this address: go on at the URL it names, as numbers and versions are one server's own.
    *
    * Endpoint: `GET /api/mempool/queue/diff/{since}`
    *

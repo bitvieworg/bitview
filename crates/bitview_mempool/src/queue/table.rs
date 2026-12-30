@@ -241,7 +241,7 @@ pub fn id(bag: &Bag) -> *const Payment {
     Arc::as_ptr(&bag.payment)
 }
 
-/// The last two bytes of what somebody's own address carries.
+/// The last two bytes of what somebody is told by.
 fn face(person: &Person) -> u16 {
     u16::from_be_bytes([person[30], person[31]])
 }

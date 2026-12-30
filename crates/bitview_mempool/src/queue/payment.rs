@@ -1,4 +1,5 @@
-//! What the queue tells of a payment, read once when it enters the next seven blocks.
+//! What the queue tells of a payment, read when it comes: behind the seventh block once, before it anew each step until
+//! it's told.
 
 use std::{collections::HashSet, sync::Arc};
 

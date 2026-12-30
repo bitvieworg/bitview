@@ -6,11 +6,12 @@ use std::{
     sync::Arc,
 };
 
-use bitview_primitives::{BlockHash, Timestamp, Transaction, Txid};
+use bitview_primitives::{Timestamp, Transaction, Txid};
 use rustc_hash::FxHashMap;
 
 use super::{
     BEHIND, Chain, Queue,
+    asking::Asking,
     payment::Payment,
     table::{BLOCKS, Bag, Table, id},
     told::{Told, rest},
@@ -20,9 +21,8 @@ use crate::state::Pool;
 #[derive(Default)]
 pub struct Behind {
     told: Told,
-    /// The tip the chain was last asked at.
-    tip: BlockHash,
-    /// The payments that wait there and the pile each is in, so that each is read once.
+    /// The payments that wait there and the pile each is in, so that each is read once, also
+    /// where it isn't told yet.
     piled: FxHashMap<*const Transaction, Piled>,
     steps: u64,
 }
@@ -36,8 +36,8 @@ struct Piled {
 }
 
 impl Behind {
-    /// The payments behind the seventh block as `pool` has them, those that look alike in one pile. None if the chain
-    /// stands at another tip by now: the next step then tells it all. `front` is the queue made of the same `pool`.
+    /// The payments behind the seventh block as `pool` has them, those that look alike in one pile. `front` is the queue
+    /// made of the same `pool`. None if the chain stands at another tip before all are asked about.
     pub fn step(&mut self, pool: Arc<Pool>, front: &Queue, chain: &impl Chain) -> Option<Arc<Queue>> {
         struct Pile<'a> {
             bag: Bag,
@@ -46,14 +46,10 @@ impl Behind {
             first: &'a Arc<Transaction>,
         }
         self.steps += 1;
-        if self.tip != pool.tip {
-            self.tip = pool.tip;
-            self.told.said.clear();
-        }
         let last = self.told.last.clone();
         let nothing = Table { piles: true, ..Table::default() };
         let old = last.as_deref().map_or(&nothing, |last| &last.table);
-        let mut known: HashMap<_, _> = old.bags.iter().map(|bag| (bag.payment.alike(), bag.payment.clone())).collect();
+        let mut known: HashMap<_, _> = self.piled.values().map(|piled| (piled.pile.alike(), piled.pile.clone())).collect();
         let mut piles = FxHashMap::<_, Pile>::default();
         for (index, _) in (BLOCKS..pool.graph.block_stats.len()).flat_map(|block| pool.graph.block(block)) {
             let record = pool.txs.record_at(index.as_usize());
@@ -79,18 +75,17 @@ impl Behind {
             }
         }
         self.piled.retain(|_, piled| piled.at == self.steps);
-        let mut table = old.next([piles.values().map(|pile| pile.bag.clone()).collect()]);
-        let payments = table.bags.iter().map(|bag| piles[&id(bag)].first.clone()).collect();
-        let (rest, addrs) = (rest(&pool), pool.addrs.clone());
-        // The chain may take a while to say it all, and a publication is some 30 MB.
-        drop(pool);
-        if self.told.look(&mut table, &self.tip, &addrs, chain).is_none() {
-            // (The piles just made are in no table.)
-            self.piled.clear();
+        let mut asking = Asking::new(chain, pool.tip);
+        self.told.follow(&mut asking);
+        piles.retain(|_, pile| self.told.knows(&pile.bag.payment, &mut asking));
+        if asking.moved {
             return None;
         }
+        let mut table = old.next([piles.values().map(|pile| pile.bag.clone()).collect()]);
+        let payments = table.bags.iter().map(|bag| piles[&id(bag)].first.clone()).collect();
+        self.told.look(&mut table, &pool.addrs);
         let step = last.is_some().then(|| old.step(&table, Vec::new(), |_| 0));
         let version = format!("{BEHIND}-{}", front.version);
-        Some(self.told.tell(version, front.height, rest, table, payments, step))
+        Some(self.told.tell(version, front.height, rest(&pool), table, payments, step))
     }
 }

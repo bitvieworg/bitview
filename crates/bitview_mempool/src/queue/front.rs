@@ -5,7 +5,6 @@ use std::{
     collections::{HashMap, HashSet},
     hash::{BuildHasher, RandomState},
     sync::{Arc, Weak},
-    time::Instant,
 };
 
 use bitview_api::{MempoolQueueFound, MempoolQueueStep};
@@ -14,6 +13,7 @@ use rustc_hash::FxHashMap;
 
 use super::{
     Chain, Queue,
+    asking::Asking,
     payment::Payment,
     table::{BLOCKS, Bag, Table, risen},
     told::{Told, rest},
@@ -42,13 +42,15 @@ impl Front {
         }
     }
 
-    /// The queue as `pool` has it; none if nothing changed, or if the chain stands at another tip or is being written: the
-    /// next step then tells it all.
+    /// The queue as `pool` has it; none if nothing changed, or if the chain stands at another tip, or does before all are
+    /// asked about: the next step then tells it all.
     pub fn step(&mut self, pool: &Arc<Pool>, chain: &impl Chain) -> Option<Arc<Queue>> {
         if self.pool.as_ptr() == Arc::as_ptr(pool) {
             return None;
         }
         let (height, _) = chain.tip().filter(|(_, tip)| *tip == pool.tip)?;
+        let mut asking = Asking::new(chain, pool.tip);
+        self.told.follow(&mut asking);
         let blocks = pool.ancestry.blocks();
         let height_of = |at: usize, blocks: usize, tip: Height| Height::from(usize::from(tip) + 1 + at - blocks);
         // The newest block both hold: what came after it here was undone, there found. Without one (many blocks at once)
@@ -94,10 +96,13 @@ impl Front {
                 let payment = known.unwrap_or_else(|| Arc::new(Payment::read(&record.tx, record.entry.first_seen, height)));
                 Bag { rate: payment.rate(rate), block: block as u8, payment }
             };
-            pool.graph.block(block).map(bag).collect()
+            pool.graph.block(block).map(bag).filter(|bag| self.told.knows(&bag.payment, &mut asking)).collect()
         });
+        if asking.moved {
+            return None;
+        }
         let mut table = old.next(front);
-        self.told.look(&mut table, &pool.tip, &pool.addrs, chain)?;
+        self.told.look(&mut table, &pool.addrs);
 
         let left = |payment: &Payment| match taken.get(&payment.tx.txid) {
             Some(height) => i64::from(**height),
@@ -109,17 +114,10 @@ impl Front {
         };
         let step = common.map(|_| MempoolQueueStep { undone, ..old.step(&table, found, left) });
         self.count += 1;
-        self.pool = Arc::downgrade(pool);
+        // Whoever wasn't asked about is in a next step, though nothing else changed.
+        self.pool = if asking.late { Weak::new() } else { Arc::downgrade(pool) };
         self.blocks = blocks.iter().map(|block| block.hash).collect();
         let payments = table.bags.iter().map(|bag| bag.payment.tx.clone()).collect();
         Some(self.told.tell(format!("{:08x}-{}", self.name, self.count), height, rest(pool), table, payments, step))
-    }
-
-    /// Asks the chain again, until `until`, about those whom the last step told as they were before a block. There is a
-    /// next step then, though nothing else changed.
-    pub fn ask(&mut self, chain: &impl Chain, until: Instant) {
-        if self.blocks.last().is_some_and(|tip| self.told.ask(tip, chain, until)) {
-            self.pool = Weak::new();
-        }
     }
 }

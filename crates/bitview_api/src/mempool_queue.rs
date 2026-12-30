@@ -6,8 +6,9 @@ use serde::{Deserialize, Serialize};
 /// those who signed them. `GET /api/mempool/queue` answers with one, from nothing; `GET /api/mempool/queue/diff/{since}`
 /// with all after yours.
 ///
-/// Hold two lists: the payments, block by block, and the people, each numbered from 0. A person is a key that signed, in
-/// the order the payments first name them. Take a step in this order:
+/// Hold two lists: the payments, block by block, and the people, each numbered from 0, in the order the payments first
+/// name them. A person is a key that signed. The first who signs for a script's address (`3…` or a long `bc1q…`) is that
+/// address instead: so two keys can be one person, and one key several. Take a step in this order:
 /// 1. Without `from`, start with both lists empty.
 /// 2. For each of `found` whose second number is 1, every payment outside block 1 moves up a block. Then `gone` leave and
 ///    `moved` stand in another block, by the numbers you hold.
@@ -62,8 +63,8 @@ pub struct MempoolQueueStep {
     #[serde(skip_serializing_if = "MempoolQueueChanges::is_empty")]
     pub at: MempoolQueueChanges,
 
-    /// The people whose `age` changed. After a block it and `coins` come a step later or two: the first tells them as they
-    /// were.
+    /// The people whose `age` changed. After a block with more to look up than fits in 4 seconds, some stay as they were for
+    /// a step or more, and their `coins` too.
     #[serde(skip_serializing_if = "MempoolQueueChanges::is_empty")]
     pub age: MempoolQueueChanges,
 
@@ -172,12 +173,14 @@ pub struct MempoolQueueBlock {
     pub who: Vec<u32>,
 
     /// Of each somebody new, the last four hex digits of what their key's own address carries: its hash, or the key itself
-    /// in a Taproot one. All in one text.
+    /// in a Taproot one. Of the first who signs for a script's address (`3…` or a long `bc1q…`), those of that address's
+    /// hash instead. All in one text.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub face: String,
 
     /// How old the oldest address is that they signed for at the payment they stand at: 0 in no block yet, then 1 for the
-    /// last 6 blocks, 2 for 144, 3 for 4,320, 4 for 52,560, 5 for 262,800, 6 before. 4 for keys without an address.
+    /// last 6 blocks, 2 for 144, 3 for 4,320, 4 for 52,560, 5 for 262,800, 6 before. 4 for keys without an address. 7 if it
+    /// can't be read: `coins` may be too few then.
     #[serde(skip_serializing_if = "zeros")]
     pub age: Vec<u8>,
 
