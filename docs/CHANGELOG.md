@@ -80,6 +80,8 @@ All notable changes to Bitview will be documented in this file.
 - Studio's search reads its found presets' small charts together: 5 or 6 requests for "mvrv", not 61. At 1D a call asks
   for no more than the server answers at once.
 - Studio on a touch screen: a pane's summary and arrow in the search stand at the end of its row, not in the middle.
+- Home says "See Bitcoin for yourself" beside the logo, as everywhere else, and its list of the ten most opened apps is
+  headed "Most opened".
 - Home opens with nine apps in turn, two more than before: Size and Distribution, each with a night picture of its own, the
   orange under a lamp and the mountain in lit lines. The arrows at the sides can be read on every picture.
 - On Settled, the small heap in front is drawn to scale: as wide as what the last block added, and after each new trillion,
