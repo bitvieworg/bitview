@@ -15,7 +15,9 @@ COPY modules modules
 # bitview_website/build.rs fails on a link left dangling.
 COPY docs/CHANGELOG.md docs/CHANGELOG.md
 
-RUN cargo build --release --locked -p bitviewd
+# (Thin LTO: half the build time, and 10 GB of memory where the release profile's fat LTO takes over 12, which Docker's
+# machine on a 16 GB Mac can't give. The first read is as fast.)
+RUN CARGO_PROFILE_RELEASE_LTO=thin cargo build --release --locked -p bitviewd
 
 FROM debian:bookworm-slim
 
