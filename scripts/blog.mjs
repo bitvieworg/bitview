@@ -59,7 +59,7 @@
 //                                                 its X post shows: once that is out (data-x), it has a play sign and opens it.
 //                                                 No video is ever in the site, and nothing in the post needs it
 //   <bitview-picture film="film.js" alt="…"></bitview-picture>   the film itself where it is code: that file of the post's folder draws it
-//                                                 (/blog/film.js plays it), and the one on X is recorded from it
+//                                                 (/blog/film.js plays it); it may name pictures of that folder ("sand.webp")
 //   <bitview-apps names="soon miners"></bitview-apps>   the last of its part: a few of Home's apps, each its picture, name and
 //                                                 question, a way in
 //   <p class="go"><a href="…">…</a></p>           the way in to what a part tells of; <ul class="key"> of links, each with its
@@ -249,6 +249,7 @@ async function checkPictures(blocks, slug, wrong) {
     if (blocks[i + 1]?.tag !== "h2") picture("it stands right before the <h2> of the part it opens");
     if (film !== undefined) {
       if (b.attrs.src !== undefined || film !== "film.js" || !existsSync(join(BLOG, slug, film))) picture(`film="film.js" is website/blog/${slug}/film.js, and takes no src`);
+      else for (const name of named(slug)) if (!existsSync(join(BLOG, slug, name))) picture(`its film names ${name}, which isn't in website/blog/${slug}/`);
       if (!i) picture("a post opens on a still: its share card is made of it");
       continue;
     }
@@ -256,6 +257,8 @@ async function checkPictures(blocks, slug, wrong) {
     if (existsSync(join(BLOG, slug, src))) sizes.set(b, await new Bun.Image(readFileSync(join(BLOG, slug, src))).metadata());
   }
 }
+/** The pictures of its folder that a post's film draws with, as its code names them. @param {string} slug @returns {string[]} */
+const named = (slug) => readFileSync(join(BLOG, slug, "film.js"), "utf8").match(/(?<=")[a-z0-9-]+\.webp(?=")/g) ?? [];
 /** Each picture's width and height. @type {Map<ElementRead, { width: number, height: number }>} */
 const sizes = new Map();
 
@@ -445,9 +448,9 @@ const posts = (await Promise.all(readdirSync(POSTS).filter((file) => file.endsWi
 const charted = /** @type {Charted} */ (posts.find((p) => p.lead));
 // (A post read wrong isn't checked or written: its pages would be written from what it doesn't say.)
 stopOnProblems();
-// (A post's folder holds its page, its panel if it opens on a chart, its pictures, and, for its parts' addresses, the page info home.mjs writes and the
+// (A post's folder holds its page, its panel if it opens on a chart, its pictures and those its film names, and, for its parts' addresses, the page info home.mjs writes and the
 // moved.txt that sends on the ones it had: anything else is left behind.)
-const slugs = new Map(posts.map((p) => [p.slug, new Set(["index.html", "page-info.json.gz", "moved.txt", ...(p.lead ? ["panel.html"] : []), ...p.blocks.flatMap(({ tag, attrs }) => (tag === "bitview-picture" ? [attrs.src ?? attrs.film] : []))])]));
+const slugs = new Map(posts.map((p) => [p.slug, new Set(["index.html", "page-info.json.gz", "moved.txt", ...(p.lead ? ["panel.html"] : []), ...p.blocks.flatMap(({ tag, attrs }) => (tag !== "bitview-picture" ? [] : attrs.film ? [attrs.film, ...named(p.slug)] : [attrs.src]))])]));
 for (const entry of readdirSync(BLOG, { withFileTypes: true }).filter((e) => e.isDirectory())) {
   if (!slugs.has(entry.name)) problems.push(`website/blog/${entry.name}/: no post blog/posts/${entry.name}.html (a post taken away? delete its folder)`);
   else for (const f of readdirSync(join(BLOG, entry.name)).filter((f) => !slugs.get(entry.name)?.has(f))) problems.push(`website/blog/${entry.name}/${f}: no page of its post's (delete it)`);
