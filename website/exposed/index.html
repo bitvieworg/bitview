@@ -1003,7 +1003,7 @@
       /* Which way the count is going, a line of its own under the sentence: a link in the sentence's own weight, its
          tap reaching up over the line above it. */
       .share a { position: relative; display: block; width: fit-content; margin-top: 4px; color: var(--ink); text-decoration-color: var(--faint); text-underline-offset: 3px; }
-      /* (The ranking on a line of its own, so no line breaks inside "30 days ago".) */
+      /* (What that makes it, on a line of its own.) */
       .share .rank { display: block; }
       .share a::after { content: ""; position: absolute; inset: -18px 0 -6px; min-height: 44px; }
       /* The waterline's colours, named under it on the first screen (the table under it, with the values, is the key to
@@ -1446,7 +1446,7 @@
         <div class="lede">
           <div class="title"><h1 id="top">Exposed</h1><p id="block" class="room"><span id="blocksays">&nbsp;</span><span data-room="Sep 00, 0000, 00:00 UTC · block 000,000"></span></p></div>
           <p class="big" id="big">&nbsp;</p>
-          <p class="share room"><span id="share">&nbsp;</span><span><b data-room="00.0%"></b><span data-room=" of all bitcoin, $000B, is "></span><b class="x" data-room="exposed"></b><span data-room=" to a future quantum computer. "></span><a><span><span data-room="0.00M fewer BTC exposed than 30 days ago, "></span><span class="rank"><span data-room="the biggest 30-&NoBreak;day fall since 0000"></span><span data-room="&nbsp;↓"></span></span></span></a></span></p>
+          <p class="share room"><span id="share">&nbsp;</span><span><b data-room="00.0%"></b><span data-room=" of all bitcoin, $000B, is "></span><b class="x" data-room="exposed"></b><span data-room=" to a future quantum computer. "></span><a><span><span data-room="0.00M fewer BTC exposed than on Sep 00, 0000, "></span><span class="rank"><span data-room="the largest fall since 0000"></span><span data-room="&nbsp;↓"></span></span></span></a></span></p>
         </div>
         <div class="sea" id="sea"><div class="plot" id="env" role="img" aria-label="Every bitcoin week by week since January 2009: the bitcoin whose key or script is on the chain above the line, by kind of address, and the hidden rest below it"></div><p class="ways" aria-hidden="true"><span class="way-of">exposed</span><span class="way-of">hidden</span></p></div>
         <p class="hue" id="hue" aria-hidden="true">&nbsp;</p>
@@ -2001,7 +2001,7 @@
       <p class="note room"><span id="whereyears">&nbsp;</span><span data-room="In every year since 2017, at least 90 of each 100 exposed BTC that moved went to exposed addresses (the fewest in 2017). Coins from pay to key moved in 10 years, and in 9 of them most went to hidden addresses."></span></p>
       <p class="note"><b>What moved it</b>: paid in includes newly mined coins paid to exposed addresses, less the fees exposed coins paid.</p>
       <p class="note"><b>The figures</b>: marked where a figure's latest value is the highest or the lowest of its past year (a daily figure: its latest whole day). Exposed, last active: the two oldest groups, idle five whole calendar years or more. Hidden coins spent: all BTC sent, less what left exposed addresses. Days are in UTC; today's figure covers the day so far.</p>
-      <p class="note"><b>Most unusual now</b>, under the first chart: the first figure the board marks, linking to its chart. <b>The line under the total</b>: the change over 30 days, set against every 30 days since 2009 that share no day with it. <b>Biggest rise or fall in a year</b>, beside a kind: its change past the same change on each day of the year before.</p>
+      <p class="note"><b>Most unusual now</b>, under the first chart: the first figure the board marks, linking to its chart. <b>The line under the total</b>: how far the count stands under its highest day, by day (UTC); the largest fall if none before it, from any earlier high, went as deep. <b>Biggest rise or fall in a year</b>, beside a kind: its change past the same change on each day of the year before.</p>
       <h3>Sources</h3>
       <ul class="sources note">
         <!-- papers -->
@@ -2266,21 +2266,19 @@
       const lowNow = shares.subarray(low).some((v) => v < shares[low]);
       const lowWhen = monthYear(h.date[low]);
       const dollars = usd(y.usd);
-      /** The 30 days' change to the latest block. */
-      const monthChange = y.total[y.total.length - 1] - y.total[y.total.length - 1 - MONTH];
       $("catchlive").textContent = `Under BIP‑361, up to all ${millions(supply)} BTC, hidden ones included: every coin not moved in time`;
-      /** The hero, written once so nothing in it changes under a reader: the number, the block it's of, and its one
-       * sentence, then which way the count is going, a link to where it went. `rank`: since when a change was as
-       * large, where the days since 2009 were read, said without the comma it follows "ago" with. @param {string} [rank] */
-      let heroRank = "";
+      /** For the saved picture: how far under its highest day the count stands, empty at that day or while the days since 2009 aren't read. */
+      let fallen = "";
       // (The arrow tied to the word before it.)
       const GO_DOWN = "&nbsp;↓";
-      const heroWrite = (rank = heroRank) => {
-        heroRank = rank;
+      /** The hero, written once so nothing in it changes under a reader: the number, the block it's of, and its one
+       * sentence, then where the count stands against its highest day, a link to what moved it. `rank`: what
+       * that makes it, on a line of its own. @param {string} stands @param {string} [rank] */
+      const heroWrite = (stands, rank = "") => {
         $("big").innerHTML = `${btc.format(exposed[last])}<small> BTC</small>`;
         $("blocksays").textContent = blockSays(y.block.time, y.block.height);
         $("share").innerHTML = `<b>${share(shares[last], shares[last], 1)}</b> of all bitcoin, ${dollars}, is <b class="x">exposed</b> to a future quantum computer. `
-          + `<a href="/exposed/what-moved-it/"><span>${short(Math.abs(monthChange))} ${monthChange < 0 ? "fewer" : "more"} BTC exposed than 30 days ago${rank ? `, <span class="rank">${rank}${GO_DOWN}</span>` : GO_DOWN}</span></a>`;
+          + `<a href="/exposed/what-moved-it/"><span>${stands}${rank ? `, <span class="rank">${rank}${GO_DOWN}</span>` : GO_DOWN}</span></a>`;
       };
       $("herocsv").setAttribute("href", h.csv);
       /** A kind's coins under the line: its hashed rest, or the coins of scripts of no known kind. @param {string} k */
@@ -2407,7 +2405,7 @@
       /** Off while a picture is made, so a second tap doesn't save a second file. @param {boolean} on */
       const saving = (on) => Object.assign($("save"), { disabled: on, textContent: on ? "Saving…" : "Save the chart" });
       // The picture to save: the same chart as the page opens it, whatever a hand has made of it since, and the news as the
-      // top tells it: the 30 days' change where it has a rank, else the amount alone.
+      // top tells it: how far under its highest day, else the amount alone.
       $("save").onclick = async () => {
         const say = (/** @type {string} */ what) => ($("unsaved").textContent = what), day = dated(y.block.time, true);
         say("");
@@ -2415,12 +2413,12 @@
         if (!canvasReadable()) return say("A privacy setting in this browser keeps the picture from being saved. Allow it for this site and tap again, or take a screenshot of the top.");
         saving(true);
         try {
-          const { save } = await import("/exposed/save.js"), month = Math.abs(monthChange);
+          const { save } = await import("/exposed/save.js");
           await save({
             draw: (box, around) => waterline({ box, around, inShare: () => false, off: new Set(), read: () => {}, named: () => false }).draw(looks()),
             colors: { ...looks(), exposed: resolved("exposed-ink"), hidden: resolved("hidden-ink") },
             headline: [`${Math.round(shares[last] * 100)}% of all bitcoin is exposed`, "to a future quantum computer"],
-            line: `${story.million(exposed[last])} bitcoin${heroRank ? `, ${month >= 1e6 ? story.million(month) : btc.format(Math.round(month / 1e3) * 1e3)} ${monthChange < 0 ? "fewer" : "more"} than 30 days ago` : ""} · ${day}`,
+            line: `${story.million(exposed[last])} bitcoin${fallen} · ${day}`,
             name: `bitview-exposed-${new Date(y.block.time).toISOString().slice(0, 10)}.png`,
           });
         } catch (error) {
@@ -2914,28 +2912,33 @@
       };
       $("pacespan").addEventListener("click", (e) => { const days = Number(/** @type {Element} */ (e.target).closest("[data-days]")?.getAttribute("data-days")); if (days) paceOver(days); });
       /** Where the count stands in its own history: at its peak, back where it last stood long ago, or how far under its
-       * peak. And the top's change, ranked. @param {NonNullable<typeof pace>} got */
+       * peak. And the top's line: how far under it, and whether a fall before went as deep. @param {NonNullable<typeof pace>} got */
       const paceInit = (got) => {
         pace = got;
         $("pacecsv").setAttribute("href", got.csv);
         const { date, total } = got, at = total.length - 1, now = total[at], month = now - total[at - MONTH];
-        let peak = -1;
-        for (let i = 0; i <= at; i++) if (total[i] === total[i] && (peak < 0 || total[i] > total[peak])) peak = i;
+        // (`deepest`: the deepest fall before this one; `sunk`: the one since the highest day so far.)
+        let peak = -1, sunk = 0, deepest = 0;
+        for (let i = 0; i <= at; i++)
+          if (peak < 0 ? total[i] === total[i] : total[i] > total[peak]) (peak = i), (deepest = sunk);
+          else if (peak >= 0 && total[peak] - total[i] > sunk) sunk = total[peak] - total[i];
         // (A level it stood at within the past half year tells no history, so the search starts before that.)
         const before = at - (YEAR >> 1), low = lastReached(total, before, now, true), high = lastReached(total, before, now);
         const under = `${percent(1 - now / total[peak])} under its peak of ${millions(total[peak])} BTC on ${dated(date[peak])}`;
         const month0 = (/** @type {number} */ i) => monthYear(date[i], true);
-        $("pacelive").textContent = `${month < 0 ? "It's shrinking" : "It's growing"}: ` + (peak >= at - 1 ? "it has never been higher"
+        $("pacelive").textContent = `${month < 0 ? "It's shrinking" : "It's growing"}: ` + (peak === at ? "it has never been higher"
           : month < 0 && low >= 0 ? `${under}, back where it stood in ${month0(low)}`
           : month > 0 && high >= 0 ? `${under}, at its highest since ${month0(high)}`
           : under);
-        // (The top's change among every 30 days since 2009 that share no day with it.)
-        const changes = changesOver(total, MONTH), j = lastReached(changes, at - MONTH + 1, changes[at], month < 0), way = month < 0 ? "fall" : "rise";
-        heroWrite(j < 0 ? `the biggest 30-\u2060day ${way} since ${date[0].slice(0, 4)}` : at - j >= YEAR ? `the most since ${date[j].slice(0, 4)}` : "");
+        const fall = total[peak] - now, top = dated(date[peak]);
+        if (fall) {
+          fallen = `, ${fall >= 1e6 ? story.million(fall) : btc.format(fall)} fewer than on ${top}`;
+          heroWrite(`${short(fall)} fewer BTC exposed than on ${top}`, fall > deepest ? `the largest fall since ${date[0].slice(0, 4)}` : "its highest day");
+        } else heroWrite("More BTC exposed than ever before");
         paceDraw(looks());
       };
       /** @param {unknown} error */
-      const paceFailed = (error) => (heroWrite(), ($("pacelive").textContent = `The days since 2009 didn't load (${error instanceof Error ? error.message : error})`));
+      const paceFailed = (error) => (heroWrite("What moved it"), ($("pacelive").textContent = `The days since 2009 didn't load (${error instanceof Error ? error.message : error})`));
 
       // What moved it: the change "Is it growing" tells over a day, 7 or 30 days, block by block from each block's served
       // flows, which add up to it: where it went, what the coins at the biggest addresses did, the change added up, and the
