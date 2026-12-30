@@ -475,6 +475,7 @@
         }
       }
       .fresh span::before, .tally li::before, .strip button::before, .pic .earned span::before {
+        flex: none;
         width: 12px;
         height: 12px;
         border-radius: 50%;
@@ -1382,7 +1383,8 @@
         }
         .in {
           flex: 1;
-          margin-top: 52px;
+          /* (A border, so that a press on it is on the card, never beside it.) */
+          border-top: 52px solid #0000;
           outline: none;
           padding: 2px 20px max(28px, env(safe-area-inset-bottom));
           overflow-y: auto;
