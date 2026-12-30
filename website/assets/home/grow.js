@@ -10,7 +10,7 @@
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 const SETTLES = 480, FRAME = 1000 / 60, W0 = 2 * Math.PI / 350, GOES = 340, LEAD = 2 * FRAME, PRESSED = 40, LONG = 300, FADES = 160, STANDS = 5000, WAITS = 600;  // ms. Apple's spring of 350 without a bounce; by 480 it is within a point of its end, and by GOES near enough for the page to be gone to. LEAD: what the page does now an iPhone shows some 50 ms later, and a way begun at once is first seen well along; with this it is seen from its beginning. The picture is lifted unseen while the finger is still down, once that has lain PRESSED. WAITS: at most so long for the picture its page begins with.
 /** @typedef {{ at: number, speed: number }} Pace how far, 0 its place to 1 the screen, and how much further a ms */
-/** @typedef {{ card: HTMLAnchorElement, lifted: number, box: HTMLElement, parts: [HTMLElement, "transform" | "opacity", (p: number) => string][], from: Pace, to: number, since: number, runs: Animation[], pressed: number, back: boolean, lands: boolean, foot: string, y: number }} Lifted */
+/** @typedef {{ card: HTMLAnchorElement, lifted: number, box: HTMLElement, under?: HTMLElement, parts: [HTMLElement, "transform" | "opacity", (p: number) => string][], from: Pace, to: number, since: number, runs: Animation[], pressed: number, back: boolean, lands: boolean, sky: string, foot: string, y: number }} Lifted */
 /** @type {Lifted | null} */
 let now = null;
 /** Lifted, but not seen: the finger is still down. @type {Lifted | null} */
@@ -144,7 +144,7 @@ function lift(card) {
     return { s, left: fills ? Math.min(x(p), Math.max(x(p) + wide - nw * large * s, left)) : left, top: py(p) - more * nh * sy };
   };
   box.style.transformOrigin = `${f.left + f.width / 2 - o.left}px ${f.top + f.height / 2 - o.top}px`;
-  return { card, box, lifted: performance.now(), from: { at: 0, speed: 0 }, to: 0, since: 0, runs: [], pressed: pressed(frame), back: false, lands, foot: ends.foot, y: scrollY, parts: [
+  return { card, box, lifted: performance.now(), from: { at: 0, speed: 0 }, to: 0, since: 0, runs: [], pressed: pressed(frame), back: false, lands, sky: ends.top, foot: ends.foot, y: scrollY, parts: [
     [cut, "transform", (p) => `translate(${n(x(p))}px,${n(y(p))}px) scale(${n(across(p))},${n(high(p))})`],
     [pic, "transform", (p) => { const it = held(p); return `translate(${n((it.left - x(p)) / across(p))}px,${n((it.top - y(p)) / high(p))}px) scale(${n(it.s / across(p))},${n(it.s / high(p))})`; }],
     [said, "transform", (p) => { const g = across(p) * Tw / f.width; return `translate(${n(x(p) + (c.left - f.left) * g)}px,${n(y(p) + high(p) * Th - (f.bottom - c.top) * g)}px) scale(${n(s0 * g)})`; }],
@@ -176,10 +176,25 @@ function off(it, after = 0) {
   it.box.classList.toggle("out", it.to === 1);
   for (const run of it.runs) run.currentTime = STANDS - after;
   if (it.to) go(it);
-  else { const [run] = it.runs; run.finished.then(() => { if (now === it && it.runs[0] === run) rest(); }, () => {}); }
+  else { pin(it, false); const [run] = it.runs; run.finished.then(() => { if (now === it && it.runs[0] === run) rest(); }, () => {}); }
 }
 /** The colour behind the page, "" its own (home.css): while one page gives way to the other, Safari shows it under its clock and its bar. @param {string} colour */
 function behind(colour) { document.documentElement.style.setProperty("--behind", colour); try { colour ? sessionStorage.setItem("behind", colour) : sessionStorage.removeItem("behind"); } catch {} } // (the page that opens keeps it until it is drawn)
+/**
+ * Pins the picture to the screen, or lets it go again. As one page gives way to the next, Safari (27.2) shows the one that is left as if scrolled to its top, for up to a tenth of a second: the picture, which lies further down, was gone and a scrap of Home's own top stood there.
+ * Safari draws nothing that is pinned behind its clock and its bar: there lie the colours of the picture's edges. @param {Lifted} it @param {boolean} on
+ */
+function pin(it, on) {
+  it.under?.remove(); it.under = undefined;
+  if (on) {
+    it.under = /** @type {HTMLElement} */ (it.box.cloneNode(false));
+    it.under.style.cssText += `;position:absolute;top:0;height:calc(${it.y}px + 100lvh + var(--above) + var(--below));background:linear-gradient(${it.foot} ${it.y}px,${it.sky} 0 calc(${it.y}px + 50lvh),${it.foot} 0)`; // (lvh: as tall as .grow, the whole screen)
+    it.box.before(it.under);
+  }
+  // (Of a picture turned round on its way back it shows the card's name and its shade once more, though they have faded out.)
+  for (const card of /** @type {NodeListOf<HTMLElement>} */ (it.box.querySelectorAll(".said, .cut > i"))) card.style.visibility = on ? "hidden" : "";
+  Object.assign(it.box.style, on ? { position: "fixed", top: "0" } : { position: "", top: `${it.y}px` });
+}
 /** Stays on Home after all: the page isn't loaded, and what going there cut short is asked for once more (index.html). */
 function stay() { if (gone) { gone = false; stop(); /** @type {any} */ (globalThis).askAgain(); } }
 /** To the page. @param {Lifted} it */
@@ -188,13 +203,13 @@ async function go(it) {
   await new Promise((done) => setTimeout(done, since - performance.now() + GOES));
   await Promise.race([ahead(card)?.decode().catch(() => {}), new Promise((done) => setTimeout(done, WAITS))]);
   // (By its link: after location.assign Safari 27.2 lost the page's measures on the way back, home.js.)
-  if (now === it && it.to === 1 && it.since === since) { behind(it.foot); gone = goes = true; card.click(); goes = false; }
+  if (now === it && it.to === 1 && it.since === since) { behind(it.foot); pin(it, true); gone = goes = true; card.click(); goes = false; }
 }
 /** Once three frames in a row have come in time, or after half a second. */
 async function calm() {
   for (let last = performance.now(), until = last + 500, fine = 0; fine < 3 && last < until;) { await new Promise(requestAnimationFrame); const t = performance.now(); fine = t - last < 26 ? fine + 1 : 0; last = t; }
 }
-function rest() { now?.box.remove(); now = null; behind(""); }
+function rest() { now?.under?.remove(); now?.box.remove(); now = null; behind(""); }
 
 // (What the page it opens runs first is here by then.)
 fetch(import.meta.resolve("/assets/home/arrives.js")).catch(() => {});
@@ -268,6 +283,7 @@ addEventListener("pageshow", (e) => {
 });
 /** It goes without another movement. @param {Lifted} it */
 function fade(it) {
+  pin(it, false);
   it.box.style.pointerEvents = "none";
   it.box.animate({ opacity: [1, 0] }, { duration: FADES, easing: "ease-out", fill: "forwards" }).finished.then(() => { if (now === it) rest(); });
 }

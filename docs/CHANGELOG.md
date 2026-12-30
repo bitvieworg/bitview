@@ -78,6 +78,7 @@ All notable changes to Bitview will be documented in this file.
 - On Home, Soon now shows the sun from its own page, light by day and dark by night, with a ray for each minute since the
   last Bitcoin block. The old picture was an eclipse with a short film. The preview of a shared link shows a real wait: the
   40 minutes before block 981,483, on December 24, 2026.
+- In Safari on an iPhone, a scrap of Home's top no longer flashes up between a tapped card and its page.
 - Four cards on Home now say the surprising part, not only the number: Hourglass, Oracle, Tide and Satoshi.
 - Pendulum shows a whole year at once: every day is a square in the color of its mood, and under it stands each mood's share
   of that year beside its share of all years. Every year since 2011 is there, at `/pendulum/years/`; a touched day becomes
