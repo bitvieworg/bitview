@@ -243,8 +243,7 @@ figure.chart figcaption { order: -1; margin: 0 0 2px; font-size: 15px; line-heig
 .wall b { display: block; margin-top: 7px; font-size: 15px; font-weight: 600; color: var(--ink); }
 .wall span { display: block; }
 .wall a:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
-@media (width >= 600px) { .wall { grid-template-columns: repeat(5, 1fr); gap: 24px 12px; } }
-@media (width >= 1080px) { .wall { grid-template-columns: repeat(6, 1fr); margin-top: 40px; } }
+@media (width >= 800px) { .wall { grid-template-columns: repeat(6, 1fr); gap: 24px 12px; margin-top: 40px; } }
 @media (hover: hover) { .wall a:hover b, .words .key a:hover { text-decoration: underline; text-underline-offset: 3px; } }
 
 /* On the index a picture stands smaller, beside nothing, its film left to its post. */

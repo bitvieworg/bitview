@@ -60,8 +60,8 @@
 //                                                 No video is ever in the site, and nothing in the post needs it
 //   <bitview-picture film="film.js" alt="…"></bitview-picture>   the film itself where it is code: that file of the post's folder draws it
 //                                                 (/blog/film.js plays it), and the one on X is recorded from it
-//   <bitview-apps></bitview-apps>                 the last of its part: every app on Home that had come by the post's day, its
-//                                                 picture, name and question, each a way in
+//   <bitview-apps names="soon miners"></bitview-apps>   the last of its part: a few of Home's apps, each its picture, name and
+//                                                 question, a way in
 //   <p class="go"><a href="…">…</a></p>           the way in to what a part tells of; <ul class="key"> of links, each with its
 //                                                 style="--key:#ffc400", names a picture's colours
 //
@@ -241,7 +241,7 @@ for (const b of charts) {
  */
 async function checkPictures(blocks, slug, wrong) {
   for (const [i, b] of blocks.entries()) {
-    if (b.tag === "bitview-apps" && (b.attributeList.length || b.inner.trim() || (blocks[i + 1] && !["h2", "bitview-picture"].includes(blocks[i + 1].tag)))) wrong("<bitview-apps></bitview-apps> is written so, the last of its part");
+    if (b.tag === "bitview-apps" && (b.attributeList.map(([name]) => name).join() !== "names" || b.inner.trim() || (blocks[i + 1] && !["h2", "bitview-picture"].includes(blocks[i + 1].tag)))) wrong('<bitview-apps names="soon miners"></bitview-apps> is written so, the last of its part');
     if (b.tag !== "bitview-picture") continue;
     const { src = "", film, alt } = b.attrs, picture = (/** @type {string} */ what) => wrong(`the picture ${src || "without a src"}: ${what}`);
     if (b.attributeList.some(([name]) => !PICTURE.includes(name)) || b.inner.trim()) picture(`a picture takes ${PICTURE.join(", ")}, and nothing inside it`);
@@ -719,11 +719,12 @@ const picture = (p, b, opens = false) => {
 /** Home's apps by their pages, each with its name and question: the list home.mjs writes on the missing page. */
 const NAMED = new Map(elements(readFileSync(join(REPO, "website", "404.html"), "utf8").split(/<!-- \/?pages -->/)[1], "a").list.map(({ attrs, inner }) => [attrs.href, children(inner).list.map((e) => plain(e.inner))]));
 /**
- * Every app on Home that had come by a day, in Home's order: its upright picture as Home's cards have it (by night another,
- * where it has one), its name, its question.
- * @param {string} day
+ * Some of Home's apps: each its upright picture as Home's cards have it (by night another, where it has one), its name, its
+ * question.
+ * @param {string} names
  */
-const wall = (day) => `<ul class="wall">${APPS.filter((app) => POSTERS[app].came.slice(0, 10) <= day).map((app) => {
+const wall = (names) => `<ul class="wall">${names.split(" ").map((app) => {
+  if (!APPS.includes(app)) return problems.push(`the wall of apps: no app ${app} on Home`), "";
   const [name, asks] = NAMED.get(`/${app}/`) ?? [], [view = app] = POSTERS[app].views ?? [];
   const file = (/** @type {string} */ theme) => [`small/${view}-tall${theme}.webp`, `${view}-tall${theme}.svg`].map((f) => `/assets/home/posters/${f}`).find((f) => existsSync(join(REPO, "website", f)));
   const always = file(""), light = file("-light"), dark = file("-dark"), src = always ?? light ?? dark;
@@ -777,7 +778,7 @@ for (const p of posts) {
     if (b.tag === "bitview-picture") part({ picture: picture(p, b, !i) });
     else if (!i) part({});
     else if (b.tag === "h2") p.blocks[i - 1].tag === "bitview-picture" ? (/** @type {any} */ (parts.at(-1)).heading = b.whole) : part({ heading: b.whole });
-    else if (b.tag === "bitview-apps") /** @type {any} */ (parts.at(-1)).wall = wall(p.published);
+    else if (b.tag === "bitview-apps") /** @type {any} */ (parts.at(-1)).wall = wall(b.attrs.names);
     else if (b.tag === "bitview-chart") /** @type {any} */ (parts.at(-1)).chart = figure(b.attrs, b.inner);
     else parts.at(-1)?.words.push(b.whole);
   }
@@ -837,7 +838,7 @@ ${p.lead ? `        <p class="ids">Every chart above is drawn live from served s
 // ── The index: every post newest first, each by its lead, on one rule ──
 
 /** A post's entry: its date on the rule, then its lead, its title the link, its latest update under it. @param {Post} p */
-const entry = (p) => `<li id="${p.slug}" class="lead"><p class="meta"><time datetime="${p.published}">${monthDay(p.published)}</time></p>${leadOf(p, `<h2><a class="t" href="/blog/${p.slug}/">${escape(p.title)}</a></h2>`, p.updates.slice(0, 1).map(updateLine).join("").replace(' id="update"', ""), p.cover ? picture(p, p.cover) : "")}</li>`;
+const entry = (p) => `<li id="${p.slug}" class="lead"><p class="meta"><time datetime="${p.published}">${monthDay(p.published)}</time></p>${leadOf(p, `<h2><a class="t" href="/blog/${p.slug}/">${escape(p.title)}</a></h2>`, p.updates.slice(0, 1).map(updateLine).join("").replace(' id="update"', ""), p.cover ? picture(p, p.cover, p === posts[0]) : "")}</li>`;
 /** A month's divider, before its first entry: "December 2026". @param {string} month YYYY-MM */
 const monthEntry = (month) => `<li class="month"><time datetime="${month}">${monthYear(month, true)}</time></li>`;
 /** The index's entries in order, a month's divider wherever the month changes. */

@@ -66,6 +66,7 @@ All notable changes to Bitview will be documented in this file.
 - On the blog: the first day with a million Bitcoin transactions, December 28, 2026, and how many of them carried Runes. A post can
   now hold a table, a chart of one series less another, and its film: drawn live on the page from the same numbers, no video, or a
   still that opens it on X.
+- The blog tells of Bitview's year: "Bitview in 2026", in eight pictures, with six of the apps' questions to open.
 - Hold a finger or the mouse on any of the blog's charts, and each line says its value on that day.
 - Studio has two more intervals: Epoch (2,016 blocks, from one difficulty change to the next), between 1W and 1M, and
   Halving, with the years. Every series that has them can be drawn by them, the price as candles too, and a link can ask for
@@ -79,6 +80,8 @@ All notable changes to Bitview will be documented in this file.
 - Studio's search reads its found presets' small charts together: 5 or 6 requests for "mvrv", not 61. At 1D a call asks
   for no more than the server answers at once.
 - Studio on a touch screen: a pane's summary and arrow in the search stand at the end of its row, not in the middle.
+- Home says "See Bitcoin for yourself" beside the logo, as everywhere else, and its list of the ten most opened apps is
+  headed "Most opened".
 - Home opens with nine apps in turn, two more than before: Size and Distribution, each with a night picture of its own, the
   orange under a lamp and the mountain in lit lines. The arrows at the sides can be read on every picture.
 - On Settled, the small heap in front is drawn to scale: as wide as what the last block added, and after each new trillion,

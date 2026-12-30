@@ -375,7 +375,7 @@ export function rows({ ten, above, begins, pins, named, said, written, view, fig
   // "Go back to", which only the visitor's browser can write, is written as the page is read, before that part of it is painted: every app's small card is there, in a template (so nothing of it is asked for before).
   const again = `<div id="again"></div><template id="small">${APPS.map((app) => small(app, posters.small)).join("")}</template><script>${begins}</script>`;
   // (Where they are opened most stands in its name: so it's true on anybody's own server too.)
-  const most = `  <section class="row ten" id="ten"><h2>Most opened on bitview.space</h2><ul>${ten.map((app, i) => small(app, posters.light, i + 1)).join("")}</ul></section>`;
+  const most = `  <section class="row ten" id="ten"><h2>Most opened</h2><ul>${ten.map((app, i) => small(app, posters.light, i + 1)).join("")}</ul></section>`;
   const newest = `  <section class="row wide" id="new"><h2>New on Bitview</h2><ul>${LATEST.map((app) => `<li>${card(app, news)}</li>`).join("")}</ul></section>`;
   const all = ROWS.map(({ id, name, kind, apps }) => {
     const [first, ...rest] = apps, items = kind === "pairs" ? [[rest[0]], ...Array.from({ length: Math.ceil((rest.length - 1) / 2) }, (_, i) => rest.slice(2 * i + 1, 2 * i + 3))] : (kind === "two" ? rest : apps).map((app) => [app]);
