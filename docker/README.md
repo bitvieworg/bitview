@@ -1,12 +1,19 @@
 # Run Bitview with Docker
 
-The Compose setup builds and runs the official `bitviewd` composition against
-an existing Bitcoin Core node.
+This builds Bitview from its source code and runs it beside a Bitcoin Core node you already have.
+
+On a Mac, [Bitview without Docker](https://bitview.space/self-host/) is two commands and much
+faster: it reads the whole blockchain in about half an hour on a recent Mac
+([measured runs](https://bitview.space/benchmarks/)), where Docker takes several hours.
 
 ## Requirements
 
-- Docker Engine with Buildx and Docker Compose v2 or later
-- Bitcoin Core, fully synced, not pruned, with `server=1` in `bitcoin.conf`
+- Docker, with Buildx and Docker Compose v2 or later. On a Mac or Windows, [Docker
+  Desktop](https://docs.docker.com/desktop/) has them all. On Linux, install [Docker
+  Engine](https://docs.docker.com/engine/install/), then
+  [let your user run it](https://docs.docker.com/engine/install/linux-postinstall/)
+- Bitcoin Core, fully synced, not pruned, with `server=1` in `bitcoin.conf`, a file in its data
+  directory. Restart Bitcoin Core after adding it
 - A readable Bitcoin Core data directory containing `blocks/`
 - On Linux, Bitcoin Core running as the user with ID 1000, usually the first account
   made on the machine (`id -u` prints yours). The container reads Bitcoin Core's files
@@ -16,6 +23,37 @@ an existing Bitcoin Core node.
   headroom. Keep 65 GB free after that: some upgrades need it for a few minutes. With less, the
   upgrade says what is missing and waits
 - 16 GB of RAM at least, for the build as much as for a full sync
+
+## Give Docker enough room
+
+On a Mac and on Windows, Docker runs inside a virtual machine: a small computer within yours, with a
+memory and a disk of its own. Give it 12 GB of memory, all the processor cores and a disk of 400 GB.
+
+That disk is one file on your computer's own drive, and grows as it is used. The drive needs 300 GB
+free, or the file goes on another one.
+
+- **Docker Desktop:** Settings, then Resources. Set "Memory limit" to 12 GB, "CPU limit" to its
+  highest and "Disk usage limit" to 400 GB. "Disk image location" puts the file on another drive. On
+  Windows with WSL 2, the memory is set in a file named
+  [`.wslconfig`](https://learn.microsoft.com/windows/wsl/wsl-config) instead.
+- **Colima**, which has 2 GB of memory and a disk of 100 GB unless told otherwise:
+
+  ```bash
+  colima start --cpu 8 --memory 12 --disk 400 --mount /path/to/bitcoin
+  ```
+
+  `--mount` is Bitcoin Core's data directory: Colima sees only your home folder unless told. To put
+  the file on another drive, enter `export COLIMA_HOME=/Volumes/SSD/colima` first, there and
+  in every new terminal. If Colima already runs, enter `colima stop` before all this.
+
+Then see what Docker has. On Linux too, where this shows the computer's own disk:
+
+```bash
+docker run --rm busybox sh -c 'df -h / && free -h'
+```
+
+In the first table, "Available" should say 300 GB or more. In the second, "total" on the "Mem" line
+should say about 12 GB or more. With less, the build or the first sync stops halfway.
 
 ## Start
 
@@ -29,7 +67,7 @@ cp docker/.env.example docker/.env
 
 Before you start the container, set two values in `docker/.env`:
 
-- `BITCOIN_DATA_DIR`: Bitcoin Core's data directory on this machine.
+- `BITCOIN_DATA_DIR`: Bitcoin Core's data directory on this machine, as a full path.
 - `BTC_RPC_HOST`: Bitcoin Core's address as the container sees it. The example's
   `localhost` means the container itself, where there is no Bitcoin Core:
   [Reach Bitcoin Core](#reach-bitcoin-core) says what to put instead.
@@ -40,12 +78,11 @@ Then build the image and start it, from the `bitview` directory:
 docker compose -f docker/docker-compose.yml up -d --build
 ```
 
-This builds Bitview and starts it. The first start then reads the whole blockchain.
-That takes about half an hour on a recent Mac with a fast SSD
-([measured runs](https://bitview.space/benchmarks/), made without Docker) and longer
-on slower machines. Until it is done, <http://localhost:7070> says what Bitview is
-doing and, in a sync that runs without a stop, how far it is and how long it still takes.
-To follow its log:
+This builds Bitview, in under ten minutes on a recent Mac, and starts it. The first start
+then reads the whole blockchain, for several hours in Docker on a Mac: keep it awake. Until it is
+done, <http://localhost:7070> says what Bitview is doing and, in a sync that runs without a stop,
+how far it is and how long it still takes. To follow its log (Ctrl+C leaves the log, and Bitview
+goes on):
 
 ```bash
 docker compose -f docker/docker-compose.yml logs -f

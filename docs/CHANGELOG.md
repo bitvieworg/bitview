@@ -22,6 +22,13 @@ All notable changes to Bitview will be documented in this file.
 - In Rust, `bitview_server::MCP_DESCRIPTION` is now `bitview_catalog::SHORT`, and `bitview_bindgen::fill_site_pages` is
   `fill_hand_written`.
 
+### Docker
+
+- The image builds in half the time (451 s, was 939, on an M6) and with 12 GB of memory for Docker, where it ran out before.
+  The first read is as fast.
+- The guide says before the first command how much memory and disk Docker needs and how to give it, and that the first read
+  takes several hours in Docker on a Mac.
+
 ### API
 
 - The series of addresses by balance (`balance_…`) say what is in them: every address counts, nothing is filtered out, and
