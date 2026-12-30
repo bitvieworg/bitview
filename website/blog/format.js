@@ -55,10 +55,10 @@ export function format(name) {
 export const CHANGES = /** @type {Record<string, (v: number) => string>} */ (Object.fromEntries(Object.keys(FORMATS).flatMap((name) => (FORMATS[`d${name}`] ? [[name, FORMATS[`d${name}`]]] : []))));
 
 /**
- * A since line's live words, after the value as written: " · unchanged since" while the latest value reads as written
- * or its change rounds to none (6.36M BTC to 6.37M by 400 BTC isn't "+0 BTC"), else " · now 31.4%, −0.2 pt", the
- * change since written, its dot kept on the line before it. A latest value older than the running day (the series or
- * the server stalled) says its day, so an old value never reads as current: " · unchanged as of Dec 13",
+ * A since line's live words, after the value as written: " · now 31.4%, −0.2 pt", the change since written, its dot kept
+ * on the line before it. None while the latest value reads as written or its change rounds to none (6.36M BTC to 6.37M by
+ * 400 BTC isn't "+0 BTC"): only the rounded number is the same, so "unchanged" would be untrue. A latest value older than
+ * the running day (the series or the server stalled) says its day, so an old value never reads as current:
  * " · now 31.4% as of Dec 13, −0.2 pt". As HTML: the value in <b>. blog.js writes them; blog.mjs holds their room.
  * @param {string} fmt the line's format, one of CHANGES @param {number} then @param {number} now
  * @param {string} [day] the day of `now` when it isn't the running day's, "Dec 13"
@@ -66,7 +66,8 @@ export const CHANGES = /** @type {Record<string, (v: number) => string>} */ (Obj
 export function sinceNow(fmt, then, now, day = "") {
   const f = format(fmt), change = CHANGES[fmt], of = day && ` as of ${day}`;
   if (!Object.hasOwn(CHANGES, fmt)) throw new Error(`format "${fmt}" has no change format (a lead is one of ${Object.keys(CHANGES).join(", ")})`);
-  return `\u00a0· ${f(then) === f(now) || !written(change(now - then)) ? (of ? `unchanged${of}` : "unchanged since") : `<span class="change">now <b>${f(now).replace("<", "&lt;")}</b>${of}, ${change(now - then)}</span>`}`;
+  if (f(then) === f(now) || !written(change(now - then))) return "";
+  return `\u00a0· <span class="change">now <b>${f(now).replace("<", "&lt;")}</b>${of}, ${change(now - then)}</span>`;
 }
 
 /** A served series' id, as a pattern; or one less another, "tx_count-block_count": the transactions that aren't a miner's reward. */

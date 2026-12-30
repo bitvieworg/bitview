@@ -797,7 +797,7 @@ for (const p of posts) {
         <article id="post">
           <section class="part lead">${leadOf(p, `<h1>${escape(p.title)}</h1>`, "", `<p class="meta">${meta}</p>`)}</section>
 ${parts.map((part) => `          <section class="part${part.picture && " pictured"}">${part.picture}${part.heading}${part.chart}<div class="words">${part.words.join("")}</div>${part.wall}</section>\n`).join("")}        </article>
-${p.lead ? `        <p class="ids">Every chart above is drawn live from served series; underlined numbers point their chart at their day.</p>
+${p.lead ? `        <p class="ids">${p.blocks.filter((b) => b.tag === "bitview-chart").length > 1 ? "The charts are live. Tap or click an underlined number to see it on its chart." : "The chart is live. Tap or click an underlined number to see it there."}</p>
 ` : ""}        ${back(p)}
       </main>
       ${footer}
