@@ -105,6 +105,7 @@ Base URL: https://bitview.space. Every operation, with its query parameters (`*`
 - `GET /api/v1/fees/mempool-blocks` Projected mempool blocks
 - `GET /api/v1/fees/recommended` Recommended fees
 - `GET /api/v1/fees/precise` Recommended fee rates (precise)
+- `GET /api/fee-estimates` Fee estimates by blocks to wait
 - `GET /api/fees/now` What to pay now, and how soon each fee rate would get into a block
 - `GET /api/fees/usual` Usual fees by hour and day
 - `GET /api/mempool` Mempool statistics

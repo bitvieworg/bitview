@@ -278,6 +278,8 @@ Float = float
 Flag = int
 # A fee rate in satoshis per virtual byte (sat/vB).
 FeeRate = float
+# Fee rates in sat/vB by the number of blocks a payment can wait: 1 to 25, 144, 504 and 1008 (`/api/fee-estimates`)
+FeeEstimates = dict[str, FeeRate]
 # Why an address's public key is on show, in the order the reasons are tried.
 ExposedBy = Union[Literal["type"], Literal["spent"], Literal["pending"], Literal["sibling"]]
 # A number of things expected from chance: a sum of probabilities.
@@ -2849,7 +2851,7 @@ class TxOut(_TxOutRequired, total=False):
     Attributes:
         scriptpubkey: Script pubkey (locking script), encoded as hexadecimal.
         scriptpubkey_asm: Script pubkey in assembly format.
-        scriptpubkey_type: Esplora/mempool.space script type.
+        scriptpubkey_type: Script type, in the words of Esplora and mempool.space, by Bitcoin Core's rules: a multisig or public key output with other data where a key goes is `unknown`. Any script that opens with OP_RETURN is `op_return`.
         scriptpubkey_address: Bitcoin address, omitted for scripts without an address (P2PK included, as Esplora).
         value: Value of the output in satoshis.
     """
@@ -8788,7 +8790,7 @@ class BitviewClient(BitviewClientBase):
     def get_address_breakdown(self) -> AddressBreakdown:
         """Funded addresses by type, exposure, last signed year and balance.
 
-        How many addresses hold bitcoin and how much they hold, split by address type, by whether their public key is exposed, by the year they last signed and by balance. It covers every address of the types below holding unspent outputs after the latest published block (pay-to-anchor ones are left out); each cell has its address count, the BTC and the unspent outputs these addresses hold. Summed, the cells give the funded address count, the bitcoin and the outputs addresses hold, overall or along any of these. Returns `{ height, hash, date, count, supply, outputs, edges, groups }`. `edges` are the balance bins' edges: bin `i` holds balances from `edges[i]` up to, not including, `edges[i + 1]`; bin 0 is a zero balance (only zero-value outputs held), the others cover 1 satoshi to the 21M BTC cap, 16 a decade: edges at 10^(k/16) satoshis rounded, each listed once, so every power of ten is one and the lowest bins are a satoshi or two wide. `groups` has one entry per type, exposure and year holding any address, `{ type, exposed, last_signed_year, count, supply, outputs, bins }`, its `bins` columns `{ bin, count, supply, outputs }` from the lowest balances. Types are p2pk (33- and 65-byte keys together), p2pkh, p2sh, p2wpkh, p2wsh and p2tr. An address is exposed once the chain shows its public key: a pay-to-key or Taproot address from its funding, any other once it spent. Counted per address, not per key: an address whose key was made public by another address counts as hidden until it shows the key itself. Over all addresses, that left 2,832 BTC out of the exposed supply (0.04%) at block 979,786. The last-signed year is the UTC calendar year of the address's last spend, or of its first funding if it never spent: funding it more keeps the year, and an address emptied and funded again counts from that funding. Amounts are BTC.
+        How many addresses hold bitcoin and how much they hold, split by address type, by whether their public key is exposed, by the year they last signed and by balance. It covers every address of the types below holding unspent outputs after the latest published block (pay-to-anchor ones are left out); each cell has its address count, the BTC and the unspent outputs these addresses hold. Summed, the cells give the funded address count, the bitcoin and the outputs addresses hold, overall or along any of these. Returns `{ height, hash, date, count, supply, outputs, edges, groups }`. `edges` are the balance bins' edges: bin `i` holds balances from `edges[i]` up to, not including, `edges[i + 1]`; bin 0 is a zero balance (only zero-value outputs held), the others cover 1 satoshi to the 21M BTC cap, 16 a decade: edges at 10^(k/16) satoshis rounded, each listed once, so every power of ten is one and the lowest bins are a satoshi or two wide. `groups` has one entry per type, exposure and year holding any address, `{ type, exposed, last_signed_year, count, supply, outputs, bins }`, its `bins` columns `{ bin, count, supply, outputs }` from the lowest balances. Types are p2pk (33- and 65-byte keys together), p2pkh, p2sh, p2wpkh, p2wsh and p2tr. An address is exposed once the chain shows its public key: a pay-to-key or Taproot address from its funding, any other once it spent. Counted per address, not per key: an address whose key was made public by another address counts as hidden until it shows the key itself. That left at least 2,832 BTC out of the whole exposed supply (0.04%) at block 979,786, in a search that didn't cover P2WSH addresses. The last-signed year is the UTC calendar year of the address's last spend, or of its first funding if it never spent: funding it more keeps the year, and an address emptied and funded again counts from that funding. Amounts are BTC.
 
         Endpoint: `GET /api/address/breakdown`"""
         return self.get_json('/api/address/breakdown')
@@ -8796,7 +8798,7 @@ class BitviewClient(BitviewClientBase):
     def get_exposed_balances(self) -> ExposedBalances:
         """Exposed addresses by balance.
 
-        How many addresses with a public key visible on the chain hold bitcoin, and how much, by balance. These are the pay-to-key and Taproot addresses, and any address once it spent, that hold more than zero after the latest published block. Returns `{ height, hash, date, count, supply, bins }` where `bins` is columns, `{ min, max, count, supply }`, one entry per balance bin holding any, from the lowest balances: each bin holds balances from `min` up to, not including, `max`, 1/64 of a decade (3.7%) wide, its edges 10^(i/64) satoshis rounded, from 1 satoshi to the 21M BTC cap. Amounts are BTC. Counted per address, not per key: an address whose key was made public by another address counts as hidden until it shows the key itself. Over all addresses, that left 2,832 BTC out of the exposed supply (0.04%) at block 979,786.
+        How many addresses with a public key visible on the chain hold bitcoin, and how much, by balance. These are the pay-to-key and Taproot addresses, and any address once it spent, that hold more than zero after the latest published block. Returns `{ height, hash, date, count, supply, bins }` where `bins` is columns, `{ min, max, count, supply }`, one entry per balance bin holding any, from the lowest balances: each bin holds balances from `min` up to, not including, `max`, 1/64 of a decade (3.7%) wide, its edges 10^(i/64) satoshis rounded, from 1 satoshi to the 21M BTC cap. Amounts are BTC. Counted per address, not per key: an address whose key was made public by another address counts as hidden until it shows the key itself. That left at least 2,832 BTC out of the whole exposed supply (0.04%) at block 979,786, in a search that didn't cover P2WSH addresses.
 
         Endpoint: `GET /api/address/exposed-balances`"""
         return self.get_json('/api/address/exposed-balances')
@@ -9498,6 +9500,8 @@ class BitviewClient(BitviewClientBase):
 
         The next blocks as they'd be mined from the transactions waiting now, each with its size, transaction count and fees. Up to eight are projected, as mempool.space does. Every block, block 0 the next, is packed much as Bitcoin Core packs a block (whole CPFP chunks by feerate, in dependency order, within Core's default weight and sigop budgets), ranked by the node's signed modified fees (including `prioritisetransaction`), with paid fees in the statistics. One thing differs from Core: a large transaction, or group of linked ones, that just misses takes the place of the last smaller ones when it pays more than they do together. The last block holds whatever is left: more than a block when the mempool is busy. `GET /api/mempool-blocks/{index}` serves each with its transactions, except such a last one.
 
+        Once the server's Bitcoin node hasn't given its mempool for 5 minutes, the answer is a 503 with the code `state_updating` rather than old rates. That can last: `node_silent_since` of `GET /api/server/sync` says whether the node is silent, and since when.
+
         *[Mempool.space docs](https://mempool.space/docs/api/rest#get-mempool-blocks-fees)*
 
         Endpoint: `GET /api/v1/fees/mempool-blocks`"""
@@ -9507,6 +9511,8 @@ class BitviewClient(BitviewClientBase):
         """Recommended fees.
 
         The fee rate to pay for a transaction to confirm in the next block, within half an hour or within an hour, in whole sat/vB (satoshis per virtual byte). `economyFee` is for one that can wait, and `minimumFee` is the lowest rate the mempool takes, rounded up to a whole sat/vB, so at least 1. `hourFee` is no promise of an hour: it is worked out from the middle rates of the next three projected blocks, and is lower when they aren't full. When the third block's middle rate is under `minimumFee`, it is `minimumFee`, so it can be 1 here and 1.6 in `GET /api/v1/fees/precise`, whose `minimumFee` can be far under 1. From 19 November to 17 December 2026 it was enough for a block within the hour 82.8% of the time.
+
+        Once the server's Bitcoin node hasn't given its mempool for 5 minutes, the answer is a 503 with the code `state_updating` rather than old rates. That can last: `node_silent_since` of `GET /api/server/sync` says whether the node is silent, and since when.
 
         *[Mempool.space docs](https://mempool.space/docs/api/rest#get-recommended-fees)*
 
@@ -9518,10 +9524,24 @@ class BitviewClient(BitviewClientBase):
 
         The fee rate to pay for a transaction to confirm in the next block, within half an hour or within an hour, in sat/vB (satoshis per virtual byte) to three decimals. The fields are those of `GET /api/v1/fees/recommended`, but, as mempool.space does it, `fastestFee` has 0.5 sat/vB added and is at least 1, and `halfHourFee` has 0.25 added and is at least 0.5; the others can be under 1 sat/vB. `hourFee` is no promise of an hour: it is worked out from the middle rates of the next three projected blocks, and is lower when they aren't full. From 19 November to 17 December 2026 it was enough for a block within the hour 70.6% of the time; the one of `GET /api/v1/fees/recommended`, never under 1 and most often the higher of the two, 82.8%.
 
+        Once the server's Bitcoin node hasn't given its mempool for 5 minutes, the answer is a 503 with the code `state_updating` rather than old rates. That can last: `node_silent_since` of `GET /api/server/sync` says whether the node is silent, and since when.
+
         *[Mempool.space docs](https://mempool.space/docs/api/rest#get-recommended-fees-precise)*
 
         Endpoint: `GET /api/v1/fees/precise`"""
         return self.get_json('/api/v1/fees/precise')
+
+    def get_fee_estimates(self) -> FeeEstimates:
+        """Fee estimates by blocks to wait.
+
+        The fee rate to pay, in sat/vB (satoshis per virtual byte), by how many blocks a payment can wait: 1 to 25, 144 (about a day), 504 (about three and a half days) and 1008 (about a week). None of them is a promise. The form is Esplora's, for wallets and libraries written for it. The rates are those of `GET /api/v1/fees/precise`, shared out over the blocks: 1 and 2 are its `fastestFee`, 3 to 5 its `halfHourFee`, 6 to 25 its `hourFee`, 144 and 504 its `economyFee`, 1008 its `minimumFee`. A far target is no forecast: it says what is low now, down to the least the mempool takes, and can be too little if fees rise while the payment waits. `GET /api/fees/now` has prices of its own, and says how often those were enough.
+
+        Once the server's Bitcoin node hasn't given its mempool for 5 minutes, the answer is a 503 with the code `state_updating` rather than old rates. That can last: `node_silent_since` of `GET /api/server/sync` says whether the node is silent, and since when.
+
+        *[Esplora docs](https://github.com/Blockstream/esplora/blob/master/API.md#get-fee-estimates)*
+
+        Endpoint: `GET /api/fee-estimates`"""
+        return self.get_json('/api/fee-estimates')
 
     def get_fees_now(self) -> FeesNow:
         """What to pay now, and how soon each fee rate would get into a block.
@@ -9536,7 +9556,9 @@ class BitviewClient(BitviewClientBase):
 
         `minutes` is a range, `early` to `late`, then the `likely` time. It is given for the next three blocks only (`block` 0 to 2), and null there too when the range would be over 6 hours wide. If it is null on the first row, no time can be told for now: the server hasn't followed the mempool for the whole of the last hour, because it has just started or its node stopped answering for a while. `late` is a stricter mark than `within_hour`: a row at that price can say over 60 minutes. `GET /api/tx/{txid}/progress` says how often such times were right and where they are weakest.
 
-        For the moment between a new block and the mempool following it, the answer is a 503 with the code `state_updating`: ask again a second later. It is the same while a node just started loads its mempool, and once the server's node hasn't answered for 5 minutes, which can last: `node_silent_since` of `GET /api/server/sync` says whether the node is silent, and since when.
+        For the moment between a new block and the mempool following it, the answer is a 503 with the code `state_updating`: ask again a second later. It is the same until a server just started has its first mempool.
+
+        Once the server's Bitcoin node hasn't given its mempool for 5 minutes, the answer is a 503 with the code `state_updating` rather than old rates. That can last: `node_silent_since` of `GET /api/server/sync` says whether the node is silent, and since when.
 
         Endpoint: `GET /api/fees/now`"""
         return self.get_json('/api/fees/now')

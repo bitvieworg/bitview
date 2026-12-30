@@ -45,6 +45,7 @@ header i { width: 18px; height: 21px; background: currentColor; -webkit-mask: ur
 #tall { position: fixed; top: 0; box-sizing: content-box; width: calc(4em + 10vw + var(--left)); padding: 0 var(--right) 0 var(--left); height: 100svh; visibility: hidden; pointer-events: none; } /* its size tells of a turned page and of larger text, its padding how far in words begin and end */
 @media (orientation: landscape) { #line { width: calc(100% - var(--left) - var(--right)); } }
 #line span, #after:not(.told) :is(#rate, #whole, #extra) { visibility: hidden; } /* figures: their room until the server has said them */
+body.lost #marks { visibility: hidden; } body.lost section:has(#rate) { display: none; } /* no stones came, and no fees: nothing is said of them */
 #marks p { font-size: 15px; line-height: 20px; white-space: normal; max-width: min(620px, 100% - var(--left) - var(--right)); }
 #marks span, #marks b { display: block; } #marks .stop { translate: 0 -50%; } #marks .low { translate: none; } #marks b { font: 22px/26px Gabarito, "Gabarito Fallback", system-ui, sans-serif; }
 header { right: var(--right); display: flex; justify-content: space-between; pointer-events: none; } header > * { pointer-events: auto; }

@@ -55,14 +55,17 @@ export async function json(url, init) {
   for (const wait of [1000, 2000, 0]) try {
     const response = await answered(url, init);
     if (response.ok) return await response.json();
-    const words = (await response.json().catch(() => null))?.error?.message ?? `The server answered ${response.status}.`;
-    throw Object.assign(new Error(words), { again: response.status >= 502 });
+    const { message = `The server answered ${response.status}.`, code } = (await response.json().catch(() => null))?.error ?? {};
+    throw Object.assign(new Error(message), { again: response.status >= 502, code });
   } catch (error) {
     if (!wait || !(/** @type {any} */ (error).again)) throw error;
     // (Not on the second: pages that met one outage come back apart.)
     await new Promise((done) => setTimeout(done, wait * (1 + Math.random() / 2)));
   }
 }
+
+/** For the catch of a read of what to pay now: null while the server can't tell, its Bitcoin node silent for five minutes or its mempool not read yet. Any other failure stays one. @param {any} error */
+export const untold = (error) => { if (error?.code === "state_updating") return null; throw error; };
 
 /**
  * A failed read said in the page's words, and a Try again that calls `again`.

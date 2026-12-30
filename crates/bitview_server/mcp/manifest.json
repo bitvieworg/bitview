@@ -2595,6 +2595,21 @@
     },
     {
       "tool": {
+        "name": "get_fee_estimates",
+        "inputSchema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      },
+      "http": {
+        "method": "GET",
+        "path": "/api/fee-estimates",
+        "parameters": []
+      }
+    },
+    {
+      "tool": {
         "name": "get_fees_now",
         "inputSchema": {
           "type": "object",

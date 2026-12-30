@@ -11,7 +11,7 @@ import { Line } from "./line.js";
 /** `rates`: who waits by what is paid, dearest first, as [sat/vB, vB]; `past`: the last two days' blocks. @typedef {{ usd?: number, fees?: { fastestFee: number }, rates?: [number, number][], past?: { time: number, tenth: number }[] }} Figures */
 /** What `told` hears: every list holds numbers of payments. `first`: the first anybody hears; `missed`: nobody looked for long, or the server was silent: draw what is, play nothing. `undone`: heights of blocks that count no more.
  * @typedef {Change & { first: boolean, missed: boolean, blocks: Block[], undone: number[] }} News */
-/** @typedef {{ silent: boolean, heard: number, look?: { news: News, columns: Columns, order: Int32Array, ends: number[], coming: Coming[], figures: Figures, named: Named } }} Told */
+/** @typedef {{ silent: boolean, heard: number, node?: boolean, look?: { news: News, columns: Columns, order: Int32Array, ends: number[], coming: Coming[], figures: Figures, named: Named } }} Told */
 /** Those of the payments known one by one behind the next block that move most and take most room, and since when they wait (ms; undefined: not told). @typedef {{ largest?: { n: number, since?: number }, heaviest?: { n: number, since?: number } }} Named */
 
 /** Between two looks, and after which silence the page is told, in ms. */
@@ -190,7 +190,7 @@ async function run() {
       if (first) continue;
     } catch (error) {
       console.warn(error);
-      if (Date.now() - (heard || started) > SILENT) say({ silent: true, heard });
+      if (Date.now() - (heard || started) > SILENT) say({ silent: true, heard, node: error instanceof BitviewError && error.code === "state_updating" });
     }
     await new Promise((done) => {
       // (Nothing is asked while hidden: the time that runs out then only waits to be seen again.)

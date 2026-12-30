@@ -13,6 +13,8 @@ class Pool {
   state = "loading";
   /** When all was last heard, in ms; 0: never. */
   heard = 0;
+  /** Whether the server answers, but its Bitcoin node doesn't. */
+  node = false;
   /** By number: the amount, what of it goes back to its sender (NaN: not told), the fee, all in sats, and the size in vB. Each look brings new arrays: read them off the pool. */
   value = new Float64Array(0);
   returned = new Float64Array(0);
@@ -33,8 +35,9 @@ class Pool {
   idOf(n) { return this.#ids.subarray(32 * n, 32 * n + 32).toHex(); }
 
   /** @param {Told} told @returns {News} */
-  hear({ silent, heard, look }) {
+  hear({ silent, heard, node = false, look }) {
     this.state = silent ? "silent" : "live";
+    this.node = node;
     this.heard = heard;
     if (!look) return { first: false, missed: false, came: NONE, rose: NONE, left: NONE, sunk: NONE, blocks: [], undone: [] };
     const { news, columns: { ids, ...columns }, ...rest } = look;

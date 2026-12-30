@@ -497,7 +497,8 @@ const usual = () => ceilRate(pool.figures.fees?.fastestFee ?? 1);
 /** The first line: what a usual payment costs now, as on every page. */
 function priced() {
   const { usd, fees } = pool.figures; if (!usd || !fees) return;
-  const p = money(Math.round(usualFee(fees) * 1e8)); say(pool.state == "silent" ? `No answer from our server since ${new Date(pool.heard).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : `${p.startsWith("under") ? Up(p) : `About ${p}`} gets you into the next block`); costs();
+  const p = money(Math.round(usualFee(fees) * 1e8)), at = new Date(pool.heard).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  say(pool.state == "silent" ? pool.node ? `Our server’s Bitcoin node is silent. These waited at ${at}` : `No answer from our server since ${at}` : `${p.startsWith("under") ? Up(p) : `About ${p}`} gets you into the next block`); costs();
 }
 /** @param {string} t */ const say = t => { if (line.textContent != t) line.textContent = t; };
 /** The figures in the words below the beach. */
@@ -532,7 +533,8 @@ function anchor() {
 let looks = 0, stirred = false, begun = false;
 /** What the beach still has to do: blocks to tell, who came with them, the later waves to be laid, or all of it anew. */ const due = { rest: false, blocks: /** @type {import("./pool.js").Block[]} */ ([]), came: /** @type {number[]} */ ([]), whole: false };
 const pool = listen(news => {
-  if (!pool.order.length && !pool.heard) return say("Our server doesn’t answer. Trying again…"), drawn();
+  const lost = !pool.order.length && !pool.heard; document.body.classList.toggle("lost", lost);
+  if (lost) return say(`${pool.node ? "Our server hears nothing from its Bitcoin node" : "Our server doesn’t answer"}. Trying again…`), drawn();
   ({ value, returned, fee, vsize } = pool); grow(Math.max(1, value.length)); looks++; let sum = 0; const { order } = pool; for (let p = 0; p < order.length; p++) { const i = order[p]; SEEN[i] = looks; POS[i] = p; DEEP[i] = sum / 1e6; sum += vsize[i]; }
   retain(news.sunk); for (const i of news.came) SINCE[i] = news.first || news.missed ? 0 : Date.now(); for (const i of news.rose) SINCE[i] = 0;
   if (news.came.length + news.rose.length + news.left.length + news.sunk.length) stirred = true;

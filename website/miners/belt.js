@@ -72,13 +72,14 @@ export function belt(/** @type {any[]} */ first, /** @type {(height: number) => 
   // (The projected blocks stand left of the outline, furthest first: scrolling left shows what waits, right what was found.)
   let placed = false;
   async function expect() {
-    const [soon, ...rest] = await data.get("/api/v1/fees/mempool-blocks"), was = home(), waiting = rest.map((/** @type {any} */ m, /** @type {number} */ i) => later(m, i + 1, i === rest.length - 1)).reverse();
+    // (None stands there while the server can't tell what waits.)
+    const told = await data.get("/api/v1/fees/mempool-blocks").catch(data.untold), [soon, ...rest] = told ?? [], was = home(), waiting = rest.map((/** @type {any} */ m, /** @type {number} */ i) => later(m, i + 1, i === rest.length - 1)).reverse();
     for (const li of list.querySelectorAll(".later")) li.remove();
     next.before(...waiting);
     const by = placed ? home() - was : home() - list.scrollLeft;
     if (by) list.scrollLeft += by;
     (placed = true), (start = home());
-    queued.textContent = soon ? `${grouped(soon.nTx)} tx in it` : "nothing waits";
+    queued.textContent = soon ? `${grouped(soon.nTx)} tx in it` : told ? "nothing waits" : "\u00a0";
   }
 
   // What a finger holds never moves: a finger down, or a row still gliding from one, keeps new blocks out until it rests.

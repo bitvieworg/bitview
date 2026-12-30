@@ -27,9 +27,9 @@ const HISTORY_MAX: usize = 8 * 30;
 /// Membership and projection advance together from one complete observation.
 #[derive(Clone, Default)]
 pub struct ReadOnlyState {
-    /// When the node's pool was last read whole, shared by all publications: an unchanged pool isn't published again,
-    /// but observed.
-    pub(crate) observed: Arc<ArcSwapOption<Instant>>,
+    /// When the node last gave its whole pool, shared by all publications: whether anything in it was new, and
+    /// whether or not it is published yet (one with a new block waits until that block is indexed).
+    pub(crate) heard: Arc<ArcSwapOption<Instant>>,
     pub(crate) pool: Option<Arc<Pool>>,
     projection: Arc<Snapshot>,
     /// The chain's facts at the pool's tip, and the projection's block 0 as a template once one
@@ -126,9 +126,10 @@ impl ReadOnlyState {
             .map(|block| &block.hash)
     }
 
-    /// Whether the node was heard of lately enough that nothing was missed until now.
+    /// Whether the node gave its pool in the last five minutes. After that, no answer says what to pay now, and none
+    /// tells a time: only the node's silence closes them, never a quiet mempool or a block that takes long to index.
     pub(crate) fn followed(&self) -> bool {
-        self.observed
+        self.heard
             .load()
             .as_ref()
             .is_some_and(|at| at.elapsed().as_secs() <= u64::from(GAP))

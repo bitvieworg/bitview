@@ -54,6 +54,15 @@ All notable changes to Bitview will be documented in this file.
 - `GET /api/mempool/queue` tells the first who signs for a script's address (`3…` or a long `bc1q…`) by that address, no
   longer by the key. So the `face` can be told from the address alone, before anything is paid from it, and is the same
   wherever the address signs. Two keys can thus be one person, and one key several.
+- `GET /api/fee-estimates`: the fee rate to pay by how many blocks a payment can wait (1 to 25, 144, 504, 1008), in
+  Esplora's form, so wallets and libraries written for Esplora find it. The rates are those of
+  `/api/v1/fees/precise`, shared out over the targets.
+- Once the server's node hasn't given its mempool for five minutes, every answer that says what to pay now is a 503 with
+  the code `state_updating`, as `/api/fees/now` already was: `/api/v1/fees/recommended`, `/precise` and `/mempool-blocks`,
+  and `/api/fee-estimates`. They went on giving the last rates they had, however old. The first two do as mempool.space's.
+  `/api/fees/now` no longer stops for a block that takes over five minutes to index, nor at once when the node restarts.
+- `scriptpubkey_type` is `op_return` for any output whose script opens with OP_RETURN, as Esplora and mempool.space have it.
+  One whose data doesn't parse, as in an early Rootstock tag, was `unknown`, though it can never be spent either.
 
 ### MCP
 
@@ -103,6 +112,13 @@ All notable changes to Bitview will be documented in this file.
   40 minutes before block 981,483, on December 24, 2026.
 - In Safari on an iPhone, a scrap of Home's top no longer flashes up between a tapped card and its page.
 - Four cards on Home now say the surprising part, not only the number: Hourglass, Oracle, Tide and Satoshi.
+- Home's card for the Explorer says what sending bitcoin costs, and that $1 billion was once sent for a $0.25 fee. The
+  Explorer says under its figure that a fee is for the space a payment takes in a block, not for the amount, and links that
+  payment.
+- A link to an address that holds nothing, or to a payment with a long amount and three lines about it, shows its own
+  card. It showed the Explorer's general one.
+- On a phone, a long amount in the Explorer no longer breaks inside its digits or its unit: "BTC" could end up as "BT"
+  and "C" on two lines.
 - Pendulum shows a whole year at once: every day is a square in the color of its mood, and under it stands each mood's share
   of that year beside its share of all years. Every year since 2011 is there, at `/pendulum/years/`; a touched day becomes
   the page's day.

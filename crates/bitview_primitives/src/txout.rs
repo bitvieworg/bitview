@@ -29,7 +29,8 @@ struct TxOutSchema {
     /// Script pubkey in assembly format.
     #[schemars(example = "OP_0 OP_PUSHBYTES_20 3b064c595a95f977f00352d6e917501267cacdc6")]
     scriptpubkey_asm: String,
-    /// Esplora/mempool.space script type.
+    /// Script type, in the words of Esplora and mempool.space, by Bitcoin Core's rules: a multisig or public key output with
+    /// other data where a key goes is `unknown`. Any script that opens with OP_RETURN is `op_return`.
     #[schemars(example = &"v0_p2wpkh")]
     scriptpubkey_type: OutputTypeNormalized,
     /// Bitcoin address, omitted for scripts without an address (P2PK included, as Esplora).

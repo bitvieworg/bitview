@@ -92,9 +92,11 @@ On a loaded `ReadOnlyState`:
 
 - `info_json`, `txids_json`/`txids_hash`, `recent_json` and `transaction_times_with_hash` need a
   completed pool observation and return `StateUpdating` before the first one.
-- `fees_json`, `precise_fees`/`precise_fees_json`, `block_stats` and `mempool_blocks_json` expose
-  recommendations and projected-block statistics; the JSON bodies are serialized once per
-  projection, with their hash.
+- `fees_json`, `precise_fees`/`precise_fees_json`, `fee_estimates_json`, `block_stats` and
+  `mempool_blocks_json` expose recommendations and projected-block statistics. They say what to pay
+  now, so they return `StateUpdating` before the first projection and once the node has given no pool
+  for five minutes. The bodies are serialized once per projection, with their hash, but
+  `fee_estimates_json`'s, made at each call.
 - `mempool_block_source` captures a projected block with its transactions in block order (block
   0's packed as the others are); `resolve_mempool_block_diff` captures a block's
   changes since a recent hash of it. Both build serializable views over the shared bodies,
