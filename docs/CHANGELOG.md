@@ -117,6 +117,8 @@ All notable changes to Bitview will be documented in this file.
   payment.
 - A link to an address that holds nothing, or to a payment with a long amount and three lines about it, shows its own
   card. It showed the Explorer's general one.
+- On a phone, a long amount in the Explorer no longer breaks inside its digits or its unit: "BTC" could end up as "BT"
+  and "C" on two lines.
 - Pendulum shows a whole year at once: every day is a square in the color of its mood, and under it stands each mood's share
   of that year beside its share of all years. Every year since 2011 is there, at `/pendulum/years/`; a touched day becomes
   the page's day.
