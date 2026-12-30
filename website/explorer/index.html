@@ -57,6 +57,7 @@
     <link rel="preload" href="/assets/fonts/Lilex.core.woff2" as="font" type="font/woff2" crossorigin />
     <!-- modules -->
     <link rel="modulepreload" fetchpriority="low" href="/assets/pools/logos.js" />
+    <link rel="modulepreload" fetchpriority="low" href="/assets/read.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/bitview-charts/dates.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/fee-rate/index.js" />
     <link rel="modulepreload" fetchpriority="low" href="/modules/block-tiles/index.js" />
@@ -2619,6 +2620,7 @@
               <p class="lead-kicker"><span class="chip live" id="forming">Forming</span></p>
               <p class="answer"><b id="answer">&nbsp;</b><span>${RATE_SAYS}</span></p>
               <p class="lead-lede" id="say">&nbsp;</p>
+              <p class="lead-note">The fee is for the space a payment takes in a block, not for the amount. On August 29, 2025, <a href="${url.tx("15871564f9a093bc1ba1c5466c7fc3430a0ea2dfbe6cc71b2b5b88077e71acb2")}">someone sent $1.1&nbsp;billion out of $2.7&nbsp;billion for a fee of 25 cents</a>.</p>
               <dl class="lead-figs" id="alts">${fig("&nbsp;", "&nbsp;").repeat(4)}</dl>
               <p class="lead-note" id="chainsay">&nbsp;</p>
             </div>
