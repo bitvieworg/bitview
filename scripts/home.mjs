@@ -163,11 +163,10 @@ const ten = JSON.parse(readFileSync(join(REPO, "scripts", "home-top.json"), "utf
   // How wide a text stands at 1 px, from its letters' widths (fallback-fonts.py measures them).
   const faces = ["text", "strong"].map((face) => { const { of, thousandths } = FALLBACKS.fonts[`assets/home/fonts/${face}.woff2`].advances, wide = thousandths.split(" ").map(Number); return new Map([...of].map((letter, i) => [letter, wide[i] / 1000])); });
   const wide = (/** @type {string} */ text, /** @type {boolean} */ strong) => { const face = faces[Number(strong)]; return [...text].reduce((sum, letter) => sum + (face.get(letter) ?? face.get("n") ?? 0), 0); };
-  // (Soon's name on its card is another drawing than the one on top.)
-  const begins = readFileSync(join(REPO, "scripts", "home-begins.js"), "utf8"), above = BIG.filter((app) => app !== "soon");
-  const { css, html: all } = rows({ ten, above, begins, pins: pins(said.miners), named: onHome, view, title, wide, posters, said: (line) => sentence(line, said[line]), written: (line) => sentence(line, LINES[line].today ? null : said[line]), figures: (line) => said[line], wrong: (what) => void problems.push(what) });
+  const begins = readFileSync(join(REPO, "scripts", "home-begins.js"), "utf8");
+  const { css, html: all } = rows({ ten, above: BIG, begins, pins: pins(said.miners), named: onHome, view, title, wide, posters, said: (line) => sentence(line, said[line]), written: (line) => sentence(line, LINES[line].today ? null : said[line]), figures: (line) => said[line], wrong: (what) => void problems.push(what) });
   await posters.keep();
-  const top = big(posters, Object.fromEntries(BIG.map((app) => [app, { name: onHome(app), title: above.includes(app) ? drawnOnce(title(app), app) : title(app), its: proportions(title(app)), said: sentence(app, said[app], true) }])));
+  const top = big(posters, Object.fromEntries(BIG.map((app) => [app, { name: onHome(app), title: drawnOnce(title(app), app), its: proportions(title(app)), said: sentence(app, said[app], true) }])));
   // (The picture a page begins with where its card grows into it, as the page has it, for grow.js to ask for ahead. One that draws it itself has none.)
   const begin = APPS.filter((app) => POSTERS[app].lies && !(app in OWN)).map((app) => `<template id="begins-${app}">${/<picture>[\s\S]*?<\/picture>/.exec(readFileSync(join(SITE, app, "index.html"), "utf8"))?.[0] ?? (problems.push(`/${app}/ begins with no <picture>, and its card grows into one (lies in home-rows.mjs)`), "")}</template>`).join("");
   const parts = /** @type {[RegExp, string][]} */ ([[/<template id="first">[\s\S]*?<\/script>(\s*<noscript><style>[^<]*<\/style><\/noscript>)?/, chosen(posters, readFileSync(join(REPO, "scripts", "home-day.js"), "utf8"))], [/<style id="rows">[\s\S]*?<\/style>/, `<style id="rows">${css}</style>`], [/<header class="top">[\s\S]*?<\/header>/, `<header class="top">${logo("a")}</header>`], [/<main>[\s\S]*<\/main>/, `<main>\n${top}\n${all}\n${everyApp(APPS, onHome)}${begin}</main>`], [/<nav class="ends"[\s\S]*?<\/nav>/, foot()]]);
@@ -183,7 +182,7 @@ const ten = JSON.parse(readFileSync(join(REPO, "scripts", "home-top.json"), "utf
   // Every file Home asks for is there: those the page, its style and the share cards' name, those a card puts in their place on another answer, and those a script names by itself. And nothing beside them that no visitor is ever sent.
   const names = (/** @type {string} */ text) => [...text.matchAll(/\/assets\/home\/((?:posters|films)\/[\w./-]+\.\w+)/g)].map(([, file]) => file), looks = (/** @type {string} */ app) => (both(app) ? ["-light", "-dark"] : [""]);
   const cards = [...html.matchAll(/<a class="p [\s\S]*?<\/a>/g)].flatMap(([card]) => { const [, was, all] = /data-view="([^"]+)" data-views="([^"]+)"/.exec(card) ?? [, "", ""]; return names(card).flatMap((file) => [file, ...all.split(" ").filter(Boolean).map((name) => file.replace(`/${was}-`, `/${name}-`))]); });
-  const asked = new Set([...names(html), ...["home.css", "share.css"].flatMap((file) => names(readFileSync(join(HOME, file), "utf8"))), ...cards, ...APPS.map((app) => `titles/${app}.svg`), "titles/soon-card.svg",
+  const asked = new Set([...names(html), ...["home.css", "share.css"].flatMap((file) => names(readFileSync(join(HOME, file), "utf8"))), ...cards, ...APPS.map((app) => `titles/${app}.svg`),
     ...BIG.filter((app) => PLACES[app].film).flatMap((app) => ["tall", "wide"].flatMap((shape) => looks(app).map((look) => `films/${app}-${shape}${look}.bin`))),
     // (What living.js lays on them.)
     "posters/studio-broad-lamps.webp", ...["end", "side", "under", "sky"].map((part) => `posters/miners-broad-${part}.webp`), ...["never-tall", "miners-broad"].map((name) => `films/${name}.bin`), ...["day", "night"].map((look) => `../../hourglass/today-${look}.bin`)]);
@@ -1072,20 +1071,19 @@ async function makeCard(/** @type {string} */ port, /** @type {string} */ origin
   }
 }
 
-/** An app's pictures on Home, drawn by its page's own code, by day and by night: upright and wide, each still whole and light (`first`), the upright one twice as sharp too, and what the page lays over them by a figure (`over`). Their ground is the page's. */
+/** An app's pictures on Home, drawn by its page's own code, by day and by night: upright and wide, each still whole and light (`first`), the upright one twice as sharp too, and what the page lays over them by a figure (`over`). Their ground is the big place's (home-big.mjs). */
 async function makeOwn(/** @type {string} */ port, /** @type {string} */ origin, /** @type {string} */ app) {
-  const head = readFileSync(join(SITE, app, "index.html"), "utf8"), { sun, over } = /** @type {any} */ (OWN)[app];
+  const { sun, over } = /** @type {any} */ (OWN)[app];
   const SHAPES = [["tall", { width: 800, height: 1200, sun: sun.tall, rays: 0 }, [1, 2]], ["wide", { width: 1280, height: 720, sun: sun.wide, rays: 0 }, [1]], ...over];
-  await Promise.all([["light", false], ["dark", true]].map(async ([look, night]) => {
-    const ground = tags(head, "meta").find((tag) => tag.name === "theme-color" && tag.media?.includes(String(look)))?.content;
-    if (!ground) throw new Error(`/${app}/: no theme-color for ${look}, which is the ground of its picture on Home`);
+  await Promise.all(/** @type {any} */ (PLACES)[app].foot.map(async (/** @type {string} */ ground, /** @type {number} */ k) => {
+    const night = k === 1, look = night ? "dark" : "light";
     const tab = await screen(port, `${origin}/_pictures/${app}.html`, [64, 64], 1);
     try {
       for (const [shape, of, sizes] of SHAPES) for (const sharp of sizes) {
         const { exceptionDetails, result } = await tab.send("Runtime.evaluate", { expression: `drawing(${JSON.stringify({ ...of, sharp, night, ground })}).toDataURL("image/png")`, returnByValue: true });
         if (exceptionDetails) throw new Error(`${app}'s picture: ${thrownBy(exceptionDetails)}`);
         const png = Buffer.from(result.value.slice(result.value.indexOf(",") + 1), "base64"), keep = async (/** @type {string} */ name, /** @type {number} */ quality) => { await Bun.write(join(HOME, "posters", `${app}-${name}.webp`), await new Bun.Image(png).webp({ quality }).bytes()); };
-        await keep(`${shape}-${look}${sharp > 1 ? "-sharp" : ""}`, 86);
+        await keep(`${shape}-${look}${sharp > 1 ? "-sharp" : ""}`, 82);
         if (sharp === 1 && shape in sun) await keep(`first-${shape}-${look}`, 30);
       }
     } finally {

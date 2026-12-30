@@ -11,7 +11,14 @@ export default function drawing({ width, height, sharp, night, ground, sun: [x, 
   const [c, g] = [canvas, clear].map((it) => /** @type {CanvasRenderingContext2D} */ (it.getContext("2d"))), size = 2 * radius * width * ROOM;
   // (Its light adds up on nothing, as on the page's own canvas, and only then lies on the ground.)
   g.setTransform(sharp, 0, 0, sharp, x * width * sharp, y * height * sharp);
-  sun(size, size, sharp, 1 / ROOM, ground, night, begin).draw(g, Math.max(1, rays), 1, 0, 0, rays);
-  c.fillStyle = ground; c.fillRect(0, 0, canvas.width, canvas.height); c.drawImage(clear, 0, 0);
+  const its = sun(size, size, sharp, 1 / ROOM, ground, night, begin);
+  its.draw(g, Math.max(1, rays), 1, 0, 0, rays);
+  c.fillStyle = ground; c.fillRect(0, 0, canvas.width, canvas.height);
+  if (night) c.drawImage(clear, 0, 0);
+  else {
+    // (Laid over it, the cream the page has under its light would be a pale ring.)
+    c.globalCompositeOperation = "multiply"; c.drawImage(clear, 0, 0); c.globalCompositeOperation = "source-over";
+    c.fillStyle = its.disc; c.beginPath(); c.arc(x * canvas.width, y * canvas.height, radius * canvas.width * begin, 0, 2 * Math.PI); c.fill();
+  }
   return canvas;
 }
