@@ -148,6 +148,7 @@ All notable changes to Bitview will be documented in this file.
   it showed a question mark.
 - A picture tapped on Home stays until the page it opens has drawn its first screen. On Pendulum, Midlines, Exposed and
   others an empty page stood there for up to a second on a first visit.
+- Exposed's line under the number counts from the highest day, not from 30 days ago, and so does its saved chart.
 - Exposed's list of Bitcoin's planned upgrades is as of 28 December: Hashstone was sent to the developers' mailing list,
   and would also let new Taproot addresses hold its keys, though their coins would stay exposed.
 - The films of Any second now and Satoshi at the top of Home begin as soon as they have loaded, a second and a half after
