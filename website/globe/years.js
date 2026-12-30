@@ -26,7 +26,7 @@ export function drawYears(box, count, globe) {
     rail.style.setProperty("--at", `${(t / count) * 100}%`);
     // (The year it is at has its number under the knob; those it would run into give way. Large over the finger while it moves.)
     knob.dataset.year = name;
-    [...rail.querySelectorAll("i")].forEach((mark, k) => mark.classList.toggle("near", Math.abs(k - i) * step < 36));
+    [...rail.querySelectorAll("i")].forEach((mark, k) => mark.classList.toggle("near", Math.abs(k - i) * step < 42));
     large.textContent = name;
     box.toggleAttribute("data-moving", !!held?.moved || t % 1 !== 0);
     box.ariaValueNow = String(i);

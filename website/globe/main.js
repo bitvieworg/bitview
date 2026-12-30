@@ -26,7 +26,7 @@ const heading = (/** @type {string} */ id) => /** @type {HTMLElement} */ ($(id).
 /** How often a new block is looked for (ms). */
 const EVERY = 20_000;
 /** What the globe shows of a year or of the past week. (Before pools signed their blocks there is little to show.) */
-const sentence = (/** @type {string} */ label, /** @type {number} */ nameless) => settled(`A pool is many miners who find blocks of payments together and share what they earn. ${nameless > 0.5 ? `In ${label}, ${nameless > 0.995 ? "no block carried" : `${percent(nameless)} of the blocks didn’t carry`} a pool’s name.` : `Each pin is 1% of ${label}’s blocks, in their pool’s home country. Blocks don’t show where the machines are.`}`);
+const sentence = (/** @type {string} */ label, /** @type {number} */ nameless, running = false) => settled(`A pool is many miners who find blocks of payments together and share what they earn. ${nameless > 0.5 ? `In ${label}, ${nameless > 0.995 ? "no block carried" : `${percent(nameless)} of the blocks didn’t carry`} a pool’s name.` : `Each pin is 1% of ${label}’s blocks${running ? " so far" : ""}, in their pool’s home country. Blocks don’t show where the machines are.`}`);
 
 async function start() {
   // (The longest of its sentences keeps its room: with a shorter one the globe grew under the finger, seen on an iPhone, 12-24.)
@@ -48,7 +48,7 @@ async function start() {
   let earned;
   try {
     const names = readNames(), day = Promise.all([readDay(), names]).then(([blocks]) => (tellFresh($("fresh"), blocks), blocks));
-    [years, now, blocks, earned] = await Promise.all([names.then(readYears), readNow(), day, readEarned(), image.decode(), document.fonts.load("640 16px Archivo").catch(() => {})]);
+    [years, now, blocks, earned] = await Promise.all([names.then(readYears), readNow(), day, readEarned(), image.decode().catch((cause) => Promise.reject(new Error("The picture of the Earth didn’t arrive.", { cause }))), document.fonts.load("640 16px Archivo").catch(() => {})]);
   } catch (error) {
     return $("line").replaceChildren(...failed(error, start, "again"));
   } finally {
@@ -61,7 +61,7 @@ async function start() {
   setCards(() => ({ years, now, earth, at }));
   function say() {
     const { label, nameless } = frames[at];
-    $("line").textContent = CARD ? "Each pin is 1% of the past week’s blocks" : sentence(label, nameless);
+    $("line").textContent = CARD ? "Each pin is 1% of the past week’s blocks" : sentence(label, nameless, at === frames.length - 2);
   }
   const world = globe($("now"), earth, { moved: (to) => ((at = to), say()), slid: (t) => scale?.slid(t), asked: openCountry });
   const plans = planned(frames);
@@ -112,7 +112,10 @@ async function start() {
   // ── A new block, looked for while the page is in sight ──
   let asking = false;
   async function look() {
-    if (document.hidden || asking) return;
+    if (document.hidden) return;
+    // (Before anything is asked: the time goes on with no line too.)
+    day.tick();
+    if (asking) return;
     asking = true;
     try {
       const [{ start }] = await series(["block_pool"], "index=height&start=-1");
@@ -124,13 +127,12 @@ async function start() {
         day.fill(blocks);
         title();
         pictures.forEach((draw) => draw());
-      } else day.tick();
+      }
     } catch {
       // (The next look tells.)
     }
     asking = false;
   }
-  await look();
   setInterval(look, EVERY);
   document.addEventListener("visibilitychange", look);
 

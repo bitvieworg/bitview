@@ -18,11 +18,13 @@ const NEWEST = 5;
 const DAY = 86_400, TAU = 2 * Math.PI;
 /** Blocks in a day at one every ten minutes, and how far off a day still is a usual one (chance alone moves it by 12). */
 const USUAL = 144, OFF = 12;
+/** A newest block older than this (minutes) isn't chance: the longest wait of the past year was 112. */
+const LATE = 120;
 /** More blocks than any day has had for years. */
 const ASKED = 260;
 export async function readDay() {
   const [{ data: slugs, end }, { data: times }] = await series(["block_pool", "timestamp"], `index=height&start=-${ASKED}`), now = Date.now() / 1000;
-  return /** @type {Block[]} */ (slugs.map((/** @type {string} */ slug, /** @type {number} */ i) => ({ slug, height: end - slugs.length + i, time: times[i] }))).filter(({ time }) => time > now - DAY);
+  return /** @type {Block[]} */ (slugs.map((/** @type {string} */ slug, /** @type {number} */ i) => ({ slug, height: end - slugs.length + i, time: times[i] }))).filter(({ time }, i) => time > now - DAY || i === slugs.length - 1);
 }
 const since = (/** @type {number} */ time) => Math.max(0, Math.round((Date.now() / 1000 - time) / 60));
 /** The same where there's little room. */
@@ -36,6 +38,7 @@ const bead = (/** @type {Block} */ block) => paint(kindOf(block.slug).lacquer);
 /** Who found the last block, in a line: the first thing the page says, before its pictures are ready. */
 export function tellFresh(/** @type {HTMLElement} */ fresh, /** @type {Block[]} */ blocks) {
   const last = blocks[blocks.length - 1];
+  fresh.ariaLabel = null;
   fresh.innerHTML = `<small>Newest block</small><span style="${bead(last)}">${escaped(nameOf(last.slug))}, ${short(last.time)}</span>`;
 }
 
@@ -72,10 +75,15 @@ export function drawDay(box, { line, steps, told, newest, tally, fresh }, blocks
     told.innerHTML = `<b>${escaped(nameOf(slug))}</b><span>${country ?? "Country not known"}<br>Block ${count(height)}, ${ago(time)}</span>`;
     const [newer, older] = steps.querySelectorAll("button");
     [older.disabled, newer.disabled] = [!read, read === blocks.length - 1];
-    newest.innerHTML = blocks.slice(-NEWEST).reverse().map((block, i) => `<button type="button" value="${block.height}" style="${bead(block)}" aria-pressed="${blocks.length - 1 - i === read}"><b>${escaped(nameOf(block.slug))}</b><span>${short(block.time).replace(" ago", "<i> ago</i>")}</span></button>`).join("");
+    // (The five buttons stay, so that one keeps the keyboard's place; after a long sleep fewer blocks are left than five.)
+    [...newest.children].slice(blocks.length).forEach((button) => button.remove());
+    blocks.slice(-NEWEST).reverse().forEach((block, i) => {
+      const button = newest.children[i] ?? newest.appendChild(document.createElement("button"));
+      Object.assign(button, { type: "button", value: block.height, style: bead(block), ariaPressed: String(blocks.length - 1 - i === read), innerHTML: `<b>${escaped(nameOf(block.slug))}</b><span>${short(block.time).replace(" ago", "<i> ago</i>")}</span>` });
+    });
     tellFresh(fresh, blocks);
     tally.innerHTML = key(KINDS.map((kind) => blocks.filter(({ slug }) => kindOf(slug) === kind).length));
-    line.textContent = settled(`These are the ${blocks.length} blocks of the past 24 hours, clockwise from the newest. A block comes about every ten minutes, but by chance: a usual day has ${USUAL}, and this one was ${blocks.length < USUAL - OFF ? "slower" : blocks.length > USUAL + OFF ? "faster" : "close to that"}.`);
+    line.textContent = settled(since(blocks[blocks.length - 1].time) > LATE ? "The newest block read is hours old, so newer ones may be missing. The page keeps looking for them." : `These are the ${blocks.length} blocks of the past 24 hours, clockwise from the newest. A block comes about every ten minutes, but by chance: a usual day has ${USUAL}, and this one was ${blocks.length < USUAL - OFF ? "slower" : blocks.length > USUAL + OFF ? "faster" : "close to that"}.`);
     box.ariaValueNow = String(blocks.length - 1 - read);
     box.ariaValueMax = String(blocks.length - 1);
     box.ariaValueText = told.textContent;
@@ -119,16 +127,17 @@ export function drawDay(box, { line, steps, told, newest, tally, fresh }, blocks
   });
   turn = facing();
   say();
+  /** The day as it is now; a new block is read at once, unless an older one is being read. */
+  function fill(/** @type {Block[]} */ now) {
+    const held = blocks[read].height, newest = read === blocks.length - 1;
+    blocks = now;
+    const kept = blocks.findIndex(({ height }) => height === held);
+    to(newest || kept < 0 ? blocks.length - 1 : kept);
+  }
   return {
     draw,
-    /** Time went on: the pins move round. */
-    tick: () => (say(), draw()),
-    /** The day as it is now; a new block is read at once, unless an older one is being read. */
-    fill(/** @type {Block[]} */ now) {
-      const held = blocks[read].height, newest = read === blocks.length - 1;
-      blocks = now;
-      const kept = blocks.findIndex(({ height }) => height === held);
-      to(newest || kept < 0 ? blocks.length - 1 : kept);
-    },
+    fill,
+    /** Time went on: the pins move round, and those older than a day go. */
+    tick: () => fill(blocks.filter(({ time }, i) => time > Date.now() / 1000 - DAY || i === blocks.length - 1)),
   };
 }

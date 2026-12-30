@@ -28,9 +28,10 @@ export function plateWords(/** @type {import("./data.js").Years} */ years, /** @
 }
 /** @param {HTMLElement} box @param {import("./data.js").Years} years @param {() => import("./data.js").Frame} week */
 export function drawPlate(box, years, week) {
+  let told = "";
   const draw = () => {
-    const all = known(years, week());
-    if (box.children.length !== all.length) box.innerHTML = all.map(({ name, first, last, most, now, pools, live }, i) => `<button type="button" data-country="${name}"${i ? "" : " data-most"}${live ? "" : " data-gone"}><canvas aria-hidden="true"></canvas><b>${name}</b><span>${live ? `Since ${yearOf(first)}` : yearOf(first) === yearOf(last) ? yearOf(first) : `${yearOf(first)} to ${yearOf(last)}`}</span><span>${pools.length > 1 ? `${pools.length} pools in all` : escaped(pools[0])}</span><span>${percent(most, 0.1)} in its best month</span><span>${live ? `${percent(now, 0.1)} of the past week` : "None now"}</span></button>`).join("");
+    const all = known(years, week()), html = all.map(({ name, first, last, most, now, pools, live }, i) => `<button type="button" data-country="${name}"${i ? "" : " data-most"}${live ? "" : " data-gone"}><canvas aria-hidden="true"></canvas><b>${name}</b><span>${live ? `Since ${yearOf(first)}` : yearOf(first) === yearOf(last) ? yearOf(first) : `${yearOf(first)} to ${yearOf(last)}`}</span><span>${pools.length > 1 ? `${pools.length} pools in all` : escaped(pools[0])}</span><span>${percent(most, 0.1)} in its best month</span><span>${live ? `${percent(now, 0.1)} of the past week` : "None now"}</span></button>`).join("");
+    if (html !== told) box.innerHTML = told = html;
     all.forEach(({ code }, i) => {
       const { pen, width, height } = sized(/** @type {HTMLCanvasElement} */ (box.children[i].firstElementChild)), ring = mainland(code);
       if (!width) return;

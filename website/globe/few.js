@@ -60,7 +60,7 @@ export function drawFew(box, week, earth) {
     pen.lineTo(x - wide + 7, low);
     pen.stroke();
     // (Each pool's figure has a decimal, so that they add up to the whole ones of the countries and of the few.)
-    names.innerHTML = `<p class="sum" style="right:${width - x + wide + 12}px;top:${(top + low) / 2}px">${percent(share)}<small>of the past week’s blocks</small></p>` + pools.map(([slug, n], i) => `<button type="button" data-pool="${slug}" style="left:${x + beads[i].r + 9}px;top:${beads[i].y}px">${escaped(nameOf(slug))} <b>${written(n)}</b></button>`).join("");
+    names.innerHTML = `<p class="sum" style="right:${width - x + wide + 12}px;top:${(top + low) / 2}px">${percent(share)}<small>${share < 0.505 ? "and a little more " : ""}of the past week’s blocks</small></p>` + pools.map(([slug, n], i) => `<button type="button" data-pool="${slug}" style="left:${x + beads[i].r + 9}px;top:${beads[i].y}px">${escaped(nameOf(slug))} <b>${written(n)}</b></button>`).join("");
   }
   new ResizeObserver(draw).observe(box);
   return draw;

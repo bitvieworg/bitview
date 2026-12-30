@@ -1,6 +1,6 @@
 // @ts-check
 // A country's card, or a pool's: its share, its pools, its years, and what its place rests on.
-import { monthDay } from "/modules/bitview-charts/dates.js";
+import { dated } from "/modules/bitview-charts/dates.js";
 import { kindOf, lacquerOf, paint } from "./colours.js";
 import { FIRST, inside, nameOf, offGlobe, shareOf, unknownIn } from "./data.js";
 import { countryOf, POOLS } from "/assets/pools/places.js";
@@ -15,7 +15,7 @@ export const setCards = (/** @type {typeof known} */ from) => void (known = from
 const NAMED = 14;
 
 const site = (/** @type {string} */ url) => new URL(url.replace(/^https?:\/\/web\.archive\.org\/web\/[^/]+\//, "")).hostname.replace(/^www\./, "");
-const told = (/** @type {{ says: string, source: string, date: string } | undefined} */ fact, /** @type {string} */ none) => (fact ? `${fact.says}<small>Source: <a href="${escaped(fact.source)}" rel="noopener">${escaped(site(fact.source))}</a>, read ${monthDay(fact.date, true)}.</small>` : none);
+const told = (/** @type {{ says: string, source: string, date: string } | undefined} */ fact, /** @type {string} */ none) => (fact ? `${fact.says}<small>Source: <a href="${escaped(fact.source)}" rel="noopener">${escaped(site(fact.source))}</a>, read ${dated(fact.date, true)}.</small>` : none);
 
 /** The years in the card's picture. */
 let charted = /** @type {number[]} */ ([]);
@@ -58,7 +58,7 @@ const list = (/** @type {[string, number][]} */ pools, /** @type {number} */ tot
   return `<ul>${some.slice(0, NAMED).map(([slug, n]) => row(slug, n / total, nameOf(slug))).join("")}</ul>${rest.length ? `<p class="soft">And ${rest.length} more, with ${count(rest.reduce((all, [, n]) => all + n, 0))} blocks between them.</p>` : ""}`;
 };
 
-const goBack = (/** @type {string} */ back) => (back ? `<button type="button" class="back" data-back="${back}">${escaped(back)}</button>` : "");
+const goBack = (/** @type {string} */ back) => (back ? `<button type="button" class="back" data-back="${back}">${escaped(back.split("|").at(-1) ?? "")}</button>` : "");
 
 /** The frame on the globe, and its time in words. */
 function period() {
@@ -100,11 +100,18 @@ export function openPool(/** @type {string} */ slug, back = "") {
 body.addEventListener("click", (event) => {
   const button = /** @type {HTMLElement} */ (event.target).closest("button");
   if (!button) return;
-  const { pool, country, back } = button.dataset, from = body.querySelector("h2")?.textContent ?? "";
+  // (`back`: the cards before this one, the last of them the one it goes back to.)
+  const { pool, country, back } = button.dataset, before = body.querySelector(".back")?.getAttribute("data-back"), from = `${before ? `${before}|` : ""}${body.querySelector("h2")?.textContent}`;
   if (pool) openPool(pool, from);
   else if (country) openCountry(country, from);
-  else if (back) openCountry(back === OTHERS ? "" : back);
+  else if (back) {
+    const names = back.split("|"), last = names.pop() ?? "";
+    openCountry(last === OTHERS ? "" : last, names.join("|"));
+  }
 });
-card.addEventListener("click", (event) => event.target === card && shut());
+// (Pressed beside it, not only let go there: a selection may end outside.)
+let beside = false;
+card.addEventListener("pointerdown", ({ target }) => (beside = target === card));
+card.addEventListener("click", ({ target }) => beside && target === card && shut());
 card.addEventListener("cancel", (event) => (event.preventDefault(), shut()));
 /** @type {HTMLElement} */ (card.querySelector(".close")).addEventListener("click", shut);

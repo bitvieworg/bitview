@@ -96,6 +96,14 @@ All notable changes to Bitview will be documented in this file.
   open block is back in the middle of that strip, and the past week's chart has its new width at once.
 - The install command is `cargo install --locked bitviewd` again, from crates.io, and needs no Git. The one on `/dev/` now
   also builds for your machine's own processor, as on `/self-host/`.
+- On Globe, the year that isn't over says "so far": from January 1 each pin was called 1% of 2027's blocks, of a handful. On
+  phones 390 to 412 pixels wide the years' numbers no longer run into each other.
+- Globe keeps the time without a connection: "18 min ago" goes on, and blocks over a day old leave the clock. When its
+  server is hours behind, the page opens all the same and says that newer blocks may be missing, where one over a day
+  behind gave an error and no globe. The countries' shares of the past week move with each new block.
+- On Globe, a tap on the empty strip at the top of a card, or a selection that ends outside it, no longer closes the card, and
+  the way back leads through every card before it. Sources say the year they were read. The keyboard keeps its place in the
+  newest five blocks, and a screen reader hears which pool found the last one, and when.
 
 ## [v2026.12.6](https://github.com/bitvieworg/bitview/releases/tag/v2026.12.6) - 2026-12-29
 
