@@ -138,6 +138,7 @@ async function core(calls) {
     method: "POST",
     headers: { authorization: `Basic ${btoa(readFileSync(COOKIE, "utf8").trim())}` },
     body: JSON.stringify(calls.map(([method, ...params], id) => ({ id, method, params }))),
+    timeout: false, // (Counting every coin takes Core 3 to 4 minutes, more on a busy machine; Bun gives up after 6.)
   }).catch((error) => { throw new Error(`Bitcoin Core didn't answer: ${error.message}`); });
   if (!answer.ok) throw new Error(`Bitcoin Core: ${answer.status}`);
   return (await answer.json()).map((/** @type {any} */ { result, error }) => {
