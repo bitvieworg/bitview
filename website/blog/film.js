@@ -23,8 +23,8 @@ export function film(figure, load) {
       draw(t), figure.toggleAttribute("data-plays", plays && inView), button.setAttribute("aria-label", plays && inView ? "Stop the film" : "Play the film");
     };
     const step = (/** @type {number} */ now) => {
-      // (A page that was asleep goes on where it was.)
-      (t = Math.min(seconds, t + Math.min(now - last, 100) / 1000)), (last = now), (plays &&= t < seconds), show(), next();
+      // (A page that was asleep goes on where it was; a frame's clock may be a little behind the one the film began by.)
+      (t = Math.min(seconds, t + Math.max(0, Math.min(now - last, 100)) / 1000)), (last = now), (plays &&= t < seconds), show(), next();
     };
     const next = () => (frame = plays && inView ? requestAnimationFrame(step) : 0);
     const go = () => { if (!frame) (last = performance.now()), next(); };
