@@ -1,0 +1,665 @@
+<!doctype html>
+<html lang="en" data-drawing data-modules-first>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="routes" content="listed" />
+    <!-- page-info-head -->
+    <title>Bitcoin’s 2026 in fireworks · Bitview</title>
+    <meta name="description" content="Each day is a firework, and each spark is 1,000 bitcoin sent that day. The shape is the day of the week, and the color is the month. On December 3 the sparks fill the sky." />
+    <link rel="canonical" href="https://bitview.space/blog/every-day-of-2026-one-firework/" />
+    <meta property="og:url" content="https://bitview.space/blog/every-day-of-2026-one-firework/" />
+    <meta property="og:title" content="Bitcoin’s 2026 in fireworks" />
+    <meta property="og:description" content="Each day is a firework, and each spark is 1,000 bitcoin sent that day. The shape is the day of the week, and the color is the month. On December 3 the sparks fill the sky." />
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Bitcoin’s 2026 in fireworks","description":"Each day is a firework, and each spark is 1,000 bitcoin sent that day. The shape is the day of the week, and the color is the month. On December 3 the sparks fill the sky.","url":"https://bitview.space/blog/every-day-of-2026-one-firework/","mainEntityOfPage":"https://bitview.space/blog/every-day-of-2026-one-firework/","image":["https://bitview.space/assets/cards/blog/every-day-of-2026-one-firework.jpg"],"datePublished":"2026-12-31","dateModified":"2026-12-31","author":{"@type":"Organization","name":"Bitview","url":"https://bitview.space"},"publisher":{"@type":"Organization","name":"Bitview","url":"https://bitview.space"}}</script>
+    <!-- /page-info-head -->
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0d0e11" media="(prefers-color-scheme: dark)" />
+    <link rel="alternate" type="application/atom+xml" title="Bitview blog" href="/blog/feed.xml" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Bitview" />
+    <meta property="og:image" content="https://bitview.space/assets/cards/blog/every-day-of-2026-one-firework.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:alt" content="Bitcoin’s 2026 in fireworks. One firework for each day of 2026, one spark for every 1,000 bitcoin sent that day Beside it: A night sky over a river. One golden firework fills it from edge to edge, with smaller ones under it, all reflected in the water. The words say December 3, 2,500,556 bitcoin sent." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta property="article:published_time" content="2026-12-31" />
+    <meta property="article:modified_time" content="2026-12-31" />
+    <link rel="icon" type="image/svg+xml" href="/assets/favicon/favicon.svg" />
+    <link rel="preload" href="/assets/fonts/Literata.blog.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/assets/fonts/Fraunces.blog.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/blog/style.css" />
+    <style>
+      /* word rules */
+      svg.bitview-word {
+        display: block;
+        box-sizing: border-box;
+        width: 100%;
+        height: auto;
+        margin: 48px 0 calc(16px + env(safe-area-inset-bottom));
+        padding: 0 var(--right) 0 var(--left);
+        fill: var(--ink, currentColor);
+      }
+      html[data-drawing] .bitview-word {
+        visibility: hidden;
+      }
+      [data-card] .bitview-word {
+        display: none;
+      }
+      /* /word rules */
+      /* craft rules */
+      /* Written into every page by home.mjs: headings balance their lines and text pretties its last, so no one-word last
+         lines (zero specificity, a page's own text-wrap wins); digits are equal width, so a number that changes never
+         shifts what sits beside it (a face without equal-width digits, like Instrument Serif, can't: its box is fixed). */
+      :where(h1, h2, h3, h4, h5, h6) {
+        text-wrap: balance;
+      }
+      :where(p, li, dd, blockquote, figcaption) {
+        text-wrap: pretty;
+      }
+      html body {
+        font-variant-numeric: tabular-nums;
+      }
+      :where(button, [role="button"], [role="tab"], [role="slider"], [role="switch"], summary, select) {
+        -webkit-user-select: none;
+        user-select: none;
+      }
+      /* While a page builds (data-drawing on its root, until what it reads is drawn), the place put back on a reload or a
+         Back holds by the pixel: what lands above it a moment later would carry it down the page through scroll anchoring,
+         and the built page is laid out as the one the reader left, so the same pixel is the same place. */
+      html[data-drawing] {
+        overflow-anchor: none;
+      }
+      :root, .bitview-word {
+        --left: max(var(--side, 16px), env(safe-area-inset-left));
+        --right: max(var(--side, 16px), env(safe-area-inset-right));
+      }
+      /* /craft rules */
+      /* fallback fonts */
+      /* Written by home.mjs from scripts/fallback-fonts.json: local faces given each web face's room while it loads, digits their own. */
+      @font-face {
+        font-family: "Fraunces Fallback";
+        src: local("Georgia-Bold"), local("Georgia Bold");
+        font-weight: 600;
+        size-adjust: 76.63%;
+        ascent-override: 127.63%;
+        descent-override: 33.28%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Fraunces Fallback";
+        src: local("Georgia-Bold"), local("Georgia Bold");
+        font-weight: 600;
+        unicode-range: U+30-39;
+        size-adjust: 85.71%;
+        ascent-override: 114.10%;
+        descent-override: 29.75%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Literata Fallback";
+        src: local("TimesNewRomanPSMT"), local("Times New Roman");
+        font-weight: 340 375;
+        size-adjust: 116.23%;
+        ascent-override: 101.26%;
+        descent-override: 26.50%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Literata Fallback";
+        src: local("TimesNewRomanPSMT"), local("Times New Roman");
+        font-weight: 340 375;
+        unicode-range: U+30-39;
+        size-adjust: 116.40%;
+        ascent-override: 101.12%;
+        descent-override: 26.46%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Literata Fallback";
+        src: local("TimesNewRomanPSMT"), local("Times New Roman");
+        font-weight: 376 425;
+        size-adjust: 118.58%;
+        ascent-override: 99.26%;
+        descent-override: 25.97%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Literata Fallback";
+        src: local("TimesNewRomanPSMT"), local("Times New Roman");
+        font-weight: 376 425;
+        unicode-range: U+30-39;
+        size-adjust: 116.40%;
+        ascent-override: 101.12%;
+        descent-override: 26.46%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Literata Fallback";
+        src: local("TimesNewRomanPSMT"), local("Times New Roman");
+        font-weight: 426 475;
+        size-adjust: 119.84%;
+        ascent-override: 98.21%;
+        descent-override: 25.70%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Literata Fallback";
+        src: local("TimesNewRomanPSMT"), local("Times New Roman");
+        font-weight: 426 475;
+        unicode-range: U+30-39;
+        size-adjust: 116.40%;
+        ascent-override: 101.12%;
+        descent-override: 26.46%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Literata Fallback";
+        src: local("TimesNewRomanPSMT"), local("Times New Roman");
+        font-weight: 476 525;
+        size-adjust: 121.10%;
+        ascent-override: 97.19%;
+        descent-override: 25.43%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Literata Fallback";
+        src: local("TimesNewRomanPSMT"), local("Times New Roman");
+        font-weight: 476 525;
+        unicode-range: U+30-39;
+        size-adjust: 116.40%;
+        ascent-override: 101.12%;
+        descent-override: 26.46%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Literata Fallback";
+        src: local("TimesNewRomanPSMT"), local("Times New Roman");
+        font-weight: 526 575;
+        size-adjust: 122.21%;
+        ascent-override: 96.31%;
+        descent-override: 25.20%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Literata Fallback";
+        src: local("TimesNewRomanPSMT"), local("Times New Roman");
+        font-weight: 526 575;
+        unicode-range: U+30-39;
+        size-adjust: 116.40%;
+        ascent-override: 101.12%;
+        descent-override: 26.46%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Literata Fallback";
+        src: local("TimesNewRomanPS-BoldMT"), local("Times New Roman Bold");
+        font-weight: 576 625;
+        size-adjust: 115.77%;
+        ascent-override: 101.67%;
+        descent-override: 26.60%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Literata Fallback";
+        src: local("TimesNewRomanPS-BoldMT"), local("Times New Roman Bold");
+        font-weight: 576 625;
+        unicode-range: U+22;
+        size-adjust: 75.20%;
+        ascent-override: 156.51%;
+        descent-override: 40.96%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Literata Fallback";
+        src: local("TimesNewRomanPS-BoldMT"), local("Times New Roman Bold");
+        font-weight: 576 625;
+        unicode-range: U+25;
+        size-adjust: 88.55%;
+        ascent-override: 132.92%;
+        descent-override: 34.78%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Literata Fallback";
+        src: local("TimesNewRomanPS-BoldMT"), local("Times New Roman Bold");
+        font-weight: 576 625;
+        unicode-range: U+30-39;
+        size-adjust: 116.40%;
+        ascent-override: 101.12%;
+        descent-override: 26.46%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Literata Fallback";
+        src: local("TimesNewRomanPS-BoldMT"), local("Times New Roman Bold");
+        font-weight: 626 650;
+        size-adjust: 117.25%;
+        ascent-override: 100.38%;
+        descent-override: 26.27%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Literata Fallback";
+        src: local("TimesNewRomanPS-BoldMT"), local("Times New Roman Bold");
+        font-weight: 626 650;
+        unicode-range: U+22;
+        size-adjust: 77.09%;
+        ascent-override: 152.67%;
+        descent-override: 39.95%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Literata Fallback";
+        src: local("TimesNewRomanPS-BoldMT"), local("Times New Roman Bold");
+        font-weight: 626 650;
+        unicode-range: U+25;
+        size-adjust: 89.70%;
+        ascent-override: 131.22%;
+        descent-override: 34.34%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Literata Fallback";
+        src: local("TimesNewRomanPS-BoldMT"), local("Times New Roman Bold");
+        font-weight: 626 650;
+        unicode-range: U+30-39;
+        size-adjust: 116.40%;
+        ascent-override: 101.12%;
+        descent-override: 26.46%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Literata Fallback";
+        src: local("TimesNewRomanPS-ItalicMT"), local("Times New Roman Italic");
+        font-weight: 340 375;
+        font-style: italic;
+        size-adjust: 109.76%;
+        ascent-override: 107.23%;
+        descent-override: 28.06%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Literata Fallback";
+        src: local("TimesNewRomanPS-ItalicMT"), local("Times New Roman Italic");
+        font-weight: 340 375;
+        font-style: italic;
+        unicode-range: U+30-39;
+        size-adjust: 116.40%;
+        ascent-override: 101.12%;
+        descent-override: 26.46%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Literata Fallback";
+        src: local("TimesNewRomanPS-ItalicMT"), local("Times New Roman Italic");
+        font-weight: 376 425;
+        font-style: italic;
+        size-adjust: 111.11%;
+        ascent-override: 105.93%;
+        descent-override: 27.72%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Literata Fallback";
+        src: local("TimesNewRomanPS-ItalicMT"), local("Times New Roman Italic");
+        font-weight: 376 425;
+        font-style: italic;
+        unicode-range: U+30-39;
+        size-adjust: 116.40%;
+        ascent-override: 101.12%;
+        descent-override: 26.46%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Literata Fallback";
+        src: local("TimesNewRomanPS-ItalicMT"), local("Times New Roman Italic");
+        font-weight: 426 475;
+        font-style: italic;
+        size-adjust: 112.69%;
+        ascent-override: 104.44%;
+        descent-override: 27.33%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Literata Fallback";
+        src: local("TimesNewRomanPS-ItalicMT"), local("Times New Roman Italic");
+        font-weight: 426 475;
+        font-style: italic;
+        unicode-range: U+30-39;
+        size-adjust: 116.40%;
+        ascent-override: 101.12%;
+        descent-override: 26.46%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Literata Fallback";
+        src: local("TimesNewRomanPS-ItalicMT"), local("Times New Roman Italic");
+        font-weight: 476 525;
+        font-style: italic;
+        size-adjust: 114.27%;
+        ascent-override: 103.00%;
+        descent-override: 26.95%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Literata Fallback";
+        src: local("TimesNewRomanPS-ItalicMT"), local("Times New Roman Italic");
+        font-weight: 476 525;
+        font-style: italic;
+        unicode-range: U+30-39;
+        size-adjust: 116.40%;
+        ascent-override: 101.12%;
+        descent-override: 26.46%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Literata Fallback";
+        src: local("TimesNewRomanPS-ItalicMT"), local("Times New Roman Italic");
+        font-weight: 526 575;
+        font-style: italic;
+        size-adjust: 115.66%;
+        ascent-override: 101.76%;
+        descent-override: 26.63%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Literata Fallback";
+        src: local("TimesNewRomanPS-ItalicMT"), local("Times New Roman Italic");
+        font-weight: 526 575;
+        font-style: italic;
+        unicode-range: U+30-39;
+        size-adjust: 116.40%;
+        ascent-override: 101.12%;
+        descent-override: 26.46%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Literata Fallback";
+        src: local("TimesNewRomanPS-BoldItalicMT"), local("Times New Roman Bold Italic");
+        font-weight: 576 625;
+        font-style: italic;
+        size-adjust: 114.19%;
+        ascent-override: 103.08%;
+        descent-override: 26.97%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Literata Fallback";
+        src: local("TimesNewRomanPS-BoldItalicMT"), local("Times New Roman Bold Italic");
+        font-weight: 576 625;
+        font-style: italic;
+        unicode-range: U+22;
+        size-adjust: 77.99%;
+        ascent-override: 150.91%;
+        descent-override: 39.49%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Literata Fallback";
+        src: local("TimesNewRomanPS-BoldItalicMT"), local("Times New Roman Bold Italic");
+        font-weight: 576 625;
+        font-style: italic;
+        unicode-range: U+30-39;
+        size-adjust: 116.40%;
+        ascent-override: 101.12%;
+        descent-override: 26.46%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Literata Fallback";
+        src: local("TimesNewRomanPS-BoldItalicMT"), local("Times New Roman Bold Italic");
+        font-weight: 626 650;
+        font-style: italic;
+        size-adjust: 116.12%;
+        ascent-override: 101.36%;
+        descent-override: 26.52%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Literata Fallback";
+        src: local("TimesNewRomanPS-BoldItalicMT"), local("Times New Roman Bold Italic");
+        font-weight: 626 650;
+        font-style: italic;
+        unicode-range: U+22;
+        size-adjust: 79.80%;
+        ascent-override: 147.50%;
+        descent-override: 38.60%;
+        line-gap-override: 0.00%;
+      }
+      @font-face {
+        font-family: "Literata Fallback";
+        src: local("TimesNewRomanPS-BoldItalicMT"), local("Times New Roman Bold Italic");
+        font-weight: 626 650;
+        font-style: italic;
+        unicode-range: U+30-39;
+        size-adjust: 116.40%;
+        ascent-override: 101.12%;
+        descent-override: 26.46%;
+        line-gap-override: 0.00%;
+      }
+      /* /fallback fonts */
+    </style>
+    <!-- (Low: the scripts, whose chart comes first, go ahead of it.) -->
+    <link rel="preload" href="/assets/fonts/Literata-Italic.blog.woff2" as="font" type="font/woff2" crossorigin fetchpriority="low" />
+    <!-- modules -->
+    <link rel="modulepreload" href="/blog/pictures.js" />
+    <!-- /modules -->
+    <!-- place -->
+    <script>
+      // Written into the page by home.mjs. The page puts the reader's place back itself, kept for each history entry as a
+      // scroll ends and as the page is hidden. While it builds it holds that place (else the section its address names) on
+      // each change of its size, until the reader moves or the page, built, has stood still.
+      {
+        // (Storage refused, as Chromium does when site data is blocked: the place is kept in the entry's own state, and the
+        // browser's own restore stays on beside the hold, for a Back WebKit gives no state at first.)
+        let store;
+        try { store = sessionStorage; history.scrollRestoration = "manual"; } catch {}
+        const root = document.documentElement, building = () => root.hasAttribute("data-drawing"), nav = window.navigation;
+        const newKey = () => String(Math.random()), keyInState = !store || !nav;
+        // The page's sections, in its order, each at base + its name + "/" (home.mjs reads them from the page), and the
+        // names they had once, by the old one ("" for the page itself).
+        const base = "/blog/every-day-of-2026-one-firework/", names = ["read","days","biggest","counted"], were = new Map([]), ownHash = false;
+        // A hash the page doesn't own leaves the address while the page is still read, before the browser would scroll to
+        // it on its own: one naming a section, or a name a section had (a link from before sections had addresses), for
+        // the section's address; any other for the address alone, the page then going to the point it named itself.
+        // (Compared as written: a name is lowercase words, which no escape spells.)
+        const hashed = ownHash ? "" : location.hash.slice(1), was = names.includes(hashed) ? hashed : were.get(hashed);
+        let point;
+        if (hashed) {
+          if (was === undefined) point = hashed;
+          history.replaceState(history.state, "", (was === undefined ? location.pathname : base + (was && was + "/")) + location.search);
+        }
+        // The section the address names, if one; and what the page goes to with no place kept: the point, else that section.
+        const addressed = () => names.find((name) => location.pathname === base + name + "/"), named = () => point ?? addressed();
+        const entryKey = () => (!keyInState && nav.currentEntry?.key) || history.state?.placeKey || (history.replaceState({ ...history.state, placeKey: newKey() }, ""), history.state.placeKey);
+        // (The entry last arrived at, not the one current when hidden: WebKit hides a page a Back leaves with the next one current.)
+        let key = entryKey(), heldAt, holding, placed, quiet, width;
+        const kept = () => { const n = store ? store.getItem("place " + key) : history.state?.place; return n == null ? undefined : +n; };
+        const keep = (top) => (store ? store.setItem("place " + key, top) : history.state?.place === top || history.replaceState({ ...history.state, place: top }, ""));
+        const target = () => document.querySelector(":target") ?? (named() && document.getElementById(named()));
+        // What is read, by entry: the part a third of the way down the window, how far into it, and all it lies in, for a part
+        // a turn hides or draws anew. (Marked at each scroll, 0.1 ms at most: Safari ends a script's scroll with no scrollend.)
+        const reads = new Map(), turning = () => holding && typeof heldAt === "object";
+        const mark = () => {
+          const last = reads.get(key), line = innerHeight / 3, path = [];
+          // (Not what a turn holds, nor a place the page is still too short for; a mark that still says here stays, so
+          // that turning back is exact.)
+          if (turning() || (holding && heldAt !== undefined && Math.abs(scrollY - heldAt) >= 1) || (last && Math.abs(topOf(last) - scrollY) < 1)) return;
+          // (The top of the page stays its top.)
+          if (scrollY < 1) return reads.set(key, { path: [{ part: root, into: 0, below: 1 }], width, line });
+          let part = document.elementFromPoint(width / 2, line);
+          part = part?.closest("svg") ?? part;
+          // (Between two parts, the next one down.)
+          for (let next = part; next; next = part.localName !== "svg" && [...part.children].find((child) => { const { bottom, height } = child.getBoundingClientRect(); return height && bottom > line; })) part = next;
+          // (Not a part that sticks, or one in it: its box stays as the page scrolls, and says nothing of the place.)
+          for (let n = part; n; n = n.parentElement) /sticky|fixed/.test(getComputedStyle(n).position) && (part = n.parentElement);
+          for (; part; part = part.parentElement) {
+            const box = part.getBoundingClientRect(), into = Math.min(1, Math.max(0, (line - box.top) / box.height)) || 0;
+            path.push({ part, into, below: (line - box.top - into * box.height) / line });
+          }
+          reads.set(key, { path, width, line });
+        };
+        const topOf = (read) => {
+          // (At the width it was marked at, to the pixel: Safari's bars come and go, and a third with them.)
+          const line = width === read.width ? read.line : innerHeight / 3;
+          const { part, into, below } = read.path.find(({ part }) => part.getClientRects().length), box = part.getBoundingClientRect();
+          return scrollY + box.top + into * box.height + (below - 1) * line;
+        };
+        const heldTop = () => (typeof heldAt === "object" ? topOf(heldAt) : heldAt);
+        const aim = () => { heldAt === undefined ? target()?.scrollIntoView({ behavior: "instant" }) : scrollTo({ top: heldTop(), behavior: "instant" }); placed = scrollY; };
+        const release = () => { holding?.abort(); holding = undefined; clearTimeout(quiet); };
+        // (Let go once built and a second at its place with no change of size, or 30 s short of it: a read that's slow. A
+        // turn that holds the page up for that second can have a scroll of its own still to tell: put right first.)
+        const settle = () => { clearTimeout(quiet); quiet = setTimeout(() => (building() ? settle() : turning() && scrollY !== placed ? put() : release()), typeof heldAt !== "number" || Math.abs(scrollY - heldAt) < 1 ? 1000 : 30_000); };
+        const put = () => (aim(), settle());
+        const hold = (at) => {
+          release();
+          heldAt = at;
+          if (at === undefined && !location.hash && !named()) return;
+          holding = new AbortController();
+          for (const type of ["wheel", "touchstart", "keydown", "pointerdown"]) addEventListener(type, release, { passive: true, signal: holding.signal });
+        };
+        // A new width: what is read is held. (Asked at each event, as any can be the first at it, and of the width laid out:
+        // innerWidth is for a moment another as a phone turns.)
+        const turned = () => {
+          if (root.clientWidth === width) return;
+          width = root.clientWidth;
+          if (reads.has(key)) hold(reads.get(key));
+        };
+        // (A link to the address the page has, or to the section it names already, replaces its entry and keeps its key and
+        // state: the place kept is the replaced one's.)
+        const forget = () => (store ? store.removeItem("place " + key) : history.replaceState({ ...history.state, place: undefined }, ""));
+        if (nav?.activation?.navigationType === "replace") forget();
+        hold(kept());
+        new ResizeObserver(() => { turned(); holding && put(); mark(); }).observe(root);
+        // (Safari's own scrolls as it turns are put right as they come.)
+        addEventListener("scroll", () => { turned(); turning() && Math.abs(heldTop() - scrollY) >= 1 ? aim() : mark(); }, { passive: true });
+        // An entry arrived at, by a step or a link of the page's own (popstate is fired for both): its place, else its section,
+        // else its top (nothing kept: it was never scrolled). Held while the page builds; else put back once, in the frame after
+        // its listeners drew it, as the browser would, so a page's own frame after that still wins (choice.js).
+        addEventListener("popstate", () => {
+          // (The same key: a replace, as above. A step always arrives at another entry, and the point was the first one's.)
+          const left = key;
+          point = undefined;
+          key = entryKey();
+          if (key === left) forget();
+          // (Turned since it was left, and its view still in the page: what was read there says where it is now.)
+          const was = reads.get(key), at = was && was.width !== width && was.path[0].part.isConnected ? was : kept() ?? (location.hash || addressed() ? undefined : 0);
+          building() ? hold(at) : (heldAt = at);
+          requestAnimationFrame(() => (holding ? put() : aim()));
+        });
+        // (Shown again from the back-forward cache: held too, so the scroll end iOS fires then, reading 0 for a moment, keeps nothing.)
+        addEventListener("pageshow", (event) => event.persisted && ((width = root.clientWidth), hold(reads.get(key) ?? kept()), put()));
+        // (Not while it holds: what it holds is the place. Nor hidden while it builds: WebKit hides it after failing its cancelled
+        // reads; nor, storage refused, into the next entry's state, current in WebKit's hide above.)
+        // The address follows the section read, as a scroll ends: the first whose top sits at its scroll-margin-top (within
+        // 1 px), where a link or a scroll to it lands it (a short one leaves the next heading in the top third); else the
+        // last whose heading is in the window's top third or above (at the page's end, anywhere in the window: a short last
+        // section's never reaches the top third); else the page's own, above the first. Its limit: a section the page ends
+        // before it reaches its margin is named by the second rule, so a link to it can show one below. A section not shown
+        // (hidden, so no box) is none. Written only when it changes (Safari limits how often), into the same entry: its key
+        // and state, so its kept place, stay.
+        const follow = () => {
+          const line = scrollY + innerHeight < root.scrollHeight - 1 ? innerHeight / 3 : innerHeight;
+          let at = base;
+          for (const name of names) {
+            const element = document.getElementById(name), top = element?.getClientRects()[0]?.top;
+            if (top > line) break;
+            if (top === undefined) continue;
+            at = base + name + "/";
+            // (Its style read only from the window's top down: a section above it can't sit at a margin of 0 or more, and
+            // reading every one took follow() 1.3 to 1.7 times as long.)
+            if (top >= -1 && Math.abs(top - parseFloat(getComputedStyle(element).scrollMarginTop)) <= 1) break;
+          }
+          if (at !== location.pathname) history.replaceState(history.state, "", at + location.search);
+        };
+        addEventListener("scrollend", () => { turned(); holding || (keep(scrollY), names.length && follow()); });
+        document.addEventListener("visibilitychange", () => document.hidden && !holding && !building() && (store || history.state?.placeKey === key) && keep(scrollY));
+        // A link to one of the page's sections, or to the page, from the page: a step within it, as a hash link's was, with
+        // no load; to the address it has, no step. A link to a point in it that's no section (#id) is the browser's, its
+        // hash then taken off the address, unless the page owns it.
+        addEventListener("click", (event) => {
+          const link = event.target.closest?.("a[href]");
+          if (!names.length || !link || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || ![null, "", "_self"].includes(link.getAttribute("target"))) return;
+          // (Its attributes: an SVG link's href and target are no strings.)
+          const url = new URL(link.getAttribute("href"), location.href), name = names.find((name) => url.pathname === base + name + "/");
+          if (url.origin !== location.origin || url.search !== location.search || url.hash || (url.pathname !== base && !name)) return;
+          event.preventDefault();
+          const section = name && document.getElementById(name);
+          if (url.pathname !== location.pathname) window.entryPlace.start(url.pathname + url.search, section ? Math.round(section.getBoundingClientRect().top + scrollY) : 0);
+          section ? section.scrollIntoView() : scrollTo({ top: 0 });
+        });
+        addEventListener("hashchange", () => ownHash || history.replaceState(history.state, "", location.pathname + location.search));
+        window.entryPlace = {
+          // An entry the page makes (at url, else the address it has) that starts at the place top, pushed, or with replace the
+          // current one, its state kept, and state added.
+          start(url, top, { replace = false, state = {} } = {}) {
+            // (The entry left keeps where the reader is: a scroll stopped by the page's end can end with no scrollend.)
+            if (!replace && !holding) keep(scrollY);
+            release();
+            // (Storage refused, the place goes in the state the one write makes.)
+            history[replace ? "replaceState" : "pushState"]({ ...(replace && history.state), ...state, ...(keyInState && !replace && { placeKey: newKey() }), ...(!store && { place: top }) }, "", url);
+            key = entryKey();
+            store?.setItem("place " + key, top);
+            mark();
+          },
+          // A step Back to a view the page draws again, called from its popstate listener: the page is building again, held at
+          // the entry's place as on a first build until the page takes data-drawing off. The place, 0 for an entry never
+          // scrolled, or undefined for the section its address names.
+          back() {
+            hold(heldAt);
+            if (heldAt !== undefined) root.setAttribute("data-drawing", "");
+            return heldTop();
+          },
+        };
+      }
+    </script>
+    <!-- /place -->
+  </head>
+  <body>
+    <div class="page">
+      <header><a href="/"><img src="/assets/logo/logo.svg" alt="" />Bitview</a><a class="blog" href="/blog/">Blog</a></header>
+      <main>
+        <article id="post">
+          <section class="part lead"><h1>Bitcoin’s 2026 in fireworks</h1><p class="summary">Each day is a firework, and each spark is 1,000 bitcoin sent that day. The shape is the day of the week, and the color is the month. On December 3 the sparks fill the sky.</p><p class="meta"><time datetime="2026-12-31">Dec 31, 2026</time> · 2 min</p></section>
+          <section class="part pictured"><figure class="picture film"><img src="/blog/every-day-of-2026-one-firework/still.webp" width="1080" height="1350" alt="A night sky over a river. One golden firework fills it from edge to edge, with smaller ones under it, all reflected in the water. The words say December 3, 2,500,556 bitcoin sent." fetchpriority="high" /><button type="button" hidden></button></figure><h2 id="read">How to read the sky</h2><div class="words"><p>Each firework is one day of 2026, with the date in the corner. Each spark is 1,000 bitcoin sent that day. An ordinary day has about 815 sparks. Some of the biggest days burst more than once.</p><p>The color is the month. Toward the end of each month, more and more fireworks have the next month’s color.</p><p>A firework’s place in the sky and its width mean nothing. Only the number of sparks does.</p></div></section>
+          <section class="part"><h2 id="days">A shape for each day of the week</h2><div class="words"><p>Weekends are quieter, with about 616 sparks on a Sunday and 970 on a Friday.</p><table>
+<tr><th scope="row">Monday</th><td>round, and gone quickly</td></tr>
+<tr><th scope="row">Tuesday</th><td>a ring</td></tr>
+<tr><th scope="row">Wednesday</th><td>a palm tree</td></tr>
+<tr><th scope="row">Thursday</th><td>round, with long trails</td></tr>
+<tr><th scope="row">Friday</th><td>bursts, and then each piece bursts again</td></tr>
+<tr><th scope="row">Saturday</th><td>crackles as it goes out</td></tr>
+<tr><th scope="row">Sunday</th><td>a willow, falling slowly</td></tr>
+</table></div></section>
+          <section class="part"><h2 id="biggest">The biggest days, and the smallest</h2><div class="words"><p>On December 3 the whole sky fills. That day 2,500,556 bitcoin were sent, about three times as many as on an ordinary day. Bitcoin’s public record shows how much moved, but not who moved it or why.</p><table>
+<tr><th scope="row">December 3</th><td><data value-of="transfer_volume@2026-12-03" format="count">2,500,556</data> bitcoin</td></tr>
+<tr><th scope="row">December 4</th><td><data value-of="transfer_volume@2026-12-04" format="count">2,133,926</data> bitcoin</td></tr>
+<tr><th scope="row">December 5</th><td><data value-of="transfer_volume@2026-12-05" format="count">2,053,450</data> bitcoin</td></tr>
+<tr><th scope="row">February 5</th><td><data value-of="transfer_volume@2026-02-05" format="count">1,898,413</data> bitcoin</td></tr>
+<tr><th scope="row">March 21, the smallest</th><td><data value-of="transfer_volume@2026-03-21" format="count">387,855</data> bitcoin</td></tr>
+</table><p class="go"><a href="/studio/presets/activity/transfer-volume">See every day since 2009</a></p></div></section>
+          <section class="part"><h2 id="counted">What counts as sent</h2><div class="words"><p>Paying with bitcoin often works like paying with a banknote. You hand over more than the price and get change back. Bitcoin’s record holds both parts, and nobody can tell for certain which part is the change, so all of it is counted. Bitcoin that people move between their own wallets counts too, and a coin that moves twice in a day counts twice.</p><p>So people paid each other far less than these numbers. They aren’t trading volume either: what’s bought and sold inside an exchange isn’t written to Bitcoin’s record.</p><p>A day runs from midnight to midnight UTC. December 31 wasn’t over when this was written, so its firework was still missing some sparks. The film on this page reads the numbers live, so it has them all once the day is over. At the end of the film, that last day’s sparks come together and write 2027.</p></div></section>
+        </article>
+        <p class="back"><a href="/blog/#every-day-of-2026-one-firework"><span aria-hidden="true">←</span> All posts</a></p>
+      </main>
+      <footer><details class="follow"><summary>Feed</summary><p>Paste this address into a feed reader:</p><p class="row"><code>https://bitview.space/blog/feed.xml</code><button type="button">Copy</button></p></details><p><a href="/">Bitview</a>, open source: code MIT, data CC&nbsp;BY&nbsp;4.0</p></footer><script type="module" src="/blog/foot.js"></script>
+    </div>
+    <!-- word --><svg class="bitview-word" viewBox="0 0 4631 1000" aria-hidden="true"><path d="M0 1000V0H374Q452 0 511 28Q570 55 602 108Q635 161 635 241Q635 304 616 350Q597 395 565 427Q532 458 490 478V484Q535 500 571 526Q608 552 629 597Q651 642 651 714Q651 801 613 866Q576 930 509 965Q442 1000 356 1000ZM260 767H330Q355 767 371 744Q387 721 387 674Q387 653 379 634Q372 616 359 606Q346 596 330 596H260ZM260 390H321Q339 390 352 379Q365 368 371 347Q378 327 378 297Q378 265 362 242Q346 219 321 219H260ZM735 1000V0H1001V1000ZM1285 1000V230H1093V0H1740V230H1551V1000ZM1943 1000 1773 0H2054L2110 510Q2113 536 2116 573Q2119 609 2122 645Q2125 680 2126 708H2140Q2142 680 2145 645Q2147 609 2150 573Q2153 536 2156 510L2212 0H2485L2315 1000ZM2555 1000V0H2821V1000ZM2949 1000V0H3523V230H3215V378H3471V608H3215V770H3531V1000ZM3733 1000 3577 0H3850L3881 456Q3882 468 3884 495Q3885 522 3887 554Q3890 586 3891 613H3904Q3906 593 3908 570Q3910 547 3912 524Q3914 501 3916 483Q3917 465 3917 456L3971 0H4260L4302 456Q4304 471 4306 499Q4308 526 4310 557Q4312 589 4314 613H4327Q4327 596 4328 573Q4330 551 4331 529Q4331 507 4333 488Q4334 469 4336 456L4378 0H4631L4475 1000H4176L4124 544Q4122 523 4120 495Q4118 467 4116 438Q4113 408 4112 387H4099Q4097 411 4094 443Q4092 474 4089 501Q4086 529 4084 544L4032 1000Z"/></svg><!-- /word -->
+    <script type="module">
+      import { pictures } from "/blog/pictures.js";
+      const root = document.documentElement;
+      if ("card" in root.dataset) {
+        await (await import("/assets/home/share.js")).share("pictured", {"title":"Bitcoin’s 2026 in fireworks","line":"One firework for each day of 2026, one spark for every 1,000 bitcoin sent that day","picture":"/blog/every-day-of-2026-one-firework/still.webp"});
+        delete root.dataset.drawing;
+      } else {
+        import("/blog/film.js").then(({ film }) => film(document.querySelector(".film"), () => import("/blog/every-day-of-2026-one-firework/film.js")));
+        await pictures();
+      }
+    </script>
+    <noscript><!-- page-info-body --><!-- /page-info-body --></noscript>
+  </body>
+</html>

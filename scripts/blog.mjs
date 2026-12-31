@@ -59,8 +59,8 @@
 //                                                 its X post shows: once that is out (data-x), it has a play sign and opens it.
 //                                                 No video is ever in the site, and nothing in the post needs it
 //   <bitview-picture src="still.webp" film="film.js" alt="…"></bitview-picture>   the film itself where it is code: that file of the post's
-//                                                 folder draws it (/blog/film.js plays it); it may name pictures of that folder
-//                                                 ("sand.webp"). Its still stands there until it does, and stays where it can't
+//                                                 folder draws it (/blog/film.js plays it); it may name pictures and code of that folder
+//                                                 ("sand.webp", "./plan.js"). Its still stands there until it does, and stays where it can't
 //   <bitview-apps names="soon miners"></bitview-apps>   the last of its part: a few of Home's apps, each its picture, name and
 //                                                 question, a way in
 //   <p class="go"><a href="…">…</a></p>           the way in to what a part tells of; <ul class="key"> of links, each with its
@@ -251,14 +251,13 @@ async function checkPictures(blocks, slug, wrong) {
     if (film !== undefined) {
       if (film !== "film.js" || !existsSync(join(BLOG, slug, film))) picture(`film="film.js" is website/blog/${slug}/film.js`);
       else for (const name of named(slug)) if (!existsSync(join(BLOG, slug, name))) picture(`its film names ${name}, which isn't in website/blog/${slug}/`);
-      if (!i) picture("a post opens on a still: its share card is made of it");
     }
     if (!/^[a-z0-9-]+\.webp$/.test(src) || !existsSync(join(BLOG, slug, src))) picture(`no file website/blog/${slug}/${src || "NAME.webp"}`);
     if (existsSync(join(BLOG, slug, src))) sizes.set(b, await new Bun.Image(readFileSync(join(BLOG, slug, src))).metadata());
   }
 }
-/** The pictures of its folder that a post's film draws with, as its code names them. @param {string} slug @returns {string[]} */
-const named = (slug) => readFileSync(join(BLOG, slug, "film.js"), "utf8").match(/(?<=")[a-z0-9-]+\.webp(?=")/g) ?? [];
+/** The pictures and code of its folder that a post's film draws with, as its code names them. @param {string} slug @returns {string[]} */
+const named = (slug) => readFileSync(join(BLOG, slug, "film.js"), "utf8").match(/(?<=")[a-z0-9-]+\.webp(?=")|(?<="\.\/)[a-z0-9-]+\.js(?=")/g) ?? [];
 /** Each picture's width and height. @type {Map<ElementRead, { width: number, height: number }>} */
 const sizes = new Map();
 
@@ -711,12 +710,13 @@ const sinceLine = (p, written) => {
 };
 /**
  * A picture; its post's first opens the film it is a still of, once that is on X, unless its film is drawn right here in its place. One that opens its page is asked for at once, any other as one gets near it.
- * @param {Post} p @param {ElementRead} b @param {boolean} [opens]
+ * On the index a film is left to its post: its still stands for it.
+ * @param {Post} p @param {ElementRead} b @param {boolean} [opens] @param {boolean} [plays]
  */
-const picture = (p, b, opens = false) => {
+const picture = (p, b, opens = false, plays = true) => {
   const { width, height } = /** @type {{ width: number, height: number }} */ (sizes.get(b)), { src, alt } = b.attrs;
   const img = `<img src="/blog/${p.slug}/${src}" width="${width}" height="${height}" alt="${escape(alt)}" ${opens ? 'fetchpriority="high"' : 'loading="lazy"'} />`;
-  if (b.attrs.film) return `<figure class="picture film">${img}<button type="button" hidden></button></figure>`;
+  if (b.attrs.film && plays) return `<figure class="picture film">${img}<button type="button" hidden></button></figure>`;
   return `<figure class="picture">${p.x && b === p.blocks.find(({ tag }) => tag === "bitview-picture") ? `<a href="${onX(p.x)}" aria-label="Watch the film on X: ${escape(alt)}">${img}</a>` : img}</figure>`;
 };
 /** Home's apps by their pages, each with its name and question: the list home.mjs writes on the missing page. */
@@ -841,7 +841,7 @@ ${p.lead ? `        <p class="ids">${p.blocks.filter((b) => b.tag === "bitview-c
 // ── The index: every post newest first, each by its lead, on one rule ──
 
 /** A post's entry: its date on the rule, then its lead, its title the link, its latest update under it. @param {Post} p */
-const entry = (p) => `<li id="${p.slug}" class="lead"><p class="meta"><time datetime="${p.published}">${monthDay(p.published)}</time></p>${leadOf(p, `<h2><a class="t" href="/blog/${p.slug}/">${escape(p.title)}</a></h2>`, p.updates.slice(0, 1).map(updateLine).join("").replace(' id="update"', ""), p.cover ? picture(p, p.cover, p === posts[0]) : "")}</li>`;
+const entry = (p) => `<li id="${p.slug}" class="lead"><p class="meta"><time datetime="${p.published}">${monthDay(p.published)}</time></p>${leadOf(p, `<h2><a class="t" href="/blog/${p.slug}/">${escape(p.title)}</a></h2>`, p.updates.slice(0, 1).map(updateLine).join("").replace(' id="update"', ""), p.cover ? picture(p, p.cover, p === posts[0], false) : "")}</li>`;
 /** A month's divider, before its first entry: "December 2026". @param {string} month YYYY-MM */
 const monthEntry = (month) => `<li class="month"><time datetime="${month}">${monthYear(month, true)}</time></li>`;
 /** The index's entries in order, a month's divider wherever the month changes. */

@@ -221,6 +221,12 @@ figure.chart figcaption { order: -1; margin: 0 0 2px; font-size: 15px; line-heig
 .picture > a { display: block; }
 .picture > button { position: absolute; inset: 0; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
 .picture[data-plays] > button::before, .picture[data-plays] > button::after { opacity: 0; }
+/* A film's sound, off until pressed, beside that sign. */
+.picture > .sound { inset: auto 72px -24px auto; width: 48px; height: 48px; border-radius: 50%; border: 3px solid var(--ground); background: var(--ink); }
+.picture > .sound::before, .picture > .sound::after { content: none; }
+.sound svg { display: block; width: 24px; margin: 9px; fill: var(--ground); stroke: var(--ground); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sound :is(.on, .off) { fill: none; }
+.sound[aria-pressed="false"] .on, .sound[aria-pressed="true"] .off { display: none; }
 .picture > :is(a, button):focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 
 /* The way in to what a part tells of. */
