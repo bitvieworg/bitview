@@ -78,11 +78,11 @@ async function lay(app, own) {
   const figure = part("strong", said.figure), lead = said.lead ? [Object.assign(part("p", said.lead), { className: "lead" })] : [], line = said.line ? [part("p", said.line)] : [];
   card.append(...lead, figure, ...line);
   document.body.append(card);
-  // (A picture still coming isn't a page's to wait for; and the longest figures and lines are set smaller, to their room.)
+  // (A picture still coming isn't a page's to wait for; and the longest figures and lines are set smaller, to their room: a title beside a picture runs over two lines, so it has a height too.)
   const picture = async () => said.picture ? card.insertBefore(Object.assign(new Image(), { src: said.picture, alt: "" }), card.firstChild).decode() : said.row
     ? (await import("./pencils/draw.js")).draw(card.insertBefore(document.createElement("canvas"), card.firstChild), said.row)
     : Object.assign(new Image(), { src: /** @type {string} */ (/"(.+)"/.exec(getComputedStyle(card).getPropertyValue("--poster"))?.[1]) }).decode();
   await Promise.all([document.fonts.ready, picture()]);
-  for (const [words, room] of /** @type {[HTMLElement, () => number][]} */ ([[figure, () => figure.clientWidth / figure.scrollWidth], ...[...lead, ...line].map((p) => [p, () => p.clientHeight / p.scrollHeight])]))
+  for (const [words, room] of /** @type {[HTMLElement, () => number][]} */ ([[figure, () => Math.min(figure.clientWidth / figure.scrollWidth, said.picture ? figure.clientHeight / figure.scrollHeight : 1)], ...[...lead, ...line].map((p) => [p, () => p.clientHeight / p.scrollHeight])]))
     for (let size = parseFloat(getComputedStyle(words).fontSize); room() < 1; ) words.style.fontSize = `${--size}px`;
 }
