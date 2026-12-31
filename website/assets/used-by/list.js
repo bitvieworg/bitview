@@ -107,6 +107,10 @@
 //                    disc flat in its rim's colour with the glint cut out, so the wall's one colour keeps it
 //   estrategiabitcoin  https://estrategiabitcoin.com.br/assets/marca/logo.png (its header's), set to 56 px tall: dark is
 //                    it as published, light its yellow and its white ₿ cut out, so the wall's shape keeps the flag
+//   btcanalysis     https://btc-analysis.com/images/logo.png (its dashboard's watermark; its header shows the 64 px copy;
+//                    fetched 2026-12-31), a drawing on a navy tile, no text in it: the tile and the faint candles behind
+//                    cut out, set to 56 px tall, its metadata left behind; dark is it as published, light its white
+//                    parts made the tile's navy
 //
 // No logo here: none fetched, or none that reads at this size. The wall sets those names in a line of their own, under the
 // logos.
@@ -137,6 +141,7 @@ export const USERS = [
   { name: "On-Chain Mind", url: "https://onchainmind.io/", logo: "onchainmind.png", mark: true, scale: 1.2 },
   { name: "Timechain Index", url: "https://timechainindex.com/" },
   { name: "Secret Satoshis", url: "https://secretsatoshis.com/" },
+  { name: "BTC-Analysis.com", url: "https://btc-analysis.com/", logo: "btcanalysis.png", dark: "btcanalysis-dark.png", mark: true, scale: 1.3 },
   { name: "Bitcoin Addict Thailand", url: "https://www.bitcoinaddict.com/", logo: "bitcoinaddict.png", dark: "bitcoinaddict-dark.png", scale: 1.35 },
   { name: "Blockunity", url: "https://blockunity.io/", logo: "blockunity.png", dark: "blockunity-dark.png", scale: 0.6 },
   { name: "QFI Labs", url: "https://qfilabs.substack.com/", logo: "qfilabs.png", mark: true },
