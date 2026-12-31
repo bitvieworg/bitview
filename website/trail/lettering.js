@@ -30,6 +30,8 @@ function routed() {
   if (cut.fonts === document.fonts.status) return cut;
   const set = (/** @type {number} */ size) => (pen.font = `700 ${size}px "National Park", sans-serif`), wide = (/** @type {string} */ text) => pen.measureText(text).width;
   set(100);
+  // (A height is measured from the pen's baseline, which the last mark drawn has moved.)
+  pen.textBaseline = "alphabetic";
   set(1e4 / pen.measureText("H").actualBoundingBoxAscent);
   const letters = [...BOARD.text].map((letter, i) => ({ letter, x: BOARD.pad + wide(BOARD.text.slice(0, i + 1)) - wide(letter) + BOARD.track * i })), end = /** @type {{ letter: string, x: number }} */ (letters.at(-1)), plank = end.x + wide(end.letter) + BOARD.pad;
   return (cut = { fonts: document.fonts.status, font: pen.font, letters, plank, wide: plank + BOARD.tip });
