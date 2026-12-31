@@ -111,6 +111,10 @@
 //                    fetched 2026-12-31), a drawing on a navy tile, no text in it: the tile and the faint candles behind
 //                    cut out, set to 56 px tall, its metadata left behind; dark is it as published, light its white
 //                    parts made the tile's navy
+//   marketslive     no wordmark file (its header sets the name as text): https://marketslive.eu/favicon.svg (fetched
+//                    2026-12-31, as the next), its line and dot without the dark tile; their green and red read on both
+//   bitcointerminal  its header's mark, https://bitcoin-terminal.com/assets/assets/brand/mark.36f91aa366b0bae3f50e97e2101375c6.png,
+//                    set to 56 px tall: dark is it as published, light its white ₿ cut out, so the wall's shape keeps it
 //
 // No logo here: none fetched, or none that reads at this size. The wall sets those names in a line of their own, under the
 // logos.
@@ -185,6 +189,9 @@ export const USERS = [
   { name: "Perly Charts", url: "https://charts.perly.io/", logo: "perly.svg", dark: "perly-dark.svg", mark: true },
   { name: "trendonset", url: "https://trendonset.net/en/", logo: "trendonset.svg", dark: "trendonset-dark.svg", mark: true },
   { name: "Estratégia Bitcoin", url: "https://estrategiabitcoin.com.br/", logo: "estrategiabitcoin.png", dark: "estrategiabitcoin-dark.png", mark: true },
+  { name: "marketslive.eu", url: "https://marketslive.eu/en/bitcoin-alert/", logo: "marketslive.svg", mark: true, scale: 0.9 },
+  { name: "Bitcoin Terminal", url: "https://bitcoin-terminal.com/", logo: "bitcointerminal.png", dark: "bitcointerminal-dark.png", mark: true, scale: 1.1 },
+  { name: "The HODL Report", url: "https://pathtobitcoin.xyz/the-hodl-report/" },
   { name: "The Daily Ledger", url: "https://unclejim7.github.io/The-Daily-Ledger/" },
   { name: "market-lab", url: "https://nilsonjacobcosta.github.io/market-lab/monitor/terminal-bitcoin/" },
   { name: "Radar Bitcoin", url: "https://t.me/radar_bitcoin_br" },

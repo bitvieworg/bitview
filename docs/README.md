@@ -103,7 +103,7 @@ Used by <a href="https://www.checkonchain.com/"><picture><source media="(prefers
 <a href="https://secretsatoshis.com/">Secret Satoshis</a>&emsp;
 <a href="https://btc-analysis.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/btcanalysis-dark.png" /><img src="../website/assets/used-by/btcanalysis.png" width="29" height="29" align="absmiddle" alt="" /></picture> BTC-Analysis.com</a>&emsp;
 <a href="https://www.bitcoinaddict.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/bitcoinaddict-dark.png" /><img src="../website/assets/used-by/bitcoinaddict.png" width="113" height="30" align="absmiddle" alt="Bitcoin Addict Thailand" /></picture></a>&emsp;
-<a href="https://bitview.space/sponsors/who-builds-on-it/">and 66 more →</a>
+<a href="https://bitview.space/sponsors/who-builds-on-it/">and 69 more →</a>
 <!-- /used by -->
 
 <!-- sponsors -->
