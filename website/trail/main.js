@@ -80,7 +80,7 @@ function writeCaption(/** @type {Pick<Frame, "day" | "choice">} */ { day, choice
   const key = [mode, data, weight, cohort].join();
   if (key === captioned) return;
   captioned = key;
-  const left = "Up is what came to each price, down is what left it.", weighed = { none: "bitcoin that", wakefulness: "awake bitcoin", mobility: "mobile bitcoin" }[weight];
+  const left = "Up is what came to each price, down is what left it.", weighed = { none: "bitcoin that", wakefulness: "bitcoin in use,", mobility: "mobile bitcoin" }[weight];
   say($("say").children[0], {
     supply: [`Each hill is ${weighed} last moved at that price.`, left],
     realized_cap: ["Each hill is the dollars that bitcoin last moved for.", left],
