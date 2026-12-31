@@ -143,7 +143,7 @@ export const USERS = [
   { name: "Newhedge", url: "https://newhedge.io/", logo: "newhedge.svg", dark: "newhedge-dark.svg", scale: 0.85 },
   { name: "Axel Adler Jr", url: "https://axeladlerjr.com/", logo: "axeladlerjr.svg", dark: "axeladlerjr-dark.svg", scale: 0.9 },
   { name: "On-Chain Mind", url: "https://onchainmind.io/", logo: "onchainmind.png", mark: true, scale: 1.2 },
-  { name: "Timechain Index", url: "https://timechainindex.com/" },
+  { name: "Timechain Index", url: "https://bitview.timechainindex.com/" },
   { name: "Secret Satoshis", url: "https://secretsatoshis.com/" },
   { name: "BTC-Analysis.com", url: "https://btc-analysis.com/", logo: "btcanalysis.png", dark: "btcanalysis-dark.png", mark: true, scale: 1.3 },
   { name: "Bitcoin Addict Thailand", url: "https://www.bitcoinaddict.com/", logo: "bitcoinaddict.png", dark: "bitcoinaddict-dark.png", scale: 1.35 },
