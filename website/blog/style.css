@@ -210,7 +210,7 @@ figure.chart figcaption { order: -1; margin: 0 0 2px; font-size: 15px; line-heig
   .part.lead + .part.pictured { margin-top: 44px; }
   .part:not(.lead) + .part.pictured:has(> h2) { margin-top: 96px; }
   .part + .part.pictured > h2 { align-self: end; margin-top: 0; }
-  .pictured > .picture { grid-row: 1 / 3; align-self: center; }
+  .pictured > .picture { grid-row: 1 / 3; align-self: start; }
   .pictured > .wall { grid-column: 1 / -1; }
 }
 @media (600px <= width < 1080px) { .page .picture { margin-left: calc(-1 * var(--left)); } }
