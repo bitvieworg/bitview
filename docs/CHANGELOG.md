@@ -67,6 +67,8 @@ All notable changes to Bitview will be documented in this file.
 
 ### Website
 
+- Exposed's list of Bitcoin's planned upgrades is as of 31 December: Waystone's draft of 30 December also allows today's kind
+  of key alone, as Hashstone does, and advises against it. Waystone has gone to the developers' mailing list too.
 - Sponsors shows what Jameson Lopp, James Check of Checkonchain and Bitwise wrote about Bitview or with its data: who each is,
   the day, and a link to where it stands, in place of the six quotes before. The words are at `/sponsors/others-words/` and in
   its Markdown too, and the page can be read without JavaScript, where it showed almost nothing.
