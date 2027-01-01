@@ -164,7 +164,7 @@ const ten = JSON.parse(readFileSync(join(REPO, "scripts", "home-top.json"), "utf
   const faces = ["text", "strong"].map((face) => { const { of, thousandths } = FALLBACKS.fonts[`assets/home/fonts/${face}.woff2`].advances, wide = thousandths.split(" ").map(Number); return new Map([...of].map((letter, i) => [letter, wide[i] / 1000])); });
   const wide = (/** @type {string} */ text, /** @type {boolean} */ strong) => { const face = faces[Number(strong)]; return [...text].reduce((sum, letter) => sum + (face.get(letter) ?? face.get("n") ?? 0), 0); };
   const begins = readFileSync(join(REPO, "scripts", "home-begins.js"), "utf8");
-  const { css, html: all } = rows({ ten, above: BIG, begins, pins: pins(said.miners), named: onHome, view, title, wide, posters, said: (line) => sentence(line, said[line]), written: (line) => sentence(line, LINES[line].today ? null : said[line]), figures: (line) => said[line], wrong: (what) => void problems.push(what) });
+  const { css, html: all } = rows({ ten, above: BIG, begins, pins: pins(said.miners), named: onHome, view, title, wide, posters, said: (line) => sentence(line, said[line] ?? POSTERS[line].room), written: (line) => sentence(line, LINES[line].today ? null : said[line]), figures: (line) => said[line], wrong: (what) => void problems.push(what) });
   await posters.keep();
   const top = big(posters, Object.fromEntries(BIG.map((app) => [app, { name: onHome(app), title: drawnOnce(title(app), app), its: proportions(title(app)), said: sentence(app, said[app], true) }])));
   // (The picture a page begins with where its card grows into it, as the page has it, for grow.js to ask for ahead. One that draws it itself has none.)
