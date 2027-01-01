@@ -86,8 +86,6 @@
 //                    ink of its icon.svg
 //   onekrypto       no wordmark file (its header sets the name as text): its header's inline SVG mark at
 //                    https://www.onekrypto.de/, its stem in the two colours of its icon.svg
-//   elektron        its header's inline SVG mark at https://elektronics.dev/ (its wordmark is too thin at this size), in
-//                    its stylesheet's purple, which reads on both
 //   meridian        its header's inline SVG mark at https://getmeridian.xyz/, in its icon's two colours: its dark on
 //                    light, its green on dark
 //   criptodata      its sidebar's inline SVG mark at https://criptodata.com/mercado/rede-bitcoin.php, in its tile's dark
@@ -173,7 +171,6 @@ export const USERS = [
   { name: "Indigo Dev Lab", url: "https://indigodevlab.com/", logo: "indigodevlab.png", dark: "indigodevlab-dark.png", mark: true, scale: 1.1 },
   { name: "BEC", url: "https://jptsantossilva.github.io/BEC/", logo: "bec.svg", dark: "bec-dark.svg", scale: 0.6 },
   { name: "Entekhab", url: "https://entekhab.net/", logo: "entekhab.png", mark: true, scale: 1.4 },
-  { name: "Elektron Energy", url: "https://elektronics.dev/", logo: "elektron.svg", mark: true, scale: 0.85 },
   { name: "Bitcoin Hoje", url: "https://bitcoinprahoje.com.br/", logo: "bitcoinhoje.svg", dark: "bitcoinhoje-dark.svg", scale: 1.1 },
   { name: "BTCEveryDay", url: "https://btceveryday.ai/" },
   { name: "FYNX", url: "https://fynxnews.com/" },
@@ -196,8 +193,7 @@ export const USERS = [
   { name: "market-lab", url: "https://nilsonjacobcosta.github.io/market-lab/monitor/terminal-bitcoin/" },
   { name: "Radar Bitcoin", url: "https://t.me/radar_bitcoin_br" },
   { name: "Ura Bot", url: "https://github.com/victorabarros/ura-bot" },
-  { name: "analyst-weinstein", url: "https://github.com/dzianisv/skills/tree/HEAD/skills/analyst-weinstein" },
-  { name: "kkdemian", url: "https://github.com/chuhemiao/portfolio" },
+  { name: "analyst-weinstein", url: "https://github.com/dzianisv/NonFinancialAdviceAgents/tree/HEAD/.agents/skills/analyst-weinstein" },
   { name: "zcrypto-kraken", url: "https://github.com/zhaow-de/zcrypto-kraken" },
   { name: "SHRINCS+ research", url: "https://github.com/FF-GardenFn/shrincs-plus-research" },
   { name: "Four-day migration, rechecked", url: "https://gist.github.com/anlan666/711de4b0dc6e3a93bcb83ff3dc5cd5c3" },
@@ -216,4 +212,33 @@ export const USERS = [
   { name: "bitcoin-workbench", url: "https://github.com/VincenzoImp/bitcoin-workbench" },
   { name: "tradespace", url: "https://github.com/kygura/tradespace" },
   { name: "The Orange Line", url: "https://github.com/TheOrangeLineBTC/TheOrangeLine" },
+  { name: "BTC Quantum Radar", url: "https://btcquantumradar.com/" },
+  { name: "Bitcoin Migration Simulator", url: "https://bitcoinmigration.org/" },
+  { name: "AFPBTC", url: "https://afpbtc.com/" },
+  { name: "Bitcoin Panorama", url: "https://db.btchao.com/" },
+  { name: "보리차트", url: "https://coin-desk.pages.dev/" },
+  { name: "Signal Record", url: "https://obi1kn.github.io/signal-record/" },
+  { name: "Tidemark", url: "https://north7.github.io/tidemark/" },
+  { name: "BTC cycle dashboard", url: "https://visako95.github.io/btc-cycle-dashboard/" },
+  { name: "Onchain Edge Index", url: "https://marnenibitmex1-maker.github.io/onchain-edge-index/" },
+  { name: "macro-hub", url: "https://lde1988.github.io/macro-hub/" },
+  { name: "Atlas", url: "https://hanklu2020.github.io/Atlas/" },
+  { name: "Quantumclock", url: "https://alfred-pennyworth-ai.github.io/quantumclock/" },
+  { name: "El barco que ancla el pasado", url: "https://coconudoxxx.github.io/bship-bitcoin/" },
+  { name: "The Vigilance", url: "https://campion21.github.io/the-vigilance/" },
+  { name: "my-chart", url: "https://jaake01.github.io/my-chart/" },
+  { name: "Bitcoin Explorer", url: "https://razivex.github.io/bitcoin-explorer/" },
+  { name: "JustHodl AI", url: "https://github.com/ElMooro/si" },
+  { name: "hyperV", url: "https://github.com/idrode/HyperV" },
+  { name: "MyCharts", url: "https://github.com/Krypton25/MyCharts" },
+  { name: "Монитор Bitcoin", url: "https://github.com/ML371KL/temp-zero-inode-838" },
+  { name: "MacroEconomy DataAnalyzer", url: "https://github.com/Nikir2333/MacroEconomy_DataAnalyzer" },
+  { name: "Quant BTC Cycle Valuation", url: "https://github.com/AlfiMaulanaA/Quan-BTC-Val" },
+  { name: "cryptowatch", url: "https://github.com/kydlikebtc/cryptowatch" },
+  { name: "Delta URPD Agent", url: "https://github.com/rogertan1977/btc-urpd-tactical-lens" },
+  { name: "Bitcoin Indicator Dashboard", url: "https://github.com/soukxaysana77/indicator_btc" },
+  { name: "ClarionChain", url: "https://github.com/tjw74/dc_clarionchain" },
+  { name: "Corvus", url: "https://github.com/xguot/corvus" },
+  { name: "udash", url: "https://github.com/xjmzx/udash" },
+  { name: "Bitview skill", url: "https://github.com/aioli3/bitview-skill" },
 ];
