@@ -7,22 +7,13 @@
 import { createChart, Marks } from "/modules/bitview-charts/index.js";
 import { Annotations } from "/modules/bitview-charts/annotations.js";
 import { monthDay } from "/modules/bitview-charts/dates.js";
-import { json } from "/assets/read.js";
-import { LINES, format, lessOf, minus, parseValueOf, sinceNow, written } from "/blog/format.js";
+import { LINES, format, minus, parseValueOf, sinceNow, written } from "/blog/format.js";
+import { served } from "/blog/served.js";
 
 // (Chart text in the body face, Literata at its text size.)
 const FONT = `500 12px Literata, Georgia, serif`;
 /** A face a chart draws with: one that fails is reported, and Georgia stands in. @param {string} face */
 const face = (face) => document.fonts.load(face).catch(reportError);
-const cache = new Map();
-/**
- * A served series by day from a day on (a date, or 0 for the chain's start), once each.
- * @param {string} id @param {string | number} from @returns {Promise<{ start: number, end: number, data: any[] }>}
- */
-export const served = (id, from) => lessOf(id, (one) => {
-  const path = `/api/series/${one}/day1?start=${from}`;
-  return cache.get(path) ?? cache.set(path, json(path)).get(path);
-});
 
 /**
  * Series by day on one timeline from the calendar's first day, asked for from `from` on, NaN where a series has no

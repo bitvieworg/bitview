@@ -4,7 +4,7 @@
 // asked for less motion it stands on its last picture until pressed. Its still, in the page's HTML, stands there until
 // the film can be drawn, and stays where it can't: no WebGL in Lockdown Mode, a connection that fails. A film that has a
 // sound is silent until its second button is pressed.
-import { served } from "/blog/blog.js";
+import { served } from "/blog/served.js";
 
 /**
  * @param {HTMLElement} figure its still, and the button over it
