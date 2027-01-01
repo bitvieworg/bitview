@@ -473,19 +473,6 @@
         letter-spacing: -0.02em;
       }
 
-      .lede {
-        max-width: 52ch;
-        margin: 12px 0 0;
-        color: var(--soft);
-        font-size: 16px;
-        font-weight: 400;
-        line-height: 1.4;
-
-        @media (min-width: 720px) {
-          font-size: 18px;
-        }
-      }
-
       .note {
         display: flex;
         flex-wrap: wrap;
@@ -558,12 +545,6 @@
           display: flex;
           align-items: center;
           justify-content: space-between;
-
-          .pill {
-            height: 30px;
-            padding: 0 12px;
-            font-size: 13px;
-          }
         }
 
         .sentence {
@@ -678,6 +659,12 @@
         }
       }
 
+      :is(.corners, .chips, .map-head) .pill {
+        height: 30px;
+        padding: 0 12px;
+        font-size: 13px;
+      }
+
       .action,
       .action:hover:not(:disabled) {
         color: var(--app);
@@ -724,7 +711,7 @@
 
       .plot {
         position: relative;
-        margin: 18px -4px 0;
+        margin-top: 18px;
         border-radius: 8px;
         touch-action: pan-y;
         cursor: crosshair;
@@ -994,12 +981,6 @@
           justify-content: center;
           gap: 6px;
           margin-top: 14px;
-
-          .pill {
-            height: 30px;
-            padding: 0 12px;
-            font-size: 13px;
-          }
         }
 
         .every {
@@ -1133,6 +1114,11 @@
 
         .rows {
           align-self: end;
+
+          /* Whole, on two lines where it takes them: what would change it is all the row says. */
+          dt small {
+            white-space: normal;
+          }
         }
       }
 
@@ -1424,9 +1410,12 @@
         margin-top: 12px;
 
         #map-lede {
+          max-width: 52ch;
           min-height: 60px;
-          margin-top: 6px;
+          margin: 6px 0 0;
+          color: var(--soft);
           font-size: 14px;
+          font-weight: 400;
           line-height: 20px;
 
           @media (min-width: 720px) {
@@ -1445,12 +1434,6 @@
         align-items: center;
         justify-content: space-between;
         gap: 8px 16px;
-
-        .pill {
-          height: 30px;
-          padding: 0 12px;
-          font-size: 13px;
-        }
       }
 
       .findings {
@@ -1862,16 +1845,16 @@
               </div>
               <button type="button" class="pill" id="log" aria-pressed="false">Log</button>
             </div>
-            <p class="sentence" id="sentence">Reading the daily price.</p>
+            <p class="sentence" id="sentence" aria-live="polite">Reading the daily price.</p>
             <span class="worth" id="worth"><span class="bone" style="--w: 4.6ch"></span></span>
             <p class="coins" id="coins">&nbsp;</p>
             <div class="change" id="delta">&nbsp;</div>
             <div class="versus" id="versus">&nbsp;</div>
-            <div class="plot" id="plots" tabindex="0" aria-label="The plan day by day: arrows move a day (Shift: a month), Home and End go to its ends">
+            <div class="plot" id="plots" tabindex="0" role="group" aria-label="The plan day by day: arrows move a day (Shift: a month), Home and End go to its ends">
               <svg id="chart" aria-hidden="true"></svg>
               <span class="tag" id="tag" hidden></span>
             </div>
-            <div class="keys" id="keys"><span>&nbsp;</span></div>
+            <div class="keys" id="keys" aria-live="polite"><span>&nbsp;</span></div>
             <div class="spans">
               <div class="pills ranges" role="group" aria-label="The last years up to the last day">
                 <button type="button" class="pill" data-years="1">1Y</button>
@@ -1962,11 +1945,11 @@
               <button type="button" class="pill" data-atlas="edge">Smart vs plain</button>
             </div>
           </div>
-          <p class="lede" id="map-lede">&nbsp;</p>
+          <p id="map-lede">&nbsp;</p>
           <div class="findings"><p id="wins">&nbsp;</p><p id="sure">&nbsp;</p></div>
           <div class="map">
             <div class="map-bar">
-              <div class="cell" id="cell"><strong>&nbsp;</strong><span>&nbsp;</span><span>&nbsp;</span></div>
+              <div class="cell" id="cell" aria-live="polite"><strong>&nbsp;</strong><span>&nbsp;</span><span>&nbsp;</span></div>
               <div class="legend" aria-hidden="true">
                 <div class="ramp" id="ramp"></div>
                 <div class="marks" id="marks"></div>
@@ -1978,7 +1961,7 @@
           </div>
         </section>
 
-        <p class="fine">Each buy is at that day's closing price (UTC), with no fees; the last day is at the latest price. A monthly plan buys on its first day's date each month, or a shorter month's last day. <span id="smart-fine"></span> <span id="since">Prices and the smart plan's series are this server's daily ones.</span></p>
+        <p class="fine">Each buy is at that day's closing price (UTC), with no fees; the last day is at the latest price. A monthly plan buys on its first day's date each month, or a shorter month's last day. The floors are the first five of Bedrock's seven, counted in coins: the prices at which a larger share of coins would be at a loss than at 95%, 98%, 99%, 99.5% and 99.9% of past blocks. Coins of an age that rarely moves count for less there (Coinflow's mobile weight). What young coins cost is their capitalized price, in which a coin that cost more weighs more, as an average and as a median. Every four-year smart plan begun on a month's first day in 2017 or later ended ahead of the plain plan. One begun earlier could end a little behind. A shorter one that ends in a bull run can end far behind, because its savings are still waiting for the next floor. All this is three cycles, seen in hindsight. <span id="since">Prices and the smart plan's series are this server's daily ones.</span></p>
       </main>
     </div>
     <!-- word --><svg class="bitview-word" viewBox="0 0 4631 1000" aria-hidden="true"><path d="M0 1000V0H374Q452 0 511 28Q570 55 602 108Q635 161 635 241Q635 304 616 350Q597 395 565 427Q532 458 490 478V484Q535 500 571 526Q608 552 629 597Q651 642 651 714Q651 801 613 866Q576 930 509 965Q442 1000 356 1000ZM260 767H330Q355 767 371 744Q387 721 387 674Q387 653 379 634Q372 616 359 606Q346 596 330 596H260ZM260 390H321Q339 390 352 379Q365 368 371 347Q378 327 378 297Q378 265 362 242Q346 219 321 219H260ZM735 1000V0H1001V1000ZM1285 1000V230H1093V0H1740V230H1551V1000ZM1943 1000 1773 0H2054L2110 510Q2113 536 2116 573Q2119 609 2122 645Q2125 680 2126 708H2140Q2142 680 2145 645Q2147 609 2150 573Q2153 536 2156 510L2212 0H2485L2315 1000ZM2555 1000V0H2821V1000ZM2949 1000V0H3523V230H3215V378H3471V608H3215V770H3531V1000ZM3733 1000 3577 0H3850L3881 456Q3882 468 3884 495Q3885 522 3887 554Q3890 586 3891 613H3904Q3906 593 3908 570Q3910 547 3912 524Q3914 501 3916 483Q3917 465 3917 456L3971 0H4260L4302 456Q4304 471 4306 499Q4308 526 4310 557Q4312 589 4314 613H4327Q4327 596 4328 573Q4330 551 4331 529Q4331 507 4333 488Q4334 469 4336 456L4378 0H4631L4475 1000H4176L4124 544Q4122 523 4120 495Q4118 467 4116 438Q4113 408 4112 387H4099Q4097 411 4094 443Q4092 474 4089 501Q4086 529 4084 544L4032 1000Z"/></svg><!-- /word -->
@@ -1991,9 +1974,10 @@
       const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
       const SVG = "http://www.w3.org/2000/svg";
       addEventListener("pointerdown", () => (document.documentElement.dataset.pointer = ""), { capture: true });
-      // A shortcut isn't using keys, as browsers' own rings have it.
+      /** The browser's, never the page's: it isn't using keys either, as browsers' own rings have it. */
+      const shortcut = (/** @type {KeyboardEvent} */ event) => event.metaKey || event.ctrlKey || event.altKey;
       addEventListener("keydown", (event) => {
-        if (!(event.metaKey || event.ctrlKey || event.altKey)) delete document.documentElement.dataset.pointer;
+        if (!shortcut(event)) delete document.documentElement.dataset.pointer;
       }, { capture: true });
 
       /** @typedef {import("./plan.js").Every} Every */
@@ -2021,11 +2005,13 @@
       /** One formatter, made once: a number's toLocaleString makes one each call. */
       const groupedFormat = new Intl.NumberFormat("en-US");
       const sigFormat = new Intl.NumberFormat("en-US", { maximumSignificantDigits: 4 });
+      /** Dollars with their cents, or none. */
+      const centsFormat = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2, trailingZeroDisplay: "stripIfInteger" });
       const grouped = (/** @type {number} */ n) => groupedFormat.format(Math.round(n));
       const sig = (/** @type {number} */ n) => sigFormat.format(n);
       const scaled = (/** @type {number} */ v) => {
         const [scale, letter] = /** @type {[number, string][]} */ ([[1e12, "T"], [1e9, "B"], [1e6, "M"]]).find(([scale]) => v >= scale) ?? [1, ""];
-        return scale > 1 ? `${sig(v / scale)}${letter}` : v >= 1000 ? grouped(v) : sig(v);
+        return scale > 1 ? `${sig(v / scale)}${letter}` : v >= 1000 ? grouped(v) : centsFormat.format(v);
       };
       const usd = (/** @type {number} */ v) => `$${scaled(v)}`;
       const btc = (/** @type {number} */ v) =>
@@ -2046,76 +2032,69 @@
       /** @type {Float64Array} */
       let price = new Float64Array();
       let comparable = false;
-      let first = 0, last = 0;
+      /** `closed`: the last day that had ended when the price was read, however long the page stays open. */
+      let first = 0, last = 0, closed = 0;
 
       /** What the smart plan does each day, once its series are in. @type {import("./plan.js").Rule} */
       let rule;
-      const Smart = (() => {
-        /**
-         * @param {{ cash: number, spend: number, amount: number, next: number, now: number }} plan
-         * @returns {{ step: number, act: string, why: string, levels: [string, string, number][] }}
-         */
-        function today(d, plan) {
-          const { began, high, highDay, level, phase } = rule, p = price[d], line = Math.max(level(FLOORS.length, d), level(FLOORS.length + 1, d)), saved = usd(plan.cash);
-          const allTime = /** @type {[string, string, number]} */ (["Back to waiting", "if a day closes above the record", high[d]]);
-          const allIn = /** @type {[string, string, number]} */ (["All in", "if a day closes above what young coins cost", line]);
-          if (phase[d] === WAIT) {
-            return {
-              step: 0,
-              act: "Save, don't buy",
-              why: `Waiting since the record close of ${usd(high[d])} on ${dated(highDay[d])}, with ${saved} saved so far.`,
-              levels: [["Buying 10% a day", "if a day closes at or under Bedrock's first floor", level(0, d)]],
-            };
-          }
-          if (phase[d] === FLOOR) {
-            const k = FLOORS.reduce((deepest, _, j) => (p <= level(j, d) ? j : deepest), -1);
-            const deeper = k + 1 < FLOORS.length ? [/** @type {[string, string, number]} */ ([FLOORS[k + 1][1] === 1 ? "Buying all of it" : `Buying ${FLOORS[k + 1][1] * 100}% a day`, `if a day closes at or under Bedrock's ${ORDINALS[k + 1]} floor`, level(k + 1, d)])] : [];
-            if (k >= 0 && plan.spend < 0.005) return { step: 1, act: "Nothing today", why: `The price closed at ${usd(p)}, at or under Bedrock's ${ORDINALS[k]} floor, but nothing is saved yet to buy with.`, levels: [...deeper, allIn] };
-            return k < 0
-              ? { step: 1, act: "Nothing today", why: `The price closed at ${usd(p)}, above Bedrock's first floor. ${saved} is saved for the floors and the climb back.`, levels: [...deeper, allIn] }
-              : { step: 1, act: `Buy ${usd(plan.spend)}`, why: `${FLOORS[k][1] * 100}% of the ${saved} saved: the price closed at ${usd(p)}, at or under Bedrock's ${ORDINALS[k]} floor (${usd(level(k, d))}).`, levels: [...deeper, allIn] };
-          }
-          if (phase[d] === RETAKE) {
-            if (plan.spend < 0.005) return { step: 2, act: "Nothing today", why: `The price closed at ${usd(p)}, back above what coins younger than six months cost, but nothing is saved yet to put in.`, levels: [allTime] };
-            return {
-              step: 2,
-              act: `Put in all ${usd(plan.spend)}`,
-              why: `The price closed at ${usd(p)}, back above what coins younger than six months cost: ${usd(level(FLOORS.length, d))} on average, ${usd(level(FLOORS.length + 1, d))} at the median.`,
-              levels: [allTime],
-            };
-          }
+      const ORDINALS = ["first", "second", "third", "fourth", "fifth"];
+      const STEPS = [
+        ["Wait", "From each record close, a day that ends higher than any before it, save every dollar and buy nothing."],
+        ["Buy the floors", "Each day the price closes at or under one of Bedrock's floors, buy 10% of the savings: twice as much at each deeper floor, all of it at the fifth."],
+        ["All in", "The first day it closes back above what coins younger than six months cost, on average and at the median, put in all that's left."],
+        ["Keep buying", "Then buy each saving as it comes, until the next record close."],
+      ];
+      /**
+       * @param {{ cash: number, spend: number, amount: number, next: number, now: number }} plan
+       * @returns {{ step: number, act: string, why: string, levels: [string, string, number][] }}
+       */
+      function adviceOn(d, plan) {
+        const { began, high, highDay, level, phase } = rule, p = price[d], line = Math.max(level(FLOORS.length, d), level(FLOORS.length + 1, d)), saved = usd(plan.cash);
+        const allTime = /** @type {[string, string, number]} */ (["Back to waiting", "if a day closes above the record", high[d]]);
+        const allIn = /** @type {[string, string, number]} */ (["All in", "if a day closes above what young coins cost", line]);
+        if (phase[d] === WAIT) {
           return {
-            step: 3,
-            act: plan.next === plan.now ? `Buy ${usd(plan.amount)} today` : `Buy ${usd(plan.amount)} on ${dated(plan.next)}`,
-            why: `The price climbed back above what young coins cost on ${dated(began[d] - 1)}; since then, each saving is bought as it comes.`,
+            step: 0,
+            act: "Save, don't buy",
+            why: `Waiting since the record close of ${usd(high[d])} on ${dated(highDay[d])}, with ${saved} saved so far.`,
+            levels: [["Buying 10% a day", "if a day closes at or under Bedrock's first floor", level(0, d)]],
+          };
+        }
+        if (phase[d] === FLOOR) {
+          const k = FLOORS.findIndex(([, share]) => share === rule.share[d]);
+          const deeper = k + 1 < FLOORS.length ? [/** @type {[string, string, number]} */ ([FLOORS[k + 1][1] === 1 ? "Buying all of it" : `Buying ${FLOORS[k + 1][1] * 100}% a day`, `if a day closes at or under Bedrock's ${ORDINALS[k + 1]} floor`, level(k + 1, d)])] : [];
+          if (k >= 0 && plan.spend < 0.005) return { step: 1, act: "Nothing today", why: `The price closed at ${usd(p)}, at or under Bedrock's ${ORDINALS[k]} floor, but nothing is saved yet to buy with.`, levels: [...deeper, allIn] };
+          return k < 0
+            ? { step: 1, act: "Nothing today", why: `The price closed at ${usd(p)}, above Bedrock's first floor. ${saved} is saved for the floors and the climb back.`, levels: [...deeper, allIn] }
+            : { step: 1, act: `Buy ${usd(plan.spend)}`, why: `${FLOORS[k][1] * 100}% of the ${saved} saved: the price closed at ${usd(p)}, at or under Bedrock's ${ORDINALS[k]} floor (${usd(level(k, d))}).`, levels: [...deeper, allIn] };
+        }
+        if (phase[d] === RETAKE) {
+          if (plan.spend < 0.005) return { step: 2, act: "Nothing today", why: `The price closed at ${usd(p)}, back above what coins younger than six months cost, but nothing is saved yet to put in.`, levels: [allTime] };
+          return {
+            step: 2,
+            act: `Put in all ${usd(plan.spend)}`,
+            why: `The price closed at ${usd(p)}, back above what coins younger than six months cost: ${usd(level(FLOORS.length, d))} on average, ${usd(level(FLOORS.length + 1, d))} at the median.`,
             levels: [allTime],
           };
         }
-        const ORDINALS = ["first", "second", "third", "fourth", "fifth"];
-
-        const words = {
-          steps: [
-            ["Wait", "From each record close, a day that ends higher than any before it, save every dollar and buy nothing."],
-            ["Buy the floors", "Each day the price closes at or under one of Bedrock's floors, buy 10% of the savings: twice as much at each deeper floor, all of it at the fifth."],
-            ["All in", "The first day it closes back above what coins younger than six months cost, on average and at the median, put in all that's left."],
-            ["Keep buying", "Then buy each saving as it comes, until the next record close."],
-          ],
-          plan: "on the smart plan",
-          fine: "The floors are the first five of Bedrock's seven, counted in coins: the prices at which a larger share of coins would be at a loss than at 95%, 98%, 99%, 99.5% and 99.9% of past blocks. Coins of an age that rarely moves count for less there (Coinflow's mobile weight). What young coins cost is their capitalized price, in which a coin that cost more weighs more, as an average and as a median. Every four-year smart plan begun on a month's first day in 2017 or later ended ahead of the plain plan. One begun earlier could end a little behind. A shorter one that ends in a bull run can end far behind, because its savings are still waiting for the next floor. All this is three cycles, seen in hindsight.",
+        return {
+          step: 3,
+          act: plan.next === plan.now ? `Buy ${usd(plan.amount)} today` : `Buy ${usd(plan.amount)} on ${dated(plan.next)}`,
+          why: `The price climbed back above what young coins cost on ${dated(began[d] - 1)}; since then, each saving is bought as it comes.`,
+          levels: [allTime],
         };
-        return { today, words };
-      })();
+      }
 
-      $("steps").replaceChildren(...Smart.words.steps.map(([name, does]) => {
+      $("steps").replaceChildren(...STEPS.map(([name, does]) => {
         const item = document.createElement("li");
         item.append(Object.assign(document.createElement("b"), { textContent: name }), " ", does);
         return item;
       }));
 
       const costOf = (/** @type {Run} */ r, /** @type {number} */ i) => (r.held[i] > 0 ? (r.spent[i] - r.cash[i]) / r.held[i] : NaN);
-      /** Money-weighted. Null under a year (a few weeks' luck would look like a fortune); NaN past the range searched. */
+      /** Money-weighted. Null under a year, 365 days with both its ends (a few weeks' luck would look like a fortune); NaN past the range searched. */
       function yearlyOf(/** @type {Run} */ r, /** @type {number} */ i) {
-        if (i < 365) return null;
+        if (i < 364) return null;
         const worth = worthOf(r, i);
         // Worth against the rate (as its log, ln(1 + rate)): it only grows with the rate, so halving the range finds it.
         // Over the days something was put in, found once: not every day again at each halving.
@@ -2177,21 +2156,8 @@
       const making = (/** @type {unknown} */ kept) => typeof (/** @type {any} */ (kept)?.next) === "function";
       /** @template T @returns {T} */
       function madeNow(/** @type {Making<T>} */ store, /** @type {string} */ key, /** @type {() => Generator<void, T>} */ steps) {
-        let kept = store.get(key);
-        if (kept === undefined) store.set(key, (kept = steps()));
-        if (!making(kept)) return /** @type {T} */ (kept);
-        const steps1 = /** @type {Generator<void, T>} */ (kept);
-        let step;
-        try {
-          step = steps1.next();
-          while (!step.done) step = steps1.next();
-        } catch (error) {
-          // A thing whose making failed isn't kept half made: asked again, it's begun again.
-          store.delete(key);
-          throw error;
-        }
-        store.set(key, step.value);
-        return step.value;
+        makeSome(store, key, steps, Infinity);
+        return /** @type {T} */ (store.get(key));
       }
       /** @template T */
       function makeSome(/** @type {Making<T>} */ store, /** @type {string} */ key, /** @type {() => Generator<void, T>} */ steps, /** @type {number} */ until) {
@@ -2204,6 +2170,7 @@
           step = steps1.next();
           while (!step.done && performance.now() < until) step = steps1.next();
         } catch (error) {
+          // A thing whose making failed isn't kept half made: asked again, it's begun again.
           store.delete(key);
           throw error;
         }
@@ -2276,6 +2243,9 @@
         history.replaceState(history.state, "", query.size ? `?${query}` : location.pathname);
       }
 
+      // A step Back or Forward within the page moves the reader, not the plan: the address arrived at says the plan shown. (With a hash it's "See it" going there, not done with it yet.)
+      addEventListener("popstate", () => { if (plan && !location.hash) writeAddress(); });
+
       const amountInput = /** @type {HTMLInputElement} */ ($("amount"));
       const fromInput = /** @type {HTMLInputElement} */ ($("from")), toInput = /** @type {HTMLInputElement} */ ($("to"));
       // (The field sizes itself to its text, field-sizing: content; its type shrinks as the amount grows.)
@@ -2298,7 +2268,8 @@
 
       /** A part that isn't valid keeps what's typed, marked and said why, until it's fixed or a control replaces it. */
       function readForm() {
-        const amount = Number(amountInput.value.replaceAll(",", "")), from = typed(fromInput), to = typed(toInput);
+        // (A comma groups thousands; before the last two digits or fewer, or after no more than a 0, it's the decimal mark: 1,250; 12,50; 0,125.)
+        const amount = Number(amountInput.value.replace(/^0?,|,(?=\d{0,2}$)/, ".").replaceAll(",", "")), from = typed(fromInput), to = typed(toInput);
         const amountWrong = amountProblem(amount), datesWrong = datesProblem(from, to);
         amountInput.setAttribute("aria-invalid", String(Boolean(amountWrong)));
         for (const input of [fromInput, toInput]) input.setAttribute("aria-invalid", String(Boolean(datesWrong)));
@@ -2420,7 +2391,7 @@
       function advise() {
         $("today-card").hidden = !comparable;
         if (!comparable) return;
-        const open = last >= Math.floor((Date.now() - ORIGIN) / DAY), d = open ? last - 1 : last, from = state.from;
+        const d = closed, from = state.from;
         let cash = 0, spend = 0;
         if (from <= d) {
           const run1 = run(price, from, d, state.every, state.amount, rule), n = d - from;
@@ -2430,8 +2401,8 @@
         const days = buyDays(from, state.every);
         let next = /** @type {number} */ (days.next().value);
         while (next <= d) next = /** @type {number} */ (days.next().value);
-        const told = Smart.today(d, { cash, spend, amount: state.amount, next, now: d + 1 });
-        $("today-phase").textContent = Smart.words.steps[told.step][0];
+        const told = adviceOn(d, { cash, spend, amount: state.amount, next, now: d + 1 });
+        $("today-phase").textContent = STEPS[told.step][0];
         for (const [k, item] of [...$("steps").children].entries()) k === told.step ? item.setAttribute("aria-current", "step") : item.removeAttribute("aria-current");
         $("today-act").textContent = told.act;
         $("today-why").textContent = told.why;
@@ -2450,7 +2421,7 @@
       const sentence = () => {
         if (lead.from === lead.to) return `${usd(lead.spent[0])} on ${dated(lead.from)}`;
         const when = lead.to === last ? `since ${dated(lead.from)}` : `${dated(lead.from)} – ${dated(lead.to)}`;
-        return base ? `${usd(lead.amount)} a ${lead.every} ${when}, ${Smart.words.plan}` : `${usd(lead.amount)} every ${lead.every} ${when}`;
+        return base ? `${usd(lead.amount)} a ${lead.every} ${when}, on the smart plan` : `${usd(lead.amount)} every ${lead.every} ${when}`;
       };
 
       function tell() {
@@ -2479,7 +2450,7 @@
         $("vs").hidden = !base;
         if (base) {
           const baseSpent = base.spent[n], baseHeld = base.held[n], baseWorth = worthOf(base, n), ratio = worth / baseWorth;
-          $("verdict").innerHTML = `${latest ? "By today" : `By ${dated(lead.to)}`}, from the same dollars, the smart plan was worth <b class="${tone(ratio)}">${edge(ratio)}</b> than the plain one.`;
+          $("verdict").innerHTML = `${latest ? "By today" : `By ${dated(lead.to)}`}, from the same dollars, the smart plan was worth <b class="${tone(ratio)}">${edge(ratio)}</b> ${gained(ratio) || lost(ratio) ? "than" : "as"} the plain one.`;
           const row = (/** @type {string} */ name, /** @type {string} */ smarter, /** @type {string} */ plain) => {
             const [a, b] = document.querySelectorAll(`[data-vs="${name}"] td`);
             [a.innerHTML, b.innerHTML] = [smarter, plain];
@@ -2573,6 +2544,8 @@
         const other = base;
         if (other) series.push(state.view === "value" ? { f: (i) => worthOf(other, i), ink: "plain", name: "Plain", from: (i) => other.spent[i] } : { f: (i) => costOf(other, i), ink: "plain", name: "Plain" });
         const good = state.view === "value" ? 1 : 0;
+        // A line is drawn from the first day it has a value: a cost, once something was bought.
+        const begins = series.map((s) => { let i = 0; while (i < n && Number.isNaN(s.f(i))) i++; return i; });
         let lo = Infinity, hi = 0;
         for (const s of series)
           for (let i = 0; i < n; i++) {
@@ -2599,7 +2572,7 @@
         // The baseline's end dot smaller, so the green one beside it stays whole.
         const dots = series.map((s) => el("circle", { r: s.ink === "plain" ? 3 : 4.5, cx: x(n - 1), style: `fill: ${INKS[s.ink]}${s.ink === "plain" ? "; stroke-width: 2px" : ""}` }));
         cross.append(line, ...marks);
-        ends.append(...dots);
+        ends.append(...dots.filter((_, k) => begins[k] < n));
         svg.replaceChildren(clips, ...fills, ...[0, 2, 1].flatMap((k) => lines[k] ?? []), ends, cross);
         // One point a column, at rest and in a glide alike, so a glide starts and ends on the shape at rest.
         const columns = n === 1 ? 1 : Math.max(2, Math.round((width - 2 * INSET) / STEP));
@@ -2626,7 +2599,7 @@
         const pointsOf = (/** @type {Float64Array} */ line) => Array.from({ length: columns }, (_, j) => /** @type {[number, number]} */ ([colX(j), line[j]]));
         const paint = (/** @type {Float64Array[]} */ shape, smooth = true) => {
           const curves = shape.map((line) => monotone(pointsOf(line), smooth));
-          lines.forEach((path, k) => path.setAttribute("d", curves[k].forward));
+          lines.forEach((path, k) => path.setAttribute("d", begins[k] ? monotone(pointsOf(shape[k]).slice(Math.ceil((begins[k] / (n - 1)) * (columns - 1))), smooth).forward : curves[k].forward));
           dots.forEach((dot, k) => dot.setAttribute("cy", shape[k][columns].toFixed(1)));
           const edge = curves[1 - good].forward, between = `${curves[good].forward}L${curves[1 - good].reverse().slice(1)}Z`;
           fills.forEach((fill) => fill.setAttribute("d", between));
@@ -2702,6 +2675,7 @@
           drawn.line.setAttribute("x1", x);
           drawn.line.setAttribute("x2", x);
           drawn.marks.forEach((mark, k) => {
+            mark.setAttribute("display", Number.isNaN(/** @type {NonNullable<typeof drawn>} */ (drawn).series[k].f(at)) ? "none" : "inline");
             mark.setAttribute("cx", x);
             mark.setAttribute("cy", String(/** @type {NonNullable<typeof drawn>} */ (drawn).onLine(k, at)));
           });
@@ -2713,7 +2687,7 @@
         $("delta").className = `change ${tone(m)}`;
         // Even within float error: no change, not a few femtodollars.
         $("delta").textContent = `${arrow(m)}${usd(gained(m) || lost(m) ? Math.abs(worth - spent) : 0)} (${percent(m).replace(/^[+−]/, "")})`;
-        $("keys").innerHTML = drawn.series.map((s) => `<span class="${s.ink}"><i></i>${s.ink === "plain" ? '<span class="plain-name">Plain</span>' : s.name} <b>${Number.isNaN(s.f(at)) ? "–" : usd(s.f(at))}</b>${s.from ? ` from ${usd(s.from(at))}` : ""}</span>`).join("");
+        $("keys").innerHTML = drawn.series.map((s) => `<span class="${s.ink}"><i></i>${s.ink === "plain" ? '<span class="plain-name">Plain</span>' : s.name} <b>${Number.isNaN(s.f(at)) ? "–" : usd(s.f(at))}</b>${s.from ? ` from ${usd(s.from(at))}` : ""}</span>`).join(" ");
         if (base) {
           const baseWorth = worthOf(base, at), baseMultiple = baseWorth / base.spent[at];
           $("versus").innerHTML = `<em class="badge">Plain</em> <b>${usd(baseWorth)}</b> <span class="${tone(baseMultiple)}">${arrow(baseMultiple)}${percent(baseMultiple).replace(/^[+−]/, "")}</span>`;
@@ -2754,7 +2728,7 @@
       plots.addEventListener("keydown", (event) => {
         const n = plan.to - plan.from, step = event.shiftKey ? 30 : 1;
         const to = /** @type {Record<string, number>} */ ({ ArrowLeft: (scrub ?? n) - step, ArrowRight: (scrub ?? n) + step, Home: 0, End: n })[event.key];
-        if (to === undefined) return;
+        if (to === undefined || shortcut(event)) return;
         event.preventDefault();
         settle();
         scrub = Math.min(n, Math.max(0, to));
@@ -2982,7 +2956,7 @@
         const k = map.start + shown.s, d = shown.d + 1, picked = state.from === firstOf(k) && state.to === firstOf(k + d) - 1;
         const length = [Math.floor(d / 12) && `${Math.floor(d / 12)}y`, d % 12 && `${d % 12}m`].filter(Boolean).join(" ");
         $("cell").innerHTML = `<strong>${monthYear(ORIGIN + firstOf(k) * DAY)} for ${length}</strong>${result(measure().cells(map)[shown.s * map.rows + shown.d])}`
-          + (picked ? `<span>Your plan now. <a href="#calculator">See it ↑</a></span>` : `<span>${matchMedia("(hover: hover)").matches ? "Click" : "Tap"} to try it.</span>`);
+          + (picked ? `<span>Your plan now. <a href="#calculator" tabindex="0">See it ↑</a></span>` : `<span>${matchMedia("(hover: hover)").matches ? "Click" : "Tap"} to try it.</span>`);
       }
 
       const valid = (/** @type {{ s: number, d: number }} */ at) => at.s >= 0 && at.d >= 0 && at.s + at.d < map.cols;
@@ -3003,8 +2977,14 @@
         if (pointed) cursor = pointed;
         drawMap();
       });
+      /** The plan's own square, or the nearest: where the keys begin, and what's told again once the pointer leaves. */
+      function planSquare() {
+        const s = Math.min(map.cols - 1, Math.max(0, Math.round(asMonths(plan.from) - map.start))), d = Math.round(asMonths(plan.to + 1) - asMonths(plan.from)) - 1;
+        return { s, d: Math.min(map.cols - 1 - s, Math.max(0, d)) };
+      }
       canvas.addEventListener("pointerleave", () => {
         pointed = null;
+        cursor = planSquare();
         drawMap();
       });
       canvas.addEventListener("click", (event) => {
@@ -3014,13 +2994,13 @@
         pick(spot);
       });
       canvas.addEventListener("focus", () => {
-        const s = Math.round(asMonths(plan.from) - map.start), d = Math.round(asMonths(plan.to + 1) - asMonths(plan.from)) - 1;
-        const spot = { s: Math.min(map.cols - 1, Math.max(0, s)), d: Math.max(0, d) };
-        cursor = pointed ?? (valid(spot) ? spot : { s: 0, d: 0 });
+        cursor = pointed ?? planSquare();
         drawMap();
       });
-      canvas.addEventListener("blur", drawMap);
+      // (Not when it goes to "See it": drawn again, the line would lose the link under the finger before its click.)
+      canvas.addEventListener("blur", (event) => { if (!$("cell").contains(/** @type {Node | null} */ (event.relatedTarget))) drawMap(); });
       canvas.addEventListener("keydown", (event) => {
+        if (shortcut(event)) return;
         const moves = /** @type {Record<string, [number, number]>} */ ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] });
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault();
@@ -3058,12 +3038,18 @@
       });
       matchMedia("(prefers-contrast: more)").addEventListener("change", () => plan && drawMap());
 
+      /** Said at the page's top, with a way to read it again, and on its root, so a page shot fails and says why. */
+      function failed(/** @type {string} */ why) {
+        $("failed").replaceChildren(why, Object.assign(document.createElement("button"), { type: "button", className: "pill action", textContent: "Try again", onclick: () => location.reload() }));
+        // (A card that couldn't be made has said so there itself: share.js.)
+        document.documentElement.dataset.drawing ||= why;
+      }
+
       async function load() {
         try {
-          const read = async (/** @type {string} */ id, /** @type {AbortSignal | undefined} */ signal = undefined) =>
-            /** @type {{ start: number, data: (number | null)[] }} */ (await json(`/api/series/${id}/day1`, { signal }));
-          // The smart plan's series only for it: a stalled answer never holds the plain calculator.
-          const signal = AbortSignal.timeout(8000), smart = Promise.all(SERIES.map((id) => read(id, signal)));
+          const read = (/** @type {string} */ id, limit = 30_000) => /** @type {Promise<{ start: number, data: (number | null)[] }>} */ (json(`/api/series/${id}/day1`, { limit }));
+          // The smart plan's series only for it: a stalled answer never holds the plain calculator for long.
+          const smart = Promise.all(SERIES.map((id) => read(id, 8000)));
           smart.catch(() => {}); // (said below)
           const prices = await read("price");
           const data = prices.data, start = prices.start;
@@ -3071,16 +3057,17 @@
           while (gap >= 0 && (data[gap] ?? 0) > 0) gap--;
           first = start + gap + 1;
           last = start + data.length - 1;
+          closed = Math.min(last, Math.floor((Date.now() - ORIGIN) / DAY) - 1);
           price = new Float64Array(last + 1);
           for (let day = first; day <= last; day++) price[day] = /** @type {number} */ (data[day - start]);
-          const why = await smart.then((all) => { rule = ruleOf(price, first, last, all); }).then(() => "", (error) => (signal.aborted ? "Its series didn't answer in time." : error instanceof Error ? error.message : "Its series couldn't be read."));
+          const why = await smart.then((all) => { rule = ruleOf(price, first, last, all); }).then(() => "", (error) => (error.silent ? "Its series didn't answer in time." : error instanceof Error ? error.message : String(error)));
           comparable = !why;
           // One first day for the whole page: every plan on it has both to compare.
           if (comparable) first = rule.since;
-          $("smart-fine").textContent = Smart.words.fine;
           if (!comparable) {
-            $("verdict").textContent = `Unavailable. ${why}`;
-            $("versus").innerHTML = `<em class="badge smart">Smart</em> unavailable. ${why}`;
+            failed(`The smart plan is unavailable. ${why}`);
+            $("verdict").textContent = "Unavailable.";
+            $("versus").innerHTML = '<em class="badge smart">Smart</em> unavailable';
             /** @type {HTMLButtonElement} */ (document.querySelector('[data-atlas="edge"]')).disabled = true;
           }
           $("since").textContent = comparable
@@ -3096,17 +3083,13 @@
           update();
           say(unusable);
           setTimeout(makeGridsIdle, 0);
-          // (Drawn with both plans compared; without the smart plan's series, or when the price can't be read, it isn't: a page shot fails.)
           if ("card" in document.documentElement.dataset) await (await import("/assets/home/share.js")).share("stack", { worth: usd(worthOf(lead, lead.to - lead.from)), spent: usd(lead.spent[lead.to - lead.from]) });
           if (comparable) requestAnimationFrame(() => document.documentElement.removeAttribute("data-drawing"));
         } catch (error) {
           $("sentence").textContent = "";
           $("today-card").hidden = true;
           for (const bone of document.querySelectorAll(".bone")) bone.replaceWith("—");
-          $("failed").replaceChildren(
-            `The daily price couldn't be read. ${error instanceof Error ? error.message : error} `,
-            Object.assign(document.createElement("button"), { type: "button", className: "pill action", textContent: "Try again", onclick: () => location.reload() }),
-          );
+          failed(`The daily price couldn't be read. ${error instanceof Error ? error.message : error}`);
           $("calculator").setAttribute("aria-busy", "false");
         }
       }
