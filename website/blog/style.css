@@ -229,6 +229,12 @@ figure.chart figcaption { order: -1; margin: 0 0 2px; font-size: 15px; line-heig
 .sound[aria-pressed="false"] .on, .sound[aria-pressed="true"] .off { display: none; }
 .picture > :is(a, button):focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 
+/* A picture that answers a finger (touch.js): one that slides sideways is its own, one that goes up or down is the page's. Its range is for the keyboard. */
+[data-touch] canvas { touch-action: pan-y pinch-zoom; }
+[data-touch]:has(input) canvas { cursor: ew-resize; }
+[data-touch] input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
+[data-touch]:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: 3px; }
+
 /* The way in to what a part tells of. */
 .words .go { display: flex; flex-wrap: wrap; gap: 0 24px; margin-top: 8px; font-weight: 600; }
 .words .go a { padding-block: 9px; color: var(--live); text-underline-offset: 4px; }

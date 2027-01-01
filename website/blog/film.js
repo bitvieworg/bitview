@@ -11,7 +11,8 @@ import { served } from "/blog/blog.js";
  * @param {() => Promise<{ film: (c: CanvasRenderingContext2D, read: (id: string) => Promise<number[]>) => Promise<{ seconds: number, draw: (t: number) => void, sound?: (rate: number) => Promise<Float32Array<ArrayBuffer>[]> } | null> }>} load its code (null: this device can't draw it)
  */
 export function film(figure, load) {
-  const canvas = Object.assign(document.createElement("canvas"), { width: 1080, height: 1350, ariaHidden: "true" }), button = /** @type {HTMLButtonElement} */ (figure.querySelector("button"));
+  const img = /** @type {HTMLImageElement} */ (figure.querySelector("img")), tall = Number(img.getAttribute("height")) / Number(img.getAttribute("width")); // (the film has its still's shape)
+  const canvas = Object.assign(document.createElement("canvas"), { width: 1080, height: Math.round(1080 * tall), ariaHidden: "true" }), button = /** @type {HTMLButtonElement} */ (figure.querySelector("button"));
   const near = new IntersectionObserver(async (seen) => {
     if (!seen.some((s) => s.isIntersecting)) return;
     near.disconnect();
@@ -42,7 +43,7 @@ export function film(figure, load) {
     const go = () => { if (!frame) (last = performance.now()), next(); };
     new ResizeObserver(() => {
       const wide = Math.round(canvas.clientWidth * devicePixelRatio);
-      if (wide && wide !== canvas.width) (canvas.width = wide), (canvas.height = Math.round(wide * 1.25)), show();
+      if (wide && wide !== canvas.width) (canvas.width = wide), (canvas.height = Math.round(wide * tall)), show();
     }).observe(canvas);
     new IntersectionObserver((seen) => {
       const at = /** @type {IntersectionObserverEntry} */ (seen.at(-1));

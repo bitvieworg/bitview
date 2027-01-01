@@ -61,6 +61,8 @@
 //   <bitview-picture src="still.webp" film="film.js" alt="…"></bitview-picture>   the film itself where it is code: that file of the post's
 //                                                 folder draws it (/blog/film.js plays it); it may name pictures and code of that folder
 //                                                 ("sand.webp", "./plan.js"). Its still stands there until it does, and stays where it can't
+//   <bitview-picture src="1.webp" touch="years" alt="…"></bitview-picture>   a picture that answers a finger: pictures.js of the
+//                                                 post's folder draws it by that name (/blog/touch.js), over its still
 //   <bitview-apps names="soon miners"></bitview-apps>   the last of its part: a few of Home's apps, each its picture, name and
 //                                                 question, a way in
 //   <p class="go"><a href="…">…</a></p>           the way in to what a part tells of; <ul class="key"> of links, each with its
@@ -119,7 +121,7 @@ const isDay = (date) => DAY_ID.test(date ?? "") && new Date(`${date}T00:00:00Z`)
 /** The attributes a <bitview-chart> takes (the lead's also `note`). */
 const CHART = ["series", "from", "format", "label", "names"];
 /** The attributes a <bitview-picture> takes. */
-const PICTURE = ["src", "film", "alt"];
+const PICTURE = ["src", "film", "touch", "alt"];
 /** A line's name, at most this many characters: it fits beside its line on the narrowest plot (362px, a 382px phone's). */
 const NAME = 28;
 /** The longest a post's X text (its title, a blank line, its summary) runs: before X folds it behind "Show more" (its link after it). */
@@ -244,20 +246,29 @@ async function checkPictures(blocks, slug, wrong) {
   for (const [i, b] of blocks.entries()) {
     if (b.tag === "bitview-apps" && (b.attributeList.map(([name]) => name).join() !== "names" || b.inner.trim() || (blocks[i + 1] && !["h2", "bitview-picture"].includes(blocks[i + 1].tag)))) wrong('<bitview-apps names="soon miners"></bitview-apps> is written so, the last of its part');
     if (b.tag !== "bitview-picture") continue;
-    const { src = "", film, alt } = b.attrs, picture = (/** @type {string} */ what) => wrong(`the picture ${src || "without a src"}: ${what}`);
+    const { src = "", film, touch, alt } = b.attrs, picture = (/** @type {string} */ what) => wrong(`the picture ${src || "without a src"}: ${what}`);
     if (b.attributeList.some(([name]) => !PICTURE.includes(name)) || b.inner.trim()) picture(`a picture takes ${PICTURE.join(", ")}, and nothing inside it`);
     if (!alt?.trim()) picture(`it needs an alt="…", what it shows for who can't see it`);
     if (blocks[i + 1]?.tag !== "h2") picture("it stands right before the <h2> of the part it opens");
-    if (film !== undefined) {
-      if (film !== "film.js" || !existsSync(join(BLOG, slug, film))) picture(`film="film.js" is website/blog/${slug}/film.js`);
-      else for (const name of named(slug)) if (!existsSync(join(BLOG, slug, name))) picture(`its film names ${name}, which isn't in website/blog/${slug}/`);
+    if (film !== undefined && touch !== undefined) picture("it is a film or it answers a finger, not both");
+    for (const [name, code] of [["film", film], ["touch", touch && "pictures.js"]]) {
+      if (code === undefined) continue;
+      if (code !== (name === "film" ? "film.js" : "pictures.js") || !existsSync(join(BLOG, slug, code))) picture(`its ${name}="…" is drawn by website/blog/${slug}/${name === "film" ? "film.js" : "pictures.js"}`);
+      else {
+        for (const file of named(slug, code)) if (!existsSync(join(BLOG, slug, file))) picture(`${code} names ${file}, which isn't in website/blog/${slug}/`);
+        if (name === "touch" && !(await import(join(BLOG, slug, code))).pictures[touch]) picture(`touch="${touch}" is none of ${code}'s pictures`);
+      }
     }
     if (!/^[a-z0-9-]+\.webp$/.test(src) || !existsSync(join(BLOG, slug, src))) picture(`no file website/blog/${slug}/${src || "NAME.webp"}`);
     if (existsSync(join(BLOG, slug, src))) sizes.set(b, await new Bun.Image(readFileSync(join(BLOG, slug, src))).metadata());
   }
 }
-/** The pictures and code of its folder that a post's film draws with, as its code names them. @param {string} slug @returns {string[]} */
-const named = (slug) => readFileSync(join(BLOG, slug, "film.js"), "utf8").match(/(?<=")[a-z0-9-]+\.webp(?=")|(?<="\.\/)[a-z0-9-]+\.js(?=")/g) ?? [];
+/** The pictures and code of its folder that a post's film, or its touchable pictures, draw with: what that file names, and what those name. @param {string} slug @param {string} file @returns {Set<string>} */
+const named = (slug, file, found = /** @type {Set<string>} */ (new Set())) => {
+  if (file.endsWith(".js") && existsSync(join(BLOG, slug, file)))
+    for (const name of readFileSync(join(BLOG, slug, file), "utf8").match(/(?<=")[a-z0-9-]+\.webp(?=")|(?<="\.\/)[a-z0-9-]+\.js(?=")/g) ?? []) if (!found.has(name)) named(slug, name, found.add(name));
+  return found;
+};
 /** Each picture's width and height. @type {Map<ElementRead, { width: number, height: number }>} */
 const sizes = new Map();
 
@@ -447,9 +458,9 @@ const posts = (await Promise.all(readdirSync(POSTS).filter((file) => file.endsWi
 const charted = /** @type {Charted} */ (posts.find((p) => p.lead));
 // (A post read wrong isn't checked or written: its pages would be written from what it doesn't say.)
 stopOnProblems();
-// (A post's folder holds its page, its panel if it opens on a chart, its pictures and those its film names, and, for its parts' addresses, the page info home.mjs writes and the
+// (A post's folder holds its page, its panel if it opens on a chart, its pictures and the code that draws them, and, for its parts' addresses, the page info home.mjs writes and the
 // moved.txt that sends on the ones it had: anything else is left behind.)
-const slugs = new Map(posts.map((p) => [p.slug, new Set(["index.html", "page-info.json.gz", "moved.txt", ...(p.lead ? ["panel.html"] : []), ...p.blocks.flatMap(({ tag, attrs }) => (tag !== "bitview-picture" ? [] : [attrs.src, ...(attrs.film ? [attrs.film, ...named(p.slug)] : [])]))])]));
+const slugs = new Map(posts.map((p) => [p.slug, new Set(["index.html", "page-info.json.gz", "moved.txt", ...(p.lead ? ["panel.html"] : []), ...p.blocks.flatMap(({ tag, attrs }) => (tag !== "bitview-picture" ? [] : [attrs.src, ...[attrs.film, attrs.touch && "pictures.js"].filter((code) => code !== undefined).flatMap((code) => [code, ...named(p.slug, code)])]))])]));
 for (const entry of readdirSync(BLOG, { withFileTypes: true }).filter((e) => e.isDirectory())) {
   if (!slugs.has(entry.name)) problems.push(`website/blog/${entry.name}/: no post blog/posts/${entry.name}.html (a post taken away? delete its folder)`);
   else for (const f of readdirSync(join(BLOG, entry.name)).filter((f) => !slugs.get(entry.name)?.has(f))) problems.push(`website/blog/${entry.name}/${f}: no page of its post's (delete it)`);
@@ -717,6 +728,7 @@ const picture = (p, b, opens = false, plays = true) => {
   const { width, height } = /** @type {{ width: number, height: number }} */ (sizes.get(b)), { src, alt } = b.attrs;
   const img = `<img src="/blog/${p.slug}/${src}" width="${width}" height="${height}" alt="${escape(alt)}" ${opens ? 'fetchpriority="high"' : 'loading="lazy"'} />`;
   if (b.attrs.film && plays) return `<figure class="picture film">${img}<button type="button" hidden></button></figure>`;
+  if (b.attrs.touch && plays) return `<figure class="picture" data-touch="${b.attrs.touch}">${img}</figure>`;
   return `<figure class="picture">${p.x && b === p.blocks.find(({ tag }) => tag === "bitview-picture") ? `<a href="${onX(p.x)}" aria-label="Watch the film on X: ${escape(alt)}">${img}</a>` : img}</figure>`;
 };
 /** Home's apps by their pages, each with its name and question: the list home.mjs writes on the missing page. */
@@ -742,11 +754,16 @@ const drawnBy = (p, as, draw) => `const root = document.documentElement;
         await (await import("/assets/home/share.js")).share("${as}", ${JSON.stringify(p.card ? { figure: p.card.figure, line: p.card.line, day: p.published, row: p.card.row } : { title: p.title, line: p.words, picture: `/blog/${p.slug}/${p.cover.attrs.src}` }).replaceAll("<", "\\u003c")});
         delete root.dataset.drawing;
       } else ${draw}`;
-/** Draws a post, its film beside the rest where it has one, neither waiting for the other. @param {Post} p @param {string} draw */
-const filmed = (p, draw) => p.blocks.some((b) => b.attrs.film) ? `{
-        import("/blog/film.js").then(({ film }) => film(document.querySelector(".film"), () => import("/blog/${p.slug}/film.js")));
-        ${draw}
+/** Draws a post, its film and the pictures that answer a finger beside the rest where it has them, none waiting for the other. @param {Post} p @param {string} draw */
+const filmed = (p, draw) => {
+  const has = (/** @type {string} */ name) => p.blocks.some((b) => b.attrs[name]), also = [
+    has("film") && `import("/blog/film.js").then(({ film }) => film(document.querySelector(".film"), () => import("/blog/${p.slug}/film.js")));`,
+    has("touch") && `import("/blog/touch.js").then(({ touch }) => document.querySelectorAll("[data-touch]").forEach((figure) => touch(figure, () => import("/blog/${p.slug}/pictures.js"))));`,
+  ].filter(Boolean);
+  return also.length ? `{
+        ${[...also, draw].join("\n        ")}
       }` : draw;
+};
 /** What a post's card shows, for who can't see it. @param {Post} p */
 const altOf = (p) => !p.card ? `${p.title}. ${p.words} Beside it: ${p.cover.attrs.alt}` : `${p.card.figure} ${p.card.line}. Beside it ${p.card.row.pencils.length} pencils, each as tall as that number on the day written on it, from ${p.card.row.days[0]} to ${p.card.row.days.at(-1)}, the red one as tall as this`;
 /** A post's share card: its folder's, made by the share-card pipeline (home.mjs --pictures, bitviewd on demand). @param {Post} p */
