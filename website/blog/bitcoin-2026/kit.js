@@ -8,12 +8,10 @@ import faces from "./glyphs.js";
 /** @typedef {{ o: string, p: number[][], a: number[] }} Glyph */
 
 export const W = 1080, TAU = Math.PI * 2;
-export const INK = "#0a0a0a", WHITE = "#ffffff", DARK = "#12103a", ORANGE = "#ff5b00", LIME = "#b8f04a", SKY = "#8be0ff", GREEN = "#0a7a4e", LEAF = "#0fa468", PINK = "#ff7ab8", YELLOW = "#ffd400", RED = "#ff3b2f", LILAC = "#c4b0ff", VIOLET = "#7a2cff";
-/** A colour a month. */
-export const MONTHS = [PINK, YELLOW, GREEN, LILAC, RED, SKY, "#1c2bd9", "#ffb08a", INK, LIME, VIOLET, ORANGE];
+export const INK = "#0a0a0a", WHITE = "#ffffff", DARK = "#12103a", ORANGE = "#ff5b00", LIME = "#b8f04a", SKY = "#8be0ff", GREEN = "#0a7a4e", LEAF = "#0fa468", RED = "#ff3b2f", LILAC = "#c4b0ff";
 
 export const clamp = (/** @type {number} */ v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (/** @type {number} */ a, /** @type {number} */ b, /** @type {number} */ p) => a + (b - a) * p;
-export const part = (/** @type {number} */ t, /** @type {number} */ a, /** @type {number} */ b) => clamp((t - a) / (b - a)), smooth = (/** @type {number} */ p) => p * p * p * (p * (6 * p - 15) + 10), out = (/** @type {number} */ p) => 1 - (1 - p) ** 4;
+export const part = (/** @type {number} */ t, /** @type {number} */ a, /** @type {number} */ b) => clamp((t - a) / (b - a)), out = (/** @type {number} */ p) => 1 - (1 - p) ** 4;
 /** From 0 to 1, past it and back, as something let go: t seconds since. */
 export const spring = (/** @type {number} */ t, f = 2.2, z = 5) => (t <= 0 ? 0 : 1 - Math.exp(-z * t) * Math.cos(TAU * f * t));
 /** A number from 0 to 1 that is always the same for the same n. */
@@ -107,10 +105,6 @@ export const heap = (n, per, r, floor) => {
     for (let i = Math.min(per - odd, n - at.length), k = 0; k < i; k++) at.push([x + k * r * 2.04, floor - r - row * r * 1.77, r, k, row]);
   }
   return at;
-};
-/** An eye, open from 0 to 1, its pupil `look` off its middle. @param {C} c @param {number} x @param {number} y @param {number} size @param {number} open @param {[number, number]} look */
-export const eye = (c, x, y, size, open, look) => {
-  for (const [r, color, dx, dy] of /** @type {[number, string, number, number][]} */ ([[size, WHITE, 0, 0], [size * 0.4, INK, ...look]])) (c.fillStyle = color), c.beginPath(), c.ellipse(x + dx, y + dy * open, r, r * open, 0, 0, TAU), c.fill();
 };
 /** Bitview's sign, w wide, its middle at x, y. @param {C} c @param {number} x @param {number} y @param {number} w @param {string} color */
 export const mark = (c, x, y, w, color) => {
