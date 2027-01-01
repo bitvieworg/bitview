@@ -197,6 +197,7 @@ export const USERS = [
   { name: "zcrypto-kraken", url: "https://github.com/zhaow-de/zcrypto-kraken" },
   { name: "SHRINCS+ research", url: "https://github.com/FF-GardenFn/shrincs-plus-research" },
   { name: "Four-day migration, rechecked", url: "https://gist.github.com/anlan666/711de4b0dc6e3a93bcb83ff3dc5cd5c3" },
+  { name: "Hashcover P-521 test", url: "https://gist.github.com/pythonyx135793/86eb2778e80300fd06552a9d4a4a5684" },
   { name: "Maftia Quant", url: "https://github.com/lutfi-zain/quant.maftia.tech" },
   { name: "AdaptiveSats", url: "https://shrutisasi.github.io/AdaptiveSats/" },
   { name: "BTC Pro", url: "https://btc-pro-mocha.vercel.app/" },
