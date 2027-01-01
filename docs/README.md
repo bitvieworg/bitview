@@ -99,11 +99,11 @@ Used by <a href="https://www.checkonchain.com/"><picture><source media="(prefers
 <a href="https://newhedge.io/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/newhedge-dark.svg" /><img src="../website/assets/used-by/newhedge.svg" width="137" height="19" align="absmiddle" alt="Newhedge" /></picture></a>&emsp;
 <a href="https://axeladlerjr.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/axeladlerjr-dark.svg" /><img src="../website/assets/used-by/axeladlerjr.svg" width="153" height="20" align="absmiddle" alt="Axel Adler Jr" /></picture></a>&emsp;
 <a href="https://onchainmind.io/"><img src="../website/assets/used-by/onchainmind.png" width="20" height="26" align="absmiddle" alt="" /> On-Chain Mind</a>&emsp;
-<a href="https://timechainindex.com/">Timechain Index</a>&emsp;
+<a href="https://bitview.timechainindex.com/">Timechain Index</a>&emsp;
 <a href="https://secretsatoshis.com/">Secret Satoshis</a>&emsp;
+<a href="https://btc-analysis.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/btcanalysis-dark.png" /><img src="../website/assets/used-by/btcanalysis.png" width="29" height="29" align="absmiddle" alt="" /></picture> BTC-Analysis.com</a>&emsp;
 <a href="https://www.bitcoinaddict.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/bitcoinaddict-dark.png" /><img src="../website/assets/used-by/bitcoinaddict.png" width="113" height="30" align="absmiddle" alt="Bitcoin Addict Thailand" /></picture></a>&emsp;
-<a href="https://blockunity.io/"><picture><source media="(prefers-color-scheme: dark)" srcset="used-by/blockunity-dark.png" /><img src="../website/assets/used-by/blockunity.png" width="150" height="13" align="absmiddle" alt="Blockunity" /></picture></a>&emsp;
-<a href="https://bitview.space/sponsors/who-builds-on-it/">and 65 more →</a>
+<a href="https://bitview.space/sponsors/who-builds-on-it/">and 69 more →</a>
 <!-- /used by -->
 
 <!-- sponsors -->

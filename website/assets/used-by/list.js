@@ -107,6 +107,14 @@
 //                    disc flat in its rim's colour with the glint cut out, so the wall's one colour keeps it
 //   estrategiabitcoin  https://estrategiabitcoin.com.br/assets/marca/logo.png (its header's), set to 56 px tall: dark is
 //                    it as published, light its yellow and its white ₿ cut out, so the wall's shape keeps the flag
+//   btcanalysis     https://btc-analysis.com/images/logo.png (its dashboard's watermark; its header shows the 64 px copy;
+//                    fetched 2026-12-31), a drawing on a navy tile, no text in it: the tile and the faint candles behind
+//                    cut out, set to 56 px tall, its metadata left behind; dark is it as published, light its white
+//                    parts made the tile's navy
+//   marketslive     no wordmark file (its header sets the name as text): https://marketslive.eu/favicon.svg (fetched
+//                    2026-12-31, as the next), its line and dot without the dark tile; their green and red read on both
+//   bitcointerminal  its header's mark, https://bitcoin-terminal.com/assets/assets/brand/mark.36f91aa366b0bae3f50e97e2101375c6.png,
+//                    set to 56 px tall: dark is it as published, light its white ₿ cut out, so the wall's shape keeps it
 //
 // No logo here: none fetched, or none that reads at this size. The wall sets those names in a line of their own, under the
 // logos.
@@ -135,8 +143,9 @@ export const USERS = [
   { name: "Newhedge", url: "https://newhedge.io/", logo: "newhedge.svg", dark: "newhedge-dark.svg", scale: 0.85 },
   { name: "Axel Adler Jr", url: "https://axeladlerjr.com/", logo: "axeladlerjr.svg", dark: "axeladlerjr-dark.svg", scale: 0.9 },
   { name: "On-Chain Mind", url: "https://onchainmind.io/", logo: "onchainmind.png", mark: true, scale: 1.2 },
-  { name: "Timechain Index", url: "https://timechainindex.com/" },
+  { name: "Timechain Index", url: "https://bitview.timechainindex.com/" },
   { name: "Secret Satoshis", url: "https://secretsatoshis.com/" },
+  { name: "BTC-Analysis.com", url: "https://btc-analysis.com/", logo: "btcanalysis.png", dark: "btcanalysis-dark.png", mark: true, scale: 1.3 },
   { name: "Bitcoin Addict Thailand", url: "https://www.bitcoinaddict.com/", logo: "bitcoinaddict.png", dark: "bitcoinaddict-dark.png", scale: 1.35 },
   { name: "Blockunity", url: "https://blockunity.io/", logo: "blockunity.png", dark: "blockunity-dark.png", scale: 0.6 },
   { name: "QFI Labs", url: "https://qfilabs.substack.com/", logo: "qfilabs.png", mark: true },
@@ -180,6 +189,9 @@ export const USERS = [
   { name: "Perly Charts", url: "https://charts.perly.io/", logo: "perly.svg", dark: "perly-dark.svg", mark: true },
   { name: "trendonset", url: "https://trendonset.net/en/", logo: "trendonset.svg", dark: "trendonset-dark.svg", mark: true },
   { name: "Estratégia Bitcoin", url: "https://estrategiabitcoin.com.br/", logo: "estrategiabitcoin.png", dark: "estrategiabitcoin-dark.png", mark: true },
+  { name: "marketslive.eu", url: "https://marketslive.eu/en/bitcoin-alert/", logo: "marketslive.svg", mark: true, scale: 0.9 },
+  { name: "Bitcoin Terminal", url: "https://bitcoin-terminal.com/", logo: "bitcointerminal.png", dark: "bitcointerminal-dark.png", mark: true, scale: 1.1 },
+  { name: "The HODL Report", url: "https://pathtobitcoin.xyz/the-hodl-report/" },
   { name: "The Daily Ledger", url: "https://unclejim7.github.io/The-Daily-Ledger/" },
   { name: "market-lab", url: "https://nilsonjacobcosta.github.io/market-lab/monitor/terminal-bitcoin/" },
   { name: "Radar Bitcoin", url: "https://t.me/radar_bitcoin_br" },

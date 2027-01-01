@@ -39,7 +39,7 @@ export function ruleOf(price, first, last, all) {
   // plans start once every one has begun. From then each is whole: a day missing would change the rule's answer.
   const since = Math.max(first, ...all.map((series) => series.start + series.data.findIndex((v) => v !== null)));
   for (const series of all) {
-    if (series.start + series.data.length - 1 < last || series.data.slice(since - series.start).some((v) => v === null)) throw new Error("its series have days missing");
+    if (series.start + series.data.length - 1 < last || series.data.slice(since - series.start).some((v) => v === null)) throw new Error("Some of its days are missing.");
   }
   const level = (/** @type {number} */ k, /** @type {number} */ d) => /** @type {number} */ (all[k].data[d - all[k].start]);
   const MEAN = FLOORS.length, MEDIAN = MEAN + 1, n = last + 1;

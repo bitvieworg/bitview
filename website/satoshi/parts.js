@@ -61,8 +61,8 @@ export function parts(box, { list, at, sure, last, unmoved }, today) {
 
     part(`The very first can never be spent`,
       said(`Bitcoin began with block 0, on ${day(blocks[0].time)}. The program never let anybody spend its 50 bitcoin.`),
-      picture("zero", 804, "A block of dark stone, hundreds of silver coins around it on the floor", [["one coin: 100 payments", 5, 93]]),
-      said(`People still send bitcoin to its address: more than 84,000 payments so far, nearly 58 bitcoin together. Whoever has the key to it could spend what they sent. So far, nobody has.`)),
+      picture("zero", 804, "A block of dark stone, hundreds of silver coins around it on the floor", [["one coin: about 80 payments", 5, 93]]),
+      said(`People still send bitcoin to its address: more than 68,000 payments so far, nearly 58 bitcoin together. Whoever has the key to it could spend what they sent. So far, nobody has.`)),
 
     `<section class="end">
       <picture>${room("first", "dark")}${room("first", "light")}<img src="./film/tall-dark-first.webp" alt="The desk and the block from the beginning. The computer’s screen is on." loading="lazy" /></picture>
