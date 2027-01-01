@@ -2,7 +2,7 @@
 // The film's sound, worked out from its own times and numbers. Two beats a second, and what is heard is what is seen: a note a
 // year, silence for what lies still, a bounce for what moves, December's requests one by one.
 import { TAU, chance } from "./kit.js";
-import { AT, END, RATE, TURN } from "./film.js";
+import { AT, END, FALL, RATE, TURN } from "./film.js";
 import { transactions } from "./numbers.js";
 
 /** @param {number} rate @returns {Float32Array<ArrayBuffer>[]} left and right */
@@ -46,11 +46,11 @@ export function sound(rate) {
   hit(AT.cheap, F), groove(AT.cheap + 0.5, fall - 0.1, [29], false);
   add(fall, 0.35, 0.25, 0, (t) => Math.sin(TAU * (700 * t - 800 * t * t)) * Math.exp(-t * 4)), pluck(fall + 0.4, 88, 0.3, 0.2, 6), pluck(fall + 0.5, 93, 0.3, 0.2, 4), groove(fall + 0.5, AT.asked - 0.4, [36, 31]);
   // (January: three requests, each as it lands and bounces, and nothing else.)
-  for (let i = 0; i < 3; i++) for (const [down, g] of [[0.87, 0.3], [1.66, 0.13], [2.05, 0.05]]) { const at = 0.1 + i / RATE.january + down; if (at < 5.4) pluck(AT.asked + at, 76 + [0, 3, 7][i], g, [0.5, -0.5, 0.1][i], 5); }
+  for (let i = 0; i < 3; i++) for (const [down, g] of [[0.87, 0.3], [1.66, 0.13], [2.05, 0.05]]) { const at = 0.1 + i / RATE.january + down; if (at < 5.4) pluck(AT.asked + at, 76 + [0, 3, 7][i], g, [-0.1, 0.5, -0.5][i], 5); }
   // (The year, louder month by month; then December's requests, as many as there are.)
   for (let m = 0; m < 11; m++) pluck(AT.rain + 1.05 * (m / 11) ** 0.8, [57, 60, 62, 64, 67, 69, 72, 74, 76, 79, 81][m], 0.05 + m * 0.025, m / 6 - 0.9, 9);
   hit(AT.rain + 1.1, Am), kick(AT.rain + 1.1, 0.6), groove(AT.rain + 1.5, AT.robots, [33, 29]);
-  for (let k = 0, at; (at = AT.rain + TURN.rain + 1.15 + k / RATE.december) <= AT.robots - 0.1; k++) { const n = [69, 72, 74, 76, 79, 81, 84, 88][Math.floor(chance(k) * 8)]; add(at, 0.05, 0.075, chance(k + 5) * 1.6 - 0.8, (t) => Math.sin(TAU * hz(n + 12) * t) * Math.exp(-t * 90)); }
+  for (let k = 0, at; (at = AT.rain + TURN.rain + k / RATE.december + FALL.december) <= AT.robots - 0.1; k++) { const n = [69, 72, 74, 76, 79, 81, 84, 88][Math.floor(chance(k) * 8)]; add(at, 0.05, 0.075, chance(k + 5) * 1.6 - 0.8, (t) => Math.sin(TAU * hz(n + 12) * t) * Math.exp(-t * 90)); }
   // (Robots say hello.)
   kick(AT.robots, 1), [57, 57, 64, 57].forEach((n, i) => beep(AT.robots + 0.5 + i * 0.25, n)), groove(AT.robots + 0.5, AT.card, [33, 33, 36], false);
   [76, 72, 79, 84, 79].forEach((n, i) => beep(AT.robots + 2 + i * 0.125, n)), [84, 88].forEach((n, i) => beep(AT.robots + 3 + i * 0.125, n));
