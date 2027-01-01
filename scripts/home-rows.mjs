@@ -5,12 +5,12 @@ import { FLAG } from "../website/assets/home/flag.js";
 
 /** @typedef {[left: number, top: number, right: number, bottom: number]} Box parts of a picture's width and height */
 /** @typedef {"tall" | "square" | "broad" | "wide"} Shape */
-/** @typedef {{ came: string, made: string, see: Partial<Record<Shape, Box>>, ink?: "day" | "pale" | "mud", views?: string[], only?: Shape, lies?: boolean, news?: { see?: Partial<Record<Shape, Box>>, least?: number, over?: "name" | "figure" | "words" | "nothing" } }} Poster
+/** @typedef {{ came: string, made: string, see: Partial<Record<Shape, Box>>, ink?: "day" | "pale" | "mud", views?: string[], only?: Shape, room?: string[], lies?: boolean, news?: { see?: Partial<Record<Shape, Box>>, least?: number, over?: "name" | "figure" | "words" | "nothing" } }} Poster
  * `came`: when its page first came, under whatever name or address (its first commit, to the minute, UTC): the ten that came last stand in "New on Bitview" by it. A new look changes nothing here, and home.mjs holds it against the history.
  * `made`: where its picture comes from: `page`, its page's own look, or else why it was made apart, in a short sentence. home.mjs fails on an app without it, but can't see that a page has changed since: only a picture its page's own code draws (scripts/pictures/) follows it.
  * `see`: what must be seen of its picture (of Soon's all of its sun: `shines`), for each shape it is drawn in (`posters/NAME-SHAPE.webp`, or `-dark` and `-light` of it; a drawing is an `.svg`). `ink`, the words on it: white, but `day` black by day,
  * `pale` always black, `mud` Bottoms' own. `views`: it has a picture for each of several answers (page.js's `called`), the first until one is known.
- * `only`: the one shape its card takes. `lies`: the page behind it begins with this very picture, and home.css says where it lies there (`.NAME-lies`).
+ * `only`: the one shape its card takes. `room`: its line has no figure on the first days of a year, and the card is laid out for this one, as the live one comes by itself. `lies`: the page behind it begins with this very picture, and home.css says where it lies there (`.NAME-lies`).
  * `news`: for its lying card in "New on Bitview". `see`: what must be seen there, where that is another picture (the wide one of the big place). `least`: how much of the card's width the picture must cover at least, where it stands on one colour, which goes on.
  * `over`: the highest of its words that the picture stands over, where the nearest fit isn't the best: `name` (and so all of them), `figure`, `words` under that, or `nothing`: it stands beside them all, down to the card's foot, and they keep to HALF. */
 
@@ -46,7 +46,7 @@ export const POSTERS = {
   distribution: { came: "2026-12-25T18:40Z", made: "by day its page's; by night to be remade from it", see: { tall: [0.05, 0.07, 1, 0.66], square: [0.05, 0.05, 1, 0.56], broad: [0.05, 0.07, 1, 0.6] }, ink: "day", news: { see: { tall: [0.03, 0.07, 0.55, 0.645] }, least: 0.4, over: "nothing" } },
   "gain-loss": { came: "2026-12-24T18:11Z", made: "a hill and a pit on the Moon, for what the coins moved in a day had gained and lost", see: { tall: [0.22, 0.01, 0.98, 0.72], broad: [0.29, 0.09, 0.83, 0.63] }, views: ["loss", "loss-far", "even", "gain", "gain-far"], news: { see: { broad: [0.45, 0.37, 0.84, 0.64] } } },
   // (The tray that fills its card best.)
-  vintages: { came: "2026-12-23T19:45Z", made: "page", see: { tall: [0.02, 0.05, 0.98, 0.7], square: [0.1, 0.07, 0.91, 0.76] }, ink: "day", only: "square" },
+  vintages: { room: ["0.1"], came: "2026-12-23T19:45Z", made: "page", see: { tall: [0.02, 0.05, 0.98, 0.7], square: [0.1, 0.07, 0.91, 0.76] }, ink: "day", only: "square" },
   studio: { came: "2026-10-02T19:42Z", made: "a mixing desk, for putting any two numbers together on one chart", see: { tall: [0, 0, 1, 0.5], broad: [0.02, 0.2, 1, 0.66] } },
   catalog: { came: "2026-09-24T08:47Z", made: REMAKE, see: { tall: [0.02, 0, 1, 0.68], broad: [0.44, 0.07, 0.98, 0.51] }, ink: "pale" },
   blog: { came: "2026-12-12T18:05Z", made: "a row of pencils of unlike heights, for a number as it was from day to day", see: { tall: [0.03, 0.1, 0.97, 0.57], broad: [0.51, 0.07, 0.975, 0.71] }, ink: "pale" },
