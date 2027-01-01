@@ -1,8 +1,8 @@
 // @ts-check
 // The film's sound, worked out from its own times and numbers. Two beats a second, and what is heard is what is seen: a note a
-// year, silence for what lies still, a bounce for what moves, December's requests one by one.
-import { TAU, chance } from "./kit.js";
-import { AT, END, FALL, RATE, TURN } from "./film.js";
+// year, silence for what lies still, a bounce for what moves, a fall for what gets less.
+import { TAU } from "./kit.js";
+import { AT, END, TURN } from "./film.js";
 import { transactions } from "./numbers.js";
 
 /** @param {number} rate @returns {Float32Array<ArrayBuffer>[]} left and right */
@@ -30,34 +30,25 @@ export function sound(rate) {
     }
   };
   const hit = (/** @type {number} */ at, /** @type {number[]} */ notes) => { kick(at, 1), chord(at, notes, 1.6, 0.1); };
-  const beep = (/** @type {number} */ at, /** @type {number} */ n) => add(at, 0.11, 0.07, 0, (t) => Math.sign(Math.sin(TAU * hz(n) * t)) * Math.min(1, t * 400, (0.11 - t) * 200));
   const Am = [57, 64, 69, 72], C = [60, 64, 67, 72], F = [53, 60, 65, 69], G = [55, 62, 67, 71], HOPS = [69, 76, 72, 81, 79, 76, 84, 72];
 
-  // (A note a year, as high as its transactions.)
+  /** Something gets less. */
+  const falls = (/** @type {number} */ at, from = 700) => add(at, 0.35, 0.25, 0, (t) => Math.sin(TAU * (from * t - from * 1.14 * t * t)) * Math.exp(-t * 4));
+  const [takes, goes, means] = TURN.busy.map((t) => AT.busy + t), moves = AT.still + TURN.still[0], [once, again, signs] = TURN.cheap.map((t) => AT.cheap + t);
+
+  // (A note a year, as high as its transactions; then the part with Runes goes, and the notes go down with the number.)
   transactions.forEach((v, i) => pluck(AT.busy + Math.max(0, i * 0.04 - 0.15), 57 + [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24][Math.round((10 * v) / Math.max(...transactions))], 0.2, i / 9 - 1, 8));
-  hit(AT.busy, C), hit(AT.busy + TURN.busy + 0.25, G), groove(AT.busy + 0.5, AT.still - 0.4, [36, 31]);
-  // (What lies still: one low note, then nothing. What moves: a bounce for each of the first ones, then all of it.)
-  kick(AT.still + 0.03, 1), add(AT.still + 0.1, 1.8, 0.3, 0, (t) => Math.sin(TAU * hz(33) * t) * Math.exp(-t * 2.2));
-  for (let i = 0; i < 16; i++) pluck(AT.still + TURN.still + 0.05 + i * 0.125, HOPS[i % 8], 0.08 + i * 0.004, (i % 5) / 2.5 - 0.8, 11);
-  hit(AT.rest, Am), groove(AT.rest + 0.5, AT.cheap, [33, 36, 29]);
-  for (let i = 0; i < (AT.cheap - AT.rest - 0.75) * 8; i++) pluck(AT.rest + i * 0.125, HOPS[i % 8], 0.11, (i % 5) / 2.5 - 0.8, 11);
-  // (Dear is heavy; cheap is the fall, and one small coin.)
-  const fall = AT.cheap + TURN.cheap;
-  hit(AT.cheap, F), groove(AT.cheap + 0.5, fall - 0.1, [29], false);
-  add(fall, 0.35, 0.25, 0, (t) => Math.sin(TAU * (700 * t - 800 * t * t)) * Math.exp(-t * 4)), pluck(fall + 0.4, 88, 0.3, 0.2, 6), pluck(fall + 0.5, 93, 0.3, 0.2, 4), groove(fall + 0.5, AT.asked - 0.4, [36, 31]);
-  // (January: its requests one by one, as each lands and bounces, and nothing else.)
-  kick(AT.asked, 0.6);
-  for (let i = 0; i < 3; i++) for (const [down, g] of [[0.87, 0.3], [1.66, 0.13], [2.05, 0.05]]) { const at = 0.1 + i / RATE.january + down; if (at < AT.rain - AT.asked - 0.1) pluck(AT.asked + at, 76 + [0, 3, 7][i], g, [-0.1, 0.5, -0.5][i], 5); }
-  // (The year, louder month by month; then December's requests, as many as there are.)
-  for (let m = 0; m < 11; m++) pluck(AT.rain + 1.05 * (m / 11) ** 0.8, [57, 60, 62, 64, 67, 69, 72, 74, 76, 79, 81][m], 0.05 + m * 0.025, m / 6 - 0.9, 9);
-  hit(AT.rain + 1.1, Am), kick(AT.rain + 1.1, 0.6), groove(AT.rain + 1.5, AT.robots, [33, 29]);
-  for (let k = 0, at; (at = AT.rain + TURN.rain + k / RATE.december + FALL.december) <= AT.robots - 0.1; k++) { const n = [69, 72, 74, 76, 79, 81, 84, 88][Math.floor(chance(k) * 8)]; add(at, 0.05, 0.075, chance(k + 5) * 1.6 - 0.8, (t) => Math.sin(TAU * hz(n + 12) * t) * Math.exp(-t * 90)); }
-  // (Robots say hello.)
-  kick(AT.robots, 1), [57, 57, 64, 57].forEach((n, i) => beep(AT.robots + 0.5 + i * 0.25, n)), groove(AT.robots + 0.5, AT.card, [33, 33, 36], false);
-  [76, 72, 79, 84, 79].forEach((n, i) => beep(AT.robots + 2 + i * 0.125, n)), [84, 88].forEach((n, i) => beep(AT.robots + 3 + i * 0.125, n));
-  // (The card: a note a field, and the last chord.)
-  kick(AT.card - 0.06, 1), [60, 64, 67, 72, 76].forEach((n, i) => { pluck(AT.card + 0.5 + i * 0.25, n + 12, 0.26, i / 2.5 - 0.8, 4), kick(AT.card + 0.5 + i * 0.25, 0.35); });
-  hit(AT.card + 2, [48, 60, 67, 76]), chord(AT.card + 2, [72, 79, 84], 3, 0.05), groove(AT.card + 2.5, END - 1, [36, 31], false), hit(END - 1, C);
+  hit(AT.busy, C), hit(takes + 0.25, G), groove(AT.busy + 0.5, goes - 0.4, [36, 31]);
+  falls(goes), hit(goes + 0.03, Am), groove(goes + 0.5, AT.still - 0.4, [33, 29], false), [76, 72, 69, 64].forEach((n, i) => pluck(goes + 0.25 + i * 0.125, n, 0.16, 0.4 - i * 0.25, 6)), [57, 64].forEach((n, i) => pluck(means + i * 0.25, n, 0.26, 0, 4));
+  // (What lies still: one low note. What moves: a bounce for each of the first ones, then all of it.)
+  kick(AT.still + 0.03, 1), add(AT.still + 0.1, 0.8, 0.3, 0, (t) => Math.sin(TAU * hz(33) * t) * Math.exp(-t * 2.2)), groove(moves + 1, AT.cheap - 0.4, [33, 36]);
+  for (let i = 0, at; (at = moves + 0.05 + i * 0.125) < AT.cheap - 0.2; i++) pluck(at, HOPS[i % 8], 0.09 + Math.min(i, 8) * 0.005, (i % 5) / 2.5 - 0.8, 11);
+  // (Dear is heavy. Two falls, the second one lower, and a small coin for what's left, the last one the lightest.)
+  hit(AT.cheap, F), groove(AT.cheap + 0.5, once - 0.1, [29], false);
+  falls(once), [84, 88].forEach((n, i) => pluck(once + 0.35 + i * 0.1, n, 0.24, 0.2, 5)), groove(once + 0.5, again - 0.1, [31], false);
+  falls(again, 560), [88, 93].forEach((n, i) => pluck(again + 0.35 + i * 0.1, n, 0.3, 0.2, 4)), groove(again + 0.5, signs - 0.1, [36, 31]);
+  // (The sign, and the last chord, which ends with the picture.)
+  hit(signs, [48, 60, 67, 76]), chord(signs, [72, 79, 84], 1.5, 0.05), hit(END - 1, C);
 
   let top = 0;
   for (const side of [left, right]) for (let i = 0; i < side.length; i++) (side[i] = Math.tanh(1.9 * side[i])), (top = Math.max(top, Math.abs(side[i])));

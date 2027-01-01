@@ -6,5 +6,3 @@ export const transactions = [32709,185305,1901765,8453050,19643241,25263720,4567
 export const fee = [0,0,0,0.0044,0.0528,0.0582,0.0276,0.0875,1.4085,0.213,0.3445,0.8623,2.5132,0.5262,1.1203,2.0251,0.5215,0.2824];
 /** Of every 100 bitcoin at the end of 2026, how many hadn't moved for that long. @type {Record<string, number>} */
 export const unmovedFor = {"4m":72.96,"6m":70.07,"1y":62.99,"2y":45.49,"3y":38.7,"4y":35.51,"5y":31.46,"6y":27.94,"7y":25.7,"8y":23.55,"10y":17.82,"12y":15.6,"15y":10.98};
-/** Requests Bitview answered, January to December 2026, and the part of the last 30 days' that came from robots: whatever asked without the name of an operating system. */
-export const questions = [1729556,4997736,7942648,9528662,49908155,36949596,35615824,56340735,68394397,71313191,66565437,362533685], robots = 0.839;
