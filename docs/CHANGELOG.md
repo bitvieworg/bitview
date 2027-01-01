@@ -83,6 +83,7 @@ All notable changes to Bitview will be documented in this file.
   says plainly that they are live and that an underlined number shows on its chart.
 - On the blog: Bitcoin's 2026 in fireworks, a firework for each day and a spark for every 1,000 bitcoin sent, drawn on the
   page from the live numbers. A post can open on its film, and a film can have a sound, off until its button is pressed.
+- On the blog: bitcoin's mood on every day of 2026, as marbles that fall into nine glasses, drawn on the page as it plays.
 - The blog tells of Bitview's year: "Bitview in 2026", in eight pictures, with six of the apps' questions to open.
 - Hold a finger or the mouse on any of the blog's charts, and each line says its value on that day.
 - Studio has two more intervals: Epoch (2,016 blocks, from one difficulty change to the next), between 1W and 1M, and
