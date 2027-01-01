@@ -45,8 +45,9 @@ export function sound(rate) {
   const fall = AT.cheap + TURN.cheap;
   hit(AT.cheap, F), groove(AT.cheap + 0.5, fall - 0.1, [29], false);
   add(fall, 0.35, 0.25, 0, (t) => Math.sin(TAU * (700 * t - 800 * t * t)) * Math.exp(-t * 4)), pluck(fall + 0.4, 88, 0.3, 0.2, 6), pluck(fall + 0.5, 93, 0.3, 0.2, 4), groove(fall + 0.5, AT.asked - 0.4, [36, 31]);
-  // (January: three requests, each as it lands and bounces, and nothing else.)
-  for (let i = 0; i < 3; i++) for (const [down, g] of [[0.87, 0.3], [1.66, 0.13], [2.05, 0.05]]) { const at = 0.1 + i / RATE.january + down; if (at < 5.4) pluck(AT.asked + at, 76 + [0, 3, 7][i], g, [-0.1, 0.5, -0.5][i], 5); }
+  // (January: its requests one by one, as each lands and bounces, and nothing else.)
+  kick(AT.asked, 0.6);
+  for (let i = 0; i < 3; i++) for (const [down, g] of [[0.87, 0.3], [1.66, 0.13], [2.05, 0.05]]) { const at = 0.1 + i / RATE.january + down; if (at < AT.rain - AT.asked - 0.1) pluck(AT.asked + at, 76 + [0, 3, 7][i], g, [-0.1, 0.5, -0.5][i], 5); }
   // (The year, louder month by month; then December's requests, as many as there are.)
   for (let m = 0; m < 11; m++) pluck(AT.rain + 1.05 * (m / 11) ** 0.8, [57, 60, 62, 64, 67, 69, 72, 74, 76, 79, 81][m], 0.05 + m * 0.025, m / 6 - 0.9, 9);
   hit(AT.rain + 1.1, Am), kick(AT.rain + 1.1, 0.6), groove(AT.rain + 1.5, AT.robots, [33, 29]);

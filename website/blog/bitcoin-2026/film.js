@@ -9,19 +9,19 @@ const H = 1440, M = 54, IN = W - 2 * M;
 /** X lays the time left over the lower left corner: no word in the last of it. */
 const FOOT = 132;
 /** How long each screen stands: its words at a slow reader's pace, and a second to look. */
-const LONG = { busy: 5.5, still: 4.5, rest: 3.5, cheap: 6, asked: 5.5, rain: 5, robots: 5, card: 5.5 };
+const LONG = { busy: 5.5, still: 4.5, rest: 3.5, cheap: 6, asked: 3.5, rain: 5, robots: 5, card: 5.5 };
 /** @typedef {keyof typeof LONG} Screen */
 const NAMES = /** @type {Screen[]} */ (Object.keys(LONG));
 /** When each begins, and, inside a screen, when it turns. */
 export const AT = /** @type {Record<Screen, number>} */ (Object.fromEntries(NAMES.map((k, i) => [k, NAMES.slice(0, i).reduce((a, n) => a + LONG[n], 0)]))), TURN = { busy: 1.75, still: 2.5, cheap: 3.5, rain: 1.3, robots: 0.45 };
 export const END = NAMES.reduce((a, k) => a + LONG[k], 0);
-/** Requests in an average second of January and of December. (December's to a tenth: its balls then fall just as in the film on X.) */
-export const RATE = { january: questions[0] / 31 / 86400, december: +(questions[11] / 31 / 86400).toFixed(1) };
-/** A request's radius; where January's words end; how high December's stand. */
-const SEEN = 17.5, JANUARY = 1080, WORDS = 720;
+/** Requests in an average second of January and of December. (Rounded as for the film on X: the balls then fall just as there.) */
+export const RATE = { january: +(questions[0] / 31 / 86400).toFixed(2), december: +(questions[11] / 31 / 86400).toFixed(1) };
+/** A request's radius, and January's, seen from close by until the year is drawn in; where January's words end; how high December's stand. */
+const SEEN = 17.5, BALL = 70, JANUARY = 800, WORDS = 720;
 /** A request starts right under the words, never behind them, pushed down at 950 pixels a second, and falls 3,800 faster each second: when it lands, h pixels lower. @param {number} h */
 const lands = (h) => (Math.sqrt(950 ** 2 + 7600 * h) - 950) / 3800;
-export const FALL = { january: lands(H - JANUARY - 18 - 2 * SEEN), december: lands(H - M - WORDS - 18 - 2 * SEEN) };
+export const FALL = { january: lands(H - JANUARY - 18 - 2 * BALL), december: lands(H - M - WORDS - 18 - 2 * SEEN) };
 
 const last = /** @type {number} */ (transactions.at(-1)), plain = 1 - /** @type {number} */ (runes.at(-1)) / last, still = Math.round(unmovedFor["1y"]), cents = `${Math.round(/** @type {number} */ (fee.at(-1)) * 100)}`, dear = Math.round(/** @type {number} */ (fee.at(-3))), machines = Math.round(robots * 100);
 const M0 = (/** @type {number} */ v) => `${Math.round(v / 1e6)} MILLION`;
@@ -61,7 +61,7 @@ function rain() {
 }
 /** How high above the floor one of January's is, u seconds after it started. @param {number} u */
 function bounce(u) {
-  if (u < FALL.january) return H - JANUARY - 18 - 2 * SEEN - 950 * u - 1900 * u * u;
+  if (u < FALL.january) return H - JANUARY - 18 - 2 * BALL - 950 * u - 1900 * u * u;
   u -= FALL.january;
   for (let h = 290; h > 2; h *= 0.25) {
     const air = 2 * Math.sqrt((2 * h) / 3800);
@@ -92,12 +92,14 @@ export async function film(c) {
   /** Draws with everything y further down. @param {number} y @param {() => void} what */
   const lowered = (y, what) => { c.save(), c.translate(0, y), what(), c.restore(); };
 
-  /** January's field, y to y + h: it fills the picture, and is then drawn in with everything on it. @param {number} y @param {number} h @param {number} u */
+  /** January's field, y to y + h: the number has it alone, the rest makes room for itself; then it is drawn in with everything on it. @param {number} y @param {number} h @param {number} u */
   const january = (y, h, u) => {
     if (h < 160) return;
     const k = h / H;
-    dots(c, few.filter((b) => u > b.born).map((b) => [b.x, y + h - (SEEN + bounce(u - b.born)) * k]), SEEN * k, WHITE);
-    sign(c, [["WHO KEEPS COUNT?", 0.8], ["BITVIEW.", 1.1], ["A FREE SITE.", 0.8], [`${(questions[0] / 1e6).toFixed(1)} MILLION`, 1.2], ["REQUESTS", 0.8], ["IN JANUARY", 0.8]], M, y + M * k, IN, (JANUARY - M) * k, INK, { t: u, from: 0, gap: 30 * k, beat: 0.55, lift: 0.6 });
+    const rows = /** @type {import("./kit.js").Rows} */ ([[`${(questions[0] / 1e6).toFixed(1)} MILLION`, 1.5], ["REQUESTS", 0.8], ["IN JANUARY", 0.8]]).map(([s, big], i) => /** @type {[string, number]} */ ([s, big * (i ? out(part(u, 0.1 + i * 0.2, 0.4 + i * 0.2)) : 1)])).filter(([, big]) => big);
+    dots(c, few.filter((b) => u > b.born).map((b) => [b.x, y + h - (BALL + bounce(u - b.born)) * k, BALL * k * Math.min(1, 0.2 + (u - b.born) / 0.1)]), 0, WHITE);
+    sign(c, rows, M, y + M * k, IN, (JANUARY - 110 - M) * k, INK, { t: u, from: 0.1, gap: 30 * k, beat: 0.5, lift: 0.3 });
+    if (u > 0.6) words(c, "to Bitview, which counts all this", M, y + (JANUARY - 24) * k, 62 * k, INK, { face: "bold" });
   };
 
   /** @type {Record<Screen, (u: number) => void>} */
@@ -180,7 +182,7 @@ export async function film(c) {
     card(u) {
       const top = 240, foot = 200, more = 56, h = (H - top - foot - more) / 5, q = out(part(u, 1.5, 1.9)), beat = ((u - 2.5) % 0.5) / 0.3, hop = u > 2.5 && u < 4.9 && beat < 1 ? (u > 4.5 ? 88 : 56) * beat * (1 - beat) : 0;
       rect(c, 0, 0, W, H, WHITE), fill(c, "BITCOIN 2026", M, M, IN, top - 2 * M + 16, INK);
-      /** @type {[string, string, string, string, string?][]} */ ([[LIME, INK, M0(last), "transactions, the most ever,", "over half with Runes tokens"], [DARK, ORANGE, `${still} OF 100`, "bitcoin didn’t move all year"], [LILAC, INK, `${cents} CENTS`, "usual cost of sending, not counting Runes"], [ORANGE, INK, M0(questions[11]), "requests to Bitview in December"], [VIOLET, WHITE, `${machines} OF 100`, "came from robots"]]).forEach(([color, ink, big, small, second], i) => {
+      /** @type {[string, string, string, string, string?][]} */ ([[LIME, INK, M0(last), "transactions, the most ever,", "over half with Runes tokens"], [DARK, ORANGE, `${still} OF 100`, "bitcoin didn’t move all year"], [LILAC, INK, `${cents} CENTS`, "usual cost of sending, not counting Runes"], [ORANGE, INK, M0(questions[11]), "requests to Bitview in December"], [VIOLET, WHITE, `${machines} OF 100`, "of those requests came from robots"]]).forEach(([color, ink, big, small, second], i) => {
         const x = (1 - out(part(u, 0.15 + i * 0.25, 0.65 + i * 0.25))) * W * (i % 2 ? -1 : 1), y = top + i * h + (i && more);
         rect(c, x, y, W, h + 1 + (i ? 0 : more), color), fill(c, big, M + x, y + 30, IN, h - 120, ink), words(c, small, M + x, y + h - 30, 46, ink, { face: "bold" });
         if (second) words(c, second, M + x, y + h - 30 + more, 46, ink, { face: "bold" });

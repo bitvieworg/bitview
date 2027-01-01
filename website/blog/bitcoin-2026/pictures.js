@@ -73,11 +73,11 @@ export const pictures = {
     n: 12, at: 11, what: "Month",
     says: (at) => `${NAMES[at]}: ${whole(questions[at])} requests, ${pace(at).toLowerCase()}`,
     draw(c, at, t, s) {
-      const ground = MONTHS[at], ink = [GREEN, MONTHS[6], INK, VIOLET].includes(ground) ? WHITE : INK, rate = questions[at] / DAYS[at] / 86400, most = Math.max(...questions), r = 17, falls = 1.1;
+      const ground = MONTHS[at], ink = [GREEN, MONTHS[6], INK, VIOLET].includes(ground) ? WHITE : INK, rate = questions[at] / DAYS[at] / 86400, most = Math.max(...questions), r = 17, falls = 1.1, top = WORDS + 18 + r;
       rect(c, 0, 0, W, H, ground);
-      // (As many dots a second as there were requests: each is on its way for `falls` seconds.)
+      // (As many dots a second as there were requests: each starts right under the words, never behind them, and is on its way for `falls` seconds.)
       const first = Math.max(0, Math.ceil((t - falls) * rate)), dot = ink === WHITE ? LIME : WHITE;
-      dots(c, Array.from({ length: Math.max(0, Math.floor(t * rate) - first + 1) }, (_, k) => { const u = (t - (first + k) / rate) / falls; return [r + chance(first + k) * (W - 2 * r), mix(-r, H + r, u * u)]; }), r, dot);
+      dots(c, Array.from({ length: Math.max(0, Math.floor(t * rate) - first + 1) }, (_, k) => { const u = (t - (first + k) / rate) / falls; return [r + chance(first + k) * (W - 2 * r), mix(top, H + r, 0.4 * u + 0.6 * u * u), r * Math.min(1, 0.2 + u * 12)]; }), r, dot);
       questions.forEach((v, i) => { const { x, w } = column(i, 12), h = Math.max(3, (v / most) * (FLOOR - WORDS - 150)); (c.globalAlpha = i === at ? 1 : 0.35), rect(c, x, FLOOR - h, w, h, ink); }), (c.globalAlpha = 1);
       say(c, [[`IN ${NAMES[at].toUpperCase()}`, 0.6], [millions(questions[at]), 1.2], ["REQUESTS", 0.7], [pace(at), 0.7]], ink, s), knob(c, at, 12, ground, ink);
       return true;
