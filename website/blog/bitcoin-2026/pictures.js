@@ -1,7 +1,7 @@
 // @ts-check
 // The pictures of this post that answer a finger (/blog/touch.js): each is drawn from where the finger is, in the film's own
 // way, a color as big as its number. `at` is the year, the month or the age that is picked; t the clock, s the seconds since it was picked.
-import { DARK, GREEN, INK, LEAF, LILAC, LIME, MONTHS, ORANGE, PINK, RED, SKY, TAU, VIOLET, W, WHITE, YELLOW, chance, dots, eye, heap, millions, mix, rect, sign } from "./kit.js";
+import { DARK, GREEN, INK, LEAF, LILAC, LIME, MONTHS, ORANGE, PINK, RED, SKY, TAU, VIOLET, W, WHITE, YELLOW, chance, dots, eye, fill, heap, millions, mix, rect, sign } from "./kit.js";
 import { deleted, fee, questions, robots, runes, transactions, unmovedFor, written } from "./numbers.js";
 
 /** @typedef {CanvasRenderingContext2D} C */
@@ -53,7 +53,7 @@ export const pictures = {
       // (Those that move can't stand still; they never hop as high as the words.)
       const hops = heap(100 - still, 21, r, line), room = Math.min(120, hops[hops.length - 1][1] - r - top);
       dots(c, hops.map(([x, y], i) => [x + Math.sin(TAU * (t * 0.5 + chance(i + 9))) * 12, y - Math.abs(Math.sin(Math.PI * (t * 1.6 + chance(i)))) * room * (0.25 + 0.75 * chance(i + 5))]), r, ORANGE);
-      say(c, [[`${still} OF 100`, 1.3], ["BITCOIN DIDN'T MOVE", 0.8], [`FOR ${span(age).toUpperCase()}`, 0.9]], INK, s), knob(c, at, Object.keys(unmovedFor).length, DARK, WHITE);
+      say(c, [[`${still} OF 100`, 1.3], ["BITCOIN DIDN’T MOVE", 0.8], [`FOR ${span(age).toUpperCase()}`, 0.9]], INK, s), knob(c, at, Object.keys(unmovedFor).length, DARK, WHITE);
       return true;
     },
   },
@@ -89,7 +89,7 @@ export const pictures = {
     draw(c, _at, _t, s, where) {
       const y = H * (1 - robots), eyes = [W * 0.29, W * 0.71], open = s < 0.1 ? 0.12 : 1;
       rect(c, 0, 0, W, y + 1, PINK), rect(c, 0, y, W, H, VIOLET);
-      sign(c, [[`${Math.round(robots * 100)} OF 100`, 1.1], ["WERE PROGRAMS", 1]], M, y + M, IN, 340, WHITE);
+      fill(c, "WHO ASKED?", M, M, IN, y - 2 * M, INK), sign(c, [[`${Math.round(robots * 100)} OF 100`, 1.1], ["WERE ROBOTS", 1]], M, y + M, IN, 340, WHITE);
       for (const x of eyes) { const dx = where[0] - x, dy = where[1] - 840, far = Math.hypot(dx, dy) || 1, go = Math.min(72, far * 0.3) / far; eye(c, x, 840, 150, open, [dx * go, dy * go]); }
       return s < 0.1;
     },
