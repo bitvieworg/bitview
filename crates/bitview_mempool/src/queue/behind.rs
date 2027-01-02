@@ -39,11 +39,10 @@ impl Behind {
     /// The payments behind the seventh block as `pool` has them, those that look alike in one pile. `front` is the queue
     /// made of the same `pool`. None if the chain stands at another tip before all are asked about.
     pub fn step(&mut self, pool: Arc<Pool>, front: &Queue, chain: &impl Chain) -> Option<Arc<Queue>> {
-        struct Pile<'a> {
+        struct Pile {
             bag: Bag,
             /// When the first of those in it came, and that one.
             came: (Timestamp, Txid),
-            first: &'a Arc<Transaction>,
         }
         self.steps += 1;
         let last = self.told.last.clone();
@@ -59,18 +58,16 @@ impl Behind {
                 Piled { _tx: record.tx.clone(), pile, at: 0 }
             });
             piled.at = self.steps;
-            let (came, first) = ((record.entry.first_seen, record.tx.txid), &record.tx);
+            let came = (record.entry.first_seen, record.tx.txid);
             match piles.entry(Arc::as_ptr(&piled.pile)) {
                 Entry::Vacant(pile) => {
                     let bag = Bag { payment: piled.pile.clone(), rate: 0, block: 0 };
-                    pile.insert(Pile { bag, came, first });
+                    pile.insert(Pile { bag, came });
                 }
                 Entry::Occupied(pile) => {
                     let pile = pile.into_mut();
                     pile.bag.rate += 1;
-                    if came < pile.came {
-                        (pile.came, pile.first) = (came, first);
-                    }
+                    pile.came = pile.came.min(came);
                 }
             }
         }
@@ -82,10 +79,10 @@ impl Behind {
             return None;
         }
         let mut table = old.next([piles.values().map(|pile| pile.bag.clone()).collect()]);
-        let payments = table.bags.iter().map(|bag| piles[&id(bag)].first.clone()).collect();
+        let txids = table.bags.iter().map(|bag| piles[&id(bag)].came.1).collect();
         self.told.look(&mut table, &pool.addrs);
         let step = last.is_some().then(|| old.step(&table, Vec::new(), |_| 0));
         let version = format!("{BEHIND}-{}", front.version);
-        Some(self.told.tell(version, front.height, rest(&pool), table, payments, step))
+        Some(self.told.tell(version, front.height, rest(&pool), table, txids, step))
     }
 }

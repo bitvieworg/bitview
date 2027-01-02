@@ -117,7 +117,7 @@ impl Front {
         // Whoever wasn't asked about is in a next step, though nothing else changed.
         self.pool = if asking.late { Weak::new() } else { Arc::downgrade(pool) };
         self.blocks = blocks.iter().map(|block| block.hash).collect();
-        let payments = table.bags.iter().map(|bag| bag.payment.tx.clone()).collect();
-        Some(self.told.tell(format!("{:08x}-{}", self.name, self.count), height, rest(pool), table, payments, step))
+        let txids = table.bags.iter().map(|bag| bag.payment.tx.txid).collect();
+        Some(self.told.tell(format!("{:08x}-{}", self.name, self.count), height, rest(pool), table, txids, step))
     }
 }
