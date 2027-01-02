@@ -1132,7 +1132,7 @@ pub static COMMANDS: &[Command] = &[
         method: "GET",
         path: "/api/mempool/queue/{version}/{payment}",
         summary: "Payment by its number in the queue, or its ID",
-        description: "A payment of the queue by its `number` in the version you hold (the `to` of your last step), or by its transaction ID: both, to turn one into the other. Of a pile behind the seventh block only the one that came first is known. `404` if that version has no such payment, and once three newer ones are out: take the steps since, then ask with the number it has now.",
+        description: "A payment of the queue by its `number` in the version you hold (the `to` of your last step), or by its transaction ID: both, to turn one into the other. Of a pile behind the seventh block only the one that came first is known. `404` if that version has no such payment, and once three newer ones are out: take the steps since, then ask with the number it has now. The version just before a step with `found` is answered until two more such steps are out after that one, as a payment that left with a block has no newer number.",
         path_parameters: &[
             Parameter { api_name: "version", name: "version", required: true, value_name: "string", repeatable: false, description: Some("The `to` of the last step the client holds") },
             Parameter { api_name: "payment", name: "payment", required: true, value_name: "NumberOrTxid", repeatable: false, description: Some("The payment's number in that version, or its transaction ID") },

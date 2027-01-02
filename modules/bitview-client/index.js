@@ -9622,7 +9622,7 @@ class BitviewClient extends BitviewClientBase {
   VERSION = "v2026.12.6";
 
   /** The client's content stamp: the SHA-256 of `core.js`, then this file with this value empty, so any other byte of either changes it. */
-  static HASH = "0ba1606000e127f8817dcbd456a62d5f34786ab100f292bf7608333a762dc639";
+  static HASH = "7c17ec2f8911305f0fe787a071280470dde47390e56a4e45ac40191933e28f40";
 
   INDEXES = /** @type {const} */ ([
     "minute10",
@@ -13027,7 +13027,7 @@ class BitviewClient extends BitviewClientBase {
   /**
    * Payment by its number in the queue, or its ID
    *
-   * A payment of the queue by its `number` in the version you hold (the `to` of your last step), or by its transaction ID: both, to turn one into the other. Of a pile behind the seventh block only the one that came first is known. `404` if that version has no such payment, and once three newer ones are out: take the steps since, then ask with the number it has now.
+   * A payment of the queue by its `number` in the version you hold (the `to` of your last step), or by its transaction ID: both, to turn one into the other. Of a pile behind the seventh block only the one that came first is known. `404` if that version has no such payment, and once three newer ones are out: take the steps since, then ask with the number it has now. The version just before a step with `found` is answered until two more such steps are out after that one, as a payment that left with a block has no newer number.
    *
    * Endpoint: `GET /api/mempool/queue/{version}/{payment}`
    *

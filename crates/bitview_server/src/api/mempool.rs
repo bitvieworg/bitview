@@ -119,7 +119,7 @@ pub(super) fn add_routes(router: ApiRouter<AppState>) -> ApiRouter<AppState> {
             mempool_queue::serve_payment(state, &headers, path.version, path.payment).await
         },
         |op| op.id("get_mempool_queue_payment").tag(tags::MEMPOOL).summary("Payment by its number in the queue, or its ID")
-            .description("A payment of the queue by its `number` in the version you hold (the `to` of your last step), or by its transaction ID: both, to turn one into the other. Of a pile behind the seventh block only the one that came first is known. `404` if that version has no such payment, and once three newer ones are out: take the steps since, then ask with the number it has now.")
+            .description("A payment of the queue by its `number` in the version you hold (the `to` of your last step), or by its transaction ID: both, to turn one into the other. Of a pile behind the seventh block only the one that came first is known. `404` if that version has no such payment, and once three newer ones are out: take the steps since, then ask with the number it has now. The version just before a step with `found` is answered until two more such steps are out after that one, as a payment that left with a block has no newer number.")
             .json_response::<MempoolQueuePayment>().not_modified().not_found(),
     )).api_route("/api/block-template", get_with(
         async |headers: HeaderMap, _: Empty, RequestState(state): RequestState| {

@@ -54,6 +54,8 @@ All notable changes to Bitview will be documented in this file.
 - `GET /api/mempool/queue` tells the first who signs for a script's address (`3…` or a long `bc1q…`) by that address, no
   longer by the key. So the `face` can be told from the address alone, before anything is paid from it, and is the same
   wherever the address signs. Two keys can thus be one person, and one key several.
+- `GET /api/mempool/queue/{version}/{payment}` still names the payments a block took until two more blocks are found, by their
+  number in the version just before it. It answered for the last three versions alone, some 15 seconds.
 
 ### MCP
 

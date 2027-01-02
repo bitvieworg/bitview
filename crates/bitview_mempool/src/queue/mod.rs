@@ -13,7 +13,7 @@ use std::{
 };
 
 use bitview_api::{MempoolQueuePayment, MempoolQueueStep, NumberOrTxid};
-use bitview_primitives::{AddressBytes, BlockHash, Height, OutputType, Transaction, TypeIndex, VSize};
+use bitview_primitives::{AddressBytes, BlockHash, Height, OutputType, Txid, TypeIndex, VSize};
 
 use crate::{ReadOnlyMempool, state::Pool};
 
@@ -66,8 +66,8 @@ impl Said {
     const UNKNOWN: Self = Self { number: None, age: 7, coins: 0 };
 }
 
-/// Payments by their number in a table.
-type Payments = Arc<[Arc<Transaction>]>;
+/// The IDs of a table's payments by their number; of a pile, that of the one that came first of those in it.
+type Txids = Arc<[Txid]>;
 
 /// The queue after its last step, for any number of readers.
 pub struct Queue {
@@ -79,8 +79,10 @@ pub struct Queue {
     rest: (u32, VSize),
     /// Made for the first who asks.
     whole: OnceLock<Arc<[u8]>>,
-    /// The payments of the last tables by version; of a pile the one that came first of those in it.
-    asked: VecDeque<(Arc<str>, Payments)>,
+    /// The IDs of the last tables, by version.
+    asked: VecDeque<(Arc<str>, Txids)>,
+    /// Those of the table just before each of the last blocks.
+    taken: VecDeque<(Arc<str>, Txids)>,
 }
 
 /// What a reader lacks who holds some version of the queue.
@@ -129,14 +131,15 @@ impl Queue {
         whole.clone()
     }
 
-    /// The payment of `version` with that number or ID; none if it isn't there, or `version` is none of the last three.
+    /// The payment of `version` with that number or ID; none if it isn't there, or `version` is neither one of the
+    /// last three nor the one just before one of the last two blocks.
     pub fn payment(&self, version: &str, payment: NumberOrTxid) -> Option<MempoolQueuePayment> {
-        let (_, payments) = self.asked.iter().find(|(known, _)| **known == *version)?;
+        let (_, txids) = self.asked.iter().chain(&self.taken).find(|(known, _)| **known == *version)?;
         let number = match payment {
             NumberOrTxid::Number(number) => number,
-            NumberOrTxid::Txid(txid) => payments.iter().position(|tx| tx.txid == txid)? as u32,
+            NumberOrTxid::Txid(txid) => txids.iter().position(|known| *known == txid)? as u32,
         };
-        Some(MempoolQueuePayment { number, txid: payments.get(number as usize)?.txid })
+        Some(MempoolQueuePayment { number, txid: *txids.get(number as usize)? })
     }
 }
 
