@@ -11,7 +11,7 @@ use rustc_hash::FxHashMap;
 use tracing::warn;
 
 use super::{
-    Chain, Payments, Queue, Said,
+    Chain, Queue, Said, Txids,
     asking::Asking,
     json,
     payment::Payment,
@@ -24,6 +24,9 @@ use crate::{state::Pool, stores::AddrTracker};
 const KEPT: usize = 60;
 /// The tables a payment can still be asked of by its number: a tap fits though a step came in between.
 const ASKED: usize = 3;
+/// For so many of the last steps with a block the table just before is kept too: whoever the block took has no newer number,
+/// and a page may show them leaving, and ask for them, for longer than three steps.
+const TAKEN: usize = 2;
 /// The age of keys without an address: a grown-up's.
 const GROWN: u8 = 4;
 
@@ -53,23 +56,28 @@ impl Told {
         height: Height,
         rest: (u32, VSize),
         table: Table,
-        payments: Payments,
+        txids: Txids,
         step: Option<MempoolQueueStep>,
     ) -> Arc<Queue> {
         let version: Arc<str> = version.into();
-        let (mut steps, mut asked) = (VecDeque::new(), VecDeque::new());
+        let (mut steps, mut asked, mut taken) = (VecDeque::new(), VecDeque::new(), VecDeque::new());
         if let Some(last) = &self.last {
             asked.clone_from(&last.asked);
+            taken.clone_from(&last.taken);
             if let Some(step) = step {
+                if !step.found.is_empty() {
+                    taken.extend(asked.back().cloned());
+                }
                 let step = MempoolQueueStep { from: Some(last.version.to_string()), to: version.to_string(), rest, ..step };
                 steps.clone_from(&last.steps);
                 steps.push_back((last.version.clone(), json(&step)));
             }
         }
-        asked.push_back((version.clone(), payments));
+        asked.push_back((version.clone(), txids));
         steps.drain(..steps.len().saturating_sub(KEPT));
         asked.drain(..asked.len().saturating_sub(ASKED));
-        let queue = Arc::new(Queue { version, height, steps, table, rest, whole: OnceLock::new(), asked });
+        taken.drain(..taken.len().saturating_sub(TAKEN));
+        let queue = Arc::new(Queue { version, height, steps, table, rest, whole: OnceLock::new(), asked, taken });
         self.last = Some(queue.clone());
         queue
     }
